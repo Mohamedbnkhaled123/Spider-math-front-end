@@ -39,13 +39,6 @@
         </button>
 
         <a
-          routerLink="/topics"
-          class="hover:text-brand-gold transition-colors flex items-center gap-1.5"
-        >
-          <span>{{ langService.isArabic() ? 'الموضوعات' : 'Topics' }}</span>
-        </a>
-
-        <a
           routerLink="/placement-test"
           class="hover:text-brand-gold transition-colors flex items-center gap-1.5"
         >
@@ -359,14 +352,6 @@
           >
             {{ langService.isArabic() ? 'المناهج' : 'Curricula' }}
           </button>
-
-          <a
-            routerLink="/topics"
-            (click)="closeMobileMenu()"
-            class="p-2.5 rounded-xl border border-surface-border bg-surface-bg text-text-primary text-center"
-          >
-            {{ langService.isArabic() ? 'الموضوعات' : 'Topics' }}
-          </a>
 
           <a
             routerLink="/placement-test"
