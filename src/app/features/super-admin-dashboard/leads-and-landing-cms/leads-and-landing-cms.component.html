@@ -626,86 +626,7 @@
           </div>
         </div>
 
-        <!-- 6. قسم جدول المواعيد والحصص (Schedules - عربي) -->
-        <div class="p-4 sm:p-5 rounded-2xl border border-surface-border bg-surface-bg space-y-4">
-          <div class="flex items-center gap-2 text-cyan-600 font-black text-sm pb-2 border-b border-surface-border">
-            <app-icon name="clock" [size]="16" />
-            <h4>{{ langService.isArabic() ? 'قسم جدول المواعيد والحصص' : 'Live Schedule Section (Arabic)' }}</h4>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label class="block font-bold text-text-secondary mb-1">{{ langService.isArabic() ? 'شارة القسم:' : 'Section Badge (Arabic):' }}</label>
-              <input
-                type="text"
-                [(ngModel)]="editableCms().scheduleBadgeAr"
-                [placeholder]="langService.isArabic() ? 'مثال: جدول المواعيد والحصص' : 'e.g.: Live Lecture Schedule'"
-                class="w-full px-4 py-2.5 rounded-xl border border-surface-border bg-surface-card text-text-primary font-bold"
-              />
-            </div>
-            <div>
-              <label class="block font-bold text-text-secondary mb-1">{{ langService.isArabic() ? 'عنوان القسم:' : 'Section Title (Arabic):' }}</label>
-              <input
-                type="text"
-                data-testid="cms-schedule-title-ar"
-                [(ngModel)]="editableCms().scheduleTitleAr"
-                [placeholder]="langService.isArabic() ? 'مثال: مواعيد المحاضرات والبث المباشر' : 'e.g.: Class Timetable'"
-                class="w-full px-4 py-2.5 rounded-xl border border-surface-border bg-surface-card text-text-primary font-bold"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label class="block font-bold text-text-secondary mb-1">{{ langService.isArabic() ? 'الوصف الفرعي لجدول المواعيد:' : 'Schedule Subtitle (Arabic):' }}</label>
-            <input
-              type="text"
-              [(ngModel)]="editableCms().scheduleSubtitleAr"
-              [placeholder]="langService.isArabic() ? 'مثال: يتم تحديث المواعيد وفقاً للتوقيت المحلي لمدينة القاهرة' : 'e.g.: Cairo Local Time (GMT+2)'"
-              class="w-full px-4 py-2.5 rounded-xl border border-surface-border bg-surface-card text-text-primary"
-            />
-          </div>
-        </div>
-
-        <!-- 7. قسم الباقات والاشتراكات (Pricing - عربي) -->
-        <div class="p-4 sm:p-5 rounded-2xl border border-surface-border bg-surface-bg space-y-4">
-          <div class="flex items-center gap-2 text-amber-600 font-black text-sm pb-2 border-b border-surface-border">
-            <app-icon name="award" [size]="16" />
-            <h4>{{ langService.isArabic() ? 'قسم الباقات والاشتراكات' : 'Tuition Packages Section (Arabic)' }}</h4>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label class="block font-bold text-text-secondary mb-1">{{ langService.isArabic() ? 'شارة القسم:' : 'Section Badge:' }}</label>
-              <input
-                type="text"
-                [(ngModel)]="editableCms().pricingBadgeAr"
-                [placeholder]="langService.isArabic() ? 'مثال: الباقات الدراسية والمراجعات' : 'e.g.: Study Packages & Revisions'"
-                class="w-full px-4 py-2.5 rounded-xl border border-surface-border bg-surface-card text-text-primary font-bold"
-              />
-            </div>
-            <div>
-              <label class="block font-bold text-text-secondary mb-1">{{ langService.isArabic() ? 'عنوان قسم الباقات والاشتراكات:' : 'Tuition Packages Title (Arabic):' }}</label>
-              <input
-                type="text"
-                [(ngModel)]="editableCms().pricingTitleAr"
-                [placeholder]="langService.isArabic() ? 'مثال: استثمر في مستقبلك الأكاديمي بأعلى معايير الجودة' : 'e.g.: Invest in your academic future with top quality'"
-                class="w-full px-4 py-2.5 rounded-xl border border-surface-border bg-surface-card text-text-primary font-bold"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label class="block font-bold text-text-secondary mb-1">{{ langService.isArabic() ? 'وصف قسم الباقات والاشتراكات:' : 'Tuition Packages Description (Arabic):' }}</label>
-            <input
-              type="text"
-              [(ngModel)]="editableCms().pricingSubtitleAr"
-              [placeholder]="langService.isArabic() ? 'مثال: خطط دراسية مرنة ومراجعات نهائية مكثفة تضمن لك التفوق بأفضل الأسعار' : 'e.g.: Flexible study plans and intensive final revisions'"
-              class="w-full px-4 py-2.5 rounded-xl border border-surface-border bg-surface-card text-text-primary"
-            />
-          </div>
-        </div>
-
-        <!-- 8. قسم آراء الطلاب وأولياء الأمور (Testimonials - عربي) -->
+        <!-- 6. قسم آراء الطلاب وأولياء الأمور (Testimonials - عربي) -->
         <div class="p-4 sm:p-5 rounded-2xl border border-surface-border bg-surface-bg space-y-4">
           <div class="flex items-center gap-2 text-brand-gold font-black text-sm pb-2 border-b border-surface-border">
             <app-icon name="message-circle" [size]="16" />
@@ -1064,86 +985,7 @@
           </div>
         </div>
 
-        <!-- 6. Live Schedule Section (English) -->
-        <div class="p-4 sm:p-5 rounded-2xl border border-surface-border bg-surface-bg space-y-4">
-          <div class="flex items-center gap-2 text-cyan-600 font-black text-sm pb-2 border-b border-surface-border">
-            <app-icon name="clock" [size]="16" />
-            <h4>Live Schedule Section (English)</h4>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label class="block font-bold text-text-secondary mb-1">Section Badge:</label>
-              <input
-                type="text"
-                [(ngModel)]="editableCms().scheduleBadgeEn"
-                placeholder="e.g.: Live Lecture Schedule"
-                class="w-full px-4 py-2.5 rounded-xl border border-surface-border bg-surface-card text-text-primary font-bold"
-              />
-            </div>
-            <div>
-              <label class="block font-bold text-text-secondary mb-1">Section Title:</label>
-              <input
-                type="text"
-                data-testid="cms-schedule-title-en"
-                [(ngModel)]="editableCms().scheduleTitleEn"
-                placeholder="e.g.: Class Timetable & Streaming Schedule"
-                class="w-full px-4 py-2.5 rounded-xl border border-surface-border bg-surface-card text-text-primary font-bold"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label class="block font-bold text-text-secondary mb-1">Schedule Subtitle:</label>
-            <input
-              type="text"
-              [(ngModel)]="editableCms().scheduleSubtitleEn"
-              placeholder="e.g.: Times shown in Cairo Local Time (GMT+2)"
-              class="w-full px-4 py-2.5 rounded-xl border border-surface-border bg-surface-card text-text-primary"
-            />
-          </div>
-        </div>
-
-        <!-- 7. Tuition Packages Section (English) -->
-        <div class="p-4 sm:p-5 rounded-2xl border border-surface-border bg-surface-bg space-y-4">
-          <div class="flex items-center gap-2 text-amber-600 font-black text-sm pb-2 border-b border-surface-border">
-            <app-icon name="award" [size]="16" />
-            <h4>Tuition & Revision Packages Section (English)</h4>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label class="block font-bold text-text-secondary mb-1">Section Badge (English):</label>
-              <input
-                type="text"
-                [(ngModel)]="editableCms().pricingBadgeEn"
-                placeholder="e.g.: Packages & Tuition Plans"
-                class="w-full px-4 py-2.5 rounded-xl border border-surface-border bg-surface-card text-text-primary font-bold"
-              />
-            </div>
-            <div>
-              <label class="block font-bold text-text-secondary mb-1">Pricing Section Title:</label>
-              <input
-                type="text"
-                [(ngModel)]="editableCms().pricingTitleEn"
-                placeholder="e.g.: Transparent Tuition & Revision Packages"
-                class="w-full px-4 py-2.5 rounded-xl border border-surface-border bg-surface-card text-text-primary font-bold"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label class="block font-bold text-text-secondary mb-1">Pricing Subtitle:</label>
-            <input
-              type="text"
-              [(ngModel)]="editableCms().pricingSubtitleEn"
-              placeholder="e.g.: Flexible study units and intensive final revisions..."
-              class="w-full px-4 py-2.5 rounded-xl border border-surface-border bg-surface-card text-text-primary"
-            />
-          </div>
-        </div>
-
-        <!-- 8. Testimonials Section (English) -->
+        <!-- 6. Testimonials Section (English) -->
         <div class="p-4 sm:p-5 rounded-2xl border border-surface-border bg-surface-bg space-y-4">
           <div class="flex items-center gap-2 text-brand-gold font-black text-sm pb-2 border-b border-surface-border">
             <app-icon name="message-circle" [size]="16" />
@@ -1187,7 +1029,7 @@
     }
 
     <!-- ========================================================================= -->
-    <!-- TAB 3: GENERAL SETTINGS, MEDIA & SCHEDULES                               -->
+    <!-- TAB 3: GENERAL SETTINGS & MEDIA                                           -->
     <!-- ========================================================================= -->
     @if (activeCmsTab() === 'GENERAL') {
       <div class="space-y-6 text-xs animate-fade-in">

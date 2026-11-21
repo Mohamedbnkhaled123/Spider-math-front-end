@@ -30,8 +30,7 @@ describe('LeadsAndLandingCmsComponent', () => {
       announcementBannerText: 'Announcement',
       isAnnouncementActive: true,
       supportWhatsapp: '01012345678',
-      activeAcademicYear: '2026 / 2027',
-      schedulesTable: []
+      activeAcademicYear: '2026 / 2027'
     });
     fixture.detectChanges();
   });
@@ -126,19 +125,19 @@ describe('LeadsAndLandingCmsComponent', () => {
     expect(textSpan?.classList.contains('break-words')).toBeTrue();
   });
 
-  it('should render new dynamic CMS section fields across AR, EN, and HONOR_BOARD tabs', () => {
+  it('should render new dynamic CMS section fields across AR, EN, and HONOR_BOARD tabs and exclude removed schedules section', () => {
     const hostEl = fixture.nativeElement as HTMLElement;
 
     expect(hostEl.querySelector('[data-testid="cms-about-headline-ar"]')).toBeTruthy();
     expect(hostEl.querySelector('[data-testid="cms-placement-ribbon-ar"]')).toBeTruthy();
-    expect(hostEl.querySelector('[data-testid="cms-schedule-title-ar"]')).toBeTruthy();
+    expect(hostEl.querySelector('[data-testid="cms-schedule-title-ar"]')).toBeFalsy();
     expect(hostEl.querySelector('[data-testid="cms-testimonials-title-ar"]')).toBeTruthy();
 
     component.activeCmsTab.set('EN');
     fixture.detectChanges();
     expect(hostEl.querySelector('[data-testid="cms-about-headline-en"]')).toBeTruthy();
     expect(hostEl.querySelector('[data-testid="cms-placement-ribbon-en"]')).toBeTruthy();
-    expect(hostEl.querySelector('[data-testid="cms-schedule-title-en"]')).toBeTruthy();
+    expect(hostEl.querySelector('[data-testid="cms-schedule-title-en"]')).toBeFalsy();
     expect(hostEl.querySelector('[data-testid="cms-testimonials-title-en"]')).toBeTruthy();
 
     component.activeCmsTab.set('HONOR_BOARD');

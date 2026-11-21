@@ -28,7 +28,7 @@ import { PublicDiscoveryService } from '../../../core/services/public-discovery.
  * Phase 14: Leads CRM & Landing Page CMS Component
  * 
  * Manages customer inquiries (Leads) with 1-click WhatsApp deep links,
- * and pure Landing Page content (Headlines, Announcements, Schedules Table, and Showcased Units Scoped by Curriculum).
+ * and pure Landing Page content (Headlines, Announcements, and Showcased Units Scoped by Curriculum).
  * Strictly zero SEO fields (RULES.md Section 1.3 & 5.6).
  */
 @Component({
@@ -58,7 +58,7 @@ export class LeadsAndLandingCmsComponent implements OnInit {
   // Preset Student Avatars Constant for Quick Picker
   readonly studentPresetAvatars = STUDENT_PRESET_AVATARS;
 
-  // Tabs: 'AR' (Arabic Content) | 'EN' (English Content) | 'GENERAL' (Media, Video, WhatsApp, Schedules) | 'UNITS' (Showcased Units) | 'TESTIMONIALS' | 'HONOR_BOARD'
+  // Tabs: 'AR' (Arabic Content) | 'EN' (English Content) | 'GENERAL' (Media, Video, WhatsApp) | 'UNITS' (Showcased Units) | 'TESTIMONIALS' | 'HONOR_BOARD'
   readonly activeCmsTab = signal<'AR' | 'EN' | 'GENERAL' | 'UNITS' | 'TESTIMONIALS' | 'HONOR_BOARD'>('AR');
 
   // Testimonials State
@@ -135,20 +135,6 @@ export class LeadsAndLandingCmsComponent implements OnInit {
     placementCtaAr: '',
     placementCtaEn: '',
 
-    scheduleBadgeAr: '',
-    scheduleBadgeEn: '',
-    scheduleTitleAr: '',
-    scheduleTitleEn: '',
-    scheduleSubtitleAr: '',
-    scheduleSubtitleEn: '',
-
-    pricingBadgeAr: '',
-    pricingBadgeEn: '',
-    pricingTitleAr: '',
-    pricingTitleEn: '',
-    pricingSubtitleAr: '',
-    pricingSubtitleEn: '',
-
     hallOfFameBadgeAr: 'لوحة الشرف • أبطال الرياضيات',
     hallOfFameBadgeEn: 'Hall of Fame • Top Math Masters',
     hallOfFameTitleAr: 'لوحة الشرف والتفوق الأكاديمي',
@@ -176,7 +162,6 @@ export class LeadsAndLandingCmsComponent implements OnInit {
     youtubeUrl: '',
     activeAcademicYear: '2026 / 2027',
     activeAcademicTerm: 'TERM_1',
-    schedulesTable: [],
     landingUnitIds: []
   });
 

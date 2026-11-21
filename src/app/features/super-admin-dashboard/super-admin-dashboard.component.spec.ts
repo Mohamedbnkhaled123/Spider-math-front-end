@@ -60,7 +60,50 @@ describe('SuperAdminDashboardComponent', () => {
     expect(desktopBar).toBeTruthy();
     expect(desktopBar?.classList.contains('relative')).toBeTrue();
     expect(desktopBar?.classList.contains('z-20')).toBeTrue();
+    expect(desktopBar?.classList.contains('overflow-visible')).toBeTrue();
     expect(desktopBar?.classList.contains('sticky')).toBeFalse();
+  });
+
+  it('should render desktop tools dropdown with system maintenance actions when opened', () => {
+    const hostEl: HTMLElement = fixture.nativeElement;
+    expect(component.isDesktopToolsOpen()).toBeFalse();
+
+    component.toggleDesktopTools();
+    fixture.detectChanges();
+
+    expect(component.isDesktopToolsOpen()).toBeTrue();
+    const dropdown = hostEl.querySelector('.animate-scale-up');
+    expect(dropdown).toBeTruthy();
+    expect(dropdown?.textContent).toContain('نسخة احتياطية');
+    expect(dropdown?.textContent).toContain('تفريغ الواجبات');
+    expect(dropdown?.textContent).toContain('أمان الدخول');
+
+    // Test clicking security settings tool closes dropdown and opens modal
+    spyOn(component, 'openSecuritySettingsModal').and.callThrough();
+    const securityBtn = Array.from(dropdown!.querySelectorAll('button')).find(b => b.textContent?.includes('أمان الدخول'));
+    expect(securityBtn).toBeTruthy();
+    securityBtn!.click();
+    fixture.detectChanges();
+
+    expect(component.openSecuritySettingsModal).toHaveBeenCalled();
+    expect(component.isDesktopToolsOpen()).toBeFalse();
+    expect(component.isSecuritySettingsModalOpen()).toBeTrue();
+    component.isSecuritySettingsModalOpen.set(false);
+  });
+
+  it('should close desktop tools flyout when clicking the backdrop overlay', () => {
+    const hostEl: HTMLElement = fixture.nativeElement;
+    component.isDesktopToolsOpen.set(true);
+    fixture.detectChanges();
+
+    const backdrop = hostEl.querySelector('.fixed.inset-0.z-10') as HTMLElement | null;
+    expect(backdrop).toBeTruthy();
+
+    backdrop!.click();
+    fixture.detectChanges();
+
+    expect(component.isDesktopToolsOpen()).toBeFalse();
+    expect(hostEl.querySelector('.animate-scale-up')).toBeFalsy();
   });
 
   it('should render toast notification with z-layer-toast above modals and opaque glass surface', () => {

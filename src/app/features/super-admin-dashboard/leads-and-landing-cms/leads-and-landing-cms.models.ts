@@ -18,15 +18,6 @@ export interface LeadAdminItem {
   readonly createdAt: string;
 }
 
-export interface ScheduleRow {
-  curriculum: string;
-  gradeLevel: string;
-  term: string;
-  dayOfWeek: string;
-  timeSlot: string;
-  lectureSubject: string;
-}
-
 export interface HonorBoardItem {
   id?: string;
   rank: number;
@@ -107,22 +98,6 @@ export interface CmsConfigAdminItem {
   placementCtaAr?: string;
   placementCtaEn?: string;
 
-  // Schedules Section
-  scheduleBadgeAr?: string;
-  scheduleBadgeEn?: string;
-  scheduleTitleAr?: string;
-  scheduleTitleEn?: string;
-  scheduleSubtitleAr?: string;
-  scheduleSubtitleEn?: string;
-
-  // Pricing Section
-  pricingBadgeAr?: string;
-  pricingBadgeEn?: string;
-  pricingTitleAr?: string;
-  pricingTitleEn?: string;
-  pricingSubtitleAr?: string;
-  pricingSubtitleEn?: string;
-
   // Hall of Fame / Honor Board
   hallOfFameBadgeAr?: string;
   hallOfFameBadgeEn?: string;
@@ -153,6 +128,5 @@ export interface CmsConfigAdminItem {
   youtubeUrl?: string;
   activeAcademicYear?: string;
   activeAcademicTerm?: 'TERM_1' | 'TERM_2';
-  schedulesTable?: ScheduleRow[];
   landingUnitIds?: string[];
 }

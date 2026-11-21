@@ -12,6 +12,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 import { AppIconComponent } from '../../shared/components/app-icon/app-icon.component';
+import { ClickOutsideDirective } from '../../shared/directives/click-outside.directive';
 import { AuthService } from '../../core/auth/auth.service';
 import { LangService } from '../../core/seo-theme-i18n/lang.service';
 import { SwrCacheService } from '../../core/services/swr-cache.service';
@@ -51,6 +52,7 @@ import {
     FormsModule,
     RouterLink,
     AppIconComponent,
+    ClickOutsideDirective,
     AdminAnalyticsShellComponent,
     CurriculumStudioComponent,
     AssessmentStudioComponent,
@@ -131,7 +133,6 @@ export class SuperAdminDashboardComponent implements OnInit {
     youtubeUrl: '',
     activeAcademicYear: '2026 / 2027',
     activeAcademicTerm: 'TERM_1',
-    schedulesTable: [],
     landingUnitIds: [],
     hallOfFameBadgeAr: 'لوحة الشرف • أبطال الرياضيات',
     hallOfFameBadgeEn: 'Hall of Fame • Top Math Masters',
@@ -586,38 +587,12 @@ export class SuperAdminDashboardComponent implements OnInit {
             placementCtaAr: raw.placementCtaAr || raw.placement_cta_ar || current.placementCtaAr,
             placementCtaEn: raw.placementCtaEn || raw.placement_cta_en || current.placementCtaEn,
 
-            scheduleBadgeAr: raw.scheduleBadgeAr || raw.schedule_badge_ar || current.scheduleBadgeAr,
-            scheduleBadgeEn: raw.scheduleBadgeEn || raw.schedule_badge_en || current.scheduleBadgeEn,
-            scheduleTitleAr: raw.scheduleTitleAr || raw.schedule_title_ar || current.scheduleTitleAr,
-            scheduleTitleEn: raw.scheduleTitleEn || raw.schedule_title_en || current.scheduleTitleEn,
-            scheduleSubtitleAr: raw.scheduleSubtitleAr || raw.schedule_subtitle_ar || current.scheduleSubtitleAr,
-            scheduleSubtitleEn: raw.scheduleSubtitleEn || raw.schedule_subtitle_en || current.scheduleSubtitleEn,
-
-            pricingBadgeAr: raw.pricingBadgeAr || raw.pricing_badge_ar || current.pricingBadgeAr,
-            pricingBadgeEn: raw.pricingBadgeEn || raw.pricing_badge_en || current.pricingBadgeEn,
-            pricingTitleAr: raw.pricingTitleAr || raw.pricing_title_ar || current.pricingTitleAr,
-            pricingTitleEn: raw.pricingTitleEn || raw.pricing_title_en || current.pricingTitleEn,
-            pricingSubtitleAr: raw.pricingSubtitleAr || raw.pricing_subtitle_ar || current.pricingSubtitleAr,
-            pricingSubtitleEn: raw.pricingSubtitleEn || raw.pricing_subtitle_en || current.pricingSubtitleEn,
-
             supportWhatsapp: raw.supportWhatsapp || raw.contact_channels?.support_whatsapp || '01012345678',
             supportTelegram: raw.supportTelegram || raw.contact_channels?.telegram_url || '',
             facebookUrl: raw.facebookUrl || raw.contact_channels?.facebook_url || '',
             youtubeUrl: raw.youtubeUrl || raw.contact_channels?.youtube_channel_url || '',
             activeAcademicYear: raw.activeAcademicYear || raw.active_academic_year || '2026 / 2027',
             activeAcademicTerm: raw.activeAcademicTerm || raw.active_academic_term || current.activeAcademicTerm || 'TERM_1',
-            schedulesTable: Array.isArray(raw.schedulesTable)
-              ? raw.schedulesTable
-              : (Array.isArray(raw.schedules_table)
-                ? raw.schedules_table.map((s: any) => ({
-                    curriculum: s.curriculum,
-                    gradeLevel: s.grade_level || s.gradeLevel,
-                    term: s.academic_term || s.term,
-                    dayOfWeek: s.dayOfWeek || s.days_ar,
-                    timeSlot: s.time_slot || s.timeSlot,
-                    lectureSubject: s.lecture_subject || s.lectureSubject || ''
-                  }))
-                : []),
             landingUnitIds: raw.landingUnitIds || raw.landing_unit_ids || [],
             hallOfFameBadgeAr: pickStr(raw.hallOfFameBadgeAr, raw.hall_of_fame_badge_ar, current.hallOfFameBadgeAr || ''),
             hallOfFameBadgeEn: pickStr(raw.hallOfFameBadgeEn, raw.hall_of_fame_badge_en, current.hallOfFameBadgeEn || ''),
