@@ -35,6 +35,12 @@ describe('StudentProfileCompletionComponent', () => {
     fixture.detectChanges();
   });
 
+  afterEach(() => {
+    TestBed.inject(AuthService).currentUser.set(null);
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+
   it('should create the StudentProfileCompletionComponent', () => {
     expect(component).toBeTruthy();
   });

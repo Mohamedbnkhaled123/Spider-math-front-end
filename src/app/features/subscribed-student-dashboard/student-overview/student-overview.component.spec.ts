@@ -30,7 +30,10 @@ describe('StudentOverviewComponent', () => {
   });
 
   afterEach(() => {
+    component.notificationsService.ngOnDestroy();
+    authService.currentUser.set(null);
     localStorage.clear();
+    sessionStorage.clear();
   });
 
   it('should create the component', () => {
@@ -53,6 +56,97 @@ describe('StudentOverviewComponent', () => {
     expect(component.isNotificationsOpen()).toBeFalse();
     component.toggleNotifications();
     expect(component.isNotificationsOpen()).toBeTrue();
+  });
+
+  it('should synchronize markAllNotificationsAsRead with backend NotificationsService and update SWR cache (R3)', () => {
+    authService.setSession('test_token', {
+      _id: 'std_sync_1',
+      full_name: 'Test Student',
+      email: 'student@test.com',
+      role: 'STUDENT'
+    });
+
+    const initialList = [
+      {
+        id: 'n_1',
+        titleAr: 'واجب',
+        titleEn: 'Homework',
+        messageAr: 'تم رصد درجتك',
+        messageEn: 'Grade recorded',
+        type: 'HOMEWORK_GRADED' as const,
+        timestamp: '12:00',
+        createdAtIso: new Date().toISOString(),
+        isRead: false,
+        actionUrl: '/student'
+      },
+      {
+        id: 'n_2',
+        titleAr: 'تنبيه',
+        titleEn: 'Notice',
+        messageAr: 'درس جديد',
+        messageEn: 'New lesson',
+        type: 'ANNOUNCEMENT' as const,
+        timestamp: '12:05',
+        createdAtIso: new Date().toISOString(),
+        isRead: false,
+        actionUrl: '/student'
+      }
+    ];
+
+    component.notifications.set(initialList);
+    component.notificationsService.unreadCount.set(2);
+    spyOn(component.notificationsService, 'markAllAsRead').and.callThrough();
+
+    component.markAllNotificationsAsRead();
+
+    // 1. Local component signal updated
+    expect(component.notifications().every(n => n.isRead)).toBeTrue();
+
+    // 2. NotificationsService.markAllAsRead invoked and HTTP PATCH sent
+    expect(component.notificationsService.markAllAsRead).toHaveBeenCalled();
+    expect(component.notificationsService.unreadCount()).toBe(0);
+    const patchReq = httpMock.expectOne('/api/v1/notifications/read-all');
+    expect(patchReq.request.method).toBe('PATCH');
+    patchReq.flush({ success: true });
+
+    // 3. SWR cache updated
+    const cached = (component as any).swrCache.get('student_notifs_std_sync_1');
+    expect(cached).toBeTruthy();
+    expect(cached.every((n: any) => n.isRead)).toBeTrue();
+  });
+
+  it('should map backend NotificationModel fields (body_ar, body_en, alert_category, created_at) in fetchRealNotifications', () => {
+    httpMock.match('/api/v1/notifications?limit=10');
+
+    component.fetchRealNotifications();
+    const req = httpMock.expectOne('/api/v1/notifications?limit=10');
+    req.flush({
+      success: true,
+      data: {
+        notifications: [
+          {
+            _id: 'notif_be_1',
+            alert_category: 'STUDENT_HOMEWORK_GRADED',
+            title_ar: 'تم تصحيح الواجب',
+            title_en: 'Homework Graded',
+            body_ar: 'الدرجة النهائية 19/20',
+            body_en: 'Final score 19/20',
+            action_url: '/student/submissions/sub_9/feedback',
+            is_read: false,
+            created_at: '2026-11-21T10:30:00.000Z'
+          }
+        ],
+        unreadCount: 1
+      }
+    });
+
+    const mapped = component.notifications();
+    expect(mapped.length).toBe(1);
+    expect(mapped[0].messageAr).toBe('الدرجة النهائية 19/20');
+    expect(mapped[0].messageEn).toBe('Final score 19/20');
+    expect(mapped[0].type).toBe('STUDENT_HOMEWORK_GRADED' as any);
+    expect(mapped[0].createdAtIso).toBe('2026-11-21T10:30:00.000Z');
+    expect(mapped[0].timestamp).not.toContain('Invalid');
   });
 
   it('should open profile modal and select new avatar', () => {

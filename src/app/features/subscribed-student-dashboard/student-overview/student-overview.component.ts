@@ -37,6 +37,7 @@ import { PublicDiscoveryService } from '../../../core/services/public-discovery.
 import { EGYPT_GOVERNORATES } from '../../../core/constants/governorates.constant';
 import { STUDENT_PRESET_AVATARS, DEFAULT_STUDENT_AVATAR_URL } from '../../../core/constants/student-avatars.constant';
 import { SwrCacheService } from '../../../core/services/swr-cache.service';
+import { NotificationsService } from '../../../core/services/notifications.service';
 import {
   validatePhoneNumber,
   arePhoneNumbersIdentical,
@@ -82,6 +83,7 @@ export class StudentOverviewComponent implements OnInit {
   readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly discoveryService = inject(PublicDiscoveryService, { optional: true });
   private readonly swrCache = inject(SwrCacheService);
+  readonly notificationsService = inject(NotificationsService);
 
   // Term Switcher Signal (Synchronized with teacher's active term from PublicDiscoveryService / student profile)
   readonly selectedTerm = signal<AcademicTermCode>(
@@ -571,18 +573,27 @@ export class StudentOverviewComponent implements OnInit {
       next: (res) => {
         const notifs = res?.data?.notifications || res?.data || [];
         if (Array.isArray(notifs) && notifs.length > 0) {
-          const mapped = notifs.map((n: any) => ({
-            id: n._id,
-            titleAr: n.title_ar,
-            titleEn: this.sanitizeEnglishText(n.title_en, n.title_ar, 'Notification'),
-            messageAr: n.message_ar,
-            messageEn: this.sanitizeEnglishText(n.message_en, n.message_ar, ''),
-            type: n.notification_type || 'SYSTEM_BROADCAST',
-            timestamp: new Date(n.createdAt).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }),
-            createdAtIso: n.createdAt,
-            isRead: !!n.is_read,
-            actionUrl: n.action_url || '/student'
-          }));
+          const mapped = notifs.map((n: any) => {
+            const bodyAr = n.body_ar ?? n.message_ar ?? '';
+            const bodyEn = n.body_en ?? n.message_en ?? '';
+            const createdIso = n.created_at ?? n.createdAt ?? new Date().toISOString();
+            const parsedDate = new Date(createdIso);
+            const safeTime = Number.isNaN(parsedDate.getTime())
+              ? ''
+              : parsedDate.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+            return {
+              id: n._id,
+              titleAr: n.title_ar || '',
+              titleEn: this.sanitizeEnglishText(n.title_en, n.title_ar, 'Notification'),
+              messageAr: bodyAr,
+              messageEn: this.sanitizeEnglishText(bodyEn, bodyAr, ''),
+              type: n.alert_category || n.notification_type || 'SYSTEM_BROADCAST',
+              timestamp: safeTime,
+              createdAtIso: createdIso,
+              isRead: !!n.is_read,
+              actionUrl: n.action_url || '/student'
+            };
+          });
           this.notifications.set(mapped);
           this.swrCache.set(`student_notifs_${uid}`, mapped);
         } else {
@@ -861,8 +872,24 @@ export class StudentOverviewComponent implements OnInit {
   }
 
   markAllNotificationsAsRead(): void {
-    const list = this.notifications().map(n => ({ ...n, isRead: true }));
-    this.notifications.set(list);
+    const uid = this.authService.currentUser()?._id || 'me';
+    const updatedList = this.notifications().map(n => ({ ...n, isRead: true }));
+    this.notifications.set(updatedList);
+    this.swrCache.set(`student_notifs_${uid}`, updatedList);
+    this.notificationsService.markAllAsRead().subscribe();
+  }
+
+  onStudentNotificationClick(notif: StudentNotificationItem): void {
+    this.isNotificationsOpen.set(false);
+    if (!notif.isRead) {
+      const uid = this.authService.currentUser()?._id || 'me';
+      const updatedList = this.notifications().map(n =>
+        n.id === notif.id ? { ...n, isRead: true } : n
+      );
+      this.notifications.set(updatedList);
+      this.swrCache.set(`student_notifs_${uid}`, updatedList);
+      this.notificationsService.markAsRead(notif.id).subscribe();
+    }
   }
 
   // =========================================================================

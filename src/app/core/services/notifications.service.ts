@@ -1,4 +1,4 @@
-import { Injectable, inject, signal, PLATFORM_ID, NgZone } from '@angular/core';
+import { Injectable, inject, signal, PLATFORM_ID, NgZone, OnDestroy } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Router } from '@angular/router';
@@ -9,7 +9,7 @@ import { AuthService } from '../auth/auth.service';
 @Injectable({
   providedIn: 'root'
 })
-export class NotificationsService {
+export class NotificationsService implements OnDestroy {
   private readonly http = inject(HttpClient);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
@@ -32,6 +32,7 @@ export class NotificationsService {
   // Internal tracking
   private knownNotificationIds = new Set<string>();
   private isInitialLoadDone = false;
+  private initTimer: ReturnType<typeof setTimeout> | null = null;
   private pollingTimer: ReturnType<typeof setInterval> | null = null;
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -52,11 +53,27 @@ export class NotificationsService {
       }
 
       this.ngZone.runOutsideAngular(() => {
-        setTimeout(() => {
+        this.initTimer = setTimeout(() => {
+          this.initTimer = null;
           this.registerServiceWorker();
           this.initBackgroundPolling();
         }, 2500);
       });
+    }
+  }
+
+  ngOnDestroy(): void {
+    if (this.initTimer) {
+      clearTimeout(this.initTimer);
+      this.initTimer = null;
+    }
+    if (this.pollingTimer) {
+      clearInterval(this.pollingTimer);
+      this.pollingTimer = null;
+    }
+    if (this.toastTimer) {
+      clearTimeout(this.toastTimer);
+      this.toastTimer = null;
     }
   }
 
@@ -161,6 +178,25 @@ export class NotificationsService {
   }
 
   /**
+   * Synthesizes and displays a smart summary toast alert for multiple simultaneous notifications.
+   */
+  private triggerSummaryToastAlert(batch: INotificationItem[]): void {
+    const count = batch.length;
+    const summaryItem: INotificationItem = {
+      _id: `summary_${Date.now()}`,
+      alert_category: 'BATCH_SUMMARY',
+      title_ar: `لديك ${count} إشعارات جديدة`,
+      title_en: `You have ${count} new notifications`,
+      body_ar: `وصلتك ${count} تنبيهات جديدة في حسابك. اضغط لعرض كافة الإشعارات.`,
+      body_en: `You have received ${count} new notifications. Click to view all notifications.`,
+      action_url: null,
+      is_read: false,
+      created_at: new Date().toISOString()
+    };
+    this.triggerToastAlert(summaryItem);
+  }
+
+  /**
    * Dismisses the currently visible live notification toast.
    */
   dismissToast(): void {
@@ -209,13 +245,17 @@ export class NotificationsService {
       this.playNotificationChime();
     }
 
+    const resolvedUrl = (opts.url && this.authService.isParent() && opts.url.startsWith('/student'))
+      ? '/parent'
+      : (opts.url || '/');
+
     const title = opts.title || 'Spider Math Platform';
     const notifOptions: NotificationOptions = {
       body: opts.body,
       icon: '/assets/branding/spider-math-logo-v3.png?v=4',
       badge: '/assets/branding/spider-math-logo-v3.png?v=4',
       tag: opts.tag || `spider-${Date.now()}`,
-      data: { url: opts.url || '/' }
+      data: { url: resolvedUrl }
     };
 
     // 1. Try ServiceWorker Registration (Standard for Android Chrome and background tabs)
@@ -238,7 +278,7 @@ export class NotificationsService {
         event.preventDefault();
         window.focus();
         if (opts.url) {
-          this.router.navigateByUrl(opts.url);
+          this.router.navigateByUrl(resolvedUrl);
         }
         n.close();
       };
@@ -323,7 +363,11 @@ export class NotificationsService {
 
             if (newlyArrived.length > 0) {
               this.playNotificationChime();
-              this.triggerToastAlert(newlyArrived[0]);
+              if (newlyArrived.length === 1) {
+                this.triggerToastAlert(newlyArrived[0]);
+              } else {
+                this.triggerSummaryToastAlert(newlyArrived);
+              }
 
               // Dispatch native browser notification as well if browser permission was granted
               if (this.permissionStatus() === 'granted') {
@@ -360,10 +404,13 @@ export class NotificationsService {
    * Marks a single notification as read (Optimistic UI + API sync).
    */
   markAsRead(notificationId: string): Observable<boolean> {
+    const existing = this.notifications().find(n => n._id === notificationId);
     this.notifications.update(list =>
       list.map(n => n._id === notificationId ? { ...n, is_read: true } : n)
     );
-    this.unreadCount.update(count => Math.max(0, count - 1));
+    if (!existing || !existing.is_read) {
+      this.unreadCount.update(count => Math.max(0, count - 1));
+    }
 
     return this.http.patch<{ success: boolean }>(`${this.apiBase}/${notificationId}/read`, {})
       .pipe(

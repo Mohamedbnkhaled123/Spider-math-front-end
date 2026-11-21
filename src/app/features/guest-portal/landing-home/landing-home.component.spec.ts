@@ -11,6 +11,8 @@ describe('LandingHomeComponent', () => {
   let fixture: ComponentFixture<LandingHomeComponent>;
 
   beforeEach(async () => {
+    localStorage.clear();
+    sessionStorage.clear();
     await TestBed.configureTestingModule({
       imports: [
         LandingHomeComponent,
@@ -29,6 +31,11 @@ describe('LandingHomeComponent', () => {
     fixture = TestBed.createComponent(LandingHomeComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
   });
 
   it('should create the LandingHomeComponent', () => {

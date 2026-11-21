@@ -113,7 +113,7 @@
               @for (notif of notifications(); track notif.id) {
                 <a
                   [routerLink]="notif.actionUrl"
-                  (click)="isNotificationsOpen.set(false)"
+                  (click)="onStudentNotificationClick(notif)"
                   class="block p-3 rounded-xl border border-surface-border/60 hover:border-brand-accent hover:bg-surface-secondary/40 transition-all text-xs"
                   [class.bg-brand-primary/5]="!notif.isRead"
                 >

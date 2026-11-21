@@ -5,5 +5,9 @@ export const ADMIN_ROUTES: Routes = [
   {
     path: '',
     component: SuperAdminDashboardComponent
+  },
+  {
+    path: '**',
+    redirectTo: ''
   }
 ];

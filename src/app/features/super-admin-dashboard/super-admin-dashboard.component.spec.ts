@@ -23,6 +23,12 @@ describe('SuperAdminDashboardComponent', () => {
     fixture.detectChanges();
   });
 
+  afterEach(() => {
+    component.notificationsService.ngOnDestroy();
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+
   it('should create the admin dashboard component', () => {
     expect(component).toBeTruthy();
   });
@@ -119,5 +125,113 @@ describe('SuperAdminDashboardComponent', () => {
     const card = toastLayer?.querySelector('.bg-surface-card\\/95');
     expect(card).toBeTruthy();
     component.toastMessage.set(null);
+  });
+
+  describe('Live Notification Bell & Task Navigation (R2)', () => {
+    it('should derive batchedNotifications from notificationsService', () => {
+      component.notificationsService.notifications.set([
+        {
+          _id: 'notif_adm_1',
+          alert_category: 'ADMIN_BATCHED_SUBMISSIONS',
+          title_ar: 'دفعة تسليمات جديدة (5 طلاب)',
+          title_en: 'New Submissions Batch (5 Students)',
+          body_ar: 'قام 5 طلاب بتسليم الواجب',
+          body_en: '5 students submitted homework',
+          action_url: '/admin/grading-studio/asm_123',
+          batch_counter: 5,
+          is_read: false,
+          created_at: new Date().toISOString()
+        } as any
+      ]);
+      fixture.detectChanges();
+
+      const batched = component.batchedNotifications();
+      expect(batched.length).toBe(1);
+      expect(batched[0].id).toBe('notif_adm_1');
+      expect(batched[0].batchCount).toBe(5);
+      expect(batched[0].alertCategory).toBe('ADMIN_BATCHED_SUBMISSIONS');
+    });
+
+    it('should render unread badge when notificationsService has unread notifications', () => {
+      component.notificationsService.unreadCount.set(4);
+      fixture.detectChanges();
+
+      const hostEl: HTMLElement = fixture.nativeElement;
+      const bellBadge = hostEl.querySelector('button .animate-bounce');
+      expect(bellBadge).toBeTruthy();
+      expect(bellBadge?.textContent?.trim()).toBe('4');
+    });
+
+    it('should route to grading studio when clicking a submission batch alert', () => {
+      spyOn(component, 'setTab');
+      spyOn(component.notificationsService, 'markAsRead').and.callThrough();
+
+      const item = {
+        id: 'item_sub_1',
+        batchCount: 5,
+        assessmentTitle: 'واجب الجبر',
+        curriculum: 'تصحيح الواجبات',
+        gradeLevel: '—',
+        timestamp: '10:00',
+        isRead: false,
+        actionUrl: '/admin/grading-studio/asm_1',
+        alertCategory: 'ADMIN_BATCHED_SUBMISSIONS',
+        body: '5 submissions'
+      };
+
+      component.handleNotificationClick(item);
+
+      expect(component.notificationsService.markAsRead).toHaveBeenCalledWith('item_sub_1');
+      expect(component.setTab).toHaveBeenCalledWith('grading');
+      expect(component.isDesktopNotificationsOpen()).toBeFalse();
+    });
+
+    it('should route to students tab when clicking a device approval alert', () => {
+      spyOn(component, 'setTab');
+
+      const item = {
+        id: 'item_dev_1',
+        batchCount: 1,
+        assessmentTitle: 'طلب جهاز جديد',
+        curriculum: 'اعتماد الأجهزة',
+        gradeLevel: '—',
+        timestamp: '10:05',
+        isRead: true,
+        actionUrl: '/admin/device-approvals',
+        alertCategory: 'ADMIN_DEVICE_APPROVAL_REQ'
+      };
+
+      component.handleNotificationClick(item);
+
+      expect(component.setTab).toHaveBeenCalledWith('students');
+    });
+
+    it('should route to leads CMS tab when clicking a lead alert', () => {
+      spyOn(component, 'setTab');
+
+      const item = {
+        id: 'item_lead_1',
+        batchCount: 1,
+        assessmentTitle: 'عميل جديد',
+        curriculum: 'عملاء جدد',
+        gradeLevel: '—',
+        timestamp: '10:10',
+        isRead: true,
+        actionUrl: '/admin/leads',
+        alertCategory: 'ADMIN_NEW_LEAD_INSTANT'
+      };
+
+      component.handleNotificationClick(item);
+
+      expect(component.setTab).toHaveBeenCalledWith('leads_cms');
+    });
+
+    it('should mark all notifications as read when markAllNotificationsAsRead() is called', () => {
+      spyOn(component.notificationsService, 'markAllAsRead').and.callThrough();
+
+      component.markAllNotificationsAsRead();
+
+      expect(component.notificationsService.markAllAsRead).toHaveBeenCalled();
+    });
   });
 });

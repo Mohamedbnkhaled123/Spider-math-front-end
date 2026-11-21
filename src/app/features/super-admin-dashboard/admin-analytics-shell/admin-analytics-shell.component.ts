@@ -38,12 +38,23 @@ export class AdminAnalyticsShellComponent {
 
   readonly analytics = input.required<AnalyticsSnapshot>();
   readonly batchedNotifications = input<BatchedNotificationItem[]>([]);
+  readonly unreadCount = input<number | undefined>(undefined);
+  readonly effectiveUnreadCount = computed(() => {
+    const explicit = this.unreadCount();
+    return explicit !== undefined
+      ? explicit
+      : this.batchedNotifications().filter((n) => !n.isRead).length;
+  });
   readonly isExporting = input<boolean>(false);
   readonly isPurging = input<boolean>(false);
 
   readonly backupExportRequested = output<void>();
   readonly purgeHomeworkRequested = output<void>();
   readonly securitySettingsRequested = output<void>();
+  readonly notificationsOpened = output<void>();
+  readonly notificationSelected = output<BatchedNotificationItem>();
+  readonly markNotificationRead = output<string>();
+  readonly markAllNotificationsRead = output<void>();
 
   // Notification Flyout State
   readonly isNotificationsOpen = signal<boolean>(false);
@@ -61,7 +72,16 @@ export class AdminAnalyticsShellComponent {
   }
 
   toggleNotifications(): void {
-    this.isNotificationsOpen.update((open) => !open);
+    const next = !this.isNotificationsOpen();
+    this.isNotificationsOpen.set(next);
+    if (next) {
+      this.notificationsOpened.emit();
+    }
+  }
+
+  selectNotification(item: BatchedNotificationItem): void {
+    this.isNotificationsOpen.set(false);
+    this.notificationSelected.emit(item);
   }
 
   toggleMobileTools(): void {

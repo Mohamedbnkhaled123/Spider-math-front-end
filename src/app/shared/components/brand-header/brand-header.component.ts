@@ -147,6 +147,22 @@ export class BrandHeaderComponent implements OnInit, OnDestroy {
     this.notificationsService.markAsRead(notif._id).subscribe();
     this.notificationsService.closeDropdown();
     if (notif.action_url) {
+      if (this.authService.isParent() && notif.action_url.startsWith('/student')) {
+        this.router.navigateByUrl('/parent');
+        return;
+      }
+      if (this.authService.isSuperAdmin() && notif.action_url.startsWith('/admin/')) {
+        let tab: string | null = null;
+        if (notif.action_url.includes('grading')) {
+          tab = 'grading';
+        } else if (notif.action_url.includes('device') || notif.action_url.includes('student')) {
+          tab = 'students';
+        } else if (notif.action_url.includes('lead')) {
+          tab = 'leads_cms';
+        }
+        this.router.navigate(['/admin'], tab ? { queryParams: { tab } } : undefined);
+        return;
+      }
       this.router.navigateByUrl(notif.action_url);
     }
   }
@@ -168,6 +184,10 @@ export class BrandHeaderComponent implements OnInit, OnDestroy {
 
   onLiveToastClick(notif: INotificationItem): void {
     this.notificationsService.dismissToast();
+    if (!notif.action_url || notif.alert_category === 'BATCH_SUMMARY') {
+      this.notificationsService.isDropdownOpen.set(true);
+      return;
+    }
     this.onNotificationClick(notif);
   }
 

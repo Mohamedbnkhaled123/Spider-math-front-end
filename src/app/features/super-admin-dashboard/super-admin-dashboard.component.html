@@ -44,11 +44,16 @@
       (tabChange)="setTab($event)"
       [analytics]="analyticsSnapshot()"
       [batchedNotifications]="batchedNotifications()"
+      [unreadCount]="notificationsService.unreadCount()"
       [isExporting]="isExportingBackup()"
       [isPurging]="isPurgingHomework()"
       (backupExportRequested)="exportPlatformBackup()"
       (purgeHomeworkRequested)="showPurgeConfirmModal.set(true)"
       (securitySettingsRequested)="openSecuritySettingsModal()"
+      (notificationsOpened)="notificationsService.fetchNotifications()"
+      (notificationSelected)="handleNotificationClick($event)"
+      (markNotificationRead)="markNotificationAsRead($event)"
+      (markAllNotificationsRead)="markAllNotificationsAsRead()"
       [isToolbarCollapsed]="isSidebarCollapsed()"
       (toolbarCollapsedChange)="isSidebarCollapsed.set($event)"
     />
@@ -170,9 +175,9 @@
                 [title]="langService.isArabic() ? 'الإشعارات' : 'Notifications'"
               >
                 <app-icon name="bell" [size]="15" />
-                @if (batchedNotifications().length > 0) {
+                @if (notificationsService.unreadCount() > 0) {
                   <span class="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-rose-500 text-white font-mono text-[8px] font-bold flex items-center justify-center animate-bounce">
-                    {{ batchedNotifications().length }}
+                    {{ notificationsService.unreadCount() }}
                   </span>
                 }
               </button>
@@ -183,19 +188,53 @@
                   class="absolute start-0 sm:start-auto end-0 rtl:left-0 rtl:right-auto ltr:right-0 ltr:left-auto top-full mt-2 w-80 rounded-2xl border border-surface-border bg-surface-card shadow-2xl p-3 z-50 animate-scale-up space-y-2"
                 >
                   <div class="flex items-center justify-between pb-1.5 border-b border-surface-border/60">
-                    <span class="text-xs font-bold text-text-primary">{{ langService.isArabic() ? 'إشعارات التسليمات' : 'Submission Alerts' }}</span>
-                    <span class="text-[10px] text-text-muted">{{ langService.isArabic() ? 'كل 5 حلول' : 'Every 5 submissions' }}</span>
+                    <span class="text-xs font-bold text-text-primary">{{ langService.isArabic() ? 'إشعارات النظام' : 'System Alerts' }}</span>
+                    <div class="flex items-center gap-2">
+                      @if (batchedNotifications().length > 0) {
+                        <button
+                          type="button"
+                          (click)="markAllNotificationsAsRead()"
+                          class="text-[10px] text-brand-primary hover:underline font-bold cursor-pointer"
+                        >
+                          {{ langService.isArabic() ? 'تحديد الكل كمقروء' : 'Mark all read' }}
+                        </button>
+                      }
+                      <span class="text-[10px] text-text-muted">{{ langService.isArabic() ? 'تنبيهات فورية' : 'Live alerts' }}</span>
+                    </div>
                   </div>
 
                   <div class="max-h-60 overflow-y-auto space-y-1.5 text-xs">
                     @for (item of batchedNotifications(); track item.id) {
-                      <div class="p-2.5 rounded-xl border border-surface-border bg-surface-bg space-y-1">
+                      <div
+                        (click)="handleNotificationClick(item)"
+                        class="p-2.5 rounded-xl border border-surface-border bg-surface-bg space-y-1 cursor-pointer hover:border-brand-primary/50 transition-colors relative"
+                        [class.border-brand-primary/30]="!item.isRead"
+                      >
                         <div class="flex items-center justify-between text-[11px] font-bold text-brand-primary">
-                          <span>{{ item.curriculum }} • {{ item.gradeLevel }}</span>
-                          <span class="text-[9px] text-text-muted">{{ item.timestamp }}</span>
+                          <span class="flex items-center gap-1.5">
+                            @if (!item.isRead) {
+                              <span class="w-1.5 h-1.5 rounded-full bg-brand-primary inline-block"></span>
+                            }
+                            {{ item.curriculum }} • {{ item.gradeLevel }}
+                          </span>
+                          <div class="flex items-center gap-1">
+                            <span class="text-[9px] text-text-muted">{{ item.timestamp }}</span>
+                            @if (!item.isRead) {
+                              <button
+                                type="button"
+                                (click)="$event.stopPropagation(); markNotificationAsRead(item.id)"
+                                class="p-0.5 rounded text-text-muted hover:text-brand-primary hover:bg-surface-border/40 transition-colors cursor-pointer"
+                                [title]="langService.isArabic() ? 'تحديد كمقروء' : 'Mark as read'"
+                              >
+                                <app-icon name="check" [size]="12" />
+                              </button>
+                            }
+                          </div>
                         </div>
                         <p class="text-[11px] text-text-primary leading-snug">
-                          @if (langService.isArabic()) {
+                          @if (item.body) {
+                            {{ item.body }}
+                          } @else if (langService.isArabic()) {
                             دفعة جديدة تضم <strong class="text-rose-500">{{ item.batchCount }} تسليمات</strong> في {{ item.assessmentTitle }}.
                           } @else {
                             New batch of <strong class="text-rose-500">{{ item.batchCount }} submissions</strong> in {{ item.assessmentTitle }}.
@@ -204,7 +243,7 @@
                       </div>
                     } @empty {
                       <div class="py-6 text-center text-xs text-text-muted">
-                        {{ langService.isArabic() ? 'لا توجد إشعارات تسليمات حالياً.' : 'No submission alerts right now.' }}
+                        {{ langService.isArabic() ? 'لا توجد إشعارات حالياً.' : 'No alerts right now.' }}
                       </div>
                     }
                   </div>

@@ -5,11 +5,13 @@ import {
   computed,
   inject,
   OnInit,
+  DestroyRef,
   PLATFORM_ID
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 import { AppIconComponent } from '../../shared/components/app-icon/app-icon.component';
 import { ClickOutsideDirective } from '../../shared/directives/click-outside.directive';
@@ -17,6 +19,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { LangService } from '../../core/seo-theme-i18n/lang.service';
 import { SwrCacheService } from '../../core/services/swr-cache.service';
 import { PublicDiscoveryService } from '../../core/services/public-discovery.service';
+import { NotificationsService } from '../../core/services/notifications.service';
 import { CurriculumCode, AcademicTermCode, CANONICAL_CURRICULUM_TREE, curriculumHasTerms } from '../../core/constants/curriculum-tree.constant';
 
 // Subcomponents Partitioned as per Phase 14
@@ -71,6 +74,10 @@ export class SuperAdminDashboardComponent implements OnInit {
   private readonly discoveryService = inject(PublicDiscoveryService);
   readonly authService = inject(AuthService);
   readonly langService = inject(LangService);
+  readonly notificationsService = inject(NotificationsService);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly destroyRef = inject(DestroyRef);
 
   // Active navigation tab (defaults directly to assessments per teacher workflow)
   readonly activeTab = signal<AdminTab>('assessments');
@@ -143,8 +150,36 @@ export class SuperAdminDashboardComponent implements OnInit {
     honorBoardList: []
   });
 
-  // Batched Notifications Center (Consolidating alerts every 5 submissions)
-  readonly batchedNotifications = signal<BatchedNotificationItem[]>([]);
+  // Batched Notifications Center (Consolidating alerts from NotificationsService)
+  readonly batchedNotifications = computed<BatchedNotificationItem[]>(() => {
+    const list = this.notificationsService.notifications();
+    const isAr = this.langService.isArabic();
+    return list.map((n) => {
+      let curriculum = isAr ? 'إشعار النظام' : 'System Alert';
+      if (n.alert_category === 'ADMIN_DEVICE_APPROVAL_REQ') {
+        curriculum = isAr ? 'اعتماد الأجهزة' : 'Device Approval';
+      } else if (n.alert_category === 'ADMIN_BATCHED_SUBMISSIONS') {
+        curriculum = isAr ? 'تصحيح الواجبات' : 'Submissions';
+      } else if (n.alert_category === 'ADMIN_NEW_LEAD_INSTANT') {
+        curriculum = isAr ? 'عملاء جدد' : 'New Leads';
+      }
+
+      return {
+        id: n._id,
+        batchCount: (n as any).batch_counter || 1,
+        assessmentTitle: isAr ? n.title_ar : (n.title_en || n.title_ar),
+        curriculum,
+        gradeLevel: '—',
+        timestamp: n.created_at
+          ? new Date(n.created_at).toLocaleTimeString(isAr ? 'ar-EG' : 'en-US', { hour: '2-digit', minute: '2-digit' })
+          : '',
+        isRead: !!n.is_read,
+        actionUrl: n.action_url || null,
+        alertCategory: n.alert_category,
+        body: isAr ? n.body_ar : (n.body_en || n.body_ar)
+      };
+    });
+  });
 
   // Dynamic Analytics KPI Snapshot
   readonly analyticsSnapshot = computed<AnalyticsSnapshot>(() => ({
@@ -184,6 +219,16 @@ export class SuperAdminDashboardComponent implements OnInit {
       }
     } catch {}
 
+    const validQueryTabs: AdminTab[] = ['analytics', 'curriculum', 'assessments', 'grading', 'students', 'leads_cms'];
+    this.route.queryParamMap
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((params) => {
+        const tabParam = params.get('tab') as AdminTab | null;
+        if (tabParam && validQueryTabs.includes(tabParam)) {
+          this.activeTab.set(tabParam);
+        }
+      });
+
     this.fetchActiveGrades(savedGrade);
 
     // Hydrate persistent SWR cache immediately in 0ms (Cache-First)
@@ -222,6 +267,7 @@ export class SuperAdminDashboardComponent implements OnInit {
     this.fetchCurriculumUnits();
     this.fetchLeads();
     this.fetchCmsConfig();
+    this.notificationsService.fetchNotifications();
   }
 
   fetchActiveGrades(savedGrade?: string): void {
@@ -690,12 +736,39 @@ export class SuperAdminDashboardComponent implements OnInit {
     this.isDesktopNotificationsOpen.update((open) => !open);
     if (this.isDesktopNotificationsOpen()) {
       this.isDesktopToolsOpen.set(false);
+      this.notificationsService.fetchNotifications();
     }
   }
 
   closeDesktopFlyouts(): void {
     this.isDesktopToolsOpen.set(false);
     this.isDesktopNotificationsOpen.set(false);
+  }
+
+  markNotificationAsRead(id: string): void {
+    this.notificationsService.markAsRead(id).subscribe();
+  }
+
+  markAllNotificationsAsRead(): void {
+    this.notificationsService.markAllAsRead().subscribe();
+  }
+
+  handleNotificationClick(item: BatchedNotificationItem): void {
+    if (!item.isRead) {
+      this.markNotificationAsRead(item.id);
+    }
+    this.isDesktopNotificationsOpen.set(false);
+    const cat = item.alertCategory || '';
+    const url = item.actionUrl || '';
+    if (cat === 'ADMIN_BATCHED_SUBMISSIONS' || url.includes('grading')) {
+      this.setTab('grading');
+    } else if (cat === 'ADMIN_DEVICE_APPROVAL_REQ' || url.includes('device') || url.includes('student')) {
+      this.setTab('students');
+    } else if (cat === 'ADMIN_NEW_LEAD_INSTANT' || url.includes('lead')) {
+      this.setTab('leads_cms');
+    } else if (url && !url.startsWith('/admin')) {
+      this.router.navigateByUrl(url);
+    }
   }
 
   // Unit Events

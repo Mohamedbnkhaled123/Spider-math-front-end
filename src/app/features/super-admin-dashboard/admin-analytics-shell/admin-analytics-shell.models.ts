@@ -21,4 +21,7 @@ export interface BatchedNotificationItem {
   readonly gradeLevel: string;
   readonly timestamp: string;
   readonly isRead: boolean;
+  readonly actionUrl?: string | null;
+  readonly alertCategory?: string;
+  readonly body?: string;
 }
