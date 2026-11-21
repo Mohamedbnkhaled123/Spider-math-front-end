@@ -77,4 +77,21 @@ describe('AppComponent', () => {
     expect(mainEl?.classList.contains('relative')).toBeTrue();
     expect(mainEl?.classList.contains('z-1')).toBeTrue();
   });
+
+  it('should hide active route outlet and render generic skeleton transition while logging out', () => {
+    const fixture = TestBed.createComponent(AppComponent);
+    const app = fixture.componentInstance;
+    app.authService.isLoggingOut.set(true);
+    fixture.detectChanges();
+
+    const routeContainer: HTMLElement | null = fixture.nativeElement.querySelector('.page-route-container');
+    const skeleton: HTMLElement | null = fixture.nativeElement.querySelector('app-route-skeleton-loader');
+    expect(routeContainer?.classList.contains('hidden')).toBeTrue();
+    expect(skeleton).toBeTruthy();
+    expect(app.shouldRenderFooter()).toBeFalse();
+
+    app.authService.isLoggingOut.set(false);
+    fixture.detectChanges();
+    expect(routeContainer?.classList.contains('hidden')).toBeFalse();
+  });
 });

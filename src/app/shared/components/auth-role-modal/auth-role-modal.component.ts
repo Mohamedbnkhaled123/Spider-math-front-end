@@ -151,9 +151,8 @@ export class AuthRoleModalComponent {
   }
 
   switchToGuest(): void {
-    this.authService.clearSession('/');
     this.close();
-    this.router.navigateByUrl('/');
+    this.authService.clearSession('/');
   }
 
   submitStudentLogin(): void {

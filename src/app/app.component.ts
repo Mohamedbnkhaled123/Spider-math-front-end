@@ -21,6 +21,7 @@ import { RouteSkeletonLoaderComponent } from './shared/components/route-skeleton
 import { AdminAccessModalComponent } from './shared/components/admin-access-modal/admin-access-modal.component';
 import { ConfirmDialogService } from './core/services/confirm-dialog.service';
 import { AdminAccessPortalService } from './core/auth/admin-access-portal.service';
+import { AuthService } from './core/auth/auth.service';
 import { UiLayoutService } from './core/services/ui-layout.service';
 import { LangService } from './core/seo-theme-i18n/lang.service';
 import { ThemeService } from './core/seo-theme-i18n/theme.service';
@@ -47,6 +48,7 @@ export class AppComponent implements OnInit, OnDestroy {
   readonly themeService = inject(ThemeService);
   readonly confirmDialogService = inject(ConfirmDialogService);
   readonly adminAccessPortal = inject(AdminAccessPortalService);
+  readonly authService = inject(AuthService);
   readonly uiLayoutService = inject(UiLayoutService);
   private readonly seoMetaService = inject(SeoMetaService);
   private readonly router = inject(Router);
@@ -60,7 +62,7 @@ export class AppComponent implements OnInit, OnDestroy {
   readonly navigatingUrl = signal<string>('');
 
   readonly shouldRenderFooter = computed<boolean>(() => {
-    return !this.isExamOrQuizPage() && !this.uiLayoutService.isFooterSuppressed();
+    return !this.isExamOrQuizPage() && !this.uiLayoutService.isFooterSuppressed() && !this.authService.isLoggingOut();
   });
 
   ngOnInit(): void {

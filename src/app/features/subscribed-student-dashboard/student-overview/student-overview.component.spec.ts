@@ -443,4 +443,17 @@ describe('StudentOverviewComponent', () => {
     expect(containerText).toContain('المستوى');
     expect(containerText).toContain('نقطة');
   });
+
+  it('should immediately tear down student overview DOM when isLoggingOut is true to avoid empty fallback flash', () => {
+    expect(fixture.nativeElement.querySelector('.student-overview-container')).toBeTruthy();
+
+    authService.isLoggingOut.set(true);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.student-overview-container')).toBeNull();
+
+    authService.isLoggingOut.set(false);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.student-overview-container')).toBeTruthy();
+  });
 });

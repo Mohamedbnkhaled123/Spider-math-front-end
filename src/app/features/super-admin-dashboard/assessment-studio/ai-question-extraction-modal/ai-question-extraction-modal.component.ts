@@ -643,14 +643,157 @@ export class AiQuestionExtractionModalComponent {
 
     const files = event.dataTransfer?.files;
     if (files && files.length > 0) {
-      this.handleSelectedFiles(files);
+      void this.ingestUserSelectedFiles(Array.from(files));
     }
   }
 
   onFileInputChanged(event: Event): void {
     const inputEl = event.target as HTMLInputElement;
     if (inputEl.files && inputEl.files.length > 0) {
-      this.handleSelectedFiles(inputEl.files);
+      const selected = Array.from(inputEl.files);
+      try {
+        inputEl.value = '';
+      } catch {
+        // Ignore browsers that restrict programmatic clearing of file input
+      }
+      void this.ingestUserSelectedFiles(selected);
+    }
+  }
+
+  private detectFileKindFromBytes(bytes: Uint8Array): { kind: 'pdf' | 'image' | 'unknown'; mime?: string; ext?: string } {
+    if (!bytes || bytes.length < 4) {
+      return { kind: 'unknown' };
+    }
+
+    // PDF magic header (%PDF-) within the first 1024 bytes
+    const scanLimit = Math.min(bytes.length - 4, 1024);
+    for (let i = 0; i <= scanLimit; i++) {
+      if (
+        bytes[i] === 0x25 &&
+        bytes[i + 1] === 0x50 &&
+        bytes[i + 2] === 0x44 &&
+        bytes[i + 3] === 0x46
+      ) {
+        return { kind: 'pdf', mime: 'application/pdf', ext: '.pdf' };
+      }
+    }
+
+    // PNG: 89 50 4E 47
+    if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4E && bytes[3] === 0x47) {
+      return { kind: 'image', mime: 'image/png', ext: '.png' };
+    }
+
+    // JPEG: FF D8 FF
+    if (bytes[0] === 0xFF && bytes[1] === 0xD8 && bytes[2] === 0xFF) {
+      return { kind: 'image', mime: 'image/jpeg', ext: '.jpg' };
+    }
+
+    // WebP: RIFF....WEBP
+    if (
+      bytes.length >= 12 &&
+      bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 &&
+      bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50
+    ) {
+      return { kind: 'image', mime: 'image/webp', ext: '.webp' };
+    }
+
+    // BMP: 42 4D
+    if (bytes[0] === 0x42 && bytes[1] === 0x4D) {
+      return { kind: 'image', mime: 'image/bmp', ext: '.bmp' };
+    }
+
+    // GIF: 47 49 46 38
+    if (bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x38) {
+      return { kind: 'image', mime: 'image/gif', ext: '.gif' };
+    }
+
+    return { kind: 'unknown' };
+  }
+
+  private readFileToArrayBuffer(file: Blob): Promise<ArrayBuffer> {
+    if (typeof file.arrayBuffer === 'function') {
+      return file.arrayBuffer().catch(() => this.readBlobViaFileReader(file));
+    }
+    return this.readBlobViaFileReader(file);
+  }
+
+  private readBlobViaFileReader(blob: Blob): Promise<ArrayBuffer> {
+    return new Promise<ArrayBuffer>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (reader.result instanceof ArrayBuffer) {
+          resolve(reader.result);
+        } else {
+          reject(new Error('Failed to read file as ArrayBuffer'));
+        }
+      };
+      reader.onerror = () => reject(reader.error || new Error('FileReader error'));
+      reader.readAsArrayBuffer(blob);
+    });
+  }
+
+  /**
+   * Immediately materializes selected files (including Android/iOS Google Drive content:// URIs)
+   * into in-memory File objects and sniffs magic bytes when cloud providers omit MIME types or extensions.
+   */
+  async ingestUserSelectedFiles(files: File[]): Promise<void> {
+    if (!files || files.length === 0) return;
+
+    this.errorMessage.set(null);
+    this.isProcessing.set(true);
+    this.processingMessage.set(
+      this.langService.isArabic()
+        ? 'جاري قراءة الملف وتجهيزه...'
+        : 'Reading and preparing file...'
+    );
+
+    try {
+      const materialized: File[] = [];
+
+      for (const rawFile of files) {
+        const buffer = await this.readFileToArrayBuffer(rawFile);
+        if (!buffer || buffer.byteLength === 0) {
+          throw new Error('EMPTY_CLOUD_FILE');
+        }
+
+        const sniffed = this.detectFileKindFromBytes(new Uint8Array(buffer));
+        const rawMime = (rawFile.type || '').toLowerCase();
+        const isAmbiguousMime = !rawMime || rawMime === 'application/octet-stream' || rawMime === 'binary/octet-stream';
+
+        let resolvedMime = rawFile.type;
+        let resolvedName = rawFile.name || 'document';
+
+        if (sniffed.kind === 'pdf') {
+          resolvedMime = 'application/pdf';
+          if (!resolvedName.toLowerCase().endsWith('.pdf')) {
+            resolvedName = `${resolvedName}.pdf`;
+          }
+        } else if (sniffed.kind === 'image') {
+          if (isAmbiguousMime && sniffed.mime) {
+            resolvedMime = sniffed.mime;
+          }
+          if (!/\.(png|jpe?g|webp|bmp|gif)$/i.test(resolvedName) && sniffed.ext) {
+            resolvedName = `${resolvedName}${sniffed.ext}`;
+          }
+        }
+
+        const safeFile = new File([buffer], resolvedName, {
+          type: resolvedMime,
+          lastModified: rawFile.lastModified || Date.now()
+        });
+        materialized.push(safeFile);
+      }
+
+      this.isProcessing.set(false);
+      this.handleSelectedFiles(materialized);
+    } catch {
+      this.isProcessing.set(false);
+      this.errorMessage.set(
+        this.langService.isArabic()
+          ? 'تعذر قراءة الملف من مصدر التخزين السحابي (مثل Google Drive). تأكد من اتصال الإنترنت أو قم بتنزيل الملف على جهازك ثم أعد المحاولة.'
+          : 'Unable to read the file from cloud storage (e.g. Google Drive). Check your connection or download it locally and try again.'
+      );
+      this.cdr.markForCheck();
     }
   }
 
@@ -658,7 +801,7 @@ export class AiQuestionExtractionModalComponent {
     const list = Array.from(files || []);
     if (list.length === 0) return;
 
-    const imageFiles = list.filter((f) => f.type.startsWith('image/') || /\.(png|jpe?g|webp|bmp)$/i.test(f.name));
+    const imageFiles = list.filter((f) => f.type.startsWith('image/') || /\.(png|jpe?g|webp|bmp|gif)$/i.test(f.name));
     if (imageFiles.length > 1) {
       this.processMultipleImages(imageFiles);
       return;
@@ -693,8 +836,13 @@ export class AiQuestionExtractionModalComponent {
     this.uploadedFile.set(file);
     this.fileName.set(file.name);
 
-    const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
-    const isImg = file.type.startsWith('image/') || /\.(png|jpe?g|webp|bmp)$/i.test(file.name);
+    const lowerType = (file.type || '').toLowerCase();
+    const isPdf =
+      lowerType === 'application/pdf' ||
+      lowerType === 'application/x-pdf' ||
+      lowerType === 'application/acrobat' ||
+      file.name.toLowerCase().endsWith('.pdf');
+    const isImg = lowerType.startsWith('image/') || /\.(png|jpe?g|webp|bmp|gif)$/i.test(file.name);
 
     if (isPdf) {
       this.fileType.set('pdf');

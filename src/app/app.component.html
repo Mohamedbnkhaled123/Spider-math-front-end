@@ -23,10 +23,12 @@
 
   <!-- Main View Container (min-h-screen keeps footer below the fold while route chunk mounts, eliminating CLS; relative z-1 ensures children stack strictly below global brand navbar) -->
   <main class="flex-1 flex flex-col min-h-screen relative z-1">
-    @if (isRouteNavigating()) {
+    @if (authService.isLoggingOut()) {
+      <app-route-skeleton-loader layoutMode="generic" class="w-full"></app-route-skeleton-loader>
+    } @else if (isRouteNavigating()) {
       <app-route-skeleton-loader [targetUrl]="navigatingUrl()" class="w-full"></app-route-skeleton-loader>
     }
-    <div [class.hidden]="isRouteNavigating()" class="flex-1 flex flex-col page-route-container">
+    <div [class.hidden]="isRouteNavigating() || authService.isLoggingOut()" class="flex-1 flex flex-col page-route-container">
       <router-outlet></router-outlet>
     </div>
   </main>

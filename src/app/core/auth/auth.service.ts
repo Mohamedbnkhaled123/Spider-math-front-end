@@ -42,6 +42,7 @@ export class AuthService {
   readonly currentUser = signal<IUserDto | null>(null);
   readonly currentToken = signal<string | null>(null);
   readonly isPendingDeviceApproval = signal<boolean>(false);
+  readonly isLoggingOut = signal<boolean>(false);
   readonly isAuthInitialized = signal<boolean>(false);
 
   // Computed Signals
@@ -70,6 +71,7 @@ export class AuthService {
     this.currentToken.set(token);
     this.currentUser.set(normalizedUser);
     this.isPendingDeviceApproval.set(false);
+    this.isLoggingOut.set(false);
 
     if (isPlatformBrowser(this.platformId)) {
       try {
@@ -126,6 +128,7 @@ export class AuthService {
     this.isPendingDeviceApproval.set(false);
 
     if (isPlatformBrowser(this.platformId)) {
+      this.isLoggingOut.set(true);
       localStorage.removeItem(this.TOKEN_KEY);
       localStorage.removeItem(this.USER_KEY);
       try {
@@ -133,11 +136,17 @@ export class AuthService {
       } catch {}
 
       const navigateToTarget = () => {
-        void this.router.navigateByUrl(redirectUrl, { replaceUrl: true }).then((ok) => {
-          if (!ok && typeof window !== 'undefined' && !window.location.pathname.startsWith('/context.html')) {
-            window.location.replace(redirectUrl);
-          }
-        });
+        Promise.resolve(this.router.navigateByUrl(redirectUrl, { replaceUrl: true }))
+          .then((ok) => {
+            if (!ok && typeof window !== 'undefined' && !window.location.pathname.startsWith('/context.html')) {
+              window.location.replace(redirectUrl);
+              return;
+            }
+            this.isLoggingOut.set(false);
+          })
+          .catch(() => {
+            this.isLoggingOut.set(false);
+          });
       };
 
       if (this.modalNav.isSettling()) {

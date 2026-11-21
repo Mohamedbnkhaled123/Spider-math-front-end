@@ -137,6 +137,21 @@ export class PdfPageViewerComponent implements OnInit, OnDestroy {
     }
   }
 
+  private readBlobViaFileReader(blob: Blob): Promise<ArrayBuffer> {
+    return new Promise<ArrayBuffer>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (reader.result instanceof ArrayBuffer) {
+          resolve(reader.result);
+        } else {
+          reject(new Error('Failed to read PDF blob'));
+        }
+      };
+      reader.onerror = () => reject(reader.error || new Error('FileReader error'));
+      reader.readAsArrayBuffer(blob);
+    });
+  }
+
   async loadDocument(src: File | Blob | ArrayBuffer | string): Promise<void> {
     if (!isPlatformBrowser(this.platformId)) return;
     if (this.lastLoadedSrc === src && this.pdfDoc) return;
@@ -152,7 +167,16 @@ export class PdfPageViewerComponent implements OnInit, OnDestroy {
 
       let pdfData: Uint8Array | ArrayBuffer;
       if (src instanceof File || src instanceof Blob) {
-        pdfData = await src.arrayBuffer();
+        if (src.size === 0) {
+          throw new Error('Empty PDF file');
+        }
+        try {
+          pdfData = typeof src.arrayBuffer === 'function'
+            ? await src.arrayBuffer()
+            : await this.readBlobViaFileReader(src);
+        } catch {
+          pdfData = await this.readBlobViaFileReader(src);
+        }
       } else if (typeof src === 'string') {
         const res = await fetch(src);
         pdfData = await res.arrayBuffer();

@@ -137,11 +137,14 @@ describe('AuthService Avatar Normalization & Persistence', () => {
 
     service.clearSession('/');
     expect(service.isAuthenticated()).toBeFalse();
+    expect(service.isLoggingOut()).toBeTrue();
     expect(localStorage.getItem('spider_math_jwt')).toBeNull();
     expect(localStorage.getItem('spider_math_device_uuid')).toBe('SM-DEV-123');
     expect(localStorage.getItem('spider_math_dev_trust_token')).toBe('trust_token_abc');
 
     await Promise.resolve();
+    await Promise.resolve();
     expect(navSpy).toHaveBeenCalledWith('/', { replaceUrl: true });
+    expect(service.isLoggingOut()).toBeFalse();
   });
 });

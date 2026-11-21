@@ -744,7 +744,6 @@ export class LoginPageComponent implements OnInit, OnDestroy {
 
   switchToGuest(): void {
     this.authService.clearSession('/');
-    this.router.navigateByUrl('/');
   }
 
   /**

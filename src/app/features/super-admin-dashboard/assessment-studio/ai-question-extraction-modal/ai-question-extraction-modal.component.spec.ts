@@ -1267,4 +1267,70 @@ describe('AiQuestionExtractionModalComponent', () => {
       expect(fallbackEl).toBeTruthy();
     });
   });
+
+  describe('Google Drive & Cloud File Picker Resilience', () => {
+    it('should include both application/pdf MIME type and .pdf extension in file input accept attribute', () => {
+      fixture.componentRef.setInput('isOpen', true);
+      component.currentStep.set('UPLOAD_AND_SELECT');
+      fixture.detectChanges();
+
+      const inputEl: HTMLInputElement | null = fixture.nativeElement.querySelector('input[type="file"]');
+      expect(inputEl).toBeTruthy();
+      const accept = inputEl?.getAttribute('accept') || '';
+      expect(accept).toContain('application/pdf');
+      expect(accept).toContain('.pdf');
+      expect(accept).toContain('image/*');
+    });
+
+    it('should detect and materialize a Google Drive PDF with missing extension and octet-stream MIME via magic bytes', async () => {
+      const drivePdfFile = new File(['%PDF-1.7\n1 0 obj\n<<>>\nendobj'], '1000048291', {
+        type: 'application/octet-stream'
+      });
+
+      await component.ingestUserSelectedFiles([drivePdfFile]);
+
+      expect(component.errorMessage()).toBeNull();
+      expect(component.fileType()).toBe('pdf');
+      expect(component.fileName()).toBe('1000048291.pdf');
+      expect(component.uploadedFile()?.type).toBe('application/pdf');
+      expect(component.currentStep()).toBe('PREVIEW_AND_PAGE');
+    });
+
+    it('should detect a Google Drive PNG image with empty MIME and missing extension via magic bytes', async () => {
+      const pngHeader = new Uint8Array([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
+      const driveImgFile = new File([pngHeader], 'drive_photo_99', { type: '' });
+
+      spyOn(component as any, 'processImageFile');
+      await component.ingestUserSelectedFiles([driveImgFile]);
+
+      expect(component.errorMessage()).toBeNull();
+      expect(component.fileType()).toBe('image');
+      expect(component.fileName()).toBe('drive_photo_99.png');
+      expect(component.uploadedFile()?.type).toBe('image/png');
+    });
+
+    it('should display a clear cloud storage error when an empty or unreadable Google Drive file is selected', async () => {
+      const emptyDriveFile = new File([], 'cloud_failed.pdf', { type: 'application/pdf' });
+
+      await component.ingestUserSelectedFiles([emptyDriveFile]);
+
+      expect(component.errorMessage()).toBeTruthy();
+      expect(component.isProcessing()).toBeFalse();
+      expect(component.currentStep()).toBe('UPLOAD_AND_SELECT');
+    });
+
+    it('should reset file input value in onFileInputChanged so retrying the same cloud file triggers change again', () => {
+      const drivePdfFile = new File(['%PDF-1.4 test'], 'retry_exam.pdf', { type: 'application/pdf' });
+      const ingestSpy = spyOn(component, 'ingestUserSelectedFiles').and.returnValue(Promise.resolve());
+      const fakeInput = {
+        files: [drivePdfFile],
+        value: 'C:\\fakepath\\retry_exam.pdf'
+      } as unknown as HTMLInputElement;
+
+      component.onFileInputChanged({ target: fakeInput } as unknown as Event);
+
+      expect(fakeInput.value).toBe('');
+      expect(ingestSpy).toHaveBeenCalledWith([drivePdfFile]);
+    });
+  });
 });
