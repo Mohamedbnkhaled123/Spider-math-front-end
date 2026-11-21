@@ -1064,7 +1064,8 @@ describe('AiQuestionExtractionModalComponent', () => {
       await extractPromise;
 
       component.close();
-      await new Promise((r) => setTimeout(r, 80));
+      // Allow async IndexedDB saveSession transaction to fully commit
+      await new Promise((r) => setTimeout(r, 200));
 
       // Simulate full browser reload: destroy component and wipe in-memory cache
       fixture.destroy();
@@ -1077,8 +1078,11 @@ describe('AiQuestionExtractionModalComponent', () => {
       fixtureAfterRefresh.componentRef.setInput('existingSession', null);
       fixtureAfterRefresh.detectChanges();
 
-      await new Promise((r) => setTimeout(r, 80));
-      fixtureAfterRefresh.detectChanges();
+      // Poll until async IndexedDB restore completes
+      for (let i = 0; i < 20 && !compAfterRefresh.fileName(); i++) {
+        await new Promise((r) => setTimeout(r, 25));
+        fixtureAfterRefresh.detectChanges();
+      }
 
       expect(compAfterRefresh.fileName()).toBe('persist_exam.pdf');
       expect(compAfterRefresh.uploadedFile() instanceof File).toBeTrue();
