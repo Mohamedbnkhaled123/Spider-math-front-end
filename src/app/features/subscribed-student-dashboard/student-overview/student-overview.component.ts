@@ -514,7 +514,7 @@ export class StudentOverviewComponent implements OnInit {
                     unitTitleAr: u.titleAr,
                     unitTitleEn: this.sanitizeEnglishText(u.titleEn, u.titleAr, 'Course Unit'),
                     titleAr: lec.lecture_title_ar || lec.title_ar,
-                    titleEn: this.sanitizeEnglishText(lec.lecture_title_en || lec.title_en, lec.lecture_title_ar || lec.title_ar, `Lecture ${lec.order_index ?? idx + 1}`),
+                    titleEn: (lec.lecture_title_en || lec.title_en || lec.lecture_title_ar || lec.title_ar || '').trim() || `Lecture ${lec.order_index ?? idx + 1}`,
                     durationMinutes: durMinutes,
                     videoDurationSec: hasVideo ? (lec.video_duration_sec || (durMinutes * 60)) : 0,
                     isWatched: !!lec.isCompleted,

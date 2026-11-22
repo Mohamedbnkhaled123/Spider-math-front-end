@@ -2391,6 +2391,7 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
           id: createdLec?._id || createdLec?.id,
           order: createdLec?.order_index || unit.lectures.length + 1,
           titleAr: form.titleAr.trim(),
+          titleEn: createdLec?.lecture_title_en || form.titleAr.trim(),
           youtubeUrl: (form.youtubeUrl || '').trim(),
           encryptedVideoId: createdLec?.youtube_encrypted_id || '',
           googleDrivePdfFileId: sanitizedDriveId,
@@ -2494,6 +2495,7 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
             return {
               ...l,
               titleAr: form.titleAr.trim(),
+              titleEn: updatedLecData?.lecture_title_en || form.titleAr.trim(),
               youtubeUrl: (form.youtubeUrl || '').trim(),
               googleDrivePdfFileId: sanitizedDriveId,
               isPrintAllowed: form.isPrintAllowed,
@@ -2586,7 +2588,7 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
 
   deleteLecture(unit: UnitPackageAdminItem, lectureId: string): void {
     const lec = unit.lectures.find((l) => l.id === lectureId);
-    const lecTitle = lec ? ((this.langService.isArabic() ? lec.titleAr : lec.titleEn) || `محاضرة ${lec.order || 1}`) : '';
+    const lecTitle = lec ? ((this.langService.isArabic() ? (lec.titleAr || lec.titleEn) : (lec.titleEn || lec.titleAr)) || `محاضرة ${lec.order || 1}`) : '';
     const title = this.langService.isArabic() ? 'حذف المحاضرة' : 'Delete Lecture';
     const message = this.langService.isArabic()
       ? `هل أنتِ متأكدة من حذف المحاضرة "${lecTitle}" نهائياً؟ سيتم فك ارتباط أي كويز أو واجب مرتبط بها.`

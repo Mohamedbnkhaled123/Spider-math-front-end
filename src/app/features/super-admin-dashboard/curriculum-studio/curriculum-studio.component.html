@@ -572,9 +572,9 @@
                     </span>
                     <h4
                       class="font-bold text-text-primary text-xs sm:text-sm leading-snug break-words min-w-0 flex-1"
-                      [title]="(langService.isArabic() ? lec.titleAr : lec.titleEn) || ((langService.isArabic() ? 'محاضرة ' : 'Lecture ') + (lec.order || 1))"
+                      [title]="(langService.isArabic() ? (lec.titleAr || lec.titleEn) : (lec.titleEn || lec.titleAr)) || ((langService.isArabic() ? 'محاضرة ' : 'Lecture ') + (lec.order || 1))"
                     >
-                      {{ (langService.isArabic() ? lec.titleAr : lec.titleEn) || ((langService.isArabic() ? 'محاضرة ' : 'Lecture ') + (lec.order || 1)) }}
+                      {{ (langService.isArabic() ? (lec.titleAr || lec.titleEn) : (lec.titleEn || lec.titleAr)) || ((langService.isArabic() ? 'محاضرة ' : 'Lecture ') + (lec.order || 1)) }}
                     </h4>
                   </div>
 

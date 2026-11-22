@@ -278,7 +278,7 @@ export class ChildAcademicMonitorComponent {
               lectureId: lec.lectureId || lec._id,
               order: lec.order || 1,
               titleAr: lec.titleAr || lec.lecture_title_ar || 'محاضرة',
-              titleEn: sanitizeEnglishText(lec.titleEn || lec.lecture_title_en, lec.titleAr || lec.lecture_title_ar, `Lecture ${lec.order || 1}`),
+              titleEn: (lec.titleEn || lec.lecture_title_en || lec.titleAr || lec.lecture_title_ar || '').trim() || `Lecture ${lec.order || 1}`,
               durationMinutes: durMinutes,
               videoDurationSec: durSec,
               isCompleted: !!lec.isCompleted,

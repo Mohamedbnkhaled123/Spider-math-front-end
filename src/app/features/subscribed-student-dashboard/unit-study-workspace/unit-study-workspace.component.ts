@@ -208,7 +208,7 @@ export class UnitStudyWorkspaceComponent implements OnInit, OnDestroy {
             _id: l._id,
             order: l.order_index ?? idx + 1,
             titleAr: l.lecture_title_ar || l.title_ar,
-            titleEn: sanitizeEnglishText(l.lecture_title_en || l.title_en, l.lecture_title_ar || l.title_ar, `Lecture ${l.order_index ?? idx + 1}`),
+            titleEn: (l.lecture_title_en || l.title_en || l.lecture_title_ar || l.title_ar || '').trim() || `Lecture ${l.order_index ?? idx + 1}`,
             durationMinutes: durMinutes,
             videoDurationSec: durSec,
             encryptedVideoId: hasVideo ? (l.youtube_video_id || l.youtube_encrypted_id || l.encryptedVideoId || '') : '',
