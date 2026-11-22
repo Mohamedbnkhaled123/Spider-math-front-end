@@ -1051,7 +1051,7 @@
         
         <!-- Rank 2 (Silver / Left) -->
         @if (topThreePodium().length >= 2) {
-          <div class="spider-rim-glass-card rounded-3xl p-6 flex flex-col items-center text-center relative border border-slate-300/40 hover:-translate-y-1 transition-all duration-300">
+          <div class="order-2 md:order-1 spider-rim-glass-card rounded-3xl p-6 flex flex-col items-center text-center relative border border-slate-300/40 hover:-translate-y-1 transition-all duration-300">
             <span class="absolute top-4 left-4 font-numeric font-black text-slate-400 text-sm">#2</span>
             <span class="absolute top-4 right-4 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-slate-300/20 text-slate-300 border border-slate-300/30">{{ langService.isArabic() ? 'الثاني' : '2nd' }}</span>
             
@@ -1074,7 +1074,7 @@
         }
 
         <!-- Rank 1 (Gold Champion / Center & Elevated) -->
-        <div class="spider-rim-glass-card rounded-3xl p-7 flex flex-col items-center text-center relative border-2 border-amber-400/60 shadow-gold-glow md:-translate-y-4 hover:-translate-y-6 transition-all duration-300 z-10">
+        <div class="order-1 md:order-2 spider-rim-glass-card rounded-3xl p-7 flex flex-col items-center text-center relative border-2 border-amber-400/60 shadow-gold-glow md:-translate-y-4 hover:-translate-y-6 transition-all duration-300 z-10">
           <div class="text-2xl mb-1"><span class="inline-flex items-center text-brand-gold filter drop-shadow"><svg viewBox="0 0 24 24" class="w-6 h-6 stroke-current fill-none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m2 4 3 12h14l3-12-6 7-4-7-4 7-6-7zm3 16h14" fill="currentColor" fill-opacity="0.25"/></svg></span></div>
           <span class="absolute top-4 left-4 font-numeric font-black text-amber-400 text-base">#1</span>
           <span class="absolute top-4 right-4 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-amber-400/20 text-amber-400 border border-amber-400/40">{{ langService.isArabic() ? 'الأول' : '1st' }}</span>
@@ -1098,7 +1098,7 @@
 
         <!-- Rank 3 (Bronze / Right) -->
         @if (topThreePodium().length >= 3) {
-          <div class="spider-rim-glass-card rounded-3xl p-6 flex flex-col items-center text-center relative border border-amber-700/40 hover:-translate-y-1 transition-all duration-300">
+          <div class="order-3 spider-rim-glass-card rounded-3xl p-6 flex flex-col items-center text-center relative border border-amber-700/40 hover:-translate-y-1 transition-all duration-300">
             <span class="absolute top-4 left-4 font-numeric font-black text-amber-700 text-sm">#3</span>
             <span class="absolute top-4 right-4 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-amber-700/20 text-amber-700 border border-amber-700/30">{{ langService.isArabic() ? 'الثالث' : '3rd' }}</span>
             
