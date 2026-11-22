@@ -765,5 +765,37 @@ describe('AssessmentPreviewModalComponent', () => {
       expect(component.scoringSummary().autoEarnedPoints).toBe(10);
       expect(component.scoringSummary().percentage).toBe(100);
     });
+
+    it('should render MCQ option letters a, b, c, d without colons inside the radio circle', () => {
+      const mcqAssessment: any = {
+        id: 'asm_opt_circle',
+        titleAr: 'اختبار خيارات',
+        questions: [
+          {
+            id: 'q_circle',
+            order: 1,
+            type: 'MCQ',
+            textAr: 'اختر الإجابة',
+            options: ['7', '8', '16', '32'],
+            correctOptionIndex: 0,
+            points: 1
+          }
+        ]
+      };
+
+      componentRef.setInput('assessment', mcqAssessment);
+      componentRef.setInput('isOpen', true);
+      fixture.detectChanges();
+
+      const expectedLetters = ['a', 'b', 'c', 'd'];
+      expectedLetters.forEach((letter, idx) => {
+        const optionEl: HTMLElement | null = fixture.nativeElement.querySelector(`[data-testid="preview-option-${idx}"]`);
+        expect(optionEl).toBeTruthy();
+        const circleEl = optionEl?.querySelector('.rounded-full');
+        expect(circleEl).toBeTruthy();
+        expect(circleEl?.textContent?.trim()).toBe(letter);
+        expect(optionEl?.textContent).not.toContain(`${letter}:`);
+      });
+    });
   });
 });

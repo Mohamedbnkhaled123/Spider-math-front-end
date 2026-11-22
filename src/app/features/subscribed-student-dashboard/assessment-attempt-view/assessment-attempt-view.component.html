@@ -256,19 +256,15 @@
                 [class.hover:border-brand-accent/60]="!isOptionSelected(opt.optionIndex)"
               >
                 <div
-                  class="w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors"
+                  class="w-7 h-7 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors font-mono text-xs font-black lowercase"
                   [class.border-brand-gold]="isOptionSelected(opt.optionIndex)"
                   [class.bg-brand-gold]="isOptionSelected(opt.optionIndex)"
+                  [class.text-slate-950]="isOptionSelected(opt.optionIndex)"
                   [class.border-surface-border]="!isOptionSelected(opt.optionIndex)"
+                  [class.text-text-muted]="!isOptionSelected(opt.optionIndex)"
                 >
-                  @if (isOptionSelected(opt.optionIndex)) {
-                    <span class="w-2 h-2 rounded-full bg-white"></span>
-                  }
+                  {{ ['a', 'b', 'c', 'd'][opt.optionIndex] || (opt.optionIndex + 1) }}
                 </div>
-
-                <span class="font-bold font-mono text-xs lowercase shrink-0 text-text-muted" [class.text-brand-gold]="isOptionSelected(opt.optionIndex)">
-                  {{ ['a:', 'b:', 'c:', 'd:'][opt.optionIndex] || ((opt.optionIndex + 1) + ':') }}
-                </span>
 
                 <span class="text-xs sm:text-sm font-bold text-text-primary">
                   <app-math-formula [text]="opt.textAr" />
