@@ -637,13 +637,20 @@
                       <div class="flex flex-wrap items-center gap-2 text-xs text-text-muted">
                         <span>
                           {{ langService.isArabic() ? 'إجمالي كويزات الطالب المسلمة: ' : 'Total quizzes submitted: ' }}
-                          <strong class="text-text-primary font-mono font-bold">{{ group.totalQuizzes }}</strong>
+                          <strong class="text-text-primary font-mono font-bold">{{ group.publishedQuizzes + group.pendingQuizzes }}</strong>
                         </span>
                         <span>•</span>
                         <span>
                           {{ langService.isArabic() ? 'تم تصحيحها: ' : 'Graded: ' }}
                           <strong class="text-emerald-600 font-mono font-bold">{{ group.publishedQuizzes }}</strong>
                         </span>
+                        @if (group.inProgressQuizzes > 0) {
+                          <span>•</span>
+                          <span>
+                            {{ langService.isArabic() ? 'قيد الحل: ' : 'In Progress: ' }}
+                            <strong class="text-blue-500 font-mono font-bold">{{ group.inProgressQuizzes }}</strong>
+                          </span>
+                        }
                       </div>
                     </div>
                   </div>
@@ -655,7 +662,17 @@
                         <app-icon name="alert-circle" [size]="14" />
                         <span>{{ group.pendingQuizzes }} {{ langService.isArabic() ? 'بانتظار التصحيح' : 'pending review' }}</span>
                       </span>
-                    } @else {
+                    } @else if (group.inProgressQuizzes > 0 && group.publishedQuizzes === 0) {
+                      <span class="px-3.5 py-1.5 rounded-xl text-xs font-black bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-500/30 flex items-center gap-1.5">
+                        <app-icon name="clock" [size]="14" />
+                        <span>{{ group.inProgressQuizzes }} {{ langService.isArabic() ? 'قيد الحل الآن' : 'in progress' }}</span>
+                      </span>
+                    } @else if (group.inProgressQuizzes > 0) {
+                      <span class="px-3.5 py-1.5 rounded-xl text-xs font-black bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-500/30 flex items-center gap-1.5">
+                        <app-icon name="clock" [size]="14" />
+                        <span>{{ group.inProgressQuizzes }} {{ langService.isArabic() ? 'قيد الحل (والباقي مصحح)' : 'in progress (rest graded)' }}</span>
+                      </span>
+                    } @else if (group.publishedQuizzes > 0) {
                       <span class="px-3.5 py-1.5 rounded-xl text-xs font-black bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 flex items-center gap-1.5">
                         <app-icon name="check-circle" [size]="14" />
                         <span>{{ langService.isArabic() ? 'تم تصحيح جميع الكويزات' : 'All quizzes graded' }}</span>
@@ -730,11 +747,16 @@
                             </div>
 
                             <div class="flex flex-wrap items-center gap-3 text-xs text-text-muted">
-                              <span>{{ langService.isArabic() ? 'تاريخ التسليم: ' : 'Submitted: ' }}<strong class="text-text-primary font-mono">{{ quiz.submittedAt }}</strong></span>
-                              @if (quiz.elapsedTimeSec > 0) {
-                                <span>• {{ langService.isArabic() ? 'المستغرق: ' : 'Elapsed: ' }}<strong class="text-text-primary font-mono">{{ (quiz.elapsedTimeSec / 60) | number:'1.0-1' }} {{ langService.isArabic() ? 'دقيقة' : 'mins' }}</strong></span>
+                              @if (quiz.status === 'IN_PROGRESS') {
+                                <span>{{ langService.isArabic() ? 'بدأ في: ' : 'Started: ' }}<strong class="text-text-primary font-mono">{{ quiz.startedAt || quiz.submittedAt }}</strong></span>
+                                <span>• <strong class="text-blue-500 font-bold">{{ langService.isArabic() ? 'لم يُسلّم بعد' : 'Not submitted yet' }}</strong></span>
+                              } @else {
+                                <span>{{ langService.isArabic() ? 'تاريخ التسليم: ' : 'Submitted: ' }}<strong class="text-text-primary font-mono">{{ quiz.submittedAt }}</strong></span>
+                                @if (quiz.elapsedTimeSec > 0) {
+                                  <span>• {{ langService.isArabic() ? 'المستغرق: ' : 'Elapsed: ' }}<strong class="text-text-primary font-mono">{{ (quiz.elapsedTimeSec / 60) | number:'1.0-1' }} {{ langService.isArabic() ? 'دقيقة' : 'mins' }}</strong></span>
+                                }
+                                <span>• {{ langService.isArabic() ? 'الدرجة: ' : 'Score: ' }}<strong class="text-emerald-600 font-mono font-bold">{{ quiz.finalTotalScore }} / {{ quiz.totalPoints }}</strong> ({{ quiz.scorePercentage }}%)</span>
                               }
-                              <span>• {{ langService.isArabic() ? 'الدرجة: ' : 'Score: ' }}<strong class="text-emerald-600 font-mono font-bold">{{ quiz.finalTotalScore }} / {{ quiz.totalPoints }}</strong> ({{ quiz.scorePercentage }}%)</span>
                             </div>
                           </div>
                         </div>
@@ -854,7 +876,14 @@
                     <app-icon name="clock" [size]="12" />
                     <span>{{ getStudentPendingQuizCount(sub.studentId, sub.haCode, sub.studentName) }} {{ langService.isArabic() ? 'بانتظار التصحيح' : 'pending review' }}</span>
                   </span>
-                } @else {
+                } @else if (getStudentInProgressQuizCount(sub.studentId, sub.haCode, sub.studentName) > 0) {
+                  <span
+                    class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20"
+                  >
+                    <app-icon name="clock" [size]="12" />
+                    <span>{{ getStudentInProgressQuizCount(sub.studentId, sub.haCode, sub.studentName) }} {{ langService.isArabic() ? 'قيد الحل الآن' : 'in progress' }}</span>
+                  </span>
+                } @else if (getStudentPublishedQuizCount(sub.studentId, sub.haCode, sub.studentName) > 0) {
                   <span
                     class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20"
                   >
@@ -874,7 +903,11 @@
               </div>
 
               <div class="flex flex-wrap items-center gap-3 text-xs text-text-muted">
-                <span>{{ langService.isArabic() ? 'تاريخ التسليم: ' : 'Submitted: ' }}<strong class="text-text-primary font-mono">{{ sub.submittedAt }}</strong></span>
+                @if (sub.status === 'IN_PROGRESS') {
+                  <span>{{ langService.isArabic() ? 'بدأ في: ' : 'Started: ' }}<strong class="text-text-primary font-mono">{{ sub.startedAt || sub.submittedAt }}</strong></span>
+                } @else {
+                  <span>{{ langService.isArabic() ? 'تاريخ التسليم: ' : 'Submitted: ' }}<strong class="text-text-primary font-mono">{{ sub.submittedAt }}</strong></span>
+                }
                 @if (sub.elapsedTimeSec > 0) {
                   <span>• {{ langService.isArabic() ? 'المستغرق: ' : 'Elapsed: ' }}<strong class="text-text-primary font-mono">{{ (sub.elapsedTimeSec / 60) | number:'1.0-1' }} {{ langService.isArabic() ? 'دقيقة' : 'mins' }}</strong></span>
                 }
@@ -892,18 +925,25 @@
             <div class="flex flex-wrap items-center gap-3 shrink-0">
               <!-- Score Badge -->
               <div class="text-left rtl:text-right px-3 py-1.5 rounded-xl bg-surface-bg border border-surface-border">
-                <div class="text-[10px] text-text-muted font-bold">{{ langService.isArabic() ? 'الدرجة النهائية' : 'Final Score' }}</div>
-                <div class="text-sm font-black font-mono text-text-primary">
-                  {{ sub.finalTotalScore }} / {{ sub.totalPoints }}
-                  <span
-                    class="mr-1 text-xs"
-                    [class.text-emerald-500]="sub.scorePercentage >= 85"
-                    [class.text-amber-500]="sub.scorePercentage >= 65 && sub.scorePercentage < 85"
-                    [class.text-rose-500]="sub.scorePercentage < 65"
-                  >
-                    ({{ sub.scorePercentage }}%)
-                  </span>
-                </div>
+                @if (sub.status === 'IN_PROGRESS') {
+                  <div class="text-[10px] text-text-muted font-bold">{{ langService.isArabic() ? 'حالة التسليم' : 'Submission' }}</div>
+                  <div class="text-xs font-black text-blue-500">
+                    {{ langService.isArabic() ? 'لم يُسلّم بعد' : 'Not submitted yet' }}
+                  </div>
+                } @else {
+                  <div class="text-[10px] text-text-muted font-bold">{{ langService.isArabic() ? 'الدرجة النهائية' : 'Final Score' }}</div>
+                  <div class="text-sm font-black font-mono text-text-primary">
+                    {{ sub.finalTotalScore }} / {{ sub.totalPoints }}
+                    <span
+                      class="mr-1 text-xs"
+                      [class.text-emerald-500]="sub.scorePercentage >= 85"
+                      [class.text-amber-500]="sub.scorePercentage >= 65 && sub.scorePercentage < 85"
+                      [class.text-rose-500]="sub.scorePercentage < 65"
+                    >
+                      ({{ sub.scorePercentage }}%)
+                    </span>
+                  </div>
+                }
               </div>
 
               <!-- Status Badge -->
@@ -1137,20 +1177,30 @@
               <span class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-surface-card border border-surface-border text-brand-secondary">
                 {{ item.haCode }}
               </span>
-              @if (getStudentPendingQuizCount(item.studentId, item.haCode, item.studentName) > 0) {
+              @if (item.status === 'IN_PROGRESS') {
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 flex items-center gap-1">
+                  <app-icon name="clock" [size]="12" />
+                  <span>{{ langService.isArabic() ? 'قيد الحل الآن — لم يُسلّم بعد' : 'In Progress — Not Submitted' }}</span>
+                </span>
+              } @else if (item.status === 'PENDING') {
                 <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 flex items-center gap-1">
                   <app-icon name="clock" [size]="12" />
-                  <span>{{ getStudentPendingQuizCount(item.studentId, item.haCode, item.studentName) }} {{ langService.isArabic() ? 'بانتظار التصحيح' : 'pending review' }}</span>
+                  <span>{{ langService.isArabic() ? 'بانتظار التصحيح والاعتماد' : 'Pending Review' }}</span>
                 </span>
               } @else {
                 <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 flex items-center gap-1">
                   <app-icon name="check" [size]="12" />
-                  <span>{{ langService.isArabic() ? 'جميع الكويزات مصححة' : 'All Quizzes Graded' }}</span>
+                  <span>{{ langService.isArabic() ? 'تم اعتماد ونشر النتيجة' : 'Result Published' }}</span>
                 </span>
               }
             </div>
             <p class="text-xs text-text-secondary mt-0.5">
-              {{ langService.isArabic() ? 'تفاصيل إجابات تقييم: ' : 'Assessment Answer Details: ' }}<strong class="text-brand-primary">{{ item.assessmentTitle }}</strong> • {{ langService.isArabic() ? 'الدرجة: ' : 'Score: ' }}<strong class="text-emerald-600 font-mono">{{ item.finalTotalScore }} / {{ item.totalPoints }}</strong>
+              {{ langService.isArabic() ? 'تفاصيل إجابات تقييم: ' : 'Assessment Answer Details: ' }}<strong class="text-brand-primary">{{ item.assessmentTitle }}</strong>
+              @if (item.status === 'IN_PROGRESS') {
+                • <strong class="text-blue-500">{{ langService.isArabic() ? 'لم يُسلّم بعد' : 'Not submitted yet' }}</strong>
+              } @else {
+                • {{ langService.isArabic() ? 'الدرجة: ' : 'Score: ' }}<strong class="text-emerald-600 font-mono">{{ item.finalTotalScore }} / {{ item.totalPoints }}</strong>
+              }
             </p>
           </div>
 
@@ -1165,6 +1215,16 @@
 
         <!-- Questions & Answers Body -->
         <div class="flex-1 overflow-y-auto p-6 space-y-5">
+          @if (item.status === 'IN_PROGRESS') {
+            <div class="p-4 rounded-2xl border border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-300 text-xs font-bold flex items-start gap-2.5">
+              <app-icon name="clock" [size]="16" className="shrink-0 mt-0.5" />
+              <span>
+                {{ langService.isArabic()
+                  ? 'هذا الطالب ما زال يحل الاختبار ولم يضغط تسليم بعد. ستظهر إجاباته النهائية وأدوات التصحيح اليدوي فور تسليم الاختبار أو انتهاء وقته.'
+                  : 'This student is still taking the exam and has not submitted yet. Final answers and manual grading controls will unlock once submitted or when the timer expires.' }}
+              </span>
+            </div>
+          }
           @for (q of item.answers; track $index; let qIdx = $index) {
             <div class="p-5 rounded-2xl border border-surface-border bg-surface-bg space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-2">
@@ -1178,7 +1238,12 @@
                 </div>
 
                 <!-- Points & Evaluation Badge -->
-                @if (q.questionType === 'ESSAY_PHOTO' && q.isPendingManualGrading) {
+                @if (item.status === 'IN_PROGRESS') {
+                  <span class="px-3 py-1 rounded-full text-xs font-bold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 flex items-center gap-1.5">
+                    <app-icon name="clock" [size]="12" />
+                    <span>{{ langService.isArabic() ? 'قيد الحل — لم يُسلّم بعد' : 'In Progress — Not Submitted' }}</span>
+                  </span>
+                } @else if (q.questionType === 'ESSAY_PHOTO' && q.isPendingManualGrading) {
                   <span class="px-3 py-1 rounded-full text-xs font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 flex items-center gap-1.5 animate-pulse">
                     <app-icon name="clock" [size]="12" />
                     <span>{{ langService.isArabic() ? 'بانتظار التصحيح اليدوي' : 'Pending Manual Review' }}</span>
@@ -1372,7 +1437,8 @@
                     }
                   </div>
 
-                  <!-- Teacher Direct Grading Action Controls (Full Freedom Grade Selection + Quick Presets) -->
+                  <!-- Teacher Direct Grading Action Controls (Only unlocked once student submits) -->
+                  @if (item.status !== 'IN_PROGRESS') {
                   <div class="pt-3 border-t border-surface-border">
                     <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
                       <div class="space-y-0.5">
@@ -1460,6 +1526,7 @@
                       </div>
                     </div>
                   </div>
+                  }
                 </div>
               }
             </div>

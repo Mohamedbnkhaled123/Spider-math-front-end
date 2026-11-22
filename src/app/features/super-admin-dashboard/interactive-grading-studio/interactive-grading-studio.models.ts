@@ -60,6 +60,7 @@ export interface AllQuizSubmissionItem {
   status: 'PENDING' | 'PUBLISHED' | 'IN_PROGRESS';
   hasEssayQuestions: boolean;
   submittedAt: string;
+  startedAt?: string;
   elapsedTimeSec: number;
   isSuspiciousFastSolve: boolean;
   clockTamperDetected: boolean;

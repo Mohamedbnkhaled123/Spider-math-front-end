@@ -266,6 +266,8 @@ export class StudentOverviewComponent implements OnInit {
   // =========================================================================
   readonly dueQuizzes = signal<StudentDueQuizItem[]>([]);
   private readonly rawAssessmentsList = signal<any[]>([]);
+  private readonly allMySubmissions = signal<StudentCompletedGradeItem[]>([]);
+  readonly isSubmissionsSynced = signal<boolean>(false);
 
   readonly activeQuizFilter = signal<'ALL' | 'GENERAL_QUIZ' | 'LECTURE_QUIZ' | 'HOMEWORK' | 'COMPREHENSIVE_EXAM'>('ALL');
   readonly quizCountAll = computed(() => this.dueQuizzes().length);
@@ -286,6 +288,15 @@ export class StudentOverviewComponent implements OnInit {
   }
 
   async startQuiz(quiz: StudentDueQuizItem): Promise<void> {
+    if (quiz.isInProgress) {
+      if (quiz.assessmentUrl.startsWith('/')) {
+        this.router.navigateByUrl(quiz.assessmentUrl);
+      } else {
+        this.router.navigate([quiz.assessmentUrl]);
+      }
+      return;
+    }
+
     const quizTitle = quiz.titleAr || (quiz as any).title || '';
     const confirmed = await this.confirmDialogService.confirm({
       title: this.langService.isArabic() ? 'بدء الاختبار' : 'Start Exam',
@@ -407,7 +418,8 @@ export class StudentOverviewComponent implements OnInit {
     }
     const cachedGrades = this.swrCache.get<any[]>(`student_submissions_${uid}`);
     if (cachedGrades && cachedGrades.length > 0) {
-      this.completedGrades.set(cachedGrades);
+      this.allMySubmissions.set(cachedGrades);
+      this.completedGrades.set(cachedGrades.filter((s) => !this.isInProgressSubmission(s)));
     }
     const asmsKey = `student_asms_${uid}_${curr}_${grade}_${term}`;
     const cachedAsms = this.swrCache.get<any[]>(asmsKey);
@@ -436,19 +448,34 @@ export class StudentOverviewComponent implements OnInit {
     this.fetchCompletedGrades();
   }
 
+  private isInProgressSubmission(sub: StudentCompletedGradeItem | any): boolean {
+    return Boolean(
+      sub &&
+        (sub.isInProgress === true ||
+          sub.status === 'IN_PROGRESS' ||
+          sub.syncQueueStatus === 'IN_PROGRESS' ||
+          sub.sync_queue_status === 'IN_PROGRESS')
+    );
+  }
+
   fetchCompletedGrades(): void {
     const uid = this.authService.currentUser()?._id || 'me';
     this.http.get<{ success: boolean; data: any[] }>('/api/v1/assessments/my-submissions').subscribe({
       next: (res) => {
         const list = res?.data || [];
-        this.completedGrades.set(list);
+        this.allMySubmissions.set(list);
+        this.completedGrades.set(list.filter((s) => !this.isInProgressSubmission(s)));
         this.swrCache.set(`student_submissions_${uid}`, list);
+        this.isSubmissionsSynced.set(true);
         this.processDueQuizzes();
       },
       error: () => {
         if (!this.swrCache.has(`student_submissions_${uid}`)) {
+          this.allMySubmissions.set([]);
           this.completedGrades.set([]);
         }
+        this.isSubmissionsSynced.set(true);
+        this.processDueQuizzes();
       }
     });
   }
@@ -674,11 +701,19 @@ export class StudentOverviewComponent implements OnInit {
       return;
     }
 
-    const completed = this.completedGrades();
+    const allSubs = this.allMySubmissions().length > 0 ? this.allMySubmissions() : this.completedGrades();
     const completedMap = new Map<string, StudentCompletedGradeItem>();
     const completedAttemptsMap = new Map<string, number>();
+    const inProgressMap = new Map<string, StudentCompletedGradeItem>();
 
-    completed.forEach((c) => {
+    allSubs.forEach((c) => {
+      if (this.isInProgressSubmission(c)) {
+        if (c.assessmentId && !inProgressMap.has(c.assessmentId)) {
+          inProgressMap.set(c.assessmentId, c);
+        }
+        return;
+      }
+
       if (c.assessmentId) {
         if (!completedMap.has(c.assessmentId)) {
           completedMap.set(c.assessmentId, c);
@@ -692,6 +727,7 @@ export class StudentOverviewComponent implements OnInit {
 
     const now = new Date();
     const mapped: StudentDueQuizItem[] = rawList.map((asm: any) => {
+      const inProgressMatch = inProgressMap.get(asm._id);
       const match = completedMap.get(asm._id);
       const completedAttemptsCount = completedAttemptsMap.get(asm._id) || (match ? 1 : 0);
       const maxAttempts = asm.max_attempts || asm.maxAttempts || 1;
@@ -704,7 +740,13 @@ export class StudentOverviewComponent implements OnInit {
       let statusNote: string | undefined = undefined;
       let statusNoteEn: string | undefined = undefined;
 
-      if (match) {
+      if (inProgressMatch) {
+        canStart = true;
+        dueDateAr = 'قيد الحل — اضغط للاستكمال';
+        dueDateEn = 'In Progress — Resume';
+        statusNote = 'لديك محاولة مفتوحة لم تُسلّم بعد';
+        statusNoteEn = 'You have an active attempt in progress';
+      } else if (match) {
         canStart = canRetake;
         dueDateAr = canRetake
           ? `متاح إعادة المحاولة (${completedAttemptsCount} / ${maxAttempts})`
@@ -805,15 +847,18 @@ export class StudentOverviewComponent implements OnInit {
         statusNote,
         statusNoteEn,
         assessmentUrl: `/student/assessments/${asm._id}`,
-        isCompleted: !!match,
-        submissionId: match ? (match.submissionId || match.id) : undefined,
-        score: match ? match.score : undefined,
-        isPending: match ? (match.isPending || match.status === 'PENDING_REVIEW' || match.score === null) : false,
-        maxScore: match ? match.maxScore : undefined,
-        feedbackUrl: match ? (match.feedbackUrl || `/student/submissions/${match.submissionId || match.id}/feedback`) : undefined,
+        isCompleted: !inProgressMatch && !!match,
+        isInProgress: !!inProgressMatch,
+        submissionId: inProgressMatch
+          ? (inProgressMatch.submissionId || inProgressMatch.id)
+          : (match ? (match.submissionId || match.id) : undefined),
+        score: !inProgressMatch && match ? match.score : undefined,
+        isPending: !inProgressMatch && match ? (match.isPending || match.status === 'PENDING_REVIEW' || match.score === null) : false,
+        maxScore: !inProgressMatch && match ? match.maxScore : undefined,
+        feedbackUrl: !inProgressMatch && match ? (match.feedbackUrl || `/student/submissions/${match.submissionId || match.id}/feedback`) : undefined,
         maxAttempts,
         completedAttemptsCount,
-        canRetake
+        canRetake: !inProgressMatch && canRetake
       };
     });
 

@@ -456,4 +456,56 @@ describe('StudentOverviewComponent', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.student-overview-container')).toBeTruthy();
   });
+
+  it('should keep IN_PROGRESS attempts out of completedGrades and mark the quiz card as resumable instead of submitted', () => {
+    httpMock.match('/api/v1/assessments/my-submissions');
+    (component as any).rawAssessmentsList.set([
+      {
+        _id: 'asm_active_1',
+        title_ar: 'اختبار جاري',
+        title_en: 'Active Exam',
+        assessment_type: 'QUIZ',
+        total_points: 18,
+        max_attempts: 1,
+        time_limit_minutes: 30,
+        questions: [{ _id: 'q1', points: 18 }]
+      }
+    ]);
+
+    component.fetchCompletedGrades();
+    const req = httpMock.expectOne('/api/v1/assessments/my-submissions');
+    req.flush({
+      success: true,
+      data: [
+        {
+          id: 'sub_prog_1',
+          submissionId: 'sub_prog_1',
+          assessmentId: 'asm_active_1',
+          titleAr: 'اختبار جاري',
+          titleEn: 'Active Exam',
+          unitTitleAr: 'الوحدة الأولى',
+          unitTitleEn: 'Unit 1',
+          score: null,
+          maxScore: 18,
+          percentage: null,
+          gradeLabelAr: 'قيد الحل الآن',
+          gradeLabelEn: 'In Progress',
+          status: 'IN_PROGRESS',
+          syncQueueStatus: 'IN_PROGRESS',
+          isInProgress: true,
+          isPending: false,
+          gradedBy: 'لم يُسلّم بعد',
+          gradedDateAr: '22/11/2026',
+          feedbackUrl: ''
+        }
+      ]
+    });
+
+    expect(component.isSubmissionsSynced()).toBeTrue();
+    expect(component.completedGrades().length).toBe(0);
+    expect(component.dueQuizzes().length).toBe(1);
+    expect(component.dueQuizzes()[0].isInProgress).toBeTrue();
+    expect(component.dueQuizzes()[0].isCompleted).toBeFalse();
+    expect(component.dueQuizzes()[0].canStart).toBeTrue();
+  });
 });

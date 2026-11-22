@@ -91,6 +91,7 @@ export interface StudentDueQuizItem {
   statusNoteEn?: string;
   assessmentUrl: string;
   isCompleted?: boolean;
+  isInProgress?: boolean;
   submissionId?: string;
   score?: number | null;
   maxScore?: number;
@@ -118,6 +119,8 @@ export interface StudentCompletedGradeItem {
   gradeLabelAr: string;
   gradeLabelEn?: string;
   status?: string;
+  syncQueueStatus?: string;
+  isInProgress?: boolean;
   isPending?: boolean;
   gradedBy: string;
   gradedByAr?: string;

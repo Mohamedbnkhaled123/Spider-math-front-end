@@ -768,7 +768,17 @@
                   <span class="text-amber-600 dark:text-amber-400 font-bold">{{ pickBilingual(quiz.dueDateAr, quiz.dueDateEn, quiz.isCompleted ? 'Submitted' : 'Available') }}</span>
                 </div>
 
-                @if (quiz.isCompleted) {
+                @if (quiz.isInProgress) {
+                  <button
+                    type="button"
+                    (click)="startQuiz(quiz)"
+                    data-testid="resume-quiz-btn"
+                    class="w-full py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs shadow-sm transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <app-icon name="play-circle" [size]="14" />
+                    <span>{{ langService.isArabic() ? 'استكمال الاختبار الآن' : 'Resume Assessment' }}</span>
+                  </button>
+                } @else if (quiz.isCompleted) {
                   @if (quiz.canRetake) {
                     <div class="flex items-center gap-2">
                       <a
@@ -808,6 +818,13 @@
                       </span>
                     </a>
                   }
+                } @else if (!isSubmissionsSynced()) {
+                  <div
+                    class="w-full py-2.5 px-3 rounded-xl bg-surface-border/40 text-text-muted font-bold text-xs flex items-center justify-center gap-1.5 cursor-wait select-none"
+                  >
+                    <app-icon name="loader" [size]="14" className="animate-spin" />
+                    <span>{{ langService.isArabic() ? 'جاري التحقق من الحالة...' : 'Checking status...' }}</span>
+                  </div>
                 } @else if (quiz.canStart !== false) {
                   <button
                     type="button"

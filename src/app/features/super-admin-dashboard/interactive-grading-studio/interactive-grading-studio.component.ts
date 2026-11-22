@@ -681,6 +681,16 @@ export class InteractiveGradingStudioComponent implements OnInit {
     return this.studentQuizSummaryMap().get(key)?.pending ?? 0;
   }
 
+  getStudentInProgressQuizCount(studentId?: string, haCode?: string, studentName?: string): number {
+    const key = studentId || haCode || studentName || '';
+    return this.studentQuizSummaryMap().get(key)?.inProgress ?? 0;
+  }
+
+  getStudentPublishedQuizCount(studentId?: string, haCode?: string, studentName?: string): number {
+    const key = studentId || haCode || studentName || '';
+    return this.studentQuizSummaryMap().get(key)?.published ?? 0;
+  }
+
   getStudentTotalQuizCount(studentId?: string, haCode?: string, studentName?: string): number {
     const key = studentId || haCode || studentName || '';
     return this.studentQuizSummaryMap().get(key)?.total ?? 0;
@@ -1116,17 +1126,17 @@ export class InteractiveGradingStudioComponent implements OnInit {
               }));
 
             const essayAns = essayLookup.get(qId);
-            let isPendingManualGrading = true;
+            let isPendingManualGrading = status !== 'IN_PROGRESS';
             let gradingDecision: 'FULL' | 'HALF' | 'ZERO' | null = null;
             let pointsEarned = 0;
 
             const totalEssay = questionsList.filter((x: any) => (x.question_type || 'MCQ') === 'ESSAY_PHOTO').length;
 
-            if (essayAns) {
+            if (status !== 'IN_PROGRESS' && essayAns) {
               isPendingManualGrading = false;
               pointsEarned = Number(essayAns.points_earned) || 0;
               gradingDecision = essayAns.decision || (pointsEarned >= points ? 'FULL' : pointsEarned > 0 ? 'HALF' : 'ZERO');
-            } else if (s.essay_manual_score !== undefined && s.essay_manual_score !== null && Number(s.essay_manual_score) > 0) {
+            } else if (status !== 'IN_PROGRESS' && s.essay_manual_score !== undefined && s.essay_manual_score !== null && Number(s.essay_manual_score) > 0) {
               isPendingManualGrading = false;
               if (totalEssay === 1) {
                 pointsEarned = Number(s.essay_manual_score) || 0;
@@ -1194,7 +1204,14 @@ export class InteractiveGradingStudioComponent implements OnInit {
             hasEssayQuestions: !!assessment.has_essay_questions || (s.uploaded_solution_imgs && s.uploaded_solution_imgs.length > 0),
             submittedAt: s.client_submitted_at
               ? new Date(s.client_submitted_at).toLocaleString('ar-EG', { dateStyle: 'short', timeStyle: 'short' })
-              : (s.createdAt ? new Date(s.createdAt).toLocaleString('ar-EG', { dateStyle: 'short', timeStyle: 'short' }) : '—'),
+              : (s.server_received_at
+                ? new Date(s.server_received_at).toLocaleString('ar-EG', { dateStyle: 'short', timeStyle: 'short' })
+                : (s.createdAt ? new Date(s.createdAt).toLocaleString('ar-EG', { dateStyle: 'short', timeStyle: 'short' }) : '—')),
+            startedAt: s.server_started_at
+              ? new Date(s.server_started_at).toLocaleString('ar-EG', { dateStyle: 'short', timeStyle: 'short' })
+              : (s.client_started_at
+                ? new Date(s.client_started_at).toLocaleString('ar-EG', { dateStyle: 'short', timeStyle: 'short' })
+                : (s.createdAt ? new Date(s.createdAt).toLocaleString('ar-EG', { dateStyle: 'short', timeStyle: 'short' }) : '—')),
             elapsedTimeSec: s.elapsed_time_sec || 0,
             isSuspiciousFastSolve: !!s.is_suspicious_fast_solve,
             clockTamperDetected: !!s.clock_tamper_detected,
@@ -1245,6 +1262,16 @@ export class InteractiveGradingStudioComponent implements OnInit {
     decision: 'FULL' | 'HALF' | 'ZERO' | 'CUSTOM',
     customScore?: number
   ): void {
+    if (sub.status === 'IN_PROGRESS') {
+      this.toastTriggered.emit({
+        text: this.langService.isArabic()
+          ? 'لا يمكن تصحيح محاولة ما زالت قيد الحل ولم يسلّمها الطالب بعد.'
+          : 'Cannot grade an attempt that is still in progress.',
+        type: 'warning'
+      });
+      return;
+    }
+
     const prevDecision = q.gradingDecision;
     const prevPoints = q.pointsEarned;
     const prevPending = q.isPendingManualGrading;
@@ -1380,7 +1407,7 @@ export class InteractiveGradingStudioComponent implements OnInit {
 
   // Direct Teacher Approval (MCQ & General Assessments)
   confirmAndApproveSubmission(sub: AllQuizSubmissionItem): void {
-    if (sub.status === 'PUBLISHED') {
+    if (sub.status === 'PUBLISHED' || sub.status === 'IN_PROGRESS') {
       return;
     }
 

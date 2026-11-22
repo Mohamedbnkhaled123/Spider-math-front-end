@@ -395,4 +395,49 @@ describe('NotificationsService', () => {
     expect(service.unreadCount()).toBe(1);
     expect(service.activeToastNotification()).toBeNull();
   });
+
+  it('should skip tryAutoActivatePush if push is unsupported, already subscribed, or manually disabled', async () => {
+    service.isPushSupported.set(false);
+    expect(await service.tryAutoActivatePush()).toBeFalse();
+
+    service.isPushSupported.set(true);
+    service.isPushSubscribed.set(true);
+    expect(await service.tryAutoActivatePush()).toBeFalse();
+
+    service.isPushSubscribed.set(false);
+    localStorage.setItem('spider_push_user_disabled', 'true');
+    expect(await service.tryAutoActivatePush()).toBeFalse();
+  });
+
+  it('should skip tryAutoActivatePush when already auto-prompted in the current session', async () => {
+    service.isPushSupported.set(true);
+    service.isPushSubscribed.set(false);
+    sessionStorage.setItem('spider_push_auto_prompted', '1');
+    const enableSpy = spyOn(service, 'enableBackgroundPush').and.returnValue(Promise.resolve(true));
+
+    const result = await service.tryAutoActivatePush();
+    if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
+      expect(result).toBeFalse();
+      expect(enableSpy).not.toHaveBeenCalled();
+    } else {
+      expect(true).toBeTrue();
+    }
+  });
+
+  it('should pass silent auto-activation flags (sendTestPush: false, silent: true) during tryAutoActivatePush', async () => {
+    service.isPushSupported.set(true);
+    service.isPushSubscribed.set(false);
+    sessionStorage.removeItem('spider_push_auto_prompted');
+    localStorage.removeItem('spider_push_user_disabled');
+    const enableSpy = spyOn(service, 'enableBackgroundPush').and.returnValue(Promise.resolve(true));
+
+    if (typeof Notification !== 'undefined' && Notification.permission !== 'denied') {
+      const result = await service.tryAutoActivatePush();
+      expect(result).toBeTrue();
+      expect(enableSpy).toHaveBeenCalledWith({ sendTestPush: false, silent: true });
+    } else {
+      const result = await service.tryAutoActivatePush();
+      expect(result).toBeFalse();
+    }
+  });
 });

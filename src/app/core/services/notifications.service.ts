@@ -47,6 +47,28 @@ export class NotificationsService implements OnDestroy {
   private pollingTimer: ReturnType<typeof setInterval> | null = null;
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
   private feedbackTimer: ReturnType<typeof setTimeout> | null = null;
+  private swRegistrationPromise: Promise<ServiceWorkerRegistration | null> | null = null;
+  private isAutoActivating = false;
+  private hasGestureListener = false;
+
+  private readonly PUSH_USER_DISABLED_KEY = 'spider_push_user_disabled';
+  private readonly PUSH_AUTO_PROMPTED_KEY = 'spider_push_auto_prompted';
+
+  private readonly handleAutoPushUserGesture = (event: Event) => {
+    if (!isPlatformBrowser(this.platformId)) return;
+    if (!event.isTrusted) return;
+    if (!this.authService.isAuthenticated()) return;
+    if (!this.isPushSupported() || this.isPushSubscribed()) return;
+
+    if (Notification.permission === 'default') {
+      void this.tryAutoActivatePush();
+    } else {
+      this.detachAutoPushGestureListener();
+      if (Notification.permission === 'granted') {
+        void this.syncExistingPushSubscription();
+      }
+    }
+  };
 
   private readonly handleVisibilityChange = () => {
     if (!isPlatformBrowser(this.platformId)) return;
@@ -99,12 +121,13 @@ export class NotificationsService implements OnDestroy {
         if ('serviceWorker' in navigator) {
           navigator.serviceWorker.addEventListener('message', this.handleServiceWorkerMessage);
         }
+        this.attachAutoPushGestureListener();
 
         this.initTimer = setTimeout(() => {
           this.initTimer = null;
           this.registerServiceWorker();
           this.startActiveTabPolling();
-        }, 1800);
+        }, 300);
       });
     }
 
@@ -128,7 +151,7 @@ export class NotificationsService implements OnDestroy {
 
         if (nextUserId && isPlatformBrowser(this.platformId)) {
           this.fetchNotifications();
-          void this.syncExistingPushSubscription();
+          this.handleAuthenticatedPushAutoActivation();
         }
       }
     });
@@ -151,6 +174,7 @@ export class NotificationsService implements OnDestroy {
     if (isPlatformBrowser(this.platformId)) {
       document.removeEventListener('visibilitychange', this.handleVisibilityChange);
       window.removeEventListener('focus', this.handleWindowFocus);
+      this.detachAutoPushGestureListener();
       if ('serviceWorker' in navigator) {
         navigator.serviceWorker.removeEventListener('message', this.handleServiceWorkerMessage);
       }
@@ -234,20 +258,152 @@ export class NotificationsService implements OnDestroy {
       return;
     }
 
-    navigator.serviceWorker
-      .register('/sw.js', { scope: '/' })
-      .then(() => {
-        this.isServiceWorkerReady.set(true);
+    void this.getOrRegisterServiceWorker().then((reg) => {
+      if (reg) {
         void this.syncExistingPushSubscription();
-      })
-      .catch((err) => {
-        console.warn('[Spider Math] ServiceWorker registration skipped:', err);
-      });
+      }
+    });
+  }
+
+  private getOrRegisterServiceWorker(): Promise<ServiceWorkerRegistration | null> {
+    if (!isPlatformBrowser(this.platformId) || !('serviceWorker' in navigator)) {
+      return Promise.resolve(null);
+    }
+
+    if (!this.swRegistrationPromise) {
+      this.swRegistrationPromise = navigator.serviceWorker
+        .register('/sw.js', { scope: '/' })
+        .then((reg) => {
+          this.isServiceWorkerReady.set(true);
+          return reg;
+        })
+        .catch((err) => {
+          console.warn('[Spider Math] ServiceWorker registration skipped:', err);
+          this.swRegistrationPromise = null;
+          return null;
+        });
+    }
+
+    return this.swRegistrationPromise;
+  }
+
+  private attachAutoPushGestureListener(): void {
+    if (this.hasGestureListener || !isPlatformBrowser(this.platformId)) return;
+    if (!this.isPushSupported() || Notification.permission !== 'default') return;
+
+    this.hasGestureListener = true;
+    document.addEventListener('click', this.handleAutoPushUserGesture, { capture: true, passive: true });
+  }
+
+  private detachAutoPushGestureListener(): void {
+    if (!this.hasGestureListener || !isPlatformBrowser(this.platformId)) return;
+    this.hasGestureListener = false;
+    document.removeEventListener('click', this.handleAutoPushUserGesture, { capture: true });
+  }
+
+  private isPushManuallyDisabledByUser(): boolean {
+    if (!isPlatformBrowser(this.platformId)) return false;
+    try {
+      return localStorage.getItem(this.PUSH_USER_DISABLED_KEY) === 'true';
+    } catch {
+      return false;
+    }
+  }
+
+  private setPushManuallyDisabledByUser(disabled: boolean): void {
+    if (!isPlatformBrowser(this.platformId)) return;
+    try {
+      if (disabled) {
+        localStorage.setItem(this.PUSH_USER_DISABLED_KEY, 'true');
+      } else {
+        localStorage.removeItem(this.PUSH_USER_DISABLED_KEY);
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  private hasAutoPromptedThisSession(): boolean {
+    if (!isPlatformBrowser(this.platformId)) return false;
+    try {
+      return sessionStorage.getItem(this.PUSH_AUTO_PROMPTED_KEY) === '1';
+    } catch {
+      return false;
+    }
+  }
+
+  private markAutoPromptedThisSession(): void {
+    if (!isPlatformBrowser(this.platformId)) return;
+    try {
+      sessionStorage.setItem(this.PUSH_AUTO_PROMPTED_KEY, '1');
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  private handleAuthenticatedPushAutoActivation(): void {
+    if (!isPlatformBrowser(this.platformId) || !this.isPushSupported()) return;
+
+    const perm = Notification.permission;
+    this.permissionStatus.set(perm);
+
+    if (perm === 'granted') {
+      void this.syncExistingPushSubscription();
+      return;
+    }
+
+    // If user just clicked Login (transient userActivation is still active in Chromium),
+    // automatically prompt immediately without waiting for another click.
+    if (perm === 'default') {
+      this.attachAutoPushGestureListener();
+      const userActivation = (navigator as Navigator & { userActivation?: { isActive: boolean } }).userActivation;
+      if (userActivation?.isActive) {
+        void this.tryAutoActivatePush();
+      }
+    }
+  }
+
+  /**
+   * Automatically activates Web Push notifications on login / first tap
+   * without requiring the user to open the bell menu or click an Enable button.
+   */
+  async tryAutoActivatePush(): Promise<boolean> {
+    if (!isPlatformBrowser(this.platformId)) return false;
+    if (!this.authService.isAuthenticated() || !this.isPushSupported()) return false;
+    if (this.isPushSubscribed() || this.isPushBusy() || this.isAutoActivating) return false;
+    if (this.isPushManuallyDisabledByUser()) return false;
+
+    const currentPerm = Notification.permission;
+    this.permissionStatus.set(currentPerm);
+
+    if (currentPerm === 'denied') {
+      this.detachAutoPushGestureListener();
+      return false;
+    }
+
+    if (currentPerm === 'default' && this.hasAutoPromptedThisSession()) {
+      return false;
+    }
+
+    this.isAutoActivating = true;
+    try {
+      if (currentPerm === 'default') {
+        this.markAutoPromptedThisSession();
+      }
+      const activated = await this.enableBackgroundPush({ sendTestPush: false, silent: true });
+      if (Notification.permission !== 'default') {
+        this.detachAutoPushGestureListener();
+      }
+      return activated;
+    } finally {
+      this.isAutoActivating = false;
+    }
   }
 
   /**
    * Checks if this browser already holds a PushManager subscription and synchronizes
    * it with the currently logged-in user on the backend.
+   * When Notification permission is already granted, auto-subscribes silently with zero clicks.
    */
   async syncExistingPushSubscription(): Promise<void> {
     if (!isPlatformBrowser(this.platformId) || !this.isPushSupported()) {
@@ -256,36 +412,49 @@ export class NotificationsService implements OnDestroy {
     }
 
     try {
-      const reg = await navigator.serviceWorker.ready;
-      const existing = await reg.pushManager.getSubscription();
-
-      if (!existing) {
+      const reg = await navigator.serviceWorker.getRegistration('/');
+      if (!reg) {
         this.isPushSubscribed.set(false);
         return;
       }
 
-      if (Notification.permission === 'granted') {
-        this.permissionStatus.set('granted');
-        this.isPushSubscribed.set(true);
+      const perm = Notification.permission;
+      this.permissionStatus.set(perm);
 
-        if (this.authService.isAuthenticated()) {
-          const json = existing.toJSON();
-          if (json.endpoint && json.keys?.['p256dh'] && json.keys?.['auth']) {
-            await firstValueFrom(
-              this.http
-                .post(`${this.apiBase}/push/subscribe`, {
-                  endpoint: json.endpoint,
-                  keys: {
-                    p256dh: json.keys['p256dh'],
-                    auth: json.keys['auth']
-                  }
-                })
-                .pipe(catchError(() => of(null)))
-            );
-          }
-        }
-      } else {
+      if (perm !== 'granted') {
         this.isPushSubscribed.set(false);
+        return;
+      }
+
+      this.detachAutoPushGestureListener();
+
+      const existing = await reg.pushManager.getSubscription();
+      if (!existing) {
+        if (this.authService.isAuthenticated() && !this.isPushManuallyDisabledByUser()) {
+          await this.subscribeAndRegisterWithBackend(reg, { sendTestPush: false, silent: true });
+        } else {
+          this.isPushSubscribed.set(false);
+        }
+        return;
+      }
+
+      this.isPushSubscribed.set(true);
+
+      if (this.authService.isAuthenticated()) {
+        const json = existing.toJSON();
+        if (json.endpoint && json.keys?.['p256dh'] && json.keys?.['auth']) {
+          await firstValueFrom(
+            this.http
+              .post(`${this.apiBase}/push/subscribe`, {
+                endpoint: json.endpoint,
+                keys: {
+                  p256dh: json.keys['p256dh'],
+                  auth: json.keys['auth']
+                }
+              })
+              .pipe(catchError(() => of(null)))
+          );
+        }
       }
     } catch {
       // Non-fatal in headless/private modes
@@ -295,23 +464,35 @@ export class NotificationsService implements OnDestroy {
   /**
    * Enables real-time background Web Push notifications (works even when the site is closed).
    */
-  async enableBackgroundPush(): Promise<boolean> {
+  async enableBackgroundPush(options: { sendTestPush?: boolean; silent?: boolean } = {}): Promise<boolean> {
     if (!isPlatformBrowser(this.platformId)) return false;
 
+    const sendTestPush = options.sendTestPush !== false;
+    const silent = options.silent === true;
+
     if (this.isIosNeedsHomeScreen()) {
-      this.setTemporaryFeedback('على الآيفون: اضغط مشاركة ثم "إضافة للشاشة الرئيسية" لتفعيل الإشعارات.');
+      if (!silent) {
+        this.setTemporaryFeedback('على الآيفون: اضغط مشاركة ثم "إضافة للشاشة الرئيسية" لتفعيل الإشعارات.');
+      }
       return false;
     }
 
     if (!this.isPushSupported()) {
-      this.setTemporaryFeedback('هذا المتصفح لا يدعم إشعارات الخلفية.');
+      if (!silent) {
+        this.setTemporaryFeedback('هذا المتصفح لا يدعم إشعارات الخلفية.');
+      }
       return false;
     }
 
     this.isPushBusy.set(true);
-    this.pushFeedbackMessage.set(null);
+    if (!silent) {
+      this.pushFeedbackMessage.set(null);
+      this.setPushManuallyDisabledByUser(false);
+    }
 
     try {
+      // Request permission synchronously before awaiting Service Worker / HTTP
+      // so Safari iOS PWA, Firefox, and Chrome preserve transient user activation.
       const perm = Notification.permission === 'granted'
         ? 'granted'
         : await Notification.requestPermission();
@@ -319,69 +500,98 @@ export class NotificationsService implements OnDestroy {
 
       if (perm !== 'granted') {
         this.isPushSubscribed.set(false);
-        this.setTemporaryFeedback('تم رفض إذن الإشعارات. يمكنك تفعيله من إعدادات المتصفح.');
+        if (!silent) {
+          this.setTemporaryFeedback('تم رفض إذن الإشعارات. يمكنك تفعيله من إعدادات المتصفح.');
+        }
         return false;
       }
 
-      const keyRes = await firstValueFrom(
-        this.http
-          .get<{ success: boolean; data: { publicKey: string | null; isConfigured: boolean } }>(
-            `${this.apiBase}/push/vapid-public-key`
-          )
-          .pipe(catchError(() => of(null)))
-      );
+      this.detachAutoPushGestureListener();
 
-      const publicKey = keyRes?.data?.publicKey;
-      if (!publicKey) {
-        this.isPushServerConfigured.set(false);
-        this.setTemporaryFeedback('مفاتيح VAPID غير مضافة بعد على السيرفر.');
+      const reg = await this.getOrRegisterServiceWorker();
+      if (!reg) {
+        if (!silent) {
+          this.setTemporaryFeedback('تعذر تجهيز خدمة الإشعارات في الخلفية. أعد تحميل الصفحة.');
+        }
         return false;
       }
 
-      this.isPushServerConfigured.set(true);
-
-      const reg = await navigator.serviceWorker.ready;
-      let subscription = await reg.pushManager.getSubscription();
-      if (!subscription) {
-        subscription = await reg.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: this.urlBase64ToUint8Array(publicKey) as unknown as BufferSource
-        });
-      }
-
-      const subJson = subscription.toJSON();
-      if (!subJson.endpoint || !subJson.keys?.['p256dh'] || !subJson.keys?.['auth']) {
-        this.setTemporaryFeedback('تعذر قراءة اشتراك الجهاز. حاول مرة أخرى.');
-        return false;
-      }
-
-      await firstValueFrom(
-        this.http.post(`${this.apiBase}/push/subscribe`, {
-          endpoint: subJson.endpoint,
-          keys: {
-            p256dh: subJson.keys['p256dh'],
-            auth: subJson.keys['auth']
-          }
-        })
-      );
-
-      this.isPushSubscribed.set(true);
-      this.isPromptDismissed.set(true);
-      this.setTemporaryFeedback('تم تفعيل إشعارات الجهاز بنجاح! ستصلك حتى والموقع مغلق.');
-
-      // Trigger real end-to-end test push from backend so user gets immediate confirmation
-      await firstValueFrom(
-        this.http.post(`${this.apiBase}/push/test`, {}).pipe(catchError(() => of(null)))
-      );
-
-      return true;
+      return await this.subscribeAndRegisterWithBackend(reg, { sendTestPush, silent });
     } catch (err) {
       console.warn('[Spider Math] Failed to enable Web Push:', err);
-      this.setTemporaryFeedback('تعذر تفعيل إشعارات الجهاز حالياً. أعد المحاولة.');
+      if (!silent) {
+        this.setTemporaryFeedback('تعذر تفعيل إشعارات الجهاز حالياً. أعد المحاولة.');
+      }
       return false;
     } finally {
       this.isPushBusy.set(false);
     }
+  }
+
+  private async subscribeAndRegisterWithBackend(
+    reg: ServiceWorkerRegistration,
+    options: { sendTestPush: boolean; silent: boolean }
+  ): Promise<boolean> {
+    const keyRes = await firstValueFrom(
+      this.http
+        .get<{ success: boolean; data: { publicKey: string | null; isConfigured: boolean } }>(
+          `${this.apiBase}/push/vapid-public-key`
+        )
+        .pipe(catchError(() => of(null)))
+    );
+
+    const publicKey = keyRes?.data?.publicKey;
+    if (!publicKey) {
+      this.isPushServerConfigured.set(false);
+      if (!options.silent) {
+        this.setTemporaryFeedback('مفاتيح VAPID غير مضافة بعد على السيرفر.');
+      }
+      return false;
+    }
+
+    this.isPushServerConfigured.set(true);
+
+    let subscription = await reg.pushManager.getSubscription();
+    if (!subscription) {
+      subscription = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: this.urlBase64ToUint8Array(publicKey) as unknown as BufferSource
+      });
+    }
+
+    const subJson = subscription.toJSON();
+    if (!subJson.endpoint || !subJson.keys?.['p256dh'] || !subJson.keys?.['auth']) {
+      if (!options.silent) {
+        this.setTemporaryFeedback('تعذر قراءة اشتراك الجهاز. حاول مرة أخرى.');
+      }
+      return false;
+    }
+
+    await firstValueFrom(
+      this.http.post(`${this.apiBase}/push/subscribe`, {
+        endpoint: subJson.endpoint,
+        keys: {
+          p256dh: subJson.keys['p256dh'],
+          auth: subJson.keys['auth']
+        }
+      })
+    );
+
+    this.isPushSubscribed.set(true);
+    this.isPromptDismissed.set(true);
+    this.setPushManuallyDisabledByUser(false);
+
+    if (!options.silent) {
+      this.setTemporaryFeedback('تم تفعيل إشعارات الجهاز بنجاح! ستصلك حتى والموقع مغلق.');
+    }
+
+    if (options.sendTestPush) {
+      await firstValueFrom(
+        this.http.post(`${this.apiBase}/push/test`, {}).pipe(catchError(() => of(null)))
+      );
+    }
+
+    return true;
   }
 
   /**
@@ -390,10 +600,11 @@ export class NotificationsService implements OnDestroy {
   async disableBackgroundPush(): Promise<void> {
     if (!isPlatformBrowser(this.platformId) || !('serviceWorker' in navigator)) return;
 
+    this.setPushManuallyDisabledByUser(true);
     this.isPushBusy.set(true);
     try {
-      const reg = await navigator.serviceWorker.ready;
-      const existing = await reg.pushManager.getSubscription();
+      const reg = await navigator.serviceWorker.getRegistration('/');
+      const existing = await reg?.pushManager?.getSubscription();
       if (existing) {
         if (this.authService.isAuthenticated()) {
           await firstValueFrom(
