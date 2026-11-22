@@ -3,7 +3,9 @@
  * Phase 12: Graphing Calculator Modal Models & Strict Desmos Engine Contract
  */
 
-export type CalculatorType = 'NONE' | 'DESMOS';
+import { CalculatorType } from '@core/models';
+
+export type { CalculatorType };
 
 export interface CalculatorConfig {
   type: CalculatorType;

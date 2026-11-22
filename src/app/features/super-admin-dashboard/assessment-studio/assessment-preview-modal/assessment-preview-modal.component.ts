@@ -20,7 +20,8 @@ import { GraphCalculatorModalComponent } from '../../../../shared/components/gra
 import { CelebrationModalComponent } from '../../../../shared/components/celebration-modal/celebration-modal.component';
 import { getRandomCelebrationPhrase } from '../../../../shared/components/celebration-modal/celebration-messages.data';
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
-import { AssessmentItem, AssessmentQuestionItem } from '../assessment-studio.models';
+import { IAdminAssessmentQuestion } from '@core/models';
+import { AssessmentItem } from '../assessment-studio.models';
 import {
   PreviewScoringSummary,
   isEssayQuestion,
@@ -107,19 +108,19 @@ export class AssessmentPreviewModalComponent implements OnDestroy {
     return Boolean(this.assessment()?.isMultiModule);
   });
 
-  readonly questions = computed<AssessmentQuestionItem[]>(() => {
+  readonly questions = computed<IAdminAssessmentQuestion[]>(() => {
     return this.assessment()?.questions || [];
   });
 
-  readonly module1Questions = computed<AssessmentQuestionItem[]>(() => {
+  readonly module1Questions = computed<IAdminAssessmentQuestion[]>(() => {
     return this.questions().filter((q) => q.moduleIndex !== 2);
   });
 
-  readonly module2Questions = computed<AssessmentQuestionItem[]>(() => {
+  readonly module2Questions = computed<IAdminAssessmentQuestion[]>(() => {
     return this.questions().filter((q) => q.moduleIndex === 2);
   });
 
-  readonly activeQuestionList = computed<AssessmentQuestionItem[]>(() => {
+  readonly activeQuestionList = computed<IAdminAssessmentQuestion[]>(() => {
     if (!this.isMultiModule()) return this.questions();
     return this.currentModule() === 2 ? this.module2Questions() : this.module1Questions();
   });
@@ -132,7 +133,7 @@ export class AssessmentPreviewModalComponent implements OnDestroy {
     return this.activeQuestionList().length;
   });
 
-  readonly currentQuestion = computed<AssessmentQuestionItem | null>(() => {
+  readonly currentQuestion = computed<IAdminAssessmentQuestion | null>(() => {
     const list = this.activeQuestionList();
     const idx = this.activeQuestionIndex();
     return list[idx] || null;
@@ -153,7 +154,7 @@ export class AssessmentPreviewModalComponent implements OnDestroy {
     return q ? isMcqQuestion(q) : false;
   });
 
-  getAcceptedAnswersList(q: AssessmentQuestionItem): string[] {
+  getAcceptedAnswersList(q: IAdminAssessmentQuestion): string[] {
     if (!q) return [];
     const list: string[] = [];
     const rawAccepted = q.acceptedAnswers || (q as any).accepted_answers;
@@ -173,7 +174,7 @@ export class AssessmentPreviewModalComponent implements OnDestroy {
     return list;
   }
 
-  isInputTextCorrect(q: AssessmentQuestionItem): boolean {
+  isInputTextCorrect(q: IAdminAssessmentQuestion): boolean {
     if (!q) return false;
     const studentText = (this.textAnswers()[q.id] || '').trim();
     if (!studentText) return false;
@@ -308,7 +309,7 @@ export class AssessmentPreviewModalComponent implements OnDestroy {
     }));
   }
 
-  isQuestionAnswered(q: AssessmentQuestionItem): boolean {
+  isQuestionAnswered(q: IAdminAssessmentQuestion): boolean {
     if (isInputTextQuestion(q)) {
       return Boolean(this.textAnswers()[q.id]?.trim());
     }
@@ -320,19 +321,19 @@ export class AssessmentPreviewModalComponent implements OnDestroy {
     return this.selectedMcqAnswers()[q.id] !== undefined;
   }
 
-  isQuestionEssayType(q: AssessmentQuestionItem): boolean {
+  isQuestionEssayType(q: IAdminAssessmentQuestion): boolean {
     return isEssayQuestion(q);
   }
 
-  isQuestionInputText(q: AssessmentQuestionItem): boolean {
+  isQuestionInputText(q: IAdminAssessmentQuestion): boolean {
     return isInputTextQuestion(q);
   }
 
-  isQuestionMcq(q: AssessmentQuestionItem): boolean {
+  isQuestionMcq(q: IAdminAssessmentQuestion): boolean {
     return isMcqQuestion(q);
   }
 
-  getEarnedPointsForQuestion(q: AssessmentQuestionItem): number {
+  getEarnedPointsForQuestion(q: IAdminAssessmentQuestion): number {
     if (isEssayQuestion(q)) {
       return 0; // Strictly excluded from automated scoring (requires manual teacher review)
     }

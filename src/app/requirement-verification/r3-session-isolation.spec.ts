@@ -2,8 +2,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { CurriculumStudioComponent } from '../features/super-admin-dashboard/curriculum-studio/curriculum-studio.component';
+import { ICachedFileSession } from '@core/models';
 import { AssessmentAdminItem } from '../features/super-admin-dashboard/curriculum-studio/curriculum-studio.models';
-import { ICachedFileSession } from '../features/super-admin-dashboard/assessment-studio/ai-question-extraction-modal/ai-question-extraction-modal.models';
 import { AiQuestionExtractionModalComponent } from '../features/super-admin-dashboard/assessment-studio/ai-question-extraction-modal/ai-question-extraction-modal.component';
 
 describe('Requirement R3: Assessment Session and Staged Question Isolation', () => {

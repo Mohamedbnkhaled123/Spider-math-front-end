@@ -1,4 +1,9 @@
-import { CurriculumCode, AcademicTermCode } from '../../../core/constants/curriculum-tree.constant';
+import {
+  AcademicTermCode,
+  AccessScope,
+  CurriculumCode,
+  INotificationViewModel
+} from '@core/models';
 
 /**
  * Spider Math Educational Platform (v2.2)
@@ -22,7 +27,7 @@ export interface EnrolledUnitSummary {
   completedQuizzes: number;
   thumbnailUrl?: string;
   isActive: boolean;
-  accessScope?: 'FULL' | 'ASSESSMENTS_ONLY';
+  accessScope?: AccessScope;
   subscriptionExpiresAt?: string;
   subscriptionExpiresAtIso?: string;
   isExpired?: boolean;
@@ -49,18 +54,7 @@ export interface LeaderboardRankEntry {
   isCurrentUser: boolean;
 }
 
-export interface StudentNotificationItem {
-  id: string;
-  titleAr: string;
-  titleEn: string;
-  messageAr: string;
-  messageEn: string;
-  type: 'HOMEWORK_GRADED' | 'NEW_LECTURE' | 'XP_AWARD' | 'ANNOUNCEMENT';
-  timestamp: string;
-  createdAtIso?: string;
-  isRead: boolean;
-  actionUrl?: string;
-}
+export type StudentNotificationItem = INotificationViewModel;
 
 export interface StudentLectureItem {
   id: string;

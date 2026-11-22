@@ -9,7 +9,8 @@ import {
   CachedQuestion,
   UrgencyState
 } from './quiz-cache.models';
-import { optimizeCloudinaryUrl } from '../../shared/utils/box2d-cropper.util';
+import { ISolutionImageItem } from '@core/models';
+import { optimizeCloudinaryUrl } from '@core/utils/cloudinary-url.util';
 
 /**
  * Spider Math Educational Platform (v2.2)
@@ -110,17 +111,19 @@ export class QuizCacheService implements OnDestroy {
               ? 'ESSAY'
               : 'MCQ';
 
+            const canonicalId = q.id || q._id || `q_${idx}`;
             return {
-              _id: q._id || `q_${idx}`,
+              id: canonicalId,
+              _id: canonicalId,
               question_order: q.question_order ?? q.order ?? idx + 1,
               question_type: qType,
               question_text_ar: q.question_text_ar || q.question_text || q.textAr || '',
               question_text_en: q.question_text_en || q.textEn || '',
               question_image_url: optimizeCloudinaryUrl(q.question_image_url || q.questionImageUrl || null, 960),
               options: (q.options || []).map((opt: any, oIdx: number) => ({
-                option_index: typeof opt === 'object' && opt.option_index !== undefined ? opt.option_index : oIdx,
-                text_ar: typeof opt === 'string' ? opt : (opt.text_ar || opt.text || ''),
-                text_en: typeof opt === 'string' ? opt : (opt.text_en || opt.text || '')
+                option_index: typeof opt === 'object' ? (opt.optionIndex ?? opt.option_index ?? oIdx) : oIdx,
+                text_ar: typeof opt === 'string' ? opt : (opt.textAr || opt.text_ar || opt.text || ''),
+                text_en: typeof opt === 'string' ? opt : (opt.textEn || opt.text_en || opt.text || '')
               })),
               points: q.points ?? 1,
               module_index: (q.module_index === 2 || q.moduleIndex === 2) ? 2 : 1,
@@ -387,21 +390,28 @@ export class QuizCacheService implements OnDestroy {
    * If questionId is provided, preserves and merges images for that specific question.
    */
   async recordHomeworkImages(
-    images: Array<{ questionId?: string; imageUrl: string; rotation: number; sizeKb: number }>,
+    images: ISolutionImageItem[],
     questionId?: string
   ): Promise<void> {
     const current = this.activeQuiz();
     if (!current) return;
 
+    const normalizedIncoming: ISolutionImageItem[] = images.map(img => ({
+      questionId: questionId ?? img.questionId,
+      imageUrl: img.imageUrl,
+      rotationDeg: Number(img.rotationDeg ?? (img as any).rotation ?? 0) || 0,
+      sizeKb: img.sizeKb
+    }));
+
     const existing = current.uploadedImages || [];
-    let updated: typeof existing;
+    let updated: ISolutionImageItem[];
     if (questionId) {
       updated = [
         ...existing.filter(img => Boolean(img.questionId) && img.questionId !== questionId),
-        ...images.map(img => ({ ...img, questionId }))
+        ...normalizedIncoming
       ];
     } else {
-      updated = [...images];
+      updated = normalizedIncoming;
     }
 
     current.uploadedImages = updated;
@@ -555,14 +565,41 @@ export class QuizCacheService implements OnDestroy {
         ? (localRecord.uploadedImages ?? dexieRecord.uploadedImages ?? [])
         : (dexieRecord.uploadedImages ?? localRecord.uploadedImages ?? []);
 
-      return {
+      return this.normalizeCachedRecord({
         ...baseRecord,
         selectedAnswers,
         textAnswers,
         uploadedImages
-      } as ActiveQuizRecord;
+      } as ActiveQuizRecord);
     }
-    return dexieRecord || (localRecord as ActiveQuizRecord) || undefined;
+    const single = dexieRecord || (localRecord as ActiveQuizRecord) || undefined;
+    return single ? this.normalizeCachedRecord(single) : undefined;
+  }
+
+  /**
+   * Normalizes legacy cached ActiveQuizRecord entries (IndexedDB / localStorage)
+   * so pre-Phase-4 records using `rotation` or `_id` upgrade seamlessly on read.
+   */
+  private normalizeCachedRecord(record: ActiveQuizRecord): ActiveQuizRecord {
+    const normalizedImages: ISolutionImageItem[] = (record.uploadedImages || []).map((img: any) => ({
+      questionId: img.questionId ?? img.question_id,
+      imageUrl: img.imageUrl ?? img.image_url ?? '',
+      rotationDeg: Number(img.rotationDeg ?? img.rotation ?? img.rotation_deg ?? 0) || 0,
+      sizeKb: img.sizeKb ?? img.size_kb
+    }));
+    const normalizedQuestions: CachedQuestion[] = (record.questions || []).map((q: any, idx: number) => {
+      const canonicalId = q.id || q._id || `q_${idx}`;
+      return {
+        ...q,
+        id: canonicalId,
+        _id: canonicalId
+      };
+    });
+    return {
+      ...record,
+      questions: normalizedQuestions,
+      uploadedImages: normalizedImages
+    };
   }
 
   /**

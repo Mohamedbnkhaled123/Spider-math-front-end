@@ -64,11 +64,11 @@ describe('Challenger 2: AssessmentAttemptViewComponent Storage Cleanup Verificat
       durationMinutes: 30,
       questions: [
         {
-          _id: 'q1',
+          id: 'q1',
           order: 1,
           textAr: 'سؤال 1',
           textEn: '',
-          imageUrl: undefined,
+          questionImageUrl: null,
           options: [{ optionIndex: 0, textAr: 'أ', textEn: '' }],
           points: 1,
           requiresDesmos: false,

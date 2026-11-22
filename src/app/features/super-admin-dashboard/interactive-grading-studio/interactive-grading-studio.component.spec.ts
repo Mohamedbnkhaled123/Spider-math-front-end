@@ -191,7 +191,7 @@ describe('InteractiveGradingStudioComponent', () => {
         { questionId: 'q2', questionType: 'INPUT_TEXT', points: 5, pointsEarned: 5 },
         { questionId: 'q3', questionType: 'ESSAY_PHOTO', points: 5, pointsEarned: 0, isPendingManualGrading: true }
       ],
-      homeworkImages: [{ imageUrl: 'https://example.com/step.webp' }]
+      homeworkImages: [{ imageUrl: 'https://example.com/step.webp', rotationDeg: 0 }]
     };
 
     const essayQ = testSub.answers[2];

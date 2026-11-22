@@ -37,12 +37,14 @@ import { cropBoundingBoxToBlob, uploadBlobToCloudinary, applyBoundingBoxPadding 
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
 import { ModalNavigationService } from '../../../../core/services/modal-navigation.service';
 import { AiExtractionSessionService } from '../../../../core/offline-db/ai-extraction-session.service';
-import { AssessmentQuestionItem } from '../assessment-studio.models';
 import {
   AiExtractionMode,
-  PageScopeMode,
-  IStagedQuestion,
+  IAdminAssessmentQuestion,
   ICachedFileSession,
+  IStagedQuestion,
+  PageScopeMode
+} from '@core/models';
+import {
   IAiExtractionBackendResponse,
   IConfirmationDialogState
 } from './ai-question-extraction-modal.models';
@@ -89,7 +91,7 @@ export class AiQuestionExtractionModalComponent {
   readonly targetModuleIndex = signal<1 | 2>(1);
 
   // Outputs
-  readonly questionsExtracted = output<AssessmentQuestionItem[]>();
+  readonly questionsExtracted = output<IAdminAssessmentQuestion[]>();
   readonly fileSessionCached = output<ICachedFileSession>();
   readonly manualSlicingRequested = output<ICachedFileSession>();
   readonly cancelled = output<void>();
@@ -1704,7 +1706,7 @@ export class AiQuestionExtractionModalComponent {
     this.errorMessage.set(null);
 
     try {
-      const finalQuestions: AssessmentQuestionItem[] = [];
+      const finalQuestions: IAdminAssessmentQuestion[] = [];
 
       for (const q of checked) {
         let finalImageUrl: string | null = q.question_image_url || null;

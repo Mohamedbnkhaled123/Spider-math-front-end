@@ -21,9 +21,16 @@ import { LangService } from '../../../core/seo-theme-i18n/lang.service';
 import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.component';
 import { ImageCompressorUploaderComponent } from '../../../shared/components/image-compressor-uploader/image-compressor-uploader.component';
 import {
-  AssessmentItem,
-  AssessmentQuestionItem
-} from './assessment-studio.models';
+  AcademicTermCode,
+  CalculatorType,
+  CurriculumCode,
+  IAdminAssessmentQuestion,
+  ICachedFileSession,
+  ICurriculumTrack,
+  IGradeOption,
+  QuestionType
+} from '@core/models';
+import { AssessmentItem } from './assessment-studio.models';
 import {
   CANONICAL_CURRICULUM_TREE,
   curriculumHasTerms,
@@ -33,14 +40,6 @@ import {
   findInternationalDivision
 } from '../../../core/constants/curriculum-tree.constant';
 import { sortGradesDescending } from '../curriculum-studio/curriculum-studio.component';
-import {
-  CurriculumCode,
-  AcademicTermCode,
-  CalculatorMode,
-  QuestionType,
-  GradeOption,
-  CurriculumTrackItem
-} from '../curriculum-studio/curriculum-studio.models';
 import { AssessmentDraftService } from '../../../core/offline-db/assessment-draft.service';
 import { AssessmentDraft } from '../../../core/offline-db/assessment-draft.models';
 import { AiExtractionSessionService } from '../../../core/offline-db/ai-extraction-session.service';
@@ -69,7 +68,6 @@ import {
 } from '../../../shared/components/visual-math-editor/visual-math-editor.component';
 import { cleanOptionText, getMcqOptionLabel } from '../../../shared/utils/option-formatter.util';
 import { AiQuestionExtractionModalComponent } from './ai-question-extraction-modal/ai-question-extraction-modal.component';
-import { ICachedFileSession } from './ai-question-extraction-modal/ai-question-extraction-modal.models';
 import { ManualImageSlicerModalComponent } from '../../../shared/components/manual-image-slicer-modal/manual-image-slicer-modal.component';
 import { ISliceResult } from '../../../shared/components/manual-image-slicer-modal/manual-image-slicer-modal.models';
 import { AssessmentPreviewModalComponent } from './assessment-preview-modal/assessment-preview-modal.component';
@@ -173,7 +171,7 @@ export class AssessmentStudioComponent implements OnInit, OnDestroy {
   readonly activeGrades = signal<string[]>([]);
   readonly currentCurriculumHasTerms = computed<boolean>(() => curriculumHasTerms(this.selectedCurriculum()));
 
-  readonly allCurriculaTracks = signal<CurriculumTrackItem[]>(
+  readonly allCurriculaTracks = signal<ICurriculumTrack[]>(
     CANONICAL_CURRICULUM_TREE.map(c => ({
       code: c.code as CurriculumCode,
       nameAr: c.titleAr,
@@ -244,7 +242,7 @@ export class AssessmentStudioComponent implements OnInit, OnDestroy {
     curr: CurriculumCode,
     gulfCountry: 'SA' | 'QA' | 'AE' | 'KW',
     intlDivision: 'AMERICAN_CURRICULUM' | 'BRITISH_CURRICULUM'
-  ): GradeOption[] {
+  ): IGradeOption[] {
     const track = this.allCurriculaTracks().find((t) => t.code === curr);
     if (curr === 'GULF') {
       const countryData = findGulfCountry(gulfCountry);
@@ -290,11 +288,11 @@ export class AssessmentStudioComponent implements OnInit, OnDestroy {
     return findGulfCountry(countryCode)?.stages || [];
   }
 
-  getGradesForGulfStage(stage: IGulfStageDefinition, options: GradeOption[]): GradeOption[] {
+  getGradesForGulfStage(stage: IGulfStageDefinition, options: IGradeOption[]): IGradeOption[] {
     return options.filter((g) => stage.gradeCodes.includes(g.code));
   }
 
-  getOtherGulfGrades(countryCode: 'SA' | 'QA' | 'AE' | 'KW', options: GradeOption[]): GradeOption[] {
+  getOtherGulfGrades(countryCode: 'SA' | 'QA' | 'AE' | 'KW', options: IGradeOption[]): IGradeOption[] {
     const stageCodes = new Set(this.getGulfStages(countryCode).flatMap((s) => s.gradeCodes));
     return options.filter((g) => !stageCodes.has(g.code));
   }
@@ -315,15 +313,15 @@ export class AssessmentStudioComponent implements OnInit, OnDestroy {
     });
   }
 
-  getGradesForIntlStage(stage: { gradeCodes: readonly string[] }): GradeOption[] {
+  getGradesForIntlStage(stage: { gradeCodes: readonly string[] }): IGradeOption[] {
     const track = this.allCurriculaTracks().find((t) => t.code === 'INTERNATIONAL');
     if (!track) return [];
     return stage.gradeCodes
       .map((code) => track.grades.find((g) => g.code === code))
-      .filter((g): g is GradeOption => Boolean(g));
+      .filter((g): g is IGradeOption => Boolean(g));
   }
 
-  getOtherIntlGrades(divCode: 'AMERICAN_CURRICULUM' | 'BRITISH_CURRICULUM' = this.selectedIntlDivision()): GradeOption[] {
+  getOtherIntlGrades(divCode: 'AMERICAN_CURRICULUM' | 'BRITISH_CURRICULUM' = this.selectedIntlDivision()): IGradeOption[] {
     const track = this.allCurriculaTracks().find((t) => t.code === 'INTERNATIONAL');
     if (!track) return [];
     const allStageCodes = new Set(
@@ -358,7 +356,7 @@ export class AssessmentStudioComponent implements OnInit, OnDestroy {
     return code;
   }
 
-  readonly gradeOptions = computed<GradeOption[]>(() =>
+  readonly gradeOptions = computed<IGradeOption[]>(() =>
     this.resolveGradesForScope(
       this.selectedCurriculum(),
       this.selectedGulfCountry(),
@@ -448,7 +446,7 @@ export class AssessmentStudioComponent implements OnInit, OnDestroy {
     isScheduled: boolean;
     availableFrom: string | null;
     availableUntil: string | null;
-    calculatorType: CalculatorMode;
+    calculatorType: CalculatorType;
     referenceSheetUrl: string | null;
     isPlacementTest: boolean;
     requiresTeacherReview: boolean;
@@ -476,7 +474,7 @@ export class AssessmentStudioComponent implements OnInit, OnDestroy {
     requiresTeacherReview: false
   });
 
-  readonly createGradeOptions = computed<GradeOption[]>(() =>
+  readonly createGradeOptions = computed<IGradeOption[]>(() =>
     this.resolveGradesForScope(
       this.createForm().curriculum,
       this.createGulfCountry(),
@@ -611,7 +609,7 @@ export class AssessmentStudioComponent implements OnInit, OnDestroy {
   readonly isRefSheetActiveInCreate = signal<boolean>(false);
   readonly isRefSheetActiveInEditor = signal<boolean>(false);
 
-  readonly editorGradeOptions = computed<GradeOption[]>(() => {
+  readonly editorGradeOptions = computed<IGradeOption[]>(() => {
     const asm = this.activeAssessment();
     if (!asm) return [];
     return this.resolveGradesForScope(
@@ -740,7 +738,7 @@ export class AssessmentStudioComponent implements OnInit, OnDestroy {
     return this.assessmentFileSessions()[asm.id] || null;
   });
   readonly isManualSlicerOpen = signal<boolean>(false);
-  readonly activeQuestionForSlicing = signal<AssessmentQuestionItem | null>(null);
+  readonly activeQuestionForSlicing = signal<IAdminAssessmentQuestion | null>(null);
 
   // Exam Options Dropdown (Question Types & Math Keyboard)
   readonly isExamOptionsOpen = signal<boolean>(false);
@@ -904,7 +902,7 @@ export class AssessmentStudioComponent implements OnInit, OnDestroy {
     this.isAiExtractionModalOpen.set(true);
   }
 
-  onQuestionsExtracted(extractedQuestions: AssessmentQuestionItem[]): void {
+  onQuestionsExtracted(extractedQuestions: IAdminAssessmentQuestion[]): void {
     const asm = this.activeAssessment();
     if (!asm || extractedQuestions.length === 0) return;
 
@@ -914,7 +912,7 @@ export class AssessmentStudioComponent implements OnInit, OnDestroy {
       asm.isMultiModule && (this.moduleFilterTab() === 2 || this.newQuestionModuleIndex() === 2)
         ? 2
         : 1;
-    const formattedNewQuestions: AssessmentQuestionItem[] = extractedQuestions.map((q, idx) => ({
+    const formattedNewQuestions: IAdminAssessmentQuestion[] = extractedQuestions.map((q, idx) => ({
       ...q,
       order: startOrder + idx + 1,
       moduleIndex: (asm.isMultiModule
@@ -986,7 +984,7 @@ export class AssessmentStudioComponent implements OnInit, OnDestroy {
     this.openManualSlicerForComposer();
   }
 
-  openManualSlicerForExistingQuestion(q: AssessmentQuestionItem): void {
+  openManualSlicerForExistingQuestion(q: IAdminAssessmentQuestion): void {
     this.activeQuestionForSlicing.set(q);
     this.isManualSlicerOpen.set(true);
   }
@@ -1479,7 +1477,7 @@ export class AssessmentStudioComponent implements OnInit, OnDestroy {
         }
         if (res?.data?.curriculaTracks && Array.isArray(res.data.curriculaTracks) && res.data.curriculaTracks.length > 0) {
           const remoteTracks = res.data.curriculaTracks as any[];
-          const mergedTracks: CurriculumTrackItem[] = CANONICAL_CURRICULUM_TREE.map((node) => {
+          const mergedTracks: ICurriculumTrack[] = CANONICAL_CURRICULUM_TREE.map((node) => {
             const t = remoteTracks.find((rt) => rt.code === node.code);
             let divisions = t?.divisions;
             let nameAr = t?.nameAr || node.titleAr || node.code;
@@ -1670,7 +1668,7 @@ export class AssessmentStudioComponent implements OnInit, OnDestroy {
     }
   }
 
-  private pickDefaultGrade(options: GradeOption[]): string {
+  private pickDefaultGrade(options: IGradeOption[]): string {
     return options.find((g) => this.isGradeActive(g.code))?.code || options[0]?.code || '';
   }
 
@@ -2364,7 +2362,7 @@ export class AssessmentStudioComponent implements OnInit, OnDestroy {
     this.newQuestionYoutubeUrl.set('');
   }
 
-  editQuestion(q: AssessmentQuestionItem): void {
+  editQuestion(q: IAdminAssessmentQuestion): void {
     this.editorActiveTab.set('QUESTIONS');
     this.editingQuestionId.set(q.id);
     this.newQuestionType.set(q.type === 'ESSAY_PHOTO' ? 'ESSAY' : q.type);
@@ -2487,7 +2485,7 @@ export class AssessmentStudioComponent implements OnInit, OnDestroy {
 
     const existingQ = asm.questions[questionIndex];
     const points = Math.max(1, Math.min(50, Number(this.newQuestionPoints()) || 5));
-    const updatedQ: AssessmentQuestionItem = {
+    const updatedQ: IAdminAssessmentQuestion = {
       ...existingQ,
       type: this.newQuestionType(),
       textAr: text || (this.langService.isArabic() ? 'مسألة رياضية مصورة' : 'Visual Math Problem'),
@@ -2600,7 +2598,7 @@ export class AssessmentStudioComponent implements OnInit, OnDestroy {
     }
 
     const points = Math.max(1, Math.min(50, Number(this.newQuestionPoints()) || 5));
-    const newQ: AssessmentQuestionItem = {
+    const newQ: IAdminAssessmentQuestion = {
       id: `q_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
       order: asm.questions.length + 1,
       type: this.newQuestionType(),

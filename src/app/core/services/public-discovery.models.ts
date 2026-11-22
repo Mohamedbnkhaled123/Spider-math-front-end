@@ -1,4 +1,12 @@
-import { CurriculumCode, AcademicTermCode } from '../constants/curriculum-tree.constant';
+import {
+  AcademicTermCode,
+  CurriculumCode,
+  ICurriculumDivision,
+  ICurriculumStage,
+  ICurriculumTrack,
+  IGradeOption,
+  IHonorBoardEntry
+} from '@core/models';
 
 export interface ITermTreeItem {
   term: AcademicTermCode;
@@ -25,41 +33,10 @@ export interface IGradeLevelTreeItem {
   isActive?: boolean;
 }
 
-export interface IGradeItemData {
-  code: string;
-  titleAr: string;
-  titleEn?: string;
-  shortLabelAr?: string;
-  shortLabelEn?: string;
-  stageCode?: string;
-  stageAr?: string;
-  stageEn?: string;
-  countryCode?: string;
-  divisionCode?: string;
-  isCustom?: boolean;
-}
-
-export interface ICurriculumStageItemData {
-  code: string;
-  nameAr: string;
-  nameEn?: string;
-}
-
-export interface ICurriculumDivisionItemData {
-  code: string;
-  nameAr: string;
-  nameEn?: string;
-  iconName?: string;
-  stages?: ICurriculumStageItemData[];
-}
-
-export interface ICurriculumTrackItemData {
-  code: CurriculumCode;
-  nameAr: string;
-  nameEn?: string;
-  divisions?: ICurriculumDivisionItemData[];
-  grades: IGradeItemData[];
-}
+export type IGradeItemData = IGradeOption;
+export type ICurriculumStageItemData = ICurriculumStage;
+export type ICurriculumDivisionItemData = ICurriculumDivision;
+export type ICurriculumTrackItemData = ICurriculumTrack;
 
 export interface ICurriculumTreeItem {
   curriculum: CurriculumCode;
@@ -124,24 +101,7 @@ export interface IContactChannels {
   telegram_channel?: string;
 }
 
-export interface IHonorBoardItem {
-  id?: string;
-  rank: number;
-  nameAr: string;
-  nameEn?: string;
-  systemAr: string;
-  systemEn?: string;
-  achievementAr: string;
-  achievementEn?: string;
-  locationAr?: string;
-  locationEn?: string;
-  xp?: number;
-  accuracy?: number;
-  badgeAr?: string;
-  badgeEn?: string;
-  avatarUrl?: string;
-  is_active?: boolean;
-}
+export type IHonorBoardItem = IHonorBoardEntry;
 
 export interface IPublicLandingData {
   heroHeadlineAr?: string;

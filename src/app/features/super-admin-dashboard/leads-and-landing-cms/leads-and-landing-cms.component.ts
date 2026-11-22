@@ -14,10 +14,10 @@ import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
 import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.component';
+import { IHonorBoardEntry } from '@core/models';
 import {
   CmsConfigAdminItem,
-  LeadAdminItem,
-  HonorBoardItem
+  LeadAdminItem
 } from './leads-and-landing-cms.models';
 import { STUDENT_PRESET_AVATARS } from '../../../core/constants/student-avatars.constant';
 import { TestimonialsService, AdminTestimonialItem } from '../../../core/services/testimonials.service';
@@ -456,7 +456,7 @@ export class LeadsAndLandingCmsComponent implements OnInit {
   // =========================================================================
   // Honor Board (لوحة الشرف والتفوق الأكاديمي) Management
   // =========================================================================
-  readonly defaultHonorBoardTemplate: HonorBoardItem[] = [
+  readonly defaultHonorBoardTemplate: IHonorBoardEntry[] = [
     {
       id: 'honor_1',
       rank: 1,
@@ -552,7 +552,7 @@ export class LeadsAndLandingCmsComponent implements OnInit {
   readonly isHonoreeModalOpen = signal<boolean>(false);
   readonly editingHonoreeIndex = signal<number | null>(null);
 
-  readonly honoreeForm = signal<HonorBoardItem>({
+  readonly honoreeForm = signal<IHonorBoardEntry>({
     id: '',
     rank: 1,
     nameAr: '',

@@ -21,7 +21,8 @@ import { OfflineSyncQueueService } from '../../../core/offline-db/offline-sync-q
 import { spiderMathDb } from '../../../core/offline-db/spider-math-db';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
 import { ConfirmDialogService } from '../../../core/services/confirm-dialog.service';
-import { AssessmentAttemptBundle, AssessmentQuestionItem } from './assessment-attempt-view.models';
+import { ISolutionImageItem, IStudentAssessmentQuestion } from '@core/models';
+import { AssessmentAttemptBundle } from './assessment-attempt-view.models';
 
 /**
  * Spider Math Educational Platform (v2.2)
@@ -121,7 +122,7 @@ export class AssessmentAttemptViewComponent implements OnInit {
     return this.currentModule() === 1 ? this.module1Questions() : this.module2Questions();
   });
 
-  readonly currentQuestion = computed<AssessmentQuestionItem | null>(() => {
+  readonly currentQuestion = computed<IStudentAssessmentQuestion | null>(() => {
     const list = this.activeModuleQuestions();
     const idx = this.activeQuestionIdx();
     return list[idx] || (list.length > 0 ? list[0] : null);
@@ -142,8 +143,8 @@ export class AssessmentAttemptViewComponent implements OnInit {
       .map((q, idx) => ({
         index: idx,
         order: q.order || idx + 1,
-        id: q._id,
-        isAnswered: this.isQuestionAnswered(q._id)
+        id: q.id,
+        isAnswered: this.isQuestionAnswered(q.id)
       }))
       .filter((q) => !q.isAnswered);
   });
@@ -162,16 +163,16 @@ export class AssessmentAttemptViewComponent implements OnInit {
           const module1TimeMinutes = record.module1DurationMinutes ?? (record as any).module_1_time_minutes ?? 35;
           const module2TimeMinutes = record.module2DurationMinutes ?? (record as any).module_2_time_minutes ?? 35;
 
-          const mappedQuestions: AssessmentQuestionItem[] = (record.questions || []).map((q, idx) => ({
-            _id: q._id,
+          const mappedQuestions: IStudentAssessmentQuestion[] = (record.questions || []).map((q, idx) => ({
+            id: q.id || q._id,
             order: q.question_order ?? idx + 1,
             textAr: q.question_text_ar,
             textEn: q.question_text_en,
-            imageUrl: q.question_image_url,
+            questionImageUrl: q.question_image_url || null,
             options: (q.options || []).map((o: any, oIdx: number) => ({
-              optionIndex: typeof o === 'object' && o.option_index !== undefined ? o.option_index : oIdx,
-              textAr: typeof o === 'string' ? o : (o.text_ar || ''),
-              textEn: typeof o === 'string' ? o : (o.text_en || '')
+              optionIndex: typeof o === 'object' ? (o.optionIndex ?? o.option_index ?? oIdx) : oIdx,
+              textAr: typeof o === 'string' ? o : (o.textAr || o.text_ar || ''),
+              textEn: typeof o === 'string' ? o : (o.textEn || o.text_en || '')
             })),
             points: q.points || 1,
             requiresDesmos: !!q.requires_desmos,
@@ -259,13 +260,13 @@ export class AssessmentAttemptViewComponent implements OnInit {
     const curr = this.currentQuestion();
     if (!curr) return;
     this.submissionWarning.set('');
-    this.quizCache.recordAnswer(curr._id, optionIndex);
+    this.quizCache.recordAnswer(curr.id, optionIndex);
   }
 
   isOptionSelected(optionIndex: number): boolean {
     const curr = this.currentQuestion();
     if (!curr) return false;
-    return this.quizCache.activeQuiz()?.selectedAnswers[curr._id] === optionIndex;
+    return this.quizCache.activeQuiz()?.selectedAnswers[curr.id] === optionIndex;
   }
 
   clearOption(): void {
@@ -274,7 +275,7 @@ export class AssessmentAttemptViewComponent implements OnInit {
     const currentQuiz = this.quizCache.activeQuiz();
     if (!currentQuiz) return;
     const updated = { ...currentQuiz.selectedAnswers };
-    delete updated[curr._id];
+    delete updated[curr.id];
     currentQuiz.selectedAnswers = updated;
     this.quizCache.activeQuiz.set({ ...currentQuiz });
   }
@@ -306,33 +307,33 @@ export class AssessmentAttemptViewComponent implements OnInit {
   onHomeworkUploaded(urls: string[]): void {
     const curr = this.currentQuestion();
     if (!curr) return;
-    this.onQuestionHomeworkUploaded(curr._id, urls);
+    this.onQuestionHomeworkUploaded(curr.id, urls);
   }
 
   onQuestionHomeworkUploaded(questionId: string, urls: string[]): void {
-    const currQuestion = this.bundle().questions.find(q => q._id === questionId) || this.currentQuestion();
+    const currQuestion = this.bundle().questions.find(q => q.id === questionId) || this.currentQuestion();
     const isMcq = currQuestion?.type === 'MCQ';
 
-    const newItems = urls.map(url => ({
+    const newItems: ISolutionImageItem[] = urls.map(url => ({
       questionId,
       imageUrl: url,
-      rotation: 0,
+      rotationDeg: 0,
       sizeKb: 120
     }));
 
-    let allItems: Array<{ questionId: string; imageUrl: string; rotation: number; sizeKb: number }>;
+    let allItems: ISolutionImageItem[];
     if (isMcq) {
       // For MCQ questions, only keep the latest single solution photo
       allItems = newItems.slice(-1);
     } else {
       // For Essay questions, preserve previous photos up to 2 total (e.g. page 1 + page 2)
       const existing = this.getQuestionImages(questionId);
-      const existingFiltered = existing
+      const existingFiltered: ISolutionImageItem[] = existing
         .filter(ex => !urls.includes(ex.imageUrl))
         .map(ex => ({
           questionId,
           imageUrl: ex.imageUrl,
-          rotation: ex.rotation || 0,
+          rotationDeg: ex.rotationDeg ?? (ex as any).rotation ?? 0,
           sizeKb: ex.sizeKb || 120
         }));
       allItems = [...existingFiltered, ...newItems].slice(-2);
@@ -501,7 +502,7 @@ export class AssessmentAttemptViewComponent implements OnInit {
         question_id: img.questionId,
         image_url: img.imageUrl,
         size_kb: img.sizeKb,
-        rotation_deg: img.rotation
+        rotation_deg: img.rotationDeg ?? (img as any).rotation ?? 0
       }));
 
       const totalElapsedSec = (record?.module1ElapsedSeconds || 0) + (record?.elapsedSeconds || 0);

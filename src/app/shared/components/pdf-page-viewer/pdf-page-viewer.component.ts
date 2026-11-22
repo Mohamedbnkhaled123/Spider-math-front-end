@@ -17,12 +17,6 @@ import { AppIconComponent } from '../app-icon/app-icon.component';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
 import { IPdfPageRenderEvent, IPdfThumbnail } from './pdf-page-viewer.models';
 
-declare global {
-  interface Window {
-    pdfjsLib: any;
-  }
-}
-
 @Component({
   selector: 'app-pdf-page-viewer',
   standalone: true,

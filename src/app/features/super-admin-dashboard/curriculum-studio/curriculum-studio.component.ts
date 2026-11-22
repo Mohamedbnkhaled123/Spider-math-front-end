@@ -40,9 +40,17 @@ import {
 } from '../../../core/constants/curriculum-tree.constant';
 import { ImageCompressorUploaderComponent } from '../../../shared/components/image-compressor-uploader/image-compressor-uploader.component';
 import { PublicDiscoveryService } from '../../../core/services/public-discovery.service';
+import {
+  AcademicTermCode,
+  CurriculumCode,
+  IAdminAssessmentQuestion,
+  ICachedFileSession,
+  ICurriculumDivision,
+  ICurriculumStage,
+  ICurriculumTrack,
+  IGradeOption
+} from '@core/models';
 import { AiQuestionExtractionModalComponent } from '../assessment-studio/ai-question-extraction-modal/ai-question-extraction-modal.component';
-import { ICachedFileSession } from '../assessment-studio/ai-question-extraction-modal/ai-question-extraction-modal.models';
-import { AssessmentQuestionItem } from '../assessment-studio/assessment-studio.models';
 import { ManualImageSlicerModalComponent } from '../../../shared/components/manual-image-slicer-modal/manual-image-slicer-modal.component';
 import { ISliceResult } from '../../../shared/components/manual-image-slicer-modal/manual-image-slicer-modal.models';
 import { MathVirtualKeyboardComponent } from '../../../shared/components/math-virtual-keyboard/math-virtual-keyboard.component';
@@ -57,15 +65,8 @@ import {
 } from '../../../shared/components/visual-math-editor/visual-math-editor.component';
 import { cleanOptionText, getMcqOptionLabel } from '../../../shared/utils/option-formatter.util';
 import {
-  AcademicTermCode,
   AssessmentAdminItem,
-  CurriculumCode,
-  CurriculumTrackItem,
-  CurriculumDivisionItem,
-  CurriculumStageItem,
-  GradeOption,
   LectureAdminItem,
-  QuestionAdminItem,
   UnitPackageAdminItem
 } from './curriculum-studio.models';
 
@@ -144,7 +145,7 @@ const GRADE_DESCENDING_ORDER: Record<string, number> = {
   SAT: 19
 };
 
-export function sortGradesDescending(grades: GradeOption[]): GradeOption[] {
+export function sortGradesDescending(grades: IGradeOption[]): IGradeOption[] {
   const hasCustomOrder = grades.some((g) => g.order !== undefined);
   if (hasCustomOrder) {
     return [...grades].sort((a, b) => {
@@ -271,7 +272,7 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
     return !!this.expandedOverviewTracks()[trackCode];
   }
 
-  getActiveGradesCountForList(grades: GradeOption[]): number {
+  getActiveGradesCountForList(grades: IGradeOption[]): number {
     const activeSet = new Set(this.activeGrades());
     return grades.filter((g) => activeSet.has(g.code)).length;
   }
@@ -306,7 +307,7 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
     }
   }
 
-  getDisplayedGradesForTrack(track: CurriculumTrackItem): GradeOption[] {
+  getDisplayedGradesForTrack(track: ICurriculumTrack): IGradeOption[] {
     if (track.code === 'GULF') {
       const countryData = findGulfCountry(this.modalGulfCountry());
       if (countryData) {
@@ -331,7 +332,7 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
     return track.grades;
   }
 
-  getGulfStagesForModal(track?: CurriculumTrackItem): CurriculumStageItem[] {
+  getGulfStagesForModal(track?: ICurriculumTrack): ICurriculumStage[] {
     const t = track || this.allCurriculaTracks().find((x) => x.code === 'GULF');
     const countryCode = this.modalGulfCountry();
     const configuredDiv = t?.divisions?.find((d) => d.code === countryCode);
@@ -348,13 +349,13 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
     }));
   }
 
-  getGradesForGulfStage(stage: { gradeCodes?: readonly string[] }, track: CurriculumTrackItem): GradeOption[] {
+  getGradesForGulfStage(stage: { gradeCodes?: readonly string[] }, track: ICurriculumTrack): IGradeOption[] {
     const displayed = this.getDisplayedGradesForTrack(track);
     const codes = stage.gradeCodes || [];
     return displayed.filter((g) => codes.includes(g.code));
   }
 
-  getOtherGulfGrades(track: CurriculumTrackItem): GradeOption[] {
+  getOtherGulfGrades(track: ICurriculumTrack): IGradeOption[] {
     const country = findGulfCountry(this.modalGulfCountry());
     if (!country) return [];
     const allStageGradeCodes = new Set(country.stages.flatMap((s) => s.gradeCodes));
@@ -370,7 +371,7 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
     return country?.stages || [];
   }
 
-  getGradesForStageInFilter(stage: IGulfStageDefinition): GradeOption[] {
+  getGradesForStageInFilter(stage: IGulfStageDefinition): IGradeOption[] {
     const options = this.gradeOptions();
     return options.filter((g) => stage.gradeCodes.includes(g.code));
   }
@@ -473,20 +474,20 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
     return [];
   }
 
-  getGradesForIntlStageInDivision(stage: { gradeCodes: readonly string[] }): GradeOption[] {
+  getGradesForIntlStageInDivision(stage: { gradeCodes: readonly string[] }): IGradeOption[] {
     const track = this.allCurriculaTracks().find((t) => t.code === 'INTERNATIONAL');
     if (!track) return [];
     return stage.gradeCodes
       .map((code) => track.grades.find((g) => g.code === code))
-      .filter((g): g is GradeOption => Boolean(g));
+      .filter((g): g is IGradeOption => Boolean(g));
   }
 
-  getIntlDivisionsForFilter(): CurriculumDivisionItem[] {
+  getIntlDivisionsForFilter(): ICurriculumDivision[] {
     const track = this.allCurriculaTracks().find((t) => t.code === 'INTERNATIONAL');
     return track ? this.getIntlDivisionsForModal(track) : [];
   }
 
-  getGradesForIntlStageInFilter(divCode: string, stageCode: string): GradeOption[] {
+  getGradesForIntlStageInFilter(divCode: string, stageCode: string): IGradeOption[] {
     const track = this.allCurriculaTracks().find((t) => t.code === 'INTERNATIONAL');
     if (!track) return [];
     const canonDiv = INTERNATIONAL_DIVISIONS_DATA.find((d) => d.code === divCode);
@@ -494,10 +495,10 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
     const targetCodes = canonStage ? canonStage.gradeCodes : [];
     return targetCodes
       .map((code) => track.grades.find((g) => g.code === code))
-      .filter((g): g is GradeOption => Boolean(g));
+      .filter((g): g is IGradeOption => Boolean(g));
   }
 
-  getOtherIntlGradesForFilter(): GradeOption[] {
+  getOtherIntlGradesForFilter(): IGradeOption[] {
     const track = this.allCurriculaTracks().find((t) => t.code === 'INTERNATIONAL');
     if (!track) return [];
     const activeDivCode = this.selectedIntlDivision();
@@ -511,7 +512,7 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
     });
   }
 
-  getIntlDivisionsForAddModal(): CurriculumDivisionItem[] {
+  getIntlDivisionsForAddModal(): ICurriculumDivision[] {
     const track = this.allCurriculaTracks().find((t) => t.code === 'INTERNATIONAL');
     return track ? this.getIntlDivisionsForModal(track) : [];
   }
@@ -522,7 +523,7 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
     return canonStage ? canonStage.gradeCodes : [];
   }
 
-  getIntlDivisionsForModal(track: CurriculumTrackItem): CurriculumDivisionItem[] {
+  getIntlDivisionsForModal(track: ICurriculumTrack): ICurriculumDivision[] {
     if (track.divisions && track.divisions.length > 0) {
       return track.divisions;
     }
@@ -541,23 +542,23 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
     }));
   }
 
-  getStagesForModalIntlDivision(track: CurriculumTrackItem): CurriculumStageItem[] {
+  getStagesForModalIntlDivision(track: ICurriculumTrack): ICurriculumStage[] {
     const divs = this.getIntlDivisionsForModal(track);
     const div = divs.find((d) => d.code === this.modalIntlDivision()) || divs[0];
     return div?.stages || [];
   }
 
-  getGradesForIntlStage(stage: CurriculumStageItem, track: CurriculumTrackItem): GradeOption[] {
+  getGradesForIntlStage(stage: ICurriculumStage, track: ICurriculumTrack): IGradeOption[] {
     if (!stage) return [];
     const canonicalDiv = INTERNATIONAL_DIVISIONS_DATA.find((d) => d.code === this.modalIntlDivision());
     const canonicalStage = canonicalDiv?.stages.find((s) => s.code === stage.code);
     const targetCodes = stage.gradeCodes && stage.gradeCodes.length > 0 ? stage.gradeCodes : (canonicalStage ? canonicalStage.gradeCodes : []);
     return targetCodes
       .map((code) => track.grades.find((g) => g.code === code))
-      .filter((g): g is GradeOption => Boolean(g));
+      .filter((g): g is IGradeOption => Boolean(g));
   }
 
-  getOtherIntlGrades(track: CurriculumTrackItem): GradeOption[] {
+  getOtherIntlGrades(track: ICurriculumTrack): IGradeOption[] {
     const activeDivCode = this.modalIntlDivision();
     const allStageCodes = new Set(
       INTERNATIONAL_DIVISIONS_DATA.flatMap((d) => d.stages.flatMap((s) => s.gradeCodes))
@@ -730,7 +731,7 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
     return treeNode ? treeNode.grades : [];
   });
 
-  getOverviewGradesForTrack(track: CurriculumTrackItem): GradeOption[] {
+  getOverviewGradesForTrack(track: ICurriculumTrack): IGradeOption[] {
     if (track.code === 'GULF') {
       const countryData = findGulfCountry(this.overviewGulfCountry());
       if (countryData) {
@@ -783,7 +784,7 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
 
   readonly currentCurriculumHasTerms = computed<boolean>(() => curriculumHasTerms(this.selectedCurriculum()));
 
-  readonly allCurriculaTracks = signal<CurriculumTrackItem[]>(
+  readonly allCurriculaTracks = signal<ICurriculumTrack[]>(
     CANONICAL_CURRICULUM_TREE.map(c => ({
       code: c.code as CurriculumCode,
       nameAr: c.titleAr,
@@ -811,7 +812,7 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
   );
 
   // Grade Options Scoped by Selected Curriculum
-  readonly gradeOptions = computed<GradeOption[]>(() => {
+  readonly gradeOptions = computed<IGradeOption[]>(() => {
     const curr = this.selectedCurriculum();
     if (curr === 'GULF') {
       const countryData = findGulfCountry(this.selectedGulfCountry());
@@ -994,7 +995,7 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
     if (!asm || !asm.id) return null;
     return this.assessmentFileSessions()[asm.id] || null;
   });
-  readonly activeQuestionForSlicing = signal<QuestionAdminItem | null>(null);
+  readonly activeQuestionForSlicing = signal<IAdminAssessmentQuestion | null>(null);
 
   // Math Keyboard Signals
   readonly mathKeyboardRef = viewChild(MathVirtualKeyboardComponent);
@@ -1247,7 +1248,7 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
         }
         if (res?.data?.curriculaTracks && Array.isArray(res.data.curriculaTracks) && res.data.curriculaTracks.length > 0) {
           const canonical = this.canonicalCurriculumTree;
-          const formattedTracks: CurriculumTrackItem[] = res.data.curriculaTracks.map((t: any) => {
+          const formattedTracks: ICurriculumTrack[] = res.data.curriculaTracks.map((t: any) => {
             const node = canonical.find((c) => c.code === t.code);
             let divisions = t.divisions;
             let nameAr = t.nameAr || node?.titleAr || t.code;
@@ -1449,7 +1450,7 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
     this.gradeModal.update((s) => ({ ...s, code: clean }));
   }
 
-  openEditGrade(trackCode: CurriculumCode, grade: GradeOption): void {
+  openEditGrade(trackCode: CurriculumCode, grade: IGradeOption): void {
     if (trackCode === 'GULF') {
       this.modalAddGradeCountry.set(this.modalGulfCountry());
     }
@@ -1507,7 +1508,7 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
     const existingTrack = this.allCurriculaTracks().find((t) => t.code === gm.trackCode);
     const existingGrade = existingTrack?.grades.find((g) => g.code === (gm.mode === 'edit' ? gm.originalCode : cleanCode));
 
-    const newGrade: GradeOption = {
+    const newGrade: IGradeOption = {
       code: cleanCode,
       titleAr: cleanTitleAr,
       titleEn: cleanTitleEn,
@@ -1589,19 +1590,19 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
     );
   }
 
-  isFirstGrade(trackCode: CurriculumCode, gradeCode: string, viewGrades?: GradeOption[]): boolean {
+  isFirstGrade(trackCode: CurriculumCode, gradeCode: string, viewGrades?: IGradeOption[]): boolean {
     const list = viewGrades || this.allCurriculaTracks().find((t) => t.code === trackCode)?.grades || [];
     const idx = list.findIndex((g) => g.code === gradeCode);
     return idx <= 0;
   }
 
-  isLastGrade(trackCode: CurriculumCode, gradeCode: string, viewGrades?: GradeOption[]): boolean {
+  isLastGrade(trackCode: CurriculumCode, gradeCode: string, viewGrades?: IGradeOption[]): boolean {
     const list = viewGrades || this.allCurriculaTracks().find((t) => t.code === trackCode)?.grades || [];
     const idx = list.findIndex((g) => g.code === gradeCode);
     return idx < 0 || idx >= list.length - 1;
   }
 
-  moveGradeUp(trackCode: CurriculumCode, gradeCode: string, event?: Event, viewGrades?: GradeOption[]): void {
+  moveGradeUp(trackCode: CurriculumCode, gradeCode: string, event?: Event, viewGrades?: IGradeOption[]): void {
     if (event) {
       event.stopPropagation();
       event.preventDefault();
@@ -1678,7 +1679,7 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
     );
   }
 
-  moveGradeDown(trackCode: CurriculumCode, gradeCode: string, event?: Event, viewGrades?: GradeOption[]): void {
+  moveGradeDown(trackCode: CurriculumCode, gradeCode: string, event?: Event, viewGrades?: IGradeOption[]): void {
     if (event) {
       event.stopPropagation();
       event.preventDefault();
@@ -1827,7 +1828,7 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
     const reindexedStages = currentStages.map((s, i) => ({ ...s, order: i + 1 }));
 
     const currentDivs = track.divisions || [];
-    let updatedDivs: CurriculumDivisionItem[];
+    let updatedDivs: ICurriculumDivision[];
     if (currentDivs.some((d) => d.code === countryCode)) {
       updatedDivs = currentDivs.map((d) => (d.code === countryCode ? { ...d, stages: reindexedStages } : d));
     } else {
@@ -1858,7 +1859,7 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
     const reindexedStages = currentStages.map((s, i) => ({ ...s, order: i + 1 }));
 
     const currentDivs = track.divisions || [];
-    let updatedDivs: CurriculumDivisionItem[];
+    let updatedDivs: ICurriculumDivision[];
     if (currentDivs.some((d) => d.code === countryCode)) {
       updatedDivs = currentDivs.map((d) => (d.code === countryCode ? { ...d, stages: reindexedStages } : d));
     } else {
@@ -2981,7 +2982,7 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
   }
 
   private applyDraftToCurriculumAssessment(base: AssessmentAdminItem, draft: AssessmentDraft): AssessmentAdminItem {
-    const mappedQuestions: QuestionAdminItem[] = Array.isArray(draft.questions)
+    const mappedQuestions: IAdminAssessmentQuestion[] = Array.isArray(draft.questions)
       ? draft.questions.map((q, idx) => ({
           id: q.id || `q_${idx}`,
           order: q.order || idx + 1,
@@ -3261,7 +3262,7 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
     this.isAiExtractionModalOpen.set(true);
   }
 
-  onQuestionsExtracted(extractedQuestions: AssessmentQuestionItem[]): void {
+  onQuestionsExtracted(extractedQuestions: IAdminAssessmentQuestion[]): void {
     const asm = this.activeAssessment();
     if (!asm || extractedQuestions.length === 0) return;
 
@@ -3271,7 +3272,7 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
       asm.isMultiModule && (this.moduleFilterTab() === 2 || this.newQuestionModuleIndex() === 2)
         ? 2
         : 1;
-    const formattedNewQuestions: QuestionAdminItem[] = extractedQuestions.map((q, idx) => ({
+    const formattedNewQuestions: IAdminAssessmentQuestion[] = extractedQuestions.map((q, idx) => ({
       id: q.id || `q_${Date.now()}_${idx}`,
       order: startOrder + idx + 1,
       type: (q.type === 'INPUT_TEXT' ? 'INPUT_TEXT' : (q.type === 'ESSAY' || q.type === 'ESSAY_PHOTO' ? 'ESSAY' : 'MCQ')) as any,
@@ -3346,7 +3347,7 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
     this.openManualSlicerForComposer();
   }
 
-  openManualSlicerForExistingQuestion(q: QuestionAdminItem): void {
+  openManualSlicerForExistingQuestion(q: IAdminAssessmentQuestion): void {
     this.activeQuestionForSlicing.set(q);
     this.isManualSlicerOpen.set(true);
   }
@@ -3525,7 +3526,7 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
     });
   }
 
-  editQuestion(q: QuestionAdminItem): void {
+  editQuestion(q: IAdminAssessmentQuestion): void {
     const targetId = q.id || String(q.order);
     this.editingQuestionId.set(targetId);
     this.newQuestionType.set(q.type === 'ESSAY_PHOTO' ? 'ESSAY' : q.type);
@@ -3645,7 +3646,7 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
       }
 
       const existingQ = asm.questions[targetIdx];
-      const updatedQ: QuestionAdminItem = {
+      const updatedQ: IAdminAssessmentQuestion = {
         ...existingQ,
         type: qType,
         textAr: text || (this.langService.isArabic() ? 'مسألة رياضية مصورة' : 'Visual Math Problem'),
@@ -3692,7 +3693,7 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
       });
     } else {
       // ADD NEW QUESTION
-      const newQ: QuestionAdminItem = {
+      const newQ: IAdminAssessmentQuestion = {
         id: `q_${Date.now()}`,
         order: asm.questions.length + 1,
         type: qType,

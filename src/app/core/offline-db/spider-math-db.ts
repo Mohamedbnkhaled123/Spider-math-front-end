@@ -1,7 +1,7 @@
 import Dexie, { type Table } from 'dexie';
 import { ActiveQuizRecord, SyncQueueRecord } from './quiz-cache.models';
 import { AssessmentDraft } from './assessment-draft.models';
-import { IAiExtractionSessionRecord } from '../../features/super-admin-dashboard/assessment-studio/ai-question-extraction-modal/ai-question-extraction-modal.models';
+import { IAiExtractionSessionRecord } from '@core/models';
 
 /**
  * Spider Math Educational Platform (v2.2)

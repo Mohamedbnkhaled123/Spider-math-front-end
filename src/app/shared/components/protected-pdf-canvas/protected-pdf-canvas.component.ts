@@ -20,12 +20,6 @@ import { PreventContextCopyDirective } from '../../directives/prevent-context-co
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
 import { IPdfPrintEvent } from './protected-pdf-canvas.models';
 
-declare global {
-  interface Window {
-    pdfjsLib: any;
-  }
-}
-
 @Component({
   selector: 'app-protected-pdf-canvas',
   standalone: true,

@@ -126,9 +126,9 @@ describe('SubmissionFeedbackViewerComponent', () => {
             questionType: 'ESSAY_PHOTO',
             questionText: 'السؤال الثامن',
             options: [],
-            studentAnswerText: '',
+            studentTextAnswer: '',
             points: 1,
-            awardedPoints: 0.5,
+            pointsEarned: 0.5,
             isCorrect: true,
             studentSolutionImages: [
               { questionId: 'q8', imageUrl: 'https://cdn.example.com/q8.webp', rotationDeg: 0 }
@@ -140,9 +140,9 @@ describe('SubmissionFeedbackViewerComponent', () => {
             questionType: 'ESSAY_PHOTO',
             questionText: 'السؤال التاسع',
             options: [],
-            studentAnswerText: '',
+            studentTextAnswer: '',
             points: 1,
-            awardedPoints: 0,
+            pointsEarned: 0,
             isCorrect: false,
             studentSolutionImages: [
               { questionId: 'q9', imageUrl: 'https://cdn.example.com/q9.webp', rotationDeg: 0 }
@@ -168,6 +168,41 @@ describe('SubmissionFeedbackViewerComponent', () => {
       // Question 9 shows ONLY q9.webp (never q8.webp!)
       const q9Imgs = Array.from(cards[1].querySelectorAll('img')).map((img) => img.getAttribute('src'));
       expect(q9Imgs).toEqual(['https://cdn.example.com/q9.webp']);
+    });
+
+    it('should safely normalize legacy cached feedback fields (awardedPoints, studentSelectedOptionIndex, studentAnswerText, rotation)', () => {
+      const normalized = (component as any).normalizeFeedbackData(
+        {
+          submissionId: 'sub_legacy',
+          resultVisibility: 'PUBLISHED_TO_STUDENT_AND_PARENT',
+          customMistakeCases: [
+            { questionOrder: 1, questionPromptText: 'Q1', studentAnswerText: '5', errorNote: 'Wrong' }
+          ],
+          questionsReview: [
+            {
+              questionId: 'q1',
+              questionOrder: 1,
+              questionType: 'MCQ',
+              questionText: '2 + 2 = ?',
+              options: ['3', '4'],
+              studentSelectedOptionIndex: 1,
+              studentAnswerText: '4',
+              correctOptionIndex: 1,
+              isCorrect: true,
+              points: 2,
+              awardedPoints: 2,
+              studentSolutionImages: [{ imageUrl: 'https://cdn.example.com/old.webp', rotation: 90 }]
+            }
+          ]
+        },
+        'sub_legacy'
+      );
+
+      expect(normalized.customMistakeCases[0].studentTextAnswer).toBe('5');
+      expect(normalized.questionsReview[0].selectedOptionIndex).toBe(1);
+      expect(normalized.questionsReview[0].studentTextAnswer).toBe('4');
+      expect(normalized.questionsReview[0].pointsEarned).toBe(2);
+      expect(normalized.questionsReview[0].studentSolutionImages?.[0].rotationDeg).toBe(90);
     });
   });
 });

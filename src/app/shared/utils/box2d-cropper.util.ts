@@ -1,6 +1,9 @@
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
+import { optimizeCloudinaryUrl } from '@core/utils/cloudinary-url.util';
 import { CloudinarySignatureResponse } from '../components/image-compressor-uploader/image-compressor-uploader.models';
+
+export { optimizeCloudinaryUrl };
 
 export interface IBox2dCropResult {
   blob: Blob;
@@ -136,18 +139,6 @@ export async function cropBoundingBoxToBlob(
     width: w,
     height: h
   };
-}
-
-/**
- * Optimizes a Cloudinary delivery URL by injecting automatic format (`f_auto`),
- * quality (`q_auto`), and width limit (`w_<maxWidth>,c_limit`) transformations.
- * Ensures any future uploaded image is delivered at optimal size & format for the client.
- */
-export function optimizeCloudinaryUrl(url: string, maxWidth: number = 1000): string {
-  if (!url || typeof url !== 'string') return url;
-  if (!url.includes('res.cloudinary.com') || !url.includes('/image/upload/')) return url;
-  if (url.includes('/image/upload/f_auto') || url.includes('/image/upload/q_auto')) return url;
-  return url.replace('/image/upload/', `/image/upload/f_auto,q_auto,w_${maxWidth},c_limit/`);
 }
 
 /**

@@ -3,6 +3,8 @@
  * Phase 12: Offline-First Quiz Engine & Dexie.js Database Models
  */
 
+import { ISolutionImageItem, ModuleIndex } from '@core/models';
+
 export type UrgencyState = 'CALM' | 'WARNING' | 'ORANGE_WARNING' | 'CRITICAL' | 'EXPIRED';
 
 export type SyncStatus = 'IDLE' | 'QUEUED_OFFLINE' | 'SYNCING' | 'SYNCED_ONLINE' | 'FAILED';
@@ -14,6 +16,7 @@ export interface CachedQuestionOption {
 }
 
 export interface CachedQuestion {
+  id?: string;
   _id: string;
   question_order: number;
   question_type?: string;
@@ -22,7 +25,7 @@ export interface CachedQuestion {
   question_image_url?: string;
   options: CachedQuestionOption[];
   points: number;
-  module_index?: 1 | 2;
+  module_index?: ModuleIndex;
   requires_desmos?: boolean;
 }
 
@@ -37,7 +40,7 @@ export interface ActiveQuizRecord {
   isMultiModule?: boolean;
   module1DurationMinutes?: number;
   module2DurationMinutes?: number;
-  currentModule?: 1 | 2;
+  currentModule?: ModuleIndex;
   module1Locked?: boolean;
   module1ElapsedSeconds?: number;
   module2StartedAt?: string;
@@ -45,12 +48,7 @@ export interface ActiveQuizRecord {
   elapsedSeconds: number;
   selectedAnswers: Record<string, number>;
   textAnswers?: Record<string, string>;
-  uploadedImages: Array<{
-    questionId?: string;
-    imageUrl: string;
-    rotation: number;
-    sizeKb: number;
-  }>;
+  uploadedImages: ISolutionImageItem[];
   clientStartedAt: string;
   serverStartedAt?: string;
   cachedAt: number;

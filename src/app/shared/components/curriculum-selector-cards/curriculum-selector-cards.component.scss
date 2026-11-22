@@ -150,7 +150,10 @@
   -webkit-backdrop-filter: blur(32px) saturate(140%);
   border: 1px solid rgba(212, 175, 106, 0.25) !important;
   border-top: 1.5px solid rgba(255, 255, 255, 0.45) !important;
-  border-radius: 2rem;
+  border-radius: 1.25rem;
+  @media (min-width: 640px) {
+    border-radius: 2rem;
+  }
   box-shadow: 
     0 25px 70px -10px rgba(0, 0, 0, 0.75),
     0 0 35px -5px rgba(212, 175, 106, 0.22),

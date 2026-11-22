@@ -3,6 +3,8 @@
  * Phase 13: Child Academic Monitor Models
  */
 
+import { IBaseQuestionMistake } from '@core/models';
+
 export interface ChildPresenceStatus {
   isOnline: boolean;
   activityTextAr: string;
@@ -52,11 +54,7 @@ export interface ChildSubmissionSummary {
   isPendingReview?: boolean;
   isInProgress?: boolean;
   teacherNote?: string;
-  mistakeCases: Array<{
-    questionOrder: number;
-    errorNote: string;
-    youtubeSolutionUrl?: string | null;
-  }>;
+  mistakeCases: Array<Pick<IBaseQuestionMistake, 'questionOrder' | 'errorNote' | 'youtubeSolutionUrl'>>;
 }
 
 export interface ChildAcademicReport {

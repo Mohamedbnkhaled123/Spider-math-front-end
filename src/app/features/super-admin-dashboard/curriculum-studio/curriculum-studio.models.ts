@@ -3,83 +3,18 @@
  * Phase 14: Curriculum Studio Models
  */
 
-export type CurriculumCode = 'EGYPTIAN' | 'GULF' | 'INTERNATIONAL' | 'AMERICAN';
-export type AcademicTermCode = 'TERM_1' | 'TERM_2';
-export type CalculatorMode = 'NONE' | 'DESMOS';
-export type QuestionType = 'MCQ' | 'ESSAY' | 'ESSAY_PHOTO' | 'INPUT_TEXT';
-
-export interface GradeOption {
-  code: string;
-  order?: number;
-  titleAr: string;
-  titleEn: string;
-  shortLabelAr?: string;
-  shortLabelEn?: string;
-  stageCode?: string;
-  stageAr?: string;
-  stageEn?: string;
-  countryCode?: string;
-  divisionCode?: string;
-  isCustom?: boolean;
-}
-
-export interface CurriculumStageItem {
-  code: string;
-  order?: number;
-  nameAr: string;
-  nameEn?: string;
-  gradeCodes?: string[];
-}
-
-export interface CurriculumDivisionItem {
-  code: string;
-  nameAr: string;
-  nameEn?: string;
-  iconName?: string;
-  stages?: CurriculumStageItem[];
-}
-
-export interface CurriculumTrackItem {
-  code: CurriculumCode;
-  nameAr: string;
-  nameEn?: string;
-  divisions?: CurriculumDivisionItem[];
-  stages?: CurriculumStageItem[];
-  grades: GradeOption[];
-}
-
-export interface QuestionAdminItem {
-  id: string;
-  order: number;
-  type: QuestionType;
-  textAr: string;
-  questionImageUrl?: string | null;
-  options: string[];
-  correctOptionIndex: number;
-  acceptedAnswers?: string[];
-  points: number;
-  moduleIndex?: 1 | 2;
-}
+import {
+  AcademicTermCode,
+  CurriculumCode,
+  IBaseAdminAssessment
+} from '@core/models';
 
 export type AssessmentAdminType = 'QUIZ' | 'HOMEWORK' | 'COMPREHENSIVE_EXAM';
 
-export interface AssessmentAdminItem {
-  id: string;
+export interface AssessmentAdminItem extends IBaseAdminAssessment {
   unitId: string;
-  lectureId?: string | null;
-  titleAr: string;
-  titleEn?: string;
   type?: AssessmentAdminType;
-  calculatorType: CalculatorMode;
-  durationMinutes: number;
-  isMultiModule?: boolean;
-  module1TimeMinutes?: number;
-  module2TimeMinutes?: number;
-  submissionsCount: number;
   xpReward?: number | null;
-  referenceSheetUrl?: string | null;
-  requiresTeacherReview?: boolean;
-  questions: QuestionAdminItem[];
 }
 
 export interface LectureAdminItem {

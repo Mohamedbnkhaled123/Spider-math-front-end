@@ -198,15 +198,111 @@ export class SubmissionFeedbackViewerComponent implements OnInit {
   ngOnInit(): void {
     const id = this.route.snapshot.paramMap.get('id');
     if (id) {
-      const cached = this.swrCache.get<SubmissionFeedbackData>(`sub_feedback_${id}`);
+      const cached = this.swrCache.get<any>(`sub_feedback_${id}`);
       if (cached) {
-        this.feedback.set(cached);
+        this.feedback.set(this.normalizeFeedbackData(cached, id));
         this.isLoading.set(false);
       }
       this.fetchFeedback(id);
     } else {
       this.isLoading.set(false);
     }
+  }
+
+  private normalizeFeedbackData(data: any, fallbackId: string): SubmissionFeedbackData {
+    const mappedEssaySolutionImages = (data.essaySolutionImages || []).map((img: any) => ({
+      questionId: img.questionId || img.question_id || undefined,
+      imageUrl: img.imageUrl,
+      rotationDeg: Number(img.rotationDeg ?? img.rotation ?? 0) || 0,
+      sizeKb: img.sizeKb
+    }));
+    const rawQuestionsReview: any[] = data.questionsReview || [];
+    const totalEssay = rawQuestionsReview.filter(
+      (q: any) => q.questionType === 'ESSAY_PHOTO' || q.questionType === 'ESSAY' || q.question_type === 'ESSAY_PHOTO'
+    ).length;
+    const hasTaggedImgs = mappedEssaySolutionImages.some((img: any) => Boolean(img.questionId));
+
+    const gradedAtIso = data.gradedAtIso || data.gradedAt || undefined;
+
+    return {
+      submissionId: data.submissionId || fallbackId,
+      assessmentId: data.assessmentId || '',
+      unitId: data.unitId || '',
+      maxAttempts: data.maxAttempts ?? 1,
+      completedAttemptsCount: data.completedAttemptsCount ?? 1,
+      canRetake: data.canRetake ?? false,
+      assessmentTitleAr: data.assessmentTitleAr || 'تقييم دراسي',
+      assessmentTitleEn: data.assessmentTitleEn || 'Assessment Feedback',
+      unitTitleAr: data.unitTitleAr || 'الوحدة الدراسية',
+      unitTitleEn: data.unitTitleEn || 'Course Unit',
+      resultVisibility: data.resultVisibility || 'HIDDEN_PENDING_TEACHER',
+      mcqAutoScore: data.mcqAutoScore ?? 0,
+      essayManualScore: data.essayManualScore ?? 0,
+      finalTotalScore: data.finalTotalScore ?? 0,
+      maxScore: data.maxScore ?? 20,
+      scorePercentage: data.scorePercentage ?? 0,
+      gradedAt: gradedAtIso
+        ? new Date(gradedAtIso).toLocaleString(this.langService.isArabic() ? 'ar-EG' : 'en-US')
+        : (data.gradedAt || ''),
+      gradedAtIso,
+      hasEssayQuestions: data.hasEssayQuestions ?? false,
+      isReviewExpired: data.isReviewExpired ?? false,
+      reviewExpiresAt: data.reviewExpiresAt || null,
+      teacherFeedbackNotes: data.teacherFeedbackNotes || '',
+      customMistakeCases: (data.customMistakeCases || []).map((m: any, idx: number) => ({
+        questionId: m.questionId,
+        questionOrder: m.questionOrder ?? idx + 1,
+        questionPromptText: m.questionPromptText || '',
+        questionImageUrl: m.questionImageUrl || m.question_image_url || m.imageUrl || null,
+        studentTextAnswer: m.studentTextAnswer ?? m.studentAnswerText ?? '',
+        correctAnswerText: m.correctAnswerText || '',
+        errorNote: m.errorNote || '',
+        youtubeSolutionUrl: m.youtubeSolutionUrl || null
+      })),
+      questionsReview: rawQuestionsReview.map((q: any, idx: number) => {
+        const qType = q.questionType || q.question_type || q.type || 'MCQ';
+        const qIdStr = q.questionId ? String(q.questionId) : '';
+        const isEssay = qType === 'ESSAY_PHOTO' || qType === 'ESSAY';
+        const perQuestionImgs = Array.isArray(q.studentSolutionImages)
+          ? q.studentSolutionImages.map((img: any) => ({
+              questionId: img.questionId || qIdStr,
+              imageUrl: img.imageUrl,
+              rotationDeg: Number(img.rotationDeg ?? img.rotation ?? 0) || 0,
+              sizeKb: img.sizeKb
+            }))
+          : mappedEssaySolutionImages.filter((img: any) => {
+              if (img.questionId) {
+                return String(img.questionId) === qIdStr;
+              }
+              return !hasTaggedImgs && totalEssay === 1 && isEssay;
+            });
+
+        const rawPointsEarned = q.pointsEarned ?? q.awardedPoints;
+
+        return {
+          questionId: q.questionId,
+          questionOrder: q.questionOrder ?? idx + 1,
+          questionType: qType,
+          questionText: q.questionText || '',
+          questionImageUrl: q.questionImageUrl || q.question_image_url || q.imageUrl || null,
+          options: q.options || [],
+          selectedOptionIndex: q.selectedOptionIndex ?? q.studentSelectedOptionIndex ?? null,
+          studentTextAnswer: q.studentTextAnswer ?? q.studentAnswerText ?? '',
+          correctOptionIndex: q.correctOptionIndex,
+          correctAnswerText: q.correctAnswerText || '',
+          isCorrect: q.isCorrect,
+          points: Number(q.points) || 1,
+          pointsEarned:
+            rawPointsEarned !== undefined && rawPointsEarned !== null
+              ? Number(rawPointsEarned)
+              : undefined,
+          youtubeSolutionUrl: q.youtubeSolutionUrl || null,
+          teacherNote: q.teacherNote || null,
+          studentSolutionImages: perQuestionImgs
+        };
+      }),
+      essaySolutionImages: mappedEssaySolutionImages
+    };
   }
 
   fetchFeedback(id: string): void {
@@ -218,93 +314,7 @@ export class SubmissionFeedbackViewerComponent implements OnInit {
       next: (res) => {
         const data = res?.data || res;
         if (data) {
-          const mappedEssaySolutionImages = (data.essaySolutionImages || []).map((img: any) => ({
-            questionId: img.questionId || img.question_id || undefined,
-            imageUrl: img.imageUrl,
-            rotationDeg: img.rotationDeg || 0,
-            sizeKb: img.sizeKb
-          }));
-          const rawQuestionsReview: any[] = data.questionsReview || [];
-          const totalEssay = rawQuestionsReview.filter(
-            (q: any) => q.questionType === 'ESSAY_PHOTO' || q.questionType === 'ESSAY' || q.question_type === 'ESSAY_PHOTO'
-          ).length;
-          const hasTaggedImgs = mappedEssaySolutionImages.some((img: any) => Boolean(img.questionId));
-
-          this.feedback.set({
-            submissionId: data.submissionId || id,
-            assessmentId: data.assessmentId || '',
-            unitId: data.unitId || '',
-            maxAttempts: data.maxAttempts ?? 1,
-            completedAttemptsCount: data.completedAttemptsCount ?? 1,
-            canRetake: data.canRetake ?? false,
-            assessmentTitleAr: data.assessmentTitleAr || 'تقييم دراسي',
-            assessmentTitleEn: data.assessmentTitleEn || 'Assessment Feedback',
-            unitTitleAr: data.unitTitleAr || 'الوحدة الدراسية',
-            unitTitleEn: data.unitTitleEn || 'Course Unit',
-            resultVisibility: data.resultVisibility || 'HIDDEN_PENDING_TEACHER',
-            mcqAutoScore: data.mcqAutoScore ?? 0,
-            essayManualScore: data.essayManualScore ?? 0,
-            finalTotalScore: data.finalTotalScore ?? 0,
-            maxScore: data.maxScore ?? 20,
-            scorePercentage: data.scorePercentage ?? 0,
-            gradedAt: data.gradedAt ? new Date(data.gradedAt).toLocaleString(this.langService.isArabic() ? 'ar-EG' : 'en-US') : '',
-            gradedAtIso: data.gradedAt || undefined,
-            hasEssayQuestions: data.hasEssayQuestions ?? false,
-            isReviewExpired: data.isReviewExpired ?? false,
-            reviewExpiresAt: data.reviewExpiresAt || null,
-            teacherFeedbackNotes: data.teacherFeedbackNotes || '',
-            customMistakeCases: (data.customMistakeCases || []).map((m: any, idx: number) => ({
-              questionId: m.questionId,
-              questionOrder: m.questionOrder ?? idx + 1,
-              questionPromptText: m.questionPromptText || '',
-              questionImageUrl: m.questionImageUrl || m.question_image_url || m.imageUrl || null,
-              studentAnswerText: m.studentAnswerText || '',
-              correctAnswerText: m.correctAnswerText || '',
-              errorNote: m.errorNote || '',
-              youtubeSolutionUrl: m.youtubeSolutionUrl || null
-            })),
-            questionsReview: rawQuestionsReview.map((q: any, idx: number) => {
-              const qType = q.questionType || q.question_type || q.type || 'MCQ';
-              const qIdStr = q.questionId ? String(q.questionId) : '';
-              const isEssay = qType === 'ESSAY_PHOTO' || qType === 'ESSAY';
-              const perQuestionImgs = Array.isArray(q.studentSolutionImages)
-                ? q.studentSolutionImages.map((img: any) => ({
-                    questionId: img.questionId || qIdStr,
-                    imageUrl: img.imageUrl,
-                    rotationDeg: img.rotationDeg || 0,
-                    sizeKb: img.sizeKb
-                  }))
-                : mappedEssaySolutionImages.filter((img: any) => {
-                    if (img.questionId) {
-                      return String(img.questionId) === qIdStr;
-                    }
-                    return !hasTaggedImgs && totalEssay === 1 && isEssay;
-                  });
-
-              return {
-                questionId: q.questionId,
-                questionOrder: q.questionOrder ?? idx + 1,
-                questionType: qType,
-                questionText: q.questionText || '',
-                questionImageUrl: q.questionImageUrl || q.question_image_url || q.imageUrl || null,
-                options: q.options || [],
-                studentSelectedOptionIndex: q.studentSelectedOptionIndex,
-                studentAnswerText: q.studentAnswerText || '',
-                correctOptionIndex: q.correctOptionIndex,
-                correctAnswerText: q.correctAnswerText || '',
-                isCorrect: q.isCorrect,
-                points: Number(q.points) || 1,
-                awardedPoints:
-                  q.awardedPoints !== undefined && q.awardedPoints !== null
-                    ? Number(q.awardedPoints)
-                    : undefined,
-                youtubeSolutionUrl: q.youtubeSolutionUrl || null,
-                teacherNote: q.teacherNote || null,
-                studentSolutionImages: perQuestionImgs
-              };
-            }),
-            essaySolutionImages: mappedEssaySolutionImages
-          });
+          this.feedback.set(this.normalizeFeedbackData(data, id));
           this.swrCache.set(cacheKey, this.feedback());
 
           // Trigger Celebration ONLY when score >= 70% (User requirement: no celebration for score < 70%)

@@ -2,7 +2,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { CurriculumStudioComponent } from '../features/super-admin-dashboard/curriculum-studio/curriculum-studio.component';
-import { QuestionAdminItem, AssessmentAdminItem } from '../features/super-admin-dashboard/curriculum-studio/curriculum-studio.models';
+import { IAdminAssessmentQuestion } from '@core/models';
+import { AssessmentAdminItem } from '../features/super-admin-dashboard/curriculum-studio/curriculum-studio.models';
 
 describe('Requirement R2: Post-Attachment Question Editing in Curriculum Studio', () => {
   let component: CurriculumStudioComponent;

@@ -102,7 +102,7 @@ describe('QuizCacheService', () => {
       elapsedSeconds: 30,
       selectedAnswers: { q_1: 1, q_2: 3 },
       uploadedImages: [
-        { questionId: 'q_2', imageUrl: 'https://cdn.example.com/photo1.jpg', rotation: 0, sizeKb: 150 }
+        { questionId: 'q_2', imageUrl: 'https://cdn.example.com/photo1.jpg', rotationDeg: 0, sizeKb: 150 }
       ],
       clientStartedAt: startedAt,
       serverStartedAt: startedAt,

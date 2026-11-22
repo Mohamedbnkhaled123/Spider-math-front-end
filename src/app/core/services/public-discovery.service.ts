@@ -26,7 +26,7 @@ import {
   findInternationalDivision,
   INTERNATIONAL_DIVISIONS_DATA
 } from '../constants/curriculum-tree.constant';
-import { optimizeCloudinaryUrl } from '../../shared/utils/box2d-cropper.util';
+import { optimizeCloudinaryUrl } from '@core/utils/cloudinary-url.util';
 import { SwrCacheService } from './swr-cache.service';
 
 @Injectable({

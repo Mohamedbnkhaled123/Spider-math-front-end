@@ -97,7 +97,7 @@ describe('AssessmentAttemptViewComponent', () => {
       component.bundle.set({
         ...component.bundle(),
         questions: [
-          { _id: qId, textAr: 'سؤال 1', options: [], questionType: 'MCQ', type: 'MCQ', points: 1 } as any
+          { id: qId, order: 1, textAr: 'سؤال 1', textEn: '', options: [], type: 'MCQ', points: 1, requiresDesmos: false }
         ]
       });
       component.quizCache.activeQuiz.set({
@@ -108,7 +108,7 @@ describe('AssessmentAttemptViewComponent', () => {
         elapsedSeconds: 0,
         selectedAnswers: {},
         uploadedImages: [
-          { questionId: qId, imageUrl: 'https://example.com/sol1.webp', rotation: 0, sizeKb: 80 }
+          { questionId: qId, imageUrl: 'https://example.com/sol1.webp', rotationDeg: 0, sizeKb: 80 }
         ],
         clientStartedAt: new Date().toISOString(),
         cachedAt: Date.now(),
@@ -139,7 +139,7 @@ describe('AssessmentAttemptViewComponent', () => {
       component.bundle.set({
         ...component.bundle(),
         questions: [
-          { _id: qEssayId, textAr: 'سؤال مقالي', questionType: 'ESSAY', type: 'ESSAY', points: 5 } as any
+          { id: qEssayId, order: 1, textAr: 'سؤال مقالي', textEn: '', options: [], type: 'ESSAY', points: 5, requiresDesmos: false }
         ]
       });
       component.quizCache.activeQuiz.set({
@@ -175,7 +175,7 @@ describe('AssessmentAttemptViewComponent', () => {
       component.bundle.set({
         ...component.bundle(),
         questions: [
-          { _id: qMcqId, textAr: 'سؤال اختياري', options: [], questionType: 'MCQ', type: 'MCQ', points: 2 } as any
+          { id: qMcqId, order: 1, textAr: 'سؤال اختياري', textEn: '', options: [], type: 'MCQ', points: 2, requiresDesmos: false }
         ]
       });
       component.quizCache.activeQuiz.set({

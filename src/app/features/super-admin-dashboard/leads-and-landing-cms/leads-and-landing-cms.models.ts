@@ -5,6 +5,8 @@
  * Strict Constraint: Pure CMS without any SEO meta configuration fields (RULES.md Section 1.3 & 5.6).
  */
 
+import { AcademicTermCode, IHonorBoardEntry } from '@core/models';
+
 export interface LeadAdminItem {
   readonly id: string;
   readonly fullName: string;
@@ -16,25 +18,6 @@ export interface LeadAdminItem {
   readonly placementScore?: number | null;
   readonly status: 'NEW' | 'CONTACTED' | 'REGISTERED';
   readonly createdAt: string;
-}
-
-export interface HonorBoardItem {
-  id?: string;
-  rank: number;
-  nameAr: string;
-  nameEn?: string;
-  systemAr: string;
-  systemEn?: string;
-  achievementAr: string;
-  achievementEn?: string;
-  locationAr?: string;
-  locationEn?: string;
-  xp?: number;
-  accuracy?: number;
-  badgeAr?: string;
-  badgeEn?: string;
-  avatarUrl?: string;
-  is_active?: boolean;
 }
 
 export interface CmsConfigAdminItem {
@@ -111,7 +94,7 @@ export interface CmsConfigAdminItem {
   honorCtaSubtitleEn?: string;
   honorCtaButtonAr?: string;
   honorCtaButtonEn?: string;
-  honorBoardList?: HonorBoardItem[];
+  honorBoardList?: IHonorBoardEntry[];
 
   // Testimonials Section
   testimonialsBadgeAr?: string;
@@ -127,6 +110,6 @@ export interface CmsConfigAdminItem {
   facebookUrl?: string;
   youtubeUrl?: string;
   activeAcademicYear?: string;
-  activeAcademicTerm?: 'TERM_1' | 'TERM_2';
+  activeAcademicTerm?: AcademicTermCode;
   landingUnitIds?: string[];
 }

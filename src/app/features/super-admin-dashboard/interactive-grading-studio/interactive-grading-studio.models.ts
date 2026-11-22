@@ -3,18 +3,20 @@
  * Phase 14: Interactive Grading Studio Models
  */
 
-export interface GradingMistake {
-  questionOrder: number;
-  questionPromptText: string;
-  errorNote: string;
-  youtubeSolutionUrl?: string;
+import {
+  IBaseQuestionMistake,
+  ISolutionImageItem,
+  QuestionType
+} from '@core/models';
+
+export interface GradingMistake extends IBaseQuestionMistake {
   solutionType?: 'VIDEO' | 'POST';
 }
 
 export interface QuestionAnswerDetail {
   questionId?: string;
   questionText: string;
-  questionType: 'MCQ' | 'INPUT_TEXT' | 'ESSAY_PHOTO' | 'ESSAY';
+  questionType: QuestionType;
   points: number;
   pointsEarned: number;
   isCorrect: boolean;
@@ -29,7 +31,7 @@ export interface QuestionAnswerDetail {
   // ESSAY / PHOTO fields
   isPendingManualGrading?: boolean;
   gradingDecision?: 'FULL' | 'HALF' | 'ZERO' | 'CUSTOM' | null;
-  studentSolutionImages?: Array<{ imageUrl: string; rotation?: number }>;
+  studentSolutionImages?: ISolutionImageItem[];
   imageUrl?: string | null;
   uploadedImageUrl?: string | null;
 }
@@ -63,7 +65,7 @@ export interface AllQuizSubmissionItem {
   clockTamperDetected: boolean;
   answers: QuestionAnswerDetail[];
   essayAnswers?: Array<{ question_id: string; points_earned: number; decision?: 'FULL' | 'HALF' | 'ZERO' | 'CUSTOM' }>;
-  homeworkImages?: Array<{ imageUrl: string; rotation?: number }>;
+  homeworkImages?: ISolutionImageItem[];
   teacherFeedbackNotes?: string;
   hiddenFromTeacher?: boolean;
 }

@@ -47,7 +47,7 @@ describe('QuizCacheService Adversarial & Edge Case Stress Tests', () => {
         elapsedSeconds: 290,
         selectedAnswers: { q1: 0 },
         uploadedImages: [
-          { questionId: 'q1', imageUrl: 'https://cdn.example.com/q1_proof.webp', rotation: 0, sizeKb: 80 }
+          { questionId: 'q1', imageUrl: 'https://cdn.example.com/q1_proof.webp', rotationDeg: 0, sizeKb: 80 }
         ],
         clientStartedAt: fiveMinutesAgo,
         serverStartedAt: fiveMinutesAgo,
@@ -367,7 +367,7 @@ describe('QuizCacheService Adversarial & Edge Case Stress Tests', () => {
       await service.recordHomeworkImages([{
         questionId: 'q_first',
         imageUrl: 'https://cdn.example.com/sheet1.jpg',
-        rotation: 90,
+        rotationDeg: 90,
         sizeKb: 200
       }], 'q_first');
       expect(service.activeQuiz()?.uploadedImages.length).toBe(1);

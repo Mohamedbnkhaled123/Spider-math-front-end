@@ -4,15 +4,14 @@
  */
 
 import {
-  AssessmentItem,
-  AssessmentQuestionItem
-} from '../../features/super-admin-dashboard/assessment-studio/assessment-studio.models';
-import {
-  CurriculumCode,
   AcademicTermCode,
-  CalculatorMode,
+  CalculatorType,
+  CurriculumCode,
+  IAdminAssessmentQuestion,
+  IBaseAssessmentTiming,
+  ModuleIndex,
   QuestionType
-} from '../../features/super-admin-dashboard/curriculum-studio/curriculum-studio.models';
+} from '@core/models';
 
 export type DraftType = 'NEW' | 'EDIT';
 
@@ -25,11 +24,11 @@ export interface QuestionComposerSnapshot {
   acceptedAnswers?: string[];
   correctIndex: number;
   points: number;
-  moduleIndex?: 1 | 2;
+  moduleIndex?: ModuleIndex;
   youtubeUrl: string;
 }
 
-export interface AssessmentDraft {
+export interface AssessmentDraft extends IBaseAssessmentTiming {
   draftId: string;              // Primary key (assessmentId for existing, or 'new_assessment_draft')
   assessmentId?: string | null; // Nullable if creating a new assessment
   draftType?: DraftType;        // 'NEW' | 'EDIT'
@@ -38,12 +37,7 @@ export interface AssessmentDraft {
   curriculum: CurriculumCode;
   gradeLevel: string;
   term: AcademicTermCode;
-  calculatorType: CalculatorMode;
-  referenceSheetUrl?: string | null;
-  durationMinutes: number;
-  isMultiModule?: boolean;
-  module1TimeMinutes?: number;
-  module2TimeMinutes?: number;
+  calculatorType: CalculatorType;
   passPercentage: number;
   maxAttempts: number;
   isScheduled: boolean;
@@ -52,7 +46,7 @@ export interface AssessmentDraft {
   isPlacementTest: boolean;
   requiresTeacherReview: boolean;
   totalPoints: number;
-  questions: AssessmentQuestionItem[];
+  questions: IAdminAssessmentQuestion[];
   composerSnapshot?: QuestionComposerSnapshot;
   createdAt: number;
   updatedAt: number;

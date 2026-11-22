@@ -27,9 +27,9 @@ import {
 import {
   AcademicTermCode,
   CurriculumCode,
-  CurriculumTrackItem,
-  GradeOption
-} from '../curriculum-studio/curriculum-studio.models';
+  ICurriculumTrack,
+  IGradeOption
+} from '@core/models';
 import { sortGradesDescending } from '../curriculum-studio/curriculum-studio.component';
 import {
   GradingMistake,
@@ -215,7 +215,7 @@ export class InteractiveGradingStudioComponent implements OnInit {
     { code: 'KW' as const, nameAr: 'دولة الكويت', shortNameAr: 'الكويت', nameEn: 'Kuwait', shortNameEn: 'Kuwait' }
   ];
 
-  readonly allCurriculaTracks = signal<CurriculumTrackItem[]>(
+  readonly allCurriculaTracks = signal<ICurriculumTrack[]>(
     CANONICAL_CURRICULUM_TREE.map((c) => ({
       code: c.code as CurriculumCode,
       nameAr: c.titleAr,
@@ -291,7 +291,7 @@ export class InteractiveGradingStudioComponent implements OnInit {
     curr: CurriculumCode,
     gulfCountry: 'ALL' | 'SA' | 'QA' | 'AE' | 'KW',
     intlDiv: 'ALL' | 'AMERICAN_CURRICULUM' | 'BRITISH_CURRICULUM'
-  ): GradeOption[] {
+  ): IGradeOption[] {
     const track = this.allCurriculaTracks().find((t) => t.code === curr);
     if (curr === 'GULF') {
       if (gulfCountry !== 'ALL') {
@@ -343,7 +343,7 @@ export class InteractiveGradingStudioComponent implements OnInit {
     return track ? track.grades : [];
   }
 
-  readonly gradeOptions = computed<GradeOption[]>(() => {
+  readonly gradeOptions = computed<IGradeOption[]>(() => {
     const curr = this.selectedCurriculum();
     if (curr === 'ALL') return [];
     return this.resolveGradesForCurriculum(curr, this.selectedGulfCountry(), this.selectedIntlDivision());
@@ -362,12 +362,12 @@ export class InteractiveGradingStudioComponent implements OnInit {
     return findGulfCountry(countryCode)?.stages || [];
   }
 
-  getGradesForStageInFilter(stage: IGulfStageDefinition): GradeOption[] {
+  getGradesForStageInFilter(stage: IGulfStageDefinition): IGradeOption[] {
     const options = this.gradeOptions();
     return options.filter((g) => stage.gradeCodes.includes(g.code));
   }
 
-  getOtherGulfGrades(): GradeOption[] {
+  getOtherGulfGrades(): IGradeOption[] {
     const stageCodes = new Set(this.getGulfStagesForFilter().flatMap((s) => s.gradeCodes));
     return this.gradeOptions().filter((g) => !stageCodes.has(g.code));
   }
@@ -397,14 +397,14 @@ export class InteractiveGradingStudioComponent implements OnInit {
     });
   }
 
-  getGradesForIntlStageInFilter(stage: { gradeCodes: readonly string[] }): GradeOption[] {
+  getGradesForIntlStageInFilter(stage: { gradeCodes: readonly string[] }): IGradeOption[] {
     const options = this.gradeOptions();
     return stage.gradeCodes
       .map((code) => options.find((g) => g.code === code))
-      .filter((g): g is GradeOption => Boolean(g));
+      .filter((g): g is IGradeOption => Boolean(g));
   }
 
-  getOtherIntlGrades(): GradeOption[] {
+  getOtherIntlGrades(): IGradeOption[] {
     const allStageCodes = new Set(
       INTERNATIONAL_DIVISIONS_DATA.flatMap((d) => d.stages.flatMap((s) => s.gradeCodes))
     );
@@ -882,7 +882,7 @@ export class InteractiveGradingStudioComponent implements OnInit {
         const remoteTracks = res?.data?.curriculaTracks;
         if (!Array.isArray(remoteTracks) || remoteTracks.length === 0) return;
 
-        const mergedTracks: CurriculumTrackItem[] = CANONICAL_CURRICULUM_TREE.map((node) => {
+        const mergedTracks: ICurriculumTrack[] = CANONICAL_CURRICULUM_TREE.map((node) => {
           const t = remoteTracks.find((rt: any) => rt.code === node.code);
           let divisions = t?.divisions;
           let nameAr = t?.nameAr || node.titleAr || node.code;
@@ -1109,7 +1109,11 @@ export class InteractiveGradingStudioComponent implements OnInit {
                 }
                 return !hasAnyTaggedImage && totalEssayCount === 1;
               })
-              .map((img) => ({ imageUrl: img.image_url, rotation: img.rotation_deg || 0 }));
+              .map((img) => ({
+                questionId: img.question_id ? img.question_id.toString() : qId,
+                imageUrl: img.image_url,
+                rotationDeg: Number(img.rotation_deg ?? (img as any).rotationDeg ?? 0) || 0
+              }));
 
             const essayAns = essayLookup.get(qId);
             let isPendingManualGrading = true;
@@ -1195,7 +1199,11 @@ export class InteractiveGradingStudioComponent implements OnInit {
             isSuspiciousFastSolve: !!s.is_suspicious_fast_solve,
             clockTamperDetected: !!s.clock_tamper_detected,
             answers: mappedAnswers,
-            homeworkImages: (s.uploaded_solution_imgs || []).map((img: any) => ({ imageUrl: img.image_url, rotation: img.rotation_deg })),
+            homeworkImages: (s.uploaded_solution_imgs || []).map((img: any) => ({
+              questionId: img.question_id ? img.question_id.toString() : undefined,
+              imageUrl: img.image_url,
+              rotationDeg: Number(img.rotation_deg ?? img.rotationDeg ?? 0) || 0
+            })),
             teacherFeedbackNotes: s.teacher_feedback_notes || '',
             hiddenFromTeacher: !!s.hidden_from_teacher
           };

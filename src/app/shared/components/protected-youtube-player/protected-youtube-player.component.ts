@@ -27,13 +27,6 @@ import {
 } from './protected-youtube-player.models';
 import { ITamperEvent } from '../anti-tamper-watermark/anti-tamper-watermark.models';
 
-declare global {
-  interface Window {
-    YT: any;
-    onYouTubeIframeAPIReady: () => void;
-  }
-}
-
 @Component({
   selector: 'app-protected-youtube-player',
   standalone: true,

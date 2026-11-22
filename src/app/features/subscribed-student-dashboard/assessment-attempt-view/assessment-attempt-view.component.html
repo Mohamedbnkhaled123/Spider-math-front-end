@@ -159,7 +159,7 @@
           </div>
         }
         <span class="text-xs font-bold text-text-muted ml-2">{{ langService.isArabic() ? 'الأسئلة:' : 'Questions:' }}</span>
-        @for (item of activeModuleQuestions(); track item._id; let idx = $index) {
+        @for (item of activeModuleQuestions(); track item.id; let idx = $index) {
           <button
             type="button"
             (click)="selectQuestion(idx)"
@@ -171,7 +171,7 @@
             [class.border-surface-border]="activeQuestionIdx() !== idx"
           >
             {{ idx + 1 }}
-            @if (isQuestionAnswered(item._id)) {
+            @if (isQuestionAnswered(item.id)) {
               <span class="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-surface-card" [title]="langService.isArabic() ? 'تمت الإجابة' : 'Answered'"></span>
             } @else {
               <span class="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-amber-500/80 border-2 border-surface-card" [title]="langService.isArabic() ? 'لم يُحل' : 'Unanswered'"></span>
@@ -183,7 +183,7 @@
       <!-- ========================================================================= -->
       <!-- 4. Active Question Card (MCQ or Essay Homework)                           -->
       <!-- ========================================================================= -->
-      @for (activeKey of [q._id]; track activeKey) {
+      @for (activeKey of [q.id]; track activeKey) {
       <div class="question-container rounded-3xl spider-rim-glass-card p-6 sm:p-10 shadow-2xl relative min-h-[420px] sm:min-h-[500px] flex flex-col justify-between">
         <div class="flex-1 flex flex-col">
         <!-- Question Meta Info -->
@@ -234,7 +234,7 @@
         </h3>
 
         <!-- Optional Prompt Image (from Cloudinary permanent questions folder) -->
-        @if (q.imageUrl; as imgUrl) {
+        @if (q.questionImageUrl; as imgUrl) {
           <div class="my-6 max-w-lg rounded-2xl overflow-hidden border border-surface-border bg-surface-bg p-2">
             <img [src]="imgUrl" [alt]="langService.isArabic() ? 'شكل توضيحي للسؤال' : 'Question illustration'" loading="lazy" decoding="async" class="w-full h-auto rounded-xl object-contain" />
           </div>
@@ -281,7 +281,7 @@
                 <span>{{ langService.isArabic() ? 'أو رفع صورة للحل:' : 'Or upload solution photo:' }}</span>
               </span>
 
-              @if (quizCache.activeQuiz()?.selectedAnswers?.[q._id] !== undefined) {
+              @if (quizCache.activeQuiz()?.selectedAnswers?.[q.id] !== undefined) {
                 <button
                   type="button"
                   (click)="clearOption()"
@@ -294,7 +294,7 @@
             </div>
 
             <!-- Uploaded Photos List for this Question -->
-            @if (getQuestionImages(q._id); as qImgs) {
+            @if (getQuestionImages(q.id); as qImgs) {
               @if (qImgs.length > 0) {
                 <div class="mb-4 p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex flex-wrap items-center justify-between gap-3">
                   <div class="flex items-center gap-3 flex-wrap">
@@ -303,7 +303,7 @@
                         <img [src]="img.imageUrl" [alt]="langService.isArabic() ? 'صورة إجابة الطالب' : 'Student answer photo'" loading="lazy" decoding="async" class="w-16 h-16 object-cover rounded-xl border border-emerald-500/30" />
                         <button
                           type="button"
-                          (click)="removeQuestionImage(q._id, img.imageUrl)"
+                          (click)="removeQuestionImage(q.id, img.imageUrl)"
                           class="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-feedback-danger text-white flex items-center justify-center text-[10px] shadow cursor-pointer hover:scale-110 transition-transform"
                           [title]="langService.isArabic() ? 'حذف' : 'Delete'"
                         >
@@ -330,7 +330,7 @@
               [clearOnSuccess]="true"
               [showItemList]="false"
               [buttonLabel]="langService.isArabic() ? 'صورة خطوات الحل' : 'Solution steps photo'"
-              (homeworkUploaded)="onQuestionHomeworkUploaded(q._id, $event)"
+              (homeworkUploaded)="onQuestionHomeworkUploaded(q.id, $event)"
             />
           </div>
         }
@@ -343,7 +343,7 @@
               <label class="block font-bold text-xs sm:text-sm text-text-primary">
                 {{ langService.isArabic() ? 'إجابتك:' : 'Your answer:' }}
               </label>
-              @if (getTextAnswer(q._id).trim()) {
+              @if (getTextAnswer(q.id).trim()) {
                 <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
                   <app-icon name="check" [size]="12" />
                   <span>{{ langService.isArabic() ? 'تم حفظ الإجابة' : 'Answer Saved' }}</span>
@@ -353,8 +353,8 @@
 
             <input
               type="text"
-              [value]="getTextAnswer(q._id)"
-              (input)="recordTextAnswer(q._id, $event)"
+              [value]="getTextAnswer(q.id)"
+              (input)="recordTextAnswer(q.id, $event)"
               [placeholder]="langService.isArabic() ? 'أدخل الإجابة...' : 'Enter answer...'"
               class="w-full px-4 py-3.5 rounded-xl border-2 border-surface-border bg-surface-bg text-text-primary text-base font-bold focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/20 outline-none transition-all shadow-sm"
               autocomplete="off"
@@ -377,7 +377,7 @@
               </span>
             </div>
 
-            @if (getQuestionImages(q._id); as qImgs) {
+            @if (getQuestionImages(q.id); as qImgs) {
               @if (qImgs.length > 0) {
                 <div class="mb-4 p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex flex-wrap items-center justify-between gap-3">
                   <div class="flex items-center gap-3 flex-wrap">
@@ -386,7 +386,7 @@
                         <img [src]="img.imageUrl" [alt]="langService.isArabic() ? 'صورة إجابة الطالب' : 'Student answer photo'" loading="lazy" decoding="async" class="w-16 h-16 object-cover rounded-xl border border-emerald-500/30" />
                         <button
                           type="button"
-                          (click)="removeQuestionImage(q._id, img.imageUrl)"
+                          (click)="removeQuestionImage(q.id, img.imageUrl)"
                           class="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-feedback-danger text-white flex items-center justify-center text-[10px] shadow cursor-pointer hover:scale-110 transition-transform"
                           [title]="langService.isArabic() ? 'حذف' : 'Delete'"
                         >
@@ -419,7 +419,7 @@
               [clearOnSuccess]="true"
               [showItemList]="false"
               [buttonLabel]="langService.isArabic() ? 'صورة الحل اليدوي' : 'Handwritten solution photo'"
-              (homeworkUploaded)="onQuestionHomeworkUploaded(q._id, $event)"
+              (homeworkUploaded)="onQuestionHomeworkUploaded(q.id, $event)"
             />
           </div>
         }

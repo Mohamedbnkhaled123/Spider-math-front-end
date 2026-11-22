@@ -110,9 +110,21 @@ app.use(
 app.use('/**', (req, res, next) => {
   angularApp
     .handle(req)
-    .then((response) =>
-      response ? writeResponseToNodeResponse(response, res) : next(),
-    )
+    .then((response) => {
+      if (!response) return next();
+      const contentType = response.headers.get('content-type') || '';
+      if (contentType.includes('text/html') && !response.headers.has('cache-control')) {
+        const headers = new Headers(response.headers);
+        headers.set('Cache-Control', 'public, max-age=0, must-revalidate');
+        const revalidated = new Response(response.body, {
+          status: response.status,
+          statusText: response.statusText,
+          headers,
+        });
+        return writeResponseToNodeResponse(revalidated, res);
+      }
+      return writeResponseToNodeResponse(response, res);
+    })
     .catch(next);
 });
 

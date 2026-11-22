@@ -9,17 +9,15 @@
  *                └── 5. Lectures & Assessments
  */
 
-export const CURRICULUM_CODES = [
-  'EGYPTIAN',
-  'GULF',
-  'INTERNATIONAL',
-  'AMERICAN'
-] as const;
+import {
+  ACADEMIC_TERM_CODES,
+  AcademicTermCode,
+  CURRICULUM_CODES,
+  CurriculumCode
+} from '@core/models';
 
-export type CurriculumCode = (typeof CURRICULUM_CODES)[number];
-
-export const ACADEMIC_TERM_CODES = ['TERM_1', 'TERM_2'] as const;
-export type AcademicTermCode = (typeof ACADEMIC_TERM_CODES)[number];
+export { ACADEMIC_TERM_CODES, CURRICULUM_CODES };
+export type { AcademicTermCode, CurriculumCode };
 
 /**
  * Pure helper function to determine whether a given curriculum operates on academic terms (Term 1 / Term 2).

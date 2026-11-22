@@ -3,7 +3,7 @@
  * Phase 15 - Milestone 3: Teacher Student-Simulation Preview Models
  */
 
-import { AssessmentQuestionItem } from '../assessment-studio.models';
+import { IAdminAssessmentQuestion } from '@core/models';
 
 export interface PreviewScoringSummary {
   allQuestionsCount: number;
@@ -23,7 +23,7 @@ export interface PreviewScoringSummary {
   isPassed: boolean;
 }
 
-export function isInputTextQuestion(q: AssessmentQuestionItem): boolean {
+export function isInputTextQuestion(q: IAdminAssessmentQuestion): boolean {
   if (!q) return false;
   const rawType = (q.type as string || '').toUpperCase();
   if (rawType === 'INPUT_TEXT' || rawType === 'SHORT_ANSWER') return true;
@@ -33,7 +33,7 @@ export function isInputTextQuestion(q: AssessmentQuestionItem): boolean {
   return false;
 }
 
-export function isEssayQuestion(q: AssessmentQuestionItem): boolean {
+export function isEssayQuestion(q: IAdminAssessmentQuestion): boolean {
   if (!q) return false;
   if (isInputTextQuestion(q)) return false;
   const rawType = (q.type as string || '').toUpperCase();
@@ -43,7 +43,7 @@ export function isEssayQuestion(q: AssessmentQuestionItem): boolean {
   return !q.options || q.options.length === 0;
 }
 
-export function isMcqQuestion(q: AssessmentQuestionItem): boolean {
+export function isMcqQuestion(q: IAdminAssessmentQuestion): boolean {
   if (!q) return false;
   return !isInputTextQuestion(q) && !isEssayQuestion(q);
 }

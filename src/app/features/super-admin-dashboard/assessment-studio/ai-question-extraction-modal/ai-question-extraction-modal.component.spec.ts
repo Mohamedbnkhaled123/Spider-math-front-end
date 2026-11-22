@@ -3,8 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { PLATFORM_ID } from '@angular/core';
 import { AiQuestionExtractionModalComponent } from './ai-question-extraction-modal.component';
-import { IStagedQuestion, ICachedFileSession } from './ai-question-extraction-modal.models';
-import { AssessmentQuestionItem } from '../assessment-studio.models';
+import { IAdminAssessmentQuestion, ICachedFileSession, IStagedQuestion } from '@core/models';
 import { AiExtractionSessionService } from '../../../../core/offline-db/ai-extraction-session.service';
 
 describe('AiQuestionExtractionModalComponent', () => {
@@ -1146,7 +1145,7 @@ describe('AiQuestionExtractionModalComponent', () => {
     });
 
     it('should honor defaultModuleIndex = 2 in two-module mode and allow per-question module assignment on emit', async () => {
-      const emitted: AssessmentQuestionItem[] = [];
+      const emitted: IAdminAssessmentQuestion[] = [];
       component.questionsExtracted.subscribe((qs) => emitted.push(...qs));
 
       fixture.componentRef.setInput('assessmentId', 'asm_m2_ai_modal');

@@ -3,6 +3,8 @@
  * Phase 13: Unit Study Workspace Models
  */
 
+import { AccessScope } from '@core/models';
+
 export interface LessonLectureItem {
   _id: string;
   order: number;
@@ -51,7 +53,7 @@ export interface UnitWorkspaceData {
   gradeLevel: string;
   term: string;
   isSubscribed?: boolean;
-  accessScope?: 'FULL' | 'ASSESSMENTS_ONLY';
+  accessScope?: AccessScope;
   lectures: LessonLectureItem[];
   assessments: UnitAssessmentItem[];
 }

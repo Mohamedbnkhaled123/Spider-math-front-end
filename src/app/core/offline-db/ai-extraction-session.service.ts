@@ -5,7 +5,7 @@ import {
   IAiExtractionSessionRecord,
   ICachedFileSession,
   IStagedQuestion
-} from '../../features/super-admin-dashboard/assessment-studio/ai-question-extraction-modal/ai-question-extraction-modal.models';
+} from '@core/models';
 
 /**
  * Persists uploaded extraction files (PDF/image Blobs), current page, selected range,

@@ -1,0 +1,109 @@
+/**
+ * Spider Math Educational Platform
+ * Core Domain Models — Assessments, Questions, Grading & Review Contracts
+ * Uses Interface Inheritance (extends) & Utility Types (Omit) for strict role safety.
+ */
+
+import {
+  CalculatorType,
+  ModuleIndex,
+  QuestionType,
+  StudentQuestionType
+} from './academic.models';
+
+export interface IBaseAssessmentQuestion {
+  id: string;
+  order: number;
+  type: QuestionType;
+  textAr: string;
+  textEn?: string;
+  questionImageUrl?: string | null;
+  points: number;
+  moduleIndex?: ModuleIndex;
+}
+
+/**
+ * Full question contract owned by Super Admin studios
+ * (Curriculum Studio, Assessment Studio, Preview Modal, Auto-save Drafts).
+ */
+export interface IAdminAssessmentQuestion extends IBaseAssessmentQuestion {
+  options: string[];
+  correctOptionIndex: number;
+  acceptedAnswers?: string[];
+  explanationAr?: string;
+  youtubeSolutionUrl?: string | null;
+}
+
+export interface IStudentQuestionOption {
+  optionIndex: number;
+  textAr: string;
+  textEn: string;
+}
+
+/**
+ * Sanitized question contract served to Students during an active attempt.
+ * Derived via Omit to guarantee answer keys never exist on student-facing models.
+ */
+export interface IStudentAssessmentQuestion
+  extends Omit<
+    IAdminAssessmentQuestion,
+    'type' | 'options' | 'correctOptionIndex' | 'acceptedAnswers' | 'explanationAr' | 'youtubeSolutionUrl'
+  > {
+  type: StudentQuestionType;
+  textEn: string;
+  options: IStudentQuestionOption[];
+  requiresDesmos: boolean;
+}
+
+export interface IBaseQuestionMistake {
+  questionOrder: number;
+  questionPromptText: string;
+  errorNote: string;
+  youtubeSolutionUrl?: string | null;
+}
+
+export interface ISolutionImageItem {
+  questionId?: string;
+  imageUrl: string;
+  rotationDeg: number;
+  sizeKb?: number;
+}
+
+export interface IBaseQuestionReview {
+  questionId: string;
+  questionOrder: number;
+  questionType: QuestionType;
+  questionText: string;
+  questionImageUrl?: string | null;
+  options: string[];
+  selectedOptionIndex?: number | null;
+  studentTextAnswer: string;
+  correctOptionIndex?: number;
+  correctAnswerText?: string;
+  isCorrect?: boolean;
+  points: number;
+  pointsEarned?: number;
+  youtubeSolutionUrl?: string | null;
+  teacherNote?: string | null;
+  studentSolutionImages?: ISolutionImageItem[];
+}
+
+export interface IBaseAssessmentTiming {
+  durationMinutes: number;
+  isMultiModule?: boolean;
+  module1TimeMinutes?: number;
+  module2TimeMinutes?: number;
+  referenceSheetUrl?: string | null;
+}
+
+export interface IBaseAdminAssessment extends IBaseAssessmentTiming {
+  id: string;
+  unitId?: string | null;
+  lectureId?: string | null;
+  titleAr: string;
+  titleEn?: string;
+  calculatorType: CalculatorType;
+  requiresTeacherReview?: boolean;
+  submissionsCount: number;
+  questions: IAdminAssessmentQuestion[];
+}

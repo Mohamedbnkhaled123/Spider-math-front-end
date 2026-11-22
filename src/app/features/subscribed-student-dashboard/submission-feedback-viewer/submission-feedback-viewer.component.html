@@ -165,8 +165,8 @@
                     <div class="p-3 rounded-xl bg-surface-card border border-surface-border text-xs">
                       <span class="text-[11px] font-bold text-text-muted block mb-1">{{ langService.isArabic() ? 'إجابتك المسجلة:' : 'Your Answer:' }}</span>
                       <span class="font-bold text-brand-primary dark:text-brand-accent">
-                        @if (q.studentAnswerText) {
-                          <app-math-formula [text]="q.studentAnswerText" />
+                        @if (q.studentTextAnswer) {
+                          <app-math-formula [text]="q.studentTextAnswer" />
                         } @else {
                           {{ langService.isArabic() ? 'لم يتم تسجيل إجابة' : 'No answer provided' }}
                         }
@@ -424,7 +424,7 @@
                       @if (q.isCorrect) {
                         <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 font-numeric">
                           <app-icon name="check" [size]="14" />
-                          <span>{{ langService.isArabic() ? ('+' + q.awardedPoints + ' / ' + q.points + ' درجة (إجابة صحيحة)') : ('+' + q.awardedPoints + ' / ' + q.points + ' Pts (Correct)') }}</span>
+                          <span>{{ langService.isArabic() ? ('+' + q.pointsEarned + ' / ' + q.points + ' درجة (إجابة صحيحة)') : ('+' + q.pointsEarned + ' / ' + q.points + ' Pts (Correct)') }}</span>
                         </span>
                       } @else {
                         <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 font-numeric">
@@ -433,20 +433,20 @@
                         </span>
                       }
                     } @else {
-                      @if (q.awardedPoints === undefined) {
+                      @if (q.pointsEarned === undefined) {
                         <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 font-numeric">
                           <app-icon name="clock" [size]="14" />
                           <span>{{ langService.isArabic() ? 'بانتظار التصحيح اليدوي' : 'Pending Manual Review' }} ({{ q.points }} {{ langService.isArabic() ? 'درجات' : 'Pts' }})</span>
                         </span>
-                      } @else if (q.awardedPoints >= q.points) {
+                      } @else if (q.pointsEarned >= q.points) {
                         <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 font-numeric">
                           <app-icon name="check" [size]="14" />
-                          <span>{{ langService.isArabic() ? ('+' + q.awardedPoints + ' / ' + q.points + ' درجة (درجة كاملة)') : ('+' + q.awardedPoints + ' / ' + q.points + ' Pts (Full)') }}</span>
+                          <span>{{ langService.isArabic() ? ('+' + q.pointsEarned + ' / ' + q.points + ' درجة (درجة كاملة)') : ('+' + q.pointsEarned + ' / ' + q.points + ' Pts (Full)') }}</span>
                         </span>
-                      } @else if (q.awardedPoints > 0) {
+                      } @else if (q.pointsEarned > 0) {
                         <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 font-numeric">
                           <app-icon name="check" [size]="14" />
-                          <span>{{ langService.isArabic() ? ('+' + q.awardedPoints + ' / ' + q.points + ' درجة (نصف درجة)') : ('+' + q.awardedPoints + ' / ' + q.points + ' Pts (Half)') }}</span>
+                          <span>{{ langService.isArabic() ? ('+' + q.pointsEarned + ' / ' + q.points + ' درجة (نصف درجة)') : ('+' + q.pointsEarned + ' / ' + q.points + ' Pts (Half)') }}</span>
                         </span>
                       } @else {
                         <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 font-numeric">
@@ -480,9 +480,9 @@
                         <div
                           class="p-3.5 rounded-2xl border-[3px] transition-all flex items-center justify-between text-xs font-bold"
                           [ngClass]="
-                            $index === q.studentSelectedOptionIndex && q.isCorrect
+                            $index === q.selectedOptionIndex && q.isCorrect
                               ? 'bg-emerald-500/10 border-emerald-500/40 text-emerald-700 dark:text-emerald-300 ring-1 ring-emerald-500/20'
-                              : ($index === q.studentSelectedOptionIndex && !q.isCorrect)
+                              : ($index === q.selectedOptionIndex && !q.isCorrect)
                                 ? 'bg-rose-500/10 border-rose-500/40 text-rose-700 dark:text-rose-300 ring-1 ring-rose-500/20'
                                 : ($index === q.correctOptionIndex)
                                   ? 'bg-emerald-500/5 border-emerald-500/30 text-emerald-700 dark:text-emerald-400'
@@ -493,9 +493,9 @@
                             <span
                               class="min-w-[24px] h-6 px-1 rounded-lg flex items-center justify-center text-[11px] font-black font-mono lowercase shrink-0"
                               [ngClass]="
-                                $index === q.studentSelectedOptionIndex && q.isCorrect
+                                $index === q.selectedOptionIndex && q.isCorrect
                                   ? 'bg-emerald-500 text-white'
-                                  : ($index === q.studentSelectedOptionIndex && !q.isCorrect)
+                                  : ($index === q.selectedOptionIndex && !q.isCorrect)
                                     ? 'bg-rose-500 text-white'
                                     : ($index === q.correctOptionIndex)
                                       ? 'bg-emerald-500/20 text-emerald-600'
@@ -508,12 +508,12 @@
                           </div>
 
                           <div>
-                            @if ($index === q.studentSelectedOptionIndex && q.isCorrect) {
+                            @if ($index === q.selectedOptionIndex && q.isCorrect) {
                               <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-emerald-500 text-white shadow-xs">
                                 <app-icon name="check" [size]="12" />
                                 <span>{{ langService.isArabic() ? 'إجابتك (صحيحة)' : 'Your Answer (Correct)' }}</span>
                               </span>
-                            } @else if ($index === q.studentSelectedOptionIndex && !q.isCorrect) {
+                            } @else if ($index === q.selectedOptionIndex && !q.isCorrect) {
                               <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-rose-500 text-white shadow-xs">
                                 <app-icon name="x" [size]="12" />
                                 <span>{{ langService.isArabic() ? 'إجابتك (خاطئة)' : 'Your Answer (Incorrect)' }}</span>
@@ -525,7 +525,7 @@
                         </div>
                       }
 
-                      @if (q.studentSelectedOptionIndex === null || q.studentSelectedOptionIndex === undefined) {
+                      @if (q.selectedOptionIndex === null || q.selectedOptionIndex === undefined) {
                         <div class="p-3 rounded-2xl bg-amber-500/5 border border-amber-500/20 text-xs text-amber-600 font-bold flex items-center gap-2">
                           <app-icon name="alert-circle" [size]="14" />
                           <span>{{ langService.isArabic() ? 'لم تختر إجابة لهذا السؤال.' : 'No answer selected.' }}</span>
@@ -550,7 +550,7 @@
                               class="text-sm font-bold block"
                               [ngClass]="q.isCorrect ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'"
                             >
-                              {{ q.studentAnswerText || (langService.isArabic() ? 'لم تتم الإجابة' : 'No answer') }}
+                              {{ q.studentTextAnswer || (langService.isArabic() ? 'لم تتم الإجابة' : 'No answer') }}
                             </span>
                           </div>
 
@@ -676,13 +676,13 @@
                       }
 
                       <!-- Student vs Correct Answer -->
-                      @if (mistake.studentAnswerText || mistake.correctAnswerText) {
+                      @if (mistake.studentTextAnswer || mistake.correctAnswerText) {
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                          @if (mistake.studentAnswerText) {
+                          @if (mistake.studentTextAnswer) {
                             <div class="p-3 rounded-2xl bg-rose-500/5 border border-rose-500/20">
                               <span class="text-[10px] font-bold text-rose-500 block mb-0.5">{{ langService.isArabic() ? 'إجابتك المسجلة:' : 'Your Recorded Answer:' }}</span>
                               <span class="text-xs font-bold text-text-primary">
-                                <app-math-formula [text]="mistake.studentAnswerText" />
+                                <app-math-formula [text]="mistake.studentTextAnswer" />
                               </span>
                             </div>
                           }

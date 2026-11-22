@@ -164,29 +164,39 @@ if (fs.existsSync(serverIndexHtmlPath)) {
 }
 
 const manifestPath = path.join(serverDir, 'angular-app-manifest.mjs');
+const htmlChunkPath = path.join(serverDir, 'assets-chunks', 'index_html.mjs');
 const csrChunkPath = path.join(serverDir, 'assets-chunks', 'index_csr_html.mjs');
 const serverChunkPath = path.join(serverDir, 'assets-chunks', 'index_server_html.mjs');
 
-function updateServerChunk(chunkPath, assetKey) {
+function updateManifestAsset(assetKey, htmlContent) {
+  if (!fs.existsSync(manifestPath) || !htmlContent) return;
+  const size = Buffer.byteLength(htmlContent, 'utf8');
+  const hash = crypto.createHash('sha256').update(htmlContent).digest('hex').slice(0, 16);
+  let manifest = fs.readFileSync(manifestPath, 'utf8');
+  const regex = new RegExp(`'${assetKey.replace(/\./g, '\\.')}':\\s*\\{size:\\s*\\d+,\\s*hash:\\s*'[^']+'`);
+  manifest = manifest.replace(regex, `'${assetKey}': {size: ${size}, hash: '${hash}'`);
+  fs.writeFileSync(manifestPath, manifest, 'utf8');
+}
+
+function syncPrerenderedHtmlChunk() {
+  if (!fs.existsSync(htmlChunkPath) || !finalHtml) return;
+  fs.writeFileSync(htmlChunkPath, `export default ${JSON.stringify(finalHtml)};\n`, 'utf8');
+  updateManifestAsset('index.html', finalHtml);
+}
+
+function updateServerChunk(chunkPath, assetKey, preloads = criticalPreloads, options = {}) {
   if (!fs.existsSync(chunkPath)) return;
   const chunkContent = fs.readFileSync(chunkPath, 'utf8');
   const match = chunkContent.match(/^export default `([\s\S]*)`;\s*$/);
   if (!match) return;
-  const updatedHtml = injectBundles(match[1]);
+  const updatedHtml = injectBundles(match[1], preloads, options);
   const newChunkContent = `export default \`${updatedHtml.replace(/`/g, '\\`').replace(/\$\{/g, '\\${')}\`;\n`;
   fs.writeFileSync(chunkPath, newChunkContent, 'utf8');
-
-  if (fs.existsSync(manifestPath)) {
-    const size = Buffer.byteLength(updatedHtml, 'utf8');
-    const hash = crypto.createHash('sha256').update(updatedHtml).digest('hex').slice(0, 16);
-    let manifest = fs.readFileSync(manifestPath, 'utf8');
-    const regex = new RegExp(`'${assetKey.replace('.', '\\.')}':\\s*\\{size:\\s*\\d+,\\s*hash:\\s*'[^']+'`);
-    manifest = manifest.replace(regex, `'${assetKey}': {size: ${size}, hash: '${hash}'`);
-    fs.writeFileSync(manifestPath, manifest, 'utf8');
-  }
+  updateManifestAsset(assetKey, updatedHtml);
 }
 
-updateServerChunk(csrChunkPath, 'index.csr.html');
-updateServerChunk(serverChunkPath, 'index.server.html');
+syncPrerenderedHtmlChunk();
+updateServerChunk(csrChunkPath, 'index.csr.html', coreOnlyPreloads, { blockingStyles: true });
+updateServerChunk(serverChunkPath, 'index.server.html', criticalPreloads, { blockingStyles: true });
 
 
