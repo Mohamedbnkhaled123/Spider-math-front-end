@@ -38,20 +38,18 @@
           [attr.dir]="langService.isArabic() ? 'rtl' : 'ltr'"
           class="curriculum-card curriculum-split-card rounded-3xl cursor-pointer flex flex-col justify-between overflow-hidden group select-none relative shadow-xl hover:shadow-2xl transition-all duration-300 border border-brand-gold/30 hover:border-brand-gold/70"
         >
-          <!-- Top 3D Mascot Artwork Banner (Option 1 Split Card) -->
-          <div class="relative w-full h-44 sm:h-48 overflow-hidden bg-slate-900/60 shrink-0">
+          <!-- Top 3D Mascot Artwork Banner (Proportional across all viewports) -->
+          <div class="relative w-full aspect-[6/5] overflow-hidden bg-slate-900/60 shrink-0">
             <img
               [src]="getCurriculumBgImage(curriculum.code)"
               [srcset]="getCurriculumBgSrcset(curriculum.code)"
-              sizes="(max-width: 640px) 240px, (max-width: 1024px) 320px, 480px"
+              sizes="(max-width: 640px) 240px, (max-width: 1024px) 360px, 480px"
               width="512"
               height="512"
               [alt]="langService.isArabic() ? curriculum.titleAr : curriculum.titleEn"
               loading="lazy"
               decoding="async"
-              class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-              [class.!object-top]="curriculum.code === 'AMERICAN'"
-              [class.sat-banner-img]="curriculum.code === 'AMERICAN'"
+              class="w-full h-full object-cover object-[center_38%] group-hover:scale-105 transition-transform duration-500"
             />
             <div class="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent pointer-events-none"></div>
           </div>
@@ -107,20 +105,18 @@
             [attr.dir]="langService.isArabic() ? 'rtl' : 'ltr'"
             class="curriculum-card curriculum-split-card rounded-2xl cursor-pointer flex flex-col justify-between overflow-hidden group select-none relative shadow-lg border border-brand-gold/30 hover:border-brand-gold/70"
           >
-            <!-- Top Mascot Image Banner (Option 1 Split Card) -->
-            <div class="relative w-full h-28 sm:h-36 overflow-hidden bg-slate-900/60 shrink-0">
+            <!-- Top Mascot Image Banner (Proportional across all mobile/tablet widths) -->
+            <div class="relative w-full aspect-[6/5] overflow-hidden bg-slate-900/60 shrink-0">
               <img
                 [src]="getCurriculumBgImage(curriculum.code)"
                 [srcset]="getCurriculumBgSrcset(curriculum.code)"
-                sizes="(max-width: 640px) 240px, (max-width: 1024px) 320px, 480px"
+                sizes="(max-width: 640px) 240px, (max-width: 1024px) 360px, 480px"
                 width="512"
                 height="512"
                 [alt]="langService.isArabic() ? curriculum.titleAr : curriculum.titleEn"
                 loading="lazy"
                 decoding="async"
-                class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                [class.!object-top]="curriculum.code === 'AMERICAN'"
-                [class.sat-banner-img]="curriculum.code === 'AMERICAN'"
+                class="w-full h-full object-cover object-[center_38%] group-hover:scale-105 transition-transform duration-500"
               />
               <div class="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent pointer-events-none"></div>
             </div>
@@ -167,20 +163,18 @@
             [attr.dir]="langService.isArabic() ? 'rtl' : 'ltr'"
             class="curriculum-card curriculum-split-card rounded-2xl cursor-pointer flex flex-col justify-between overflow-hidden group select-none relative shadow-lg border border-brand-gold/30 hover:border-brand-gold/70"
           >
-            <!-- Top Mascot Image Banner (Option 1 Split Card) -->
-            <div class="relative w-full h-28 sm:h-36 overflow-hidden bg-slate-900/60 shrink-0">
+            <!-- Top Mascot Image Banner (Proportional across all mobile/tablet widths) -->
+            <div class="relative w-full aspect-[6/5] overflow-hidden bg-slate-900/60 shrink-0">
               <img
                 [src]="getCurriculumBgImage(curriculum.code)"
                 [srcset]="getCurriculumBgSrcset(curriculum.code)"
-                sizes="(max-width: 640px) 240px, (max-width: 1024px) 320px, 480px"
+                sizes="(max-width: 640px) 240px, (max-width: 1024px) 360px, 480px"
                 width="512"
                 height="512"
                 [alt]="langService.isArabic() ? curriculum.titleAr : curriculum.titleEn"
                 loading="lazy"
                 decoding="async"
-                class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                [class.!object-top]="curriculum.code === 'AMERICAN'"
-                [class.sat-banner-img]="curriculum.code === 'AMERICAN'"
+                class="w-full h-full object-cover object-[center_38%] group-hover:scale-105 transition-transform duration-500"
               />
               <div class="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent pointer-events-none"></div>
             </div>

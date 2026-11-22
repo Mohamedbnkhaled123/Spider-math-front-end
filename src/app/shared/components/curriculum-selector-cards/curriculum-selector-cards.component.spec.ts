@@ -466,5 +466,17 @@ describe('CurriculumSelectorCardsComponent', () => {
       // And custom grade QODORAT should also be present
       expect(gulfCard?.availableGrades.some(g => g.code === 'QODORAT')).toBeTrue();
     });
+
+    it('should render proportional aspect-[6/5] curriculum banners across desktop and mobile without top-only cropping', () => {
+      fixture.detectChanges();
+      const hostEl = fixture.nativeElement as HTMLElement;
+      const banners = hostEl.querySelectorAll('.curriculum-split-card > div:first-child');
+      expect(banners.length).toBeGreaterThan(0);
+      banners.forEach((banner) => {
+        expect(banner.classList.contains('aspect-[6/5]')).toBeTrue();
+      });
+      const satImgs = hostEl.querySelectorAll('img.sat-banner-img');
+      expect(satImgs.length).toBe(0);
+    });
   });
 });
