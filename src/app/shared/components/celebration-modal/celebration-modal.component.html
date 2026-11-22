@@ -1,6 +1,9 @@
-@if (isOpen() && isCelebrationEligible()) {
+@if (isOpen()) {
   <div
     class="celebration-backdrop"
+    [class.encouragement-backdrop]="!isCelebrationEligible()"
+    [attr.data-testid]="isCelebrationEligible() ? 'celebration-modal-card' : 'encouragement-modal-card'"
+    [attr.data-tier]="resultTier()"
     (click)="onBackdropClick($event)"
     role="dialog"
     aria-modal="true"
@@ -8,33 +11,45 @@
   >
     <div class="stage-wrapper" (click)="$event.stopPropagation()">
       <!-- Stage Container -->
-      <div #stageElem class="stage" [class.go]="isAnimationActive()">
+      <div
+        #stageElem
+        class="stage"
+        [class.go]="isCelebrationEligible() && isAnimationActive()"
+        [class.tier-perfect]="resultTier() === 'perfect'"
+        [class.tier-close]="resultTier() === 'close'"
+        [class.tier-encouragement]="resultTier() === 'encouragement'"
+        [class.encouragement-mode]="!isCelebrationEligible()"
+      >
         <!-- Skip / Close Button -->
         <button
           type="button"
           class="skip-btn"
           (click)="onClose()"
-          title="تخطي"
-          aria-label="إغلاق شاشة الاحتفال"
+          [title]="isCelebrationEligible() ? 'تخطي' : 'إغلاق'"
+          [attr.aria-label]="isCelebrationEligible() ? 'إغلاق شاشة الاحتفال' : 'إغلاق بطاقة التشجيع'"
         >
           <span>&times;</span>
-          <span>تخطي</span>
+          <span>{{ isCelebrationEligible() ? 'تخطي' : 'إغلاق' }}</span>
         </button>
 
-        <!-- Background Golden Trophy Image -->
+        <!-- Dynamic Tier Illustration Image -->
         <img
           class="bg"
-          src="assets/images/celebration-trophy.webp"
-          alt="كأس التفوق والاحتفال"
+          [src]="stageImageSrc()"
+          [alt]="isCelebrationEligible() ? 'كأس التفوق والاحتفال' : 'بطاقة تشجيع سبايدر ماث'"
           loading="eager"
         />
 
-        <!-- Ambient Glow Elements -->
-        <div class="glow"></div>
-        <div class="abs trophy-glow"></div>
+        <!-- Ambient Glow Elements (Celebration Only: >= 70%) -->
+        @if (isCelebrationEligible()) {
+          <div class="glow"></div>
+          @if (isFullCelebration()) {
+            <div class="abs trophy-glow"></div>
+          }
+        }
 
-        <!-- Lottie Fireworks & Success Celebration Layer (Farhan Razak) -->
-        @if (isAboveAverage()) {
+        <!-- Lottie Fireworks Layer (Strictly 100% Perfect Score) -->
+        @if (isFullCelebration()) {
           <div
             #lottieFireworksContainer
             class="lottie-fireworks-layer"
@@ -50,21 +65,23 @@
           <div class="msg">{{ computedMessage() }}</div>
         </div>
 
-        <!-- Pop & Twinkle Stars -->
-        <div class="abs stars">
-          @for (s of starStates(); track $index) {
-            <svg
-              class="star"
-              [class.on]="s.on"
-              [class.lit]="s.lit"
-              [style.animationDelay]="(1.6 + $index * 0.35) + 's'"
-              viewBox="0 0 24 24"
-              xmlns="http://www.w3.org/2000/svg"
-            >
-              <path d="M12 2l2.9 6.3 6.9.8-5.1 4.7 1.4 6.8L12 17.3 5.9 20.6l1.4-6.8L2.2 9.1l6.9-.8z" />
-            </svg>
-          }
-        </div>
+        <!-- Pop & Twinkle Stars (Celebration Only: >= 70%) -->
+        @if (isCelebrationEligible()) {
+          <div class="abs stars">
+            @for (s of starStates(); track $index) {
+              <svg
+                class="star"
+                [class.on]="s.on"
+                [class.lit]="s.lit"
+                [style.animationDelay]="(1.6 + $index * 0.35) + 's'"
+                viewBox="0 0 24 24"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <path d="M12 2l2.9 6.3 6.9.8-5.1 4.7 1.4 6.8L12 17.3 5.9 20.6l1.4-6.8L2.2 9.1l6.9-.8z" />
+              </svg>
+            }
+          </div>
+        }
 
         <!-- Stats Chips -->
         <div class="abs stats">
@@ -76,32 +93,38 @@
             <small>النسبة</small>
             <b>{{ displayedPercentage() }}</b>
           </div>
-          <div class="chip c3 xp">
-            <small>نقاط الخبرة</small>
-            <b>{{ displayedXp() }}</b>
+          @if (isCelebrationEligible()) {
+            <div class="chip c3 xp">
+              <small>نقاط الخبرة</small>
+              <b>{{ displayedXp() }}</b>
+            </div>
+          }
+        </div>
+
+        <!-- Level Up Badge (Strictly 100% Perfect Score) -->
+        @if (isFullCelebration()) {
+          <div class="abs lvl" [class.show]="isLevelUpVisible()">
+            <span>Level Up!</span>
           </div>
-        </div>
-
-        <!-- Level Up Badge -->
-        <div class="abs lvl" [class.show]="isLevelUpVisible()">
-          <span>Level Up!</span>
-        </div>
-
-        <!-- Falling Colored Ribbons (Density scales with rank & score) -->
-        @for (r of ribbons(); track r.id) {
-          <div
-            class="ribbon"
-            [style.left]="r.left"
-            [style.width]="r.width"
-            [style.height]="r.height"
-            [style.background]="r.background"
-            [style.animationDuration]="r.duration"
-            [style.animationDelay]="r.delay"
-            [style.transform]="r.transform"
-          ></div>
         }
 
-        <!-- Action Buttons (Shown after celebration sequence) -->
+        <!-- Falling Colored Ribbons (Strictly >= 70%) -->
+        @if (isCelebrationEligible()) {
+          @for (r of ribbons(); track r.id) {
+            <div
+              class="ribbon"
+              [style.left]="r.left"
+              [style.width]="r.width"
+              [style.height]="r.height"
+              [style.background]="r.background"
+              [style.animationDuration]="r.duration"
+              [style.animationDelay]="r.delay"
+              [style.transform]="r.transform"
+            ></div>
+          }
+        }
+
+        <!-- Action Buttons -->
         <div class="abs btns">
           @if (showReviewButton()) {
             <button type="button" class="b2" (click)="onReviewAnswers()">

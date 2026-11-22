@@ -109,6 +109,7 @@ export class PlacementExamRunnerComponent implements OnInit, OnDestroy {
     totalQuestions: number;
   } | null>(null);
   readonly isCelebrationOpen = signal<boolean>(false);
+  readonly isEncouragementOpen = signal<boolean>(false);
 
   readonly encouragingPhrase = computed<string>(() => {
     const p = this.studentFinalResult()?.percentage ?? 0;
@@ -495,6 +496,8 @@ export class PlacementExamRunnerComponent implements OnInit, OnDestroy {
           this.studentFinalResult.set(result);
           if (result.percentage >= 70) {
             this.isCelebrationOpen.set(true);
+          } else {
+            this.isEncouragementOpen.set(true);
           }
         } else {
           this.redirectGuestToLoginWithResult(result);
@@ -519,6 +522,8 @@ export class PlacementExamRunnerComponent implements OnInit, OnDestroy {
           this.studentFinalResult.set(fallback);
           if (fallback.percentage >= 70) {
             this.isCelebrationOpen.set(true);
+          } else {
+            this.isEncouragementOpen.set(true);
           }
         } else {
           this.redirectGuestToLoginWithResult(fallback);
@@ -533,12 +538,20 @@ export class PlacementExamRunnerComponent implements OnInit, OnDestroy {
     }
   }
 
+  openEncouragementCard(): void {
+    if ((this.studentFinalResult()?.percentage ?? 0) < 70) {
+      this.isEncouragementOpen.set(true);
+    }
+  }
+
   closeCelebration(): void {
     this.isCelebrationOpen.set(false);
+    this.isEncouragementOpen.set(false);
   }
 
   onCelebrationReturn(): void {
     this.isCelebrationOpen.set(false);
+    this.isEncouragementOpen.set(false);
     if (this.authService.isAuthenticated()) {
       this.router.navigate(['/student']);
     } else {
@@ -612,6 +625,8 @@ export class PlacementExamRunnerComponent implements OnInit, OnDestroy {
       this.isLoading.set(false);
       if (pending.percentage >= 70) {
         this.isCelebrationOpen.set(true);
+      } else {
+        this.isEncouragementOpen.set(true);
       }
       clearPendingPlacementResult();
       this.scrollToTop(false);
@@ -638,6 +653,8 @@ export class PlacementExamRunnerComponent implements OnInit, OnDestroy {
           this.isLoading.set(false);
           if (claimed.percentage >= 70) {
             this.isCelebrationOpen.set(true);
+          } else {
+            this.isEncouragementOpen.set(true);
           }
           clearPendingPlacementResult();
           this.scrollToTop(false);
@@ -661,6 +678,8 @@ export class PlacementExamRunnerComponent implements OnInit, OnDestroy {
         this.isLoading.set(false);
         if (latest.percentage >= 70) {
           this.isCelebrationOpen.set(true);
+        } else {
+          this.isEncouragementOpen.set(true);
         }
         clearPendingPlacementResult();
         this.scrollToTop(false);

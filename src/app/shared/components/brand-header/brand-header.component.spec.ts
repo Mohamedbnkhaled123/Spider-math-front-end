@@ -283,5 +283,30 @@ describe('BrandHeaderComponent', () => {
 
       expect(navigateSpy).toHaveBeenCalledWith(['/admin'], { queryParams: { tab: 'grading' } });
     });
+
+    it('should render notifications dropdown outside desktop-only container so mobile users can view it and enable background push', () => {
+      const fixture = TestBed.createComponent(BrandHeaderComponent);
+      const component = fixture.componentInstance;
+
+      component.authService.currentUser.set({
+        _id: 'std_mobile_1',
+        role: 'STUDENT',
+        full_name: 'Mobile Student',
+        email: 'mobile@spidermath.edu'
+      });
+      fixture.detectChanges();
+
+      component.notificationsService.isPushSupported.set(true);
+      component.notificationsService.isPushSubscribed.set(false);
+      component.notificationsService.isDropdownOpen.set(true);
+      fixture.detectChanges();
+
+      const dropdown: HTMLElement | null = fixture.nativeElement.querySelector('.notifications-dropdown');
+      expect(dropdown).toBeTruthy();
+      // Must NOT be nested inside a hidden md:block parent
+      expect(dropdown?.closest('.hidden.md\\:block')).toBeNull();
+      expect(fixture.nativeElement.querySelector('[data-testid="push-notification-bar"]')).toBeTruthy();
+      expect(fixture.nativeElement.querySelector('[data-testid="enable-push-btn"]')).toBeTruthy();
+    });
   });
 });

@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   signal,
   computed,
+  effect,
   inject,
   OnInit,
   PLATFORM_ID
@@ -329,11 +330,39 @@ export class StudentOverviewComponent implements OnInit {
   );
   readonly currentUserRank = computed(() => this.leaderboard().find(e => e.isCurrentUser));
 
-  // Notifications List (Real from Notifications API)
+  // Notifications List (Real from Notifications API, kept in sync with NotificationsService)
   readonly notifications = signal<StudentNotificationItem[]>([]);
   readonly unreadNotificationsCount = computed(
     () => this.notifications().filter(n => !n.isRead).length
   );
+
+  private readonly syncNotificationsEffect = effect(() => {
+    const shared = this.notificationsService.notifications();
+    if (!shared || shared.length === 0) return;
+
+    const mapped: StudentNotificationItem[] = shared.map((n: any) => {
+      const bodyAr = n.body_ar ?? n.message_ar ?? '';
+      const bodyEn = n.body_en ?? n.message_en ?? '';
+      const createdIso = n.created_at ?? n.createdAt ?? new Date().toISOString();
+      const parsedDate = new Date(createdIso);
+      const safeTime = Number.isNaN(parsedDate.getTime())
+        ? ''
+        : parsedDate.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+      return {
+        id: n._id,
+        titleAr: n.title_ar || '',
+        titleEn: this.sanitizeEnglishText(n.title_en, n.title_ar, 'Notification'),
+        messageAr: bodyAr,
+        messageEn: this.sanitizeEnglishText(bodyEn, bodyAr, ''),
+        type: n.alert_category || n.notification_type || 'SYSTEM_BROADCAST',
+        timestamp: safeTime,
+        createdAtIso: createdIso,
+        isRead: !!n.is_read,
+        actionUrl: n.action_url === '/dashboard' ? '/student' : (n.action_url || '/student')
+      };
+    });
+    this.notifications.set(mapped);
+  });
 
   ngOnInit(): void {
     if (!isPlatformBrowser(this.platformId)) {

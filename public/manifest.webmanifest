@@ -1,0 +1,27 @@
+{
+  "name": "Spider Math | منصة سبايدر ماث التعليمية",
+  "short_name": "Spider Math",
+  "description": "منصة سبايدر ماث التعليمية للرياضيات والماث بإشراف المهندسة هبة عبدالوهاب",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "dir": "rtl",
+  "lang": "ar",
+  "background_color": "#2A1D37",
+  "theme_color": "#2A1D37",
+  "icons": [
+    {
+      "src": "/assets/branding/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/branding/spider-math-logo-v3.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

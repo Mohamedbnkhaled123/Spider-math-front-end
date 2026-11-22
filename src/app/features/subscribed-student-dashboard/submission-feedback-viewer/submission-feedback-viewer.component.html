@@ -240,6 +240,16 @@
                   <app-icon name="award" [size]="14" />
                   <span>{{ langService.isArabic() ? 'احتفالية النتيجة' : 'Celebration' }}</span>
                 </button>
+              } @else {
+                <button
+                  type="button"
+                  (click)="openEncouragementCard()"
+                  data-testid="open-encouragement-card-btn"
+                  class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-sky-500/10 border border-sky-500/30 text-sky-400 hover:bg-sky-500/20 text-xs font-black transition-all shadow-sm cursor-pointer"
+                >
+                  <app-icon name="sparkles" [size]="14" />
+                  <span>{{ langService.isArabic() ? 'بطاقة التشجيع' : 'Encouragement Card' }}</span>
+                </button>
               }
 
               @if (canRetake()) {
@@ -877,9 +887,9 @@
     </div>
   }
 
-  <!-- Success Celebration Modal -->
+  <!-- Success Celebration / Calm Encouragement Modal -->
   <app-celebration-modal
-    [isOpen]="isCelebrationOpen()"
+    [isOpen]="isCelebrationOpen() || isEncouragementOpen()"
     [studentName]="studentName()"
     [score]="feedback().finalTotalScore ?? 0"
     [totalScore]="feedback().maxScore"

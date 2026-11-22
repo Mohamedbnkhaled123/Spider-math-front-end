@@ -482,6 +482,15 @@
                 <p class="text-[11px] text-text-muted font-bold">
                   {{ langService.isArabic() ? 'مستوى الانطلاق - راجع الأسئلة ونموذج الحل بالأسفل لتستعد وتتفوق!' : 'Review questions and model solutions below to prepare and excel!' }}
                 </p>
+                <button
+                  type="button"
+                  (click)="openEncouragementPreview()"
+                  data-testid="preview-encouragement-btn"
+                  class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-sky-500/35 bg-sky-500/15 hover:bg-sky-500/25 text-xs font-black text-sky-400 transition-all cursor-pointer"
+                >
+                  <app-icon name="sparkles" [size]="14" />
+                  <span>{{ langService.isArabic() ? 'معاينة بطاقة التشجيع (< 70%)' : 'Preview Encouragement Card (< 70%)' }}</span>
+                </button>
               </div>
             }
 
@@ -885,7 +894,7 @@
   <!-- Celebration Modal for High-Scoring Simulation Preview (>= 70%)            -->
   <!-- ========================================================================= -->
   <app-celebration-modal
-    [isOpen]="isCelebrationOpen()"
+    [isOpen]="isCelebrationOpen() || isEncouragementOpen()"
     [studentName]="langService.isArabic() ? 'معاينة المعلمة' : 'Teacher Simulation Preview'"
     [score]="scoringSummary().autoEarnedPoints"
     [totalScore]="scoringSummary().hasEssayQuestions ? scoringSummary().autoTotalPoints : scoringSummary().totalPoints"

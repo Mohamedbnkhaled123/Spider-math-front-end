@@ -1,8 +1,8 @@
-import { Injectable, inject, signal, PLATFORM_ID, NgZone, OnDestroy } from '@angular/core';
+import { Injectable, inject, signal, effect, PLATFORM_ID, NgZone, OnDestroy } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Router } from '@angular/router';
-import { Observable, catchError, map, of, tap } from 'rxjs';
+import { Observable, catchError, firstValueFrom, map, of } from 'rxjs';
 import { INotificationItem, INotificationsResponse } from './notifications.models';
 import { AuthService } from '../auth/auth.service';
 
@@ -29,19 +29,60 @@ export class NotificationsService implements OnDestroy {
   readonly activeToastNotification = signal<INotificationItem | null>(null);
   readonly isServiceWorkerReady = signal<boolean>(false);
 
+  // Real-Time Web Push Signals (works even when the site is closed)
+  readonly isPushSupported = signal<boolean>(false);
+  readonly isPushSubscribed = signal<boolean>(false);
+  readonly isPushBusy = signal<boolean>(false);
+  readonly isPushServerConfigured = signal<boolean>(true);
+  readonly pushFeedbackMessage = signal<string | null>(null);
+  readonly isIosNeedsHomeScreen = signal<boolean>(false);
+
   // Internal tracking
   private knownNotificationIds = new Set<string>();
   private isInitialLoadDone = false;
+  private hasInitializedAuthEffect = false;
+  private trackedUserId: string | null = null;
+  private lastFetchTimestamp = 0;
   private initTimer: ReturnType<typeof setTimeout> | null = null;
   private pollingTimer: ReturnType<typeof setInterval> | null = null;
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
+  private feedbackTimer: ReturnType<typeof setTimeout> | null = null;
+
+  private readonly handleVisibilityChange = () => {
+    if (!isPlatformBrowser(this.platformId)) return;
+    if (document.visibilityState === 'visible') {
+      this.startActiveTabPolling();
+      this.refreshIfStale();
+    } else {
+      this.stopPollingTimer();
+    }
+  };
+
+  private readonly handleWindowFocus = () => {
+    this.refreshIfStale();
+  };
+
+  private readonly handleServiceWorkerMessage = (event: MessageEvent) => {
+    const data = event.data;
+    if (!data || typeof data !== 'object') return;
+
+    if (data.type === 'PUSH_NOTIFICATION_RECEIVED') {
+      this.ngZone.run(() => {
+        if (this.authService.isAuthenticated()) {
+          this.fetchNotifications(false, true);
+        }
+      });
+    } else if (data.type === 'NOTIFICATION_CLICK_NAVIGATE' && typeof data.url === 'string') {
+      this.ngZone.run(() => {
+        const resolved = this.resolveActionUrl(data.url);
+        this.router.navigateByUrl(resolved);
+      });
+    }
+  };
 
   constructor() {
     if (isPlatformBrowser(this.platformId)) {
-      if ('Notification' in window) {
-        this.isSupported.set(true);
-        this.permissionStatus.set(Notification.permission);
-      }
+      this.detectBrowserCapabilities();
 
       try {
         const savedPref = localStorage.getItem('spider_notif_enabled');
@@ -53,13 +94,44 @@ export class NotificationsService implements OnDestroy {
       }
 
       this.ngZone.runOutsideAngular(() => {
+        document.addEventListener('visibilitychange', this.handleVisibilityChange);
+        window.addEventListener('focus', this.handleWindowFocus);
+        if ('serviceWorker' in navigator) {
+          navigator.serviceWorker.addEventListener('message', this.handleServiceWorkerMessage);
+        }
+
         this.initTimer = setTimeout(() => {
           this.initTimer = null;
           this.registerServiceWorker();
-          this.initBackgroundPolling();
-        }, 2500);
+          this.startActiveTabPolling();
+        }, 1800);
       });
     }
+
+    // Reset state cleanly on logout or account switch so old alerts never replay for another user
+    effect(() => {
+      const currentUser = this.authService.currentUser();
+      const nextUserId = currentUser?._id ?? null;
+
+      if (!this.hasInitializedAuthEffect) {
+        this.hasInitializedAuthEffect = true;
+        this.trackedUserId = nextUserId;
+        if (nextUserId && isPlatformBrowser(this.platformId)) {
+          void this.syncExistingPushSubscription();
+        }
+        return;
+      }
+
+      if (nextUserId !== this.trackedUserId) {
+        this.trackedUserId = nextUserId;
+        this.resetInMemoryNotificationState();
+
+        if (nextUserId && isPlatformBrowser(this.platformId)) {
+          this.fetchNotifications();
+          void this.syncExistingPushSubscription();
+        }
+      }
+    });
   }
 
   ngOnDestroy(): void {
@@ -67,18 +139,95 @@ export class NotificationsService implements OnDestroy {
       clearTimeout(this.initTimer);
       this.initTimer = null;
     }
-    if (this.pollingTimer) {
-      clearInterval(this.pollingTimer);
-      this.pollingTimer = null;
-    }
+    this.stopPollingTimer();
     if (this.toastTimer) {
       clearTimeout(this.toastTimer);
       this.toastTimer = null;
     }
+    if (this.feedbackTimer) {
+      clearTimeout(this.feedbackTimer);
+      this.feedbackTimer = null;
+    }
+    if (isPlatformBrowser(this.platformId)) {
+      document.removeEventListener('visibilitychange', this.handleVisibilityChange);
+      window.removeEventListener('focus', this.handleWindowFocus);
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.removeEventListener('message', this.handleServiceWorkerMessage);
+      }
+    }
+  }
+
+  private detectBrowserCapabilities(): void {
+    const ua = navigator.userAgent || '';
+    const isIos = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const isStandalone =
+      (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+      Boolean((navigator as any).standalone);
+
+    this.isIosNeedsHomeScreen.set(isIos && !isStandalone);
+
+    if ('Notification' in window) {
+      this.isSupported.set(true);
+      this.permissionStatus.set(Notification.permission);
+    }
+
+    const pushCapable =
+      'serviceWorker' in navigator &&
+      'PushManager' in window &&
+      'Notification' in window &&
+      (!isIos || isStandalone);
+
+    this.isPushSupported.set(pushCapable);
+  }
+
+  private resetInMemoryNotificationState(): void {
+    this.knownNotificationIds.clear();
+    this.isInitialLoadDone = false;
+    this.lastFetchTimestamp = 0;
+    this.notifications.set([]);
+    this.unreadCount.set(0);
+    this.isLoading.set(false);
+    this.isDropdownOpen.set(false);
+    this.dismissToast();
+  }
+
+  private stopPollingTimer(): void {
+    if (this.pollingTimer) {
+      clearInterval(this.pollingTimer);
+      this.pollingTimer = null;
+    }
   }
 
   /**
-   * Registers lightweight ServiceWorker for push & desktop notifications.
+   * Smart visibility-aware polling (every 12s ONLY while tab is visible & authenticated).
+   * Pauses automatically when tab is hidden to conserve serverless & Atlas M0 resources.
+   */
+  private startActiveTabPolling(): void {
+    if (!isPlatformBrowser(this.platformId) || this.pollingTimer) return;
+    if (document.visibilityState === 'hidden') return;
+
+    this.ngZone.runOutsideAngular(() => {
+      this.pollingTimer = setInterval(() => {
+        if (this.authService.isAuthenticated() && document.visibilityState === 'visible') {
+          this.ngZone.run(() => {
+            this.fetchNotifications(false, true);
+          });
+        }
+      }, 12000);
+    });
+  }
+
+  private refreshIfStale(): void {
+    if (!this.authService.isAuthenticated()) return;
+    if (Date.now() - this.lastFetchTimestamp < 4000) return;
+
+    this.ngZone.run(() => {
+      this.fetchNotifications(false, true);
+    });
+  }
+
+  /**
+   * Registers ServiceWorker for background Web Push & desktop/mobile notifications.
    */
   private registerServiceWorker(): void {
     if (!isPlatformBrowser(this.platformId) || !('serviceWorker' in navigator)) {
@@ -87,9 +236,9 @@ export class NotificationsService implements OnDestroy {
 
     navigator.serviceWorker
       .register('/sw.js', { scope: '/' })
-      .then((reg) => {
+      .then(() => {
         this.isServiceWorkerReady.set(true);
-        console.log('[Spider Math] Notifications ServiceWorker registered:', reg.scope);
+        void this.syncExistingPushSubscription();
       })
       .catch((err) => {
         console.warn('[Spider Math] ServiceWorker registration skipped:', err);
@@ -97,25 +246,220 @@ export class NotificationsService implements OnDestroy {
   }
 
   /**
-   * Initializes periodic background polling (every 25 seconds).
-   * Runs outside Angular Zone so hydration stability is never blocked (fixes NG0506).
+   * Checks if this browser already holds a PushManager subscription and synchronizes
+   * it with the currently logged-in user on the backend.
    */
-  private initBackgroundPolling(): void {
-    if (this.pollingTimer) return;
+  async syncExistingPushSubscription(): Promise<void> {
+    if (!isPlatformBrowser(this.platformId) || !this.isPushSupported()) {
+      this.isPushSubscribed.set(false);
+      return;
+    }
 
-    this.ngZone.runOutsideAngular(() => {
-      this.pollingTimer = setInterval(() => {
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      const existing = await reg.pushManager.getSubscription();
+
+      if (!existing) {
+        this.isPushSubscribed.set(false);
+        return;
+      }
+
+      if (Notification.permission === 'granted') {
+        this.permissionStatus.set('granted');
+        this.isPushSubscribed.set(true);
+
         if (this.authService.isAuthenticated()) {
-          this.ngZone.run(() => {
-            this.fetchNotifications(false, true);
-          });
+          const json = existing.toJSON();
+          if (json.endpoint && json.keys?.['p256dh'] && json.keys?.['auth']) {
+            await firstValueFrom(
+              this.http
+                .post(`${this.apiBase}/push/subscribe`, {
+                  endpoint: json.endpoint,
+                  keys: {
+                    p256dh: json.keys['p256dh'],
+                    auth: json.keys['auth']
+                  }
+                })
+                .pipe(catchError(() => of(null)))
+            );
+          }
         }
-      }, 25000);
-    });
+      } else {
+        this.isPushSubscribed.set(false);
+      }
+    } catch {
+      // Non-fatal in headless/private modes
+    }
   }
 
   /**
-   * Requests native Web Notification permission from user browser.
+   * Enables real-time background Web Push notifications (works even when the site is closed).
+   */
+  async enableBackgroundPush(): Promise<boolean> {
+    if (!isPlatformBrowser(this.platformId)) return false;
+
+    if (this.isIosNeedsHomeScreen()) {
+      this.setTemporaryFeedback('على الآيفون: اضغط مشاركة ثم "إضافة للشاشة الرئيسية" لتفعيل الإشعارات.');
+      return false;
+    }
+
+    if (!this.isPushSupported()) {
+      this.setTemporaryFeedback('هذا المتصفح لا يدعم إشعارات الخلفية.');
+      return false;
+    }
+
+    this.isPushBusy.set(true);
+    this.pushFeedbackMessage.set(null);
+
+    try {
+      const perm = Notification.permission === 'granted'
+        ? 'granted'
+        : await Notification.requestPermission();
+      this.permissionStatus.set(perm);
+
+      if (perm !== 'granted') {
+        this.isPushSubscribed.set(false);
+        this.setTemporaryFeedback('تم رفض إذن الإشعارات. يمكنك تفعيله من إعدادات المتصفح.');
+        return false;
+      }
+
+      const keyRes = await firstValueFrom(
+        this.http
+          .get<{ success: boolean; data: { publicKey: string | null; isConfigured: boolean } }>(
+            `${this.apiBase}/push/vapid-public-key`
+          )
+          .pipe(catchError(() => of(null)))
+      );
+
+      const publicKey = keyRes?.data?.publicKey;
+      if (!publicKey) {
+        this.isPushServerConfigured.set(false);
+        this.setTemporaryFeedback('مفاتيح VAPID غير مضافة بعد على السيرفر.');
+        return false;
+      }
+
+      this.isPushServerConfigured.set(true);
+
+      const reg = await navigator.serviceWorker.ready;
+      let subscription = await reg.pushManager.getSubscription();
+      if (!subscription) {
+        subscription = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: this.urlBase64ToUint8Array(publicKey) as unknown as BufferSource
+        });
+      }
+
+      const subJson = subscription.toJSON();
+      if (!subJson.endpoint || !subJson.keys?.['p256dh'] || !subJson.keys?.['auth']) {
+        this.setTemporaryFeedback('تعذر قراءة اشتراك الجهاز. حاول مرة أخرى.');
+        return false;
+      }
+
+      await firstValueFrom(
+        this.http.post(`${this.apiBase}/push/subscribe`, {
+          endpoint: subJson.endpoint,
+          keys: {
+            p256dh: subJson.keys['p256dh'],
+            auth: subJson.keys['auth']
+          }
+        })
+      );
+
+      this.isPushSubscribed.set(true);
+      this.isPromptDismissed.set(true);
+      this.setTemporaryFeedback('تم تفعيل إشعارات الجهاز بنجاح! ستصلك حتى والموقع مغلق.');
+
+      // Trigger real end-to-end test push from backend so user gets immediate confirmation
+      await firstValueFrom(
+        this.http.post(`${this.apiBase}/push/test`, {}).pipe(catchError(() => of(null)))
+      );
+
+      return true;
+    } catch (err) {
+      console.warn('[Spider Math] Failed to enable Web Push:', err);
+      this.setTemporaryFeedback('تعذر تفعيل إشعارات الجهاز حالياً. أعد المحاولة.');
+      return false;
+    } finally {
+      this.isPushBusy.set(false);
+    }
+  }
+
+  /**
+   * Unsubscribes the current device from background Web Push notifications.
+   */
+  async disableBackgroundPush(): Promise<void> {
+    if (!isPlatformBrowser(this.platformId) || !('serviceWorker' in navigator)) return;
+
+    this.isPushBusy.set(true);
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      const existing = await reg.pushManager.getSubscription();
+      if (existing) {
+        if (this.authService.isAuthenticated()) {
+          await firstValueFrom(
+            this.http
+              .post(`${this.apiBase}/push/unsubscribe`, { endpoint: existing.endpoint })
+              .pipe(catchError(() => of(null)))
+          );
+        }
+        await existing.unsubscribe();
+      }
+      this.isPushSubscribed.set(false);
+      this.setTemporaryFeedback('تم إيقاف إشعارات الجهاز في الخلفية.');
+    } catch {
+      this.isPushSubscribed.set(false);
+    } finally {
+      this.isPushBusy.set(false);
+    }
+  }
+
+  /**
+   * Detaches this device's push endpoint from the current account BEFORE clearing JWT on logout,
+   * ensuring the logged-out user's notifications never leak to the next user on a shared browser.
+   */
+  async cleanupPushOnLogout(): Promise<void> {
+    if (!isPlatformBrowser(this.platformId) || !('serviceWorker' in navigator) || !this.authService.isAuthenticated()) {
+      return;
+    }
+    try {
+      const reg = await navigator.serviceWorker.getRegistration('/');
+      const existing = await reg?.pushManager?.getSubscription();
+      if (existing?.endpoint) {
+        await firstValueFrom(
+          this.http
+            .post(`${this.apiBase}/push/unsubscribe`, { endpoint: existing.endpoint })
+            .pipe(catchError(() => of(null)))
+        );
+      }
+    } catch {
+      // Never block logout
+    }
+  }
+
+  /**
+   * Sends a real backend Web Push test notification to confirm background delivery.
+   */
+  async sendTestPushNotification(): Promise<void> {
+    if (!this.authService.isAuthenticated()) return;
+
+    if (this.isPushSubscribed()) {
+      this.isPushBusy.set(true);
+      try {
+        await firstValueFrom(
+          this.http.post(`${this.apiBase}/push/test`, {}).pipe(catchError(() => of(null)))
+        );
+        this.setTemporaryFeedback('تم إرسال إشعار تجريبي إلى جهازك!');
+      } finally {
+        this.isPushBusy.set(false);
+      }
+      return;
+    }
+
+    this.sendTestNotification();
+  }
+
+  /**
+   * Requests native Web Notification permission and activates background Web Push.
    */
   async requestNotificationPermission(): Promise<NotificationPermission> {
     if (!isPlatformBrowser(this.platformId) || !('Notification' in window)) {
@@ -123,25 +467,43 @@ export class NotificationsService implements OnDestroy {
       return 'denied';
     }
 
-    try {
-      const perm = await Notification.requestPermission();
-      this.permissionStatus.set(perm);
+    await this.enableBackgroundPush();
+    return this.permissionStatus();
+  }
 
-      if (perm === 'granted') {
-        this.isPromptDismissed.set(true);
-        this.playNotificationChime();
-        await this.showRealBrowserNotification({
-          title: 'Spider Math | تم تفعيل الإشعارات الفورية بنجاح',
-          body: 'ستصلك الآن تنبيهات تصحيح الواجبات والامتحانات والدروس الجديدة حتى عندما تكون خارج المنصة!',
-          url: '/'
-        });
-      }
-
-      return perm;
-    } catch (err) {
-      console.warn('[Spider Math] Notification permission request error:', err);
-      return 'denied';
+  private setTemporaryFeedback(message: string): void {
+    this.pushFeedbackMessage.set(message);
+    if (this.feedbackTimer) {
+      clearTimeout(this.feedbackTimer);
     }
+    this.feedbackTimer = setTimeout(() => {
+      this.pushFeedbackMessage.set(null);
+      this.feedbackTimer = null;
+    }, 5500);
+  }
+
+  private urlBase64ToUint8Array(base64String: string): Uint8Array {
+    const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+    const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+    const rawData = window.atob(base64);
+    const outputArray = new Uint8Array(rawData.length);
+    for (let i = 0; i < rawData.length; ++i) {
+      outputArray[i] = rawData.charCodeAt(i);
+    }
+    return outputArray;
+  }
+
+  private resolveActionUrl(url?: string | null): string {
+    if (!url) return '/';
+    if (url === '/dashboard') {
+      return this.authService.isSuperAdmin()
+        ? '/admin'
+        : (this.authService.isParent() ? '/parent' : '/student');
+    }
+    if (this.authService.isParent() && url.startsWith('/student')) {
+      return '/parent';
+    }
+    return url;
   }
 
   /**
@@ -163,9 +525,6 @@ export class NotificationsService implements OnDestroy {
     }
   }
 
-  /**
-   * Displays an in-app toast alert for newly received notifications.
-   */
   private triggerToastAlert(notif: INotificationItem): void {
     this.activeToastNotification.set(notif);
     if (this.toastTimer) {
@@ -177,9 +536,6 @@ export class NotificationsService implements OnDestroy {
     }, 6500);
   }
 
-  /**
-   * Synthesizes and displays a smart summary toast alert for multiple simultaneous notifications.
-   */
   private triggerSummaryToastAlert(batch: INotificationItem[]): void {
     const count = batch.length;
     const summaryItem: INotificationItem = {
@@ -196,9 +552,6 @@ export class NotificationsService implements OnDestroy {
     this.triggerToastAlert(summaryItem);
   }
 
-  /**
-   * Dismisses the currently visible live notification toast.
-   */
   dismissToast(): void {
     if (this.toastTimer) {
       clearTimeout(this.toastTimer);
@@ -207,9 +560,6 @@ export class NotificationsService implements OnDestroy {
     this.activeToastNotification.set(null);
   }
 
-  /**
-   * Dismisses the notification prompt flag for the current session.
-   */
   dismissPrompt(): void {
     this.isPromptDismissed.set(true);
     if (isPlatformBrowser(this.platformId)) {
@@ -217,20 +567,14 @@ export class NotificationsService implements OnDestroy {
     }
   }
 
-  /**
-   * Triggers an immediate test notification for the user to verify native desktop/mobile alerts.
-   */
   sendTestNotification(): void {
-    this.showRealBrowserNotification({
+    void this.showRealBrowserNotification({
       title: 'Spider Math | اختبار الإشعارات الفورية',
-      body: 'مبروك! نظام الإشعارات الفورية يعمل بنجاح وستصلك كل التنبيهات حتى أثناء تصفحك لأي موقع آخر!',
+      body: 'مبروك! نظام الإشعارات الفورية يعمل بنجاح وستصلك كل التنبيهات!',
       url: '/'
     });
   }
 
-  /**
-   * Dispatches a real native OS/Browser notification via ServiceWorker or Notification API.
-   */
   async showRealBrowserNotification(opts: {
     title: string;
     body: string;
@@ -245,20 +589,16 @@ export class NotificationsService implements OnDestroy {
       this.playNotificationChime();
     }
 
-    const resolvedUrl = (opts.url && this.authService.isParent() && opts.url.startsWith('/student'))
-      ? '/parent'
-      : (opts.url || '/');
-
+    const resolvedUrl = this.resolveActionUrl(opts.url);
     const title = opts.title || 'Spider Math Platform';
     const notifOptions: NotificationOptions = {
       body: opts.body,
       icon: '/assets/branding/spider-math-logo-v3.png?v=4',
-      badge: '/assets/branding/spider-math-logo-v3.png?v=4',
+      badge: '/assets/branding/favicon-32x32-v3.png?v=3',
       tag: opts.tag || `spider-${Date.now()}`,
       data: { url: resolvedUrl }
     };
 
-    // 1. Try ServiceWorker Registration (Standard for Android Chrome and background tabs)
     if ('serviceWorker' in navigator) {
       try {
         const reg = await navigator.serviceWorker.ready;
@@ -271,7 +611,6 @@ export class NotificationsService implements OnDestroy {
       }
     }
 
-    // 2. Direct Window Notification (Desktop browsers)
     try {
       const n = new Notification(title, notifOptions);
       n.onclick = (event) => {
@@ -287,9 +626,6 @@ export class NotificationsService implements OnDestroy {
     }
   }
 
-  /**
-   * Plays a pleasant, gentle dual-tone notification chime using the Web Audio API.
-   */
   playNotificationChime(): void {
     if (!isPlatformBrowser(this.platformId)) return;
     try {
@@ -298,7 +634,6 @@ export class NotificationsService implements OnDestroy {
       const ctx = new AudioCtx();
       const now = ctx.currentTime;
 
-      // Note 1: Bell fundamental (F#5: 740 Hz)
       const osc1 = ctx.createOscillator();
       const gain1 = ctx.createGain();
       osc1.type = 'sine';
@@ -310,7 +645,6 @@ export class NotificationsService implements OnDestroy {
       osc1.start(now);
       osc1.stop(now + 0.45);
 
-      // Note 2: Bell overtone (A#5: 932 Hz)
       const osc2 = ctx.createOscillator();
       const gain2 = ctx.createGain();
       osc2.type = 'sine';
@@ -327,12 +661,12 @@ export class NotificationsService implements OnDestroy {
   }
 
   /**
-   * Fetches paginated notifications for authenticated user, with real-time new alert detection.
+   * Fetches paginated notifications for authenticated user with real-time new alert detection.
+   * Preserves last known real notifications on transient network errors (zero fake fallback alerts).
    */
   fetchNotifications(unreadOnly: boolean = false, isBackgroundPolling: boolean = false): void {
     if (!this.authService.isAuthenticated()) {
-      this.notifications.set([]);
-      this.unreadCount.set(0);
+      this.resetInMemoryNotificationState();
       return;
     }
 
@@ -340,7 +674,10 @@ export class NotificationsService implements OnDestroy {
       this.isLoading.set(true);
     }
 
-    let params = new HttpParams().set('limit', '10');
+    this.lastFetchTimestamp = Date.now();
+    const requestUserId = this.authService.currentUser()?._id ?? null;
+
+    let params = new HttpParams().set('limit', '15');
     if (unreadOnly) {
       params = params.set('unreadOnly', 'true');
     }
@@ -348,14 +685,18 @@ export class NotificationsService implements OnDestroy {
     this.http.get<{ success: boolean; data: INotificationsResponse }>(this.apiBase, { params })
       .pipe(
         map(res => res.data),
-        catchError(() => of(this.getFallbackNotifications()))
+        catchError(() => of(null))
       )
       .subscribe({
         next: (data) => {
+          this.isLoading.set(false);
+          if (!data || requestUserId !== (this.authService.currentUser()?._id ?? null)) {
+            return;
+          }
+
           const incomingList = data.notifications || [];
           const newUnreadCount = data.unreadCount ?? 0;
 
-          // If this is a subsequent poll, detect newly arrived unread notifications and alert by default
           if (this.isInitialLoadDone && this.notificationsEnabled()) {
             const newlyArrived = incomingList.filter(
               (n) => !n.is_read && !this.knownNotificationIds.has(n._id)
@@ -369,14 +710,14 @@ export class NotificationsService implements OnDestroy {
                 this.triggerSummaryToastAlert(newlyArrived);
               }
 
-              // Dispatch native browser notification as well if browser permission was granted
-              if (this.permissionStatus() === 'granted') {
+              // If browser push is NOT subscribed, fall back to local Notification API when granted
+              if (!this.isPushSubscribed() && this.permissionStatus() === 'granted') {
                 for (const notif of newlyArrived) {
-                  this.showRealBrowserNotification({
+                  void this.showRealBrowserNotification({
                     title: notif.title_ar || notif.title_en || 'Spider Math',
                     body: notif.body_ar || notif.body_en || 'لديك تنبيه جديد في منصة سبايدر ماث',
                     url: notif.action_url || '/',
-                    tag: notif._id,
+                    tag: `spider-${notif._id}`,
                     playChime: false
                   });
                 }
@@ -384,7 +725,6 @@ export class NotificationsService implements OnDestroy {
             }
           }
 
-          // Update tracking IDs
           for (const notif of incomingList) {
             this.knownNotificationIds.add(notif._id);
           }
@@ -392,7 +732,6 @@ export class NotificationsService implements OnDestroy {
 
           this.notifications.set(incomingList);
           this.unreadCount.set(newUnreadCount);
-          this.isLoading.set(false);
         },
         error: () => {
           this.isLoading.set(false);
@@ -400,9 +739,6 @@ export class NotificationsService implements OnDestroy {
       });
   }
 
-  /**
-   * Marks a single notification as read (Optimistic UI + API sync).
-   */
   markAsRead(notificationId: string): Observable<boolean> {
     const existing = this.notifications().find(n => n._id === notificationId);
     this.notifications.update(list =>
@@ -419,9 +755,6 @@ export class NotificationsService implements OnDestroy {
       );
   }
 
-  /**
-   * Marks all notifications as read (Optimistic UI + API sync).
-   */
   markAllAsRead(): Observable<boolean> {
     this.notifications.update(list => list.map(n => ({ ...n, is_read: true })));
     this.unreadCount.set(0);
@@ -443,40 +776,5 @@ export class NotificationsService implements OnDestroy {
 
   closeDropdown(): void {
     this.isDropdownOpen.set(false);
-  }
-
-  private getFallbackNotifications(): INotificationsResponse {
-    const user = this.authService.currentUser();
-    const isStudent = user?.role === 'STUDENT';
-
-    const fallbackList: INotificationItem[] = [
-      {
-        _id: 'notif_welcome',
-        alert_category: 'STUDENT_NEW_LECTURE',
-        title_ar: 'مرحباً بك في منصة Spider Math',
-        title_en: 'Welcome to Spider Math Platform',
-        body_ar: 'تم تفعيل مسارك الأكاديمي بنجاح. استمتع بأقوى شروحات الرياضيات مع م/ هبة عبدالوهاب.',
-        body_en: 'Your academic track is now active. Enjoy mastering math with Eng. Heba Abdel-Wahab.',
-        action_url: isStudent ? '/student' : '/parent',
-        is_read: false,
-        created_at: new Date(Date.now() - 1000 * 60 * 15).toISOString()
-      },
-      {
-        _id: 'notif_placement',
-        alert_category: 'STUDENT_NEW_ASSESSMENT',
-        title_ar: 'امتحان تحديد المستوى متاح الآن',
-        title_en: 'Placement Exam is Available',
-        body_ar: 'يمكنك خوض امتحان تحديد المستوى التفاعلي المجاني لتشخيص مهاراتك الهندسية والجبرية.',
-        body_en: 'Take the free placement assessment to diagnose your algebraic and geometric skills.',
-        action_url: '/placement-test',
-        is_read: false,
-        created_at: new Date(Date.now() - 1000 * 60 * 120).toISOString()
-      }
-    ];
-
-    return {
-      notifications: fallbackList,
-      unreadCount: fallbackList.filter(n => !n.is_read).length
-    };
   }
 }

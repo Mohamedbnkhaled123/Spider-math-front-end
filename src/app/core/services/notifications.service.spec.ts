@@ -337,4 +337,62 @@ describe('NotificationsService', () => {
 
     expect(navigateSpy).toHaveBeenCalledWith('/parent');
   });
+
+  it('should NOT inject fake welcome/placement notifications on transient HTTP errors', () => {
+    service.fetchNotifications();
+    const req = httpMock.expectOne(r => r.url === '/api/v1/notifications');
+    req.flush('Server Error', { status: 500, statusText: 'Internal Server Error' });
+
+    expect(service.notifications()).toEqual([]);
+    expect(service.unreadCount()).toBe(0);
+    expect(service.activeToastNotification()).toBeNull();
+  });
+
+  it('should reset tracked notification state on account switch so historical alerts do not fire as live toasts', () => {
+    // Initialize auth tracking effect with Student 1 baseline
+    TestBed.flushEffects();
+    service.fetchNotifications();
+    httpMock.expectOne(r => r.url === '/api/v1/notifications').flush({
+      success: true,
+      data: { notifications: [], unreadCount: 0 }
+    });
+
+    // Logout & switch to Student 2
+    authService.currentUser.set(null);
+    TestBed.flushEffects();
+    expect(service.notifications()).toEqual([]);
+
+    authService.currentUser.set({
+      _id: 'std_test_2',
+      role: 'STUDENT',
+      full_name: 'Student Two',
+      email: 'student2@spidermath.edu'
+    });
+    TestBed.flushEffects();
+
+    // First fetch for Student 2 returns historical unread alert — must NOT trigger live toast
+    const reqForTwo = httpMock.expectOne(r => r.url === '/api/v1/notifications');
+    reqForTwo.flush({
+      success: true,
+      data: {
+        notifications: [
+          {
+            _id: 'hist_std2_1',
+            alert_category: 'STUDENT_UNIT_ACTIVATED',
+            title_ar: 'وحدة قديمة',
+            title_en: 'Old Unit',
+            body_ar: 'تفاصيل',
+            body_en: 'Details',
+            action_url: '/student',
+            is_read: false,
+            created_at: new Date().toISOString()
+          }
+        ],
+        unreadCount: 1
+      }
+    });
+
+    expect(service.unreadCount()).toBe(1);
+    expect(service.activeToastNotification()).toBeNull();
+  });
 });

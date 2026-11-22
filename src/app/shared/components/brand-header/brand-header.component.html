@@ -121,15 +121,11 @@
       </button>
 
       <!-- Notification Bell (Dropdown Trigger) (Desktop md+) -->
-      <div
-        class="relative hidden md:block"
-        [appClickOutside]
-        [clickOutsideEnabled]="notificationsService.isDropdownOpen()"
-        (appClickOutside)="notificationsService.closeDropdown()"
-      >
+      <div class="relative hidden md:block">
         <button
           type="button"
           (click)="toggleNotifications()"
+          data-testid="desktop-notif-bell-btn"
           class="p-2 rounded-lg border border-surface-border/60 bg-surface-card/60 hover:border-brand-gold/50 text-text-primary transition-all shadow-sm active:scale-95 flex items-center justify-center w-8 h-8 relative cursor-pointer"
           [attr.aria-label]="langService.isArabic() ? 'الإشعارات' : 'Notifications'"
           [title]="langService.isArabic() ? 'الإشعارات' : 'Notifications'"
@@ -143,81 +139,6 @@
             </span>
           }
         </button>
-
-        <!-- Dropdown Notifications Menu -->
-        @if (notificationsService.isDropdownOpen()) {
-          <div
-            class="notifications-dropdown absolute top-full right-0 rtl:right-auto rtl:left-0 mt-3 w-80 sm:w-96 rounded-2xl border border-surface-border bg-surface-card shadow-2xl z-layer-header-dropdown overflow-hidden animate-fade-in"
-          >
-            <!-- Dropdown Header -->
-            <div class="p-3.5 border-b border-surface-border flex items-center justify-between gap-2 bg-surface-secondary/50">
-              <div class="flex items-center gap-2">
-                <app-icon name="bell" [size]="16" className="text-brand-gold" />
-                <span class="text-xs font-black text-text-primary">
-                  {{ langService.isArabic() ? 'الإشعارات' : 'Notifications' }}
-                </span>
-              </div>
-
-              <div class="flex items-center gap-2">
-                <button
-                  type="button"
-                  (click)="toggleNotificationsEnabled()"
-                  data-testid="toggle-live-notifications-btn"
-                  class="p-1.5 rounded-lg border border-surface-border/70 bg-surface-bg hover:border-brand-gold/50 text-text-secondary hover:text-brand-gold transition-colors cursor-pointer flex items-center justify-center"
-                  [title]="notificationsService.notificationsEnabled() ? (langService.isArabic() ? 'كتم التنبيهات الصوتية والمنبثقة' : 'Mute live alerts') : (langService.isArabic() ? 'تفعيل التنبيهات الصوتية والمنبثقة' : 'Enable live alerts')"
-                >
-                  <app-icon [name]="notificationsService.notificationsEnabled() ? 'volume-2' : 'volume-x'" [size]="13" />
-                </button>
-
-                @if (notificationsService.unreadCount() > 0) {
-                  <button
-                    type="button"
-                    (click)="markAllRead()"
-                    class="text-[11px] font-bold text-brand-gold hover:underline cursor-pointer"
-                  >
-                    {{ langService.isArabic() ? 'قراءة الكل' : 'Mark all read' }}
-                  </button>
-                }
-              </div>
-            </div>
-
-            <!-- Notifications List -->
-            <div class="max-h-80 overflow-y-auto divide-y divide-surface-border/50">
-              @if (notificationsService.notifications().length === 0) {
-                <div class="p-6 text-center text-xs text-slate-600 dark:text-slate-400">
-                  <app-icon name="check-circle" [size]="24" className="mx-auto mb-2 text-slate-400" />
-                  <p>{{ langService.isArabic() ? 'لا توجد إشعارات' : 'No notifications' }}</p>
-                </div>
-              } @else {
-                @for (notif of notificationsService.notifications(); track notif._id) {
-                  <div
-                    (click)="onNotificationClick(notif)"
-                    class="p-3.5 transition-colors cursor-pointer flex items-start gap-3 hover:bg-surface-secondary/60"
-                    [ngClass]="{ 'bg-brand-gold/5': !notif.is_read }"
-                  >
-                    <!-- Read Dot -->
-                    <span
-                      class="w-2 h-2 rounded-full mt-1.5 shrink-0"
-                      [ngClass]="notif.is_read ? 'bg-transparent' : 'bg-brand-gold animate-pulse'"
-                    ></span>
-
-                    <div class="flex-1 min-w-0">
-                      <p class="text-xs font-bold text-text-primary leading-tight mb-1 truncate">
-                        {{ langService.isArabic() ? notif.title_ar : notif.title_en }}
-                      </p>
-                      <p class="text-[11px] text-text-secondary leading-relaxed line-clamp-2 mb-1.5">
-                        {{ langService.isArabic() ? notif.body_ar : notif.body_en }}
-                      </p>
-                      <span class="text-[10px] text-slate-600 dark:text-slate-400 font-numeric block">
-                        {{ notif.created_at | date:'shortTime' }}
-                      </span>
-                    </div>
-                  </div>
-                }
-              }
-            </div>
-          </div>
-        }
       </div>
 
       <!-- User Auth State Controls -->
@@ -404,6 +325,162 @@
           </button>
         </div>
       }
+    </div>
+  }
+
+  <!-- Responsive Notifications Dropdown (Works seamlessly on Mobile & Desktop) -->
+  @if (notificationsService.isDropdownOpen()) {
+    <div
+      class="notifications-dropdown fixed top-[4.5rem] sm:top-[5.25rem] inset-x-3 md:inset-x-auto md:end-6 md:w-96 rounded-2xl border border-surface-border bg-surface-card shadow-2xl z-layer-header-dropdown overflow-hidden animate-fade-in"
+      [appClickOutside]
+      [clickOutsideEnabled]="notificationsService.isDropdownOpen()"
+      (appClickOutside)="notificationsService.closeDropdown()"
+    >
+      <!-- Dropdown Header -->
+      <div class="p-3.5 border-b border-surface-border flex items-center justify-between gap-2 bg-surface-secondary/50">
+        <div class="flex items-center gap-2">
+          <app-icon name="bell" [size]="16" className="text-brand-gold" />
+          <span class="text-xs font-black text-text-primary">
+            {{ langService.isArabic() ? 'الإشعارات' : 'Notifications' }}
+          </span>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button
+            type="button"
+            (click)="toggleNotificationsEnabled()"
+            data-testid="toggle-live-notifications-btn"
+            class="p-1.5 rounded-lg border border-surface-border/70 bg-surface-bg hover:border-brand-gold/50 text-text-secondary hover:text-brand-gold transition-colors cursor-pointer flex items-center justify-center"
+            [title]="notificationsService.notificationsEnabled() ? (langService.isArabic() ? 'كتم التنبيهات الصوتية والمنبثقة' : 'Mute live alerts') : (langService.isArabic() ? 'تفعيل التنبيهات الصوتية والمنبثقة' : 'Enable live alerts')"
+          >
+            <app-icon [name]="notificationsService.notificationsEnabled() ? 'volume-2' : 'volume-x'" [size]="13" />
+          </button>
+
+          @if (notificationsService.unreadCount() > 0) {
+            <button
+              type="button"
+              (click)="markAllRead()"
+              class="text-[11px] font-bold text-brand-gold hover:underline cursor-pointer"
+            >
+              {{ langService.isArabic() ? 'قراءة الكل' : 'Mark all read' }}
+            </button>
+          }
+
+          <button
+            type="button"
+            (click)="notificationsService.closeDropdown()"
+            class="p-1 rounded-lg text-text-muted hover:text-text-primary hover:bg-surface-bg transition-colors cursor-pointer md:hidden"
+            [attr.aria-label]="langService.isArabic() ? 'إغلاق' : 'Close'"
+          >
+            <app-icon name="x" [size]="14" />
+          </button>
+        </div>
+      </div>
+
+      <!-- Background Device Push Bar (Works even when site is closed) -->
+      @if (authService.isAuthenticated()) {
+        <div class="px-3.5 py-2.5 border-b border-surface-border/70 bg-surface-bg/70 space-y-1.5" data-testid="push-notification-bar">
+          @if (notificationsService.isPushSubscribed()) {
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 text-[11px] font-bold text-emerald-500 min-w-0">
+                <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+                <span class="truncate">
+                  {{ langService.isArabic() ? 'إشعارات الجهاز مفعّلة (تعمل والموقع مغلق)' : 'Device Push Active (works offline)' }}
+                </span>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  (click)="sendTestPush()"
+                  [disabled]="notificationsService.isPushBusy()"
+                  data-testid="test-push-btn"
+                  class="px-2 py-1 rounded-lg border border-brand-gold/40 text-[10px] font-bold text-brand-gold hover:bg-brand-gold/10 cursor-pointer disabled:opacity-50"
+                >
+                  {{ langService.isArabic() ? 'تجربة' : 'Test' }}
+                </button>
+                <button
+                  type="button"
+                  (click)="disableBackgroundPush()"
+                  [disabled]="notificationsService.isPushBusy()"
+                  data-testid="disable-push-btn"
+                  class="px-2 py-1 rounded-lg border border-surface-border text-[10px] font-bold text-text-muted hover:text-feedback-danger hover:border-feedback-danger/40 cursor-pointer disabled:opacity-50"
+                >
+                  {{ langService.isArabic() ? 'إيقاف' : 'Off' }}
+                </button>
+              </div>
+            </div>
+          } @else if (notificationsService.isIosNeedsHomeScreen()) {
+            <p class="text-[11px] text-text-secondary leading-relaxed">
+              {{ langService.isArabic()
+                ? 'على الآيفون: اضغط زر المشاركة في Safari ثم "إضافة للشاشة الرئيسية" لتفعيل الإشعارات والموقع مغلق.'
+                : 'On iPhone: tap Share in Safari then "Add to Home Screen" to enable background notifications.' }}
+            </p>
+          } @else if (notificationsService.permissionStatus() === 'denied') {
+            <p class="text-[11px] text-amber-500 leading-relaxed font-semibold">
+              {{ langService.isArabic()
+                ? 'إشعارات الجهاز محظورة من المتصفح — فعّلها من إعدادات الموقع (أيقونة القفل بجانب الرابط).'
+                : 'Browser notifications are blocked — enable them in site settings.' }}
+            </p>
+          } @else if (notificationsService.isPushSupported()) {
+            <button
+              type="button"
+              (click)="enableBackgroundPush()"
+              [disabled]="notificationsService.isPushBusy()"
+              data-testid="enable-push-btn"
+              class="w-full py-2 px-3 rounded-xl btn-gold-metallic text-slate-950 text-[11px] font-black flex items-center justify-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-60"
+            >
+              <app-icon name="bell" [size]="13" />
+              <span>
+                {{ notificationsService.isPushBusy()
+                  ? (langService.isArabic() ? 'جاري التفعيل...' : 'Enabling...')
+                  : (langService.isArabic() ? 'تفعيل إشعارات الجهاز (حتى والموقع مغلق)' : 'Enable Device Push (even when closed)') }}
+              </span>
+            </button>
+          }
+
+          @if (notificationsService.pushFeedbackMessage(); as feedbackMsg) {
+            <p class="text-[10px] font-bold text-brand-gold leading-snug" data-testid="push-feedback-msg">
+              {{ feedbackMsg }}
+            </p>
+          }
+        </div>
+      }
+
+      <!-- Notifications List -->
+      <div class="max-h-80 overflow-y-auto divide-y divide-surface-border/50">
+        @if (notificationsService.notifications().length === 0) {
+          <div class="p-6 text-center text-xs text-slate-600 dark:text-slate-400">
+            <app-icon name="check-circle" [size]="24" className="mx-auto mb-2 text-slate-400" />
+            <p>{{ langService.isArabic() ? 'لا توجد إشعارات' : 'No notifications' }}</p>
+          </div>
+        } @else {
+          @for (notif of notificationsService.notifications(); track notif._id) {
+            <div
+              (click)="onNotificationClick(notif)"
+              class="p-3.5 transition-colors cursor-pointer flex items-start gap-3 hover:bg-surface-secondary/60"
+              [ngClass]="{ 'bg-brand-gold/5': !notif.is_read }"
+            >
+              <!-- Read Dot -->
+              <span
+                class="w-2 h-2 rounded-full mt-1.5 shrink-0"
+                [ngClass]="notif.is_read ? 'bg-transparent' : 'bg-brand-gold animate-pulse'"
+              ></span>
+
+              <div class="flex-1 min-w-0">
+                <p class="text-xs font-bold text-text-primary leading-tight mb-1 truncate">
+                  {{ langService.isArabic() ? notif.title_ar : notif.title_en }}
+                </p>
+                <p class="text-[11px] text-text-secondary leading-relaxed line-clamp-2 mb-1.5">
+                  {{ langService.isArabic() ? notif.body_ar : notif.body_en }}
+                </p>
+                <span class="text-[10px] text-slate-600 dark:text-slate-400 font-numeric block">
+                  {{ notif.created_at | date:'shortTime' }}
+                </span>
+              </div>
+            </div>
+          }
+        }
+      </div>
     </div>
   }
 

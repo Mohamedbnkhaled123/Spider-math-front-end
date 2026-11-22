@@ -56,32 +56,39 @@ describe('CelebrationModalComponent', () => {
     expect(component.computedRankTitle()).toContain('الانطلاق');
   });
 
-  it('should scale ribbons and fireworks for >= 70% and strictly hide for scores < 70% (including 50%-69%)', () => {
-    // 1. Tier 1: Maximum intensity (>= 95%): 65 ribbons, fireworks visible
+  it('should differentiate 100% full celebration, 70%-99% simpler celebration, and <70% calm encouragement with zero celebration', () => {
+    const hostEl: HTMLElement = fixture.nativeElement;
+
+    // 1. 100% Perfect Score: trophy image, full 65 ribbons, Lottie fireworks
     fixture.componentRef.setInput('isOpen', true);
-    fixture.componentRef.setInput('score', 20); // 100%
+    fixture.componentRef.setInput('score', 20);
     fixture.componentRef.setInput('totalScore', 20);
     fixture.detectChanges();
 
+    expect(component.resultTier()).toBe('perfect');
+    expect(component.stageImageSrc()).toBe('assets/images/celebration-trophy.webp');
     expect(component.ribbons().length).toBe(65);
     expect(component.isAboveAverage()).toBeTrue();
     expect(component.isCelebrationEligible()).toBeTrue();
-
-    const hostEl: HTMLElement = fixture.nativeElement;
+    expect(component.isFullCelebration()).toBeTrue();
     expect(hostEl.querySelector('[data-testid="lottie-fireworks-layer"]')).toBeTruthy();
 
-    // 1b. Tier 2: High intensity (85% - 94%): 40 ribbons
+    // 2. 70% - 99% Close Tier (e.g. 85% and 75%): close mascot image, simpler celebration, NO Lottie fireworks
     fixture.componentRef.setInput('isOpen', false);
     fixture.detectChanges();
-    fixture.componentRef.setInput('score', 18); // 90%
+    fixture.componentRef.setInput('score', 17); // 85%
     fixture.componentRef.setInput('totalScore', 20);
     fixture.componentRef.setInput('isOpen', true);
     fixture.detectChanges();
 
-    expect(component.ribbons().length).toBe(40);
+    expect(component.resultTier()).toBe('close');
+    expect(component.stageImageSrc()).toBe('assets/images/celebration-close.webp');
+    expect(component.ribbons().length).toBe(24);
     expect(component.isCelebrationEligible()).toBeTrue();
+    expect(component.isFullCelebration()).toBeFalse();
+    expect(hostEl.querySelector('[data-testid="lottie-fireworks-layer"]')).toBeNull();
+    expect(hostEl.querySelector('.stage.tier-close img.bg')?.getAttribute('src')).toBe('assets/images/celebration-close.webp');
 
-    // 1c. Tier 3: Moderate intensity (70% - 84%): 20 ribbons
     fixture.componentRef.setInput('isOpen', false);
     fixture.detectChanges();
     fixture.componentRef.setInput('score', 15); // 75%
@@ -89,10 +96,12 @@ describe('CelebrationModalComponent', () => {
     fixture.componentRef.setInput('isOpen', true);
     fixture.detectChanges();
 
-    expect(component.ribbons().length).toBe(20);
+    expect(component.resultTier()).toBe('close');
+    expect(component.ribbons().length).toBe(14);
     expect(component.isCelebrationEligible()).toBeTrue();
+    expect(hostEl.querySelector('[data-testid="lottie-fireworks-layer"]')).toBeNull();
 
-    // 2. Score between 50% and 69% ("انطلاق"): STRICTLY ZERO ribbons & celebration modal not rendered!
+    // 3. 50% - 69% (< 70%): encouragement-keep-going image, STRICTLY ZERO celebration effects
     fixture.componentRef.setInput('isOpen', false);
     fixture.detectChanges();
     fixture.componentRef.setInput('score', 12); // 60%
@@ -101,13 +110,19 @@ describe('CelebrationModalComponent', () => {
     fixture.detectChanges();
 
     expect(component.computedPercentage()).toBe(60);
+    expect(component.resultTier()).toBe('encouragement');
+    expect(component.stageImageSrc()).toBe('assets/images/encouragement-keep-going.webp');
     expect(component.isAboveAverage()).toBeFalse();
     expect(component.isCelebrationEligible()).toBeFalse();
+    expect(component.isFullCelebration()).toBeFalse();
     expect(component.ribbons().length).toBe(0);
-    expect(hostEl.querySelector('.celebration-backdrop')).toBeNull();
+    expect(hostEl.querySelector('[data-testid="encouragement-modal-card"]')).toBeTruthy();
     expect(hostEl.querySelector('[data-testid="lottie-fireworks-layer"]')).toBeNull();
+    expect(hostEl.querySelector('.star')).toBeNull();
+    expect(hostEl.querySelector('.lvl')).toBeNull();
+    expect(hostEl.querySelector('.stage.encouragement-mode img.bg')?.getAttribute('src')).toBe('assets/images/encouragement-keep-going.webp');
 
-    // 3. Below 50% score (e.g. 40%): STRICTLY ZERO ribbons & celebration modal not rendered!
+    // 4. Below 50% score (e.g. 40%): encouragement card with STRICTLY ZERO celebration
     fixture.componentRef.setInput('isOpen', false);
     fixture.detectChanges();
     fixture.componentRef.setInput('score', 8); // 40%
@@ -116,11 +131,11 @@ describe('CelebrationModalComponent', () => {
     fixture.detectChanges();
 
     expect(component.computedPercentage()).toBe(40);
-    expect(component.isAboveAverage()).toBeFalse();
+    expect(component.resultTier()).toBe('encouragement');
     expect(component.isCelebrationEligible()).toBeFalse();
     expect(component.ribbons().length).toBe(0);
-    expect(hostEl.querySelector('.celebration-backdrop')).toBeNull();
     expect(hostEl.querySelector('[data-testid="lottie-fireworks-layer"]')).toBeNull();
+    expect(hostEl.querySelector('.star')).toBeNull();
   });
 
   it('should select random motivating phrases matching score category', () => {
@@ -241,8 +256,10 @@ describe('CelebrationModalComponent', () => {
       expect(component.ribbons().length).toBe(0);
 
       const hostEl: HTMLElement = fixture.nativeElement;
-      expect(hostEl.querySelector('.celebration-backdrop')).toBeNull();
+      expect(hostEl.querySelector('[data-testid="encouragement-modal-card"]')).toBeTruthy();
       expect(hostEl.querySelector('[data-testid="lottie-fireworks-layer"]')).toBeNull();
+      expect(hostEl.querySelector('.star')).toBeNull();
+      expect(hostEl.querySelector('.lvl')).toBeNull();
     });
 
     it('should ignore forced Rank 1 inputs if computed score is below 70%', () => {
@@ -257,7 +274,8 @@ describe('CelebrationModalComponent', () => {
       expect(component.computedRank()).toBeNull();
       expect(component.computedRankTitle()).toBe('محاولة تدريبية');
       expect(component.isCelebrationEligible()).toBeFalse();
-      expect(fixture.nativeElement.querySelector('.celebration-backdrop')).toBeNull();
+      expect(fixture.nativeElement.querySelector('[data-testid="encouragement-modal-card"]')).toBeTruthy();
+      expect(fixture.nativeElement.querySelector('[data-testid="lottie-fireworks-layer"]')).toBeNull();
     });
 
     it('should strictly override a forced 100% percentage input when score is 5 / 15 (33%)', () => {
@@ -269,8 +287,10 @@ describe('CelebrationModalComponent', () => {
 
       // Mathematically verified ratio (33%) must override fraudulent 100% input
       expect(component.computedPercentage()).toBe(33);
+      expect(component.resultTier()).toBe('encouragement');
       expect(component.isCelebrationEligible()).toBeFalse();
-      expect(fixture.nativeElement.querySelector('.celebration-backdrop')).toBeNull();
+      expect(fixture.nativeElement.querySelector('[data-testid="encouragement-modal-card"]')).toBeTruthy();
+      expect(fixture.nativeElement.querySelector('[data-testid="lottie-fireworks-layer"]')).toBeNull();
     });
 
     it('should reserve "المركز الأول • العلامة الكاملة" strictly for 100% and not for 90%', () => {

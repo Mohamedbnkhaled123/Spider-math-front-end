@@ -140,13 +140,30 @@ export class BrandHeaderComponent implements OnInit, OnDestroy {
   }
 
   toggleNotifications(): void {
+    this.closeMobileMenu();
     this.notificationsService.toggleDropdown();
+  }
+
+  async enableBackgroundPush(): Promise<void> {
+    await this.notificationsService.enableBackgroundPush();
+  }
+
+  async disableBackgroundPush(): Promise<void> {
+    await this.notificationsService.disableBackgroundPush();
+  }
+
+  async sendTestPush(): Promise<void> {
+    await this.notificationsService.sendTestPushNotification();
   }
 
   onNotificationClick(notif: INotificationItem): void {
     this.notificationsService.markAsRead(notif._id).subscribe();
     this.notificationsService.closeDropdown();
     if (notif.action_url) {
+      if (notif.action_url === '/dashboard') {
+        this.router.navigateByUrl(this.activePortal()?.route || '/student');
+        return;
+      }
       if (this.authService.isParent() && notif.action_url.startsWith('/student')) {
         this.router.navigateByUrl('/parent');
         return;
@@ -233,6 +250,7 @@ export class BrandHeaderComponent implements OnInit, OnDestroy {
     });
 
     if (confirmed) {
+      await this.notificationsService.cleanupPushOnLogout();
       this.authService.clearSession('/');
     }
   }

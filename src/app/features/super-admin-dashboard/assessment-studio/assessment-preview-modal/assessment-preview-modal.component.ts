@@ -77,6 +77,7 @@ export class AssessmentPreviewModalComponent implements OnDestroy {
   readonly essayPhotoAttached = signal<Record<string, boolean>>({});
   readonly isResultsMode = signal<boolean>(false);
   readonly isCelebrationOpen = signal<boolean>(false);
+  readonly isEncouragementOpen = signal<boolean>(false);
 
   // Simulated Timer & Tool States
   readonly simulatedSecondsRemaining = signal<number>(2700);
@@ -368,8 +369,10 @@ export class AssessmentPreviewModalComponent implements OnDestroy {
     // Trigger celebration strictly for eligible scores (>= 70%) in the simulation
     if (this.isCelebrationEligible()) {
       this.isCelebrationOpen.set(true);
+      this.isEncouragementOpen.set(false);
     } else {
       this.isCelebrationOpen.set(false);
+      this.isEncouragementOpen.set(false);
     }
   }
 
@@ -379,12 +382,20 @@ export class AssessmentPreviewModalComponent implements OnDestroy {
     }
   }
 
+  openEncouragementPreview(): void {
+    if (!this.isCelebrationEligible()) {
+      this.isEncouragementOpen.set(true);
+    }
+  }
+
   closeCelebration(): void {
     this.isCelebrationOpen.set(false);
+    this.isEncouragementOpen.set(false);
   }
 
   resetSimulation(): void {
     this.isCelebrationOpen.set(false);
+    this.isEncouragementOpen.set(false);
     this.selectedMcqAnswers.set({});
     this.textAnswers.set({});
     this.essayAnswers.set({});
@@ -415,6 +426,7 @@ export class AssessmentPreviewModalComponent implements OnDestroy {
 
   closeModal(): void {
     this.isCelebrationOpen.set(false);
+    this.isEncouragementOpen.set(false);
     this.stopTimer();
     this.close.emit();
   }

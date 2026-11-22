@@ -19,6 +19,8 @@ import { CELEBRATION_FIREWORKS_DATA } from './success-celebration.data';
 import { getRandomCelebrationPhrase } from './celebration-messages.data';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
 
+export type ResultModalTier = 'perfect' | 'close' | 'encouragement';
+
 export interface RibbonItem {
   id: number;
   left: string;
@@ -130,8 +132,33 @@ export class CelebrationModalComponent implements OnDestroy {
     return derived;
   });
 
-  // User Requirement: "من 50% إلى 69%: انطلاق المفروض ميظهرلهوش حاجة"
-  // Celebration effects (confetti, ribbons, fireworks, and fanfare sound) appear ONLY for scores >= 70%.
+  // User Requirement:
+  // - 100% ('perfect'): Trophy image + full celebration (Lottie fireworks, heavy confetti, 65 ribbons, Level Up, fanfare)
+  // - 70%-99% ('close'): Books/rocket Spider image + simpler celebration (gentle burst, fewer ribbons, soft chime, no fireworks/Level Up)
+  // - < 70% ('encouragement'): Desk Spider "كمل هتقدر" image + ZERO celebration (calm non-celebratory card)
+  readonly resultTier = computed<ResultModalTier>(() => {
+    const pct = this.computedPercentage();
+    if (pct === 100) return 'perfect';
+    if (pct >= 70) return 'close';
+    return 'encouragement';
+  });
+
+  readonly stageImageSrc = computed<string>(() => {
+    switch (this.resultTier()) {
+      case 'perfect':
+        return 'assets/images/celebration-trophy.webp';
+      case 'close':
+        return 'assets/images/celebration-close.webp';
+      case 'encouragement':
+        return 'assets/images/encouragement-keep-going.webp';
+    }
+  });
+
+  readonly isFullCelebration = computed<boolean>(() => {
+    return this.resultTier() === 'perfect';
+  });
+
+  // Celebration effects appear ONLY for scores >= 70%.
   readonly isCelebrationEligible = computed<boolean>(() => {
     return this.computedPercentage() >= 70;
   });
@@ -207,15 +234,34 @@ export class CelebrationModalComponent implements OnDestroy {
       if (open) {
         this.selectedCelebrationPhrase.set(getRandomCelebrationPhrase(pct, isAr));
         if (eligible && this.isBrowser) {
-          // Play celebration sequence
+          // Play full or simplified celebration sequence (>= 70%)
           this.playCelebration();
         } else {
-          this.clearAnimationState();
+          // < 70% Encouragement Card: strictly ZERO celebration effects; display score/pct calmly
+          this.prepareEncouragementState();
         }
       } else {
         this.clearAnimationState();
       }
     });
+  }
+
+  private prepareEncouragementState(): void {
+    this.clearAnimationState();
+    const g = Math.max(0, this.score());
+    const tot = Math.max(1, this.totalScore());
+    const pct = this.computedPercentage();
+
+    this.displayedScore.set(`${g}/${tot}`);
+    this.displayedPercentage.set(`${pct}%`);
+    this.displayedXp.set('');
+    this.isLevelUpVisible.set(false);
+    this.ribbons.set([]);
+    this.starStates.set([
+      { on: false, lit: false },
+      { on: false, lit: false },
+      { on: false, lit: false }
+    ]);
   }
 
   ngOnDestroy(): void {
@@ -268,8 +314,8 @@ export class CelebrationModalComponent implements OnDestroy {
     this.displayedPercentage.set('0%');
     this.displayedXp.set('+0 XP');
 
-    // Level up check: strictly suppressed for scores < 70%
-    const levelUp = pct >= 70 && (this.isLevelUp() !== undefined ? !!this.isLevelUp() : xp >= 100);
+    // Level up badge strictly reserved for 100% Perfect Score celebration
+    const levelUp = pct === 100 && (this.isLevelUp() !== undefined ? !!this.isLevelUp() : xp >= 100);
     this.isLevelUpVisible.set(levelUp);
 
     // Setup stars
@@ -300,15 +346,15 @@ export class CelebrationModalComponent implements OnDestroy {
       return;
     }
 
-    // Generate ribbons density scaled by score:
-    // 95% - 100%: 65 ribbons (Maximum intensity)
-    // 85% - 94%:  40 ribbons (High intensity)
-    // 70% - 84%:  20 ribbons (Moderate intensity)
-    let ribbonCount = 20;
-    if (pct >= 95) {
+    // Generate ribbons density scaled by tier:
+    // - 100% (Perfect): 65 ribbons (Maximum celebration)
+    // - 85% - 99% (Close - high): 24 ribbons (Simpler than 100%)
+    // - 70% - 84% (Close - moderate): 14 ribbons (Simpler & lighter)
+    let ribbonCount = 14;
+    if (pct === 100) {
       ribbonCount = 65;
     } else if (pct >= 85) {
-      ribbonCount = 40;
+      ribbonCount = 24;
     }
 
     const generatedRibbons: RibbonItem[] = [];
@@ -358,14 +404,14 @@ export class CelebrationModalComponent implements OnDestroy {
     // Trigger canvas-confetti showers strictly for students >= 70%
     this.triggerConfetti(pct, rank);
 
-    // Initialize Lottie fireworks animation strictly for students >= 70%
-    if (this.isAboveAverage()) {
+    // Initialize Lottie fireworks animation strictly for 100% Perfect Score celebration
+    if (this.isFullCelebration()) {
       this.initLottieFireworks();
     }
 
-    // Play celebration sound strictly for students >= 70%
+    // Play celebration sound strictly for >= 70% (full fanfare at 100%, gentle chime for 70%-99%)
     if (pct >= 70) {
-      this.playCelebrationSound();
+      this.playCelebrationSound(pct < 100);
     }
   }
 
@@ -414,8 +460,8 @@ export class CelebrationModalComponent implements OnDestroy {
     if (pct < 70) return;
 
     try {
-      if (pct >= 95) {
-        // Maximum intensity (95% - 100%): Full celebratory burst + dual side cannons!
+      if (pct === 100) {
+        // Maximum intensity (100% Perfect Score): Full celebratory burst + dual side cannons
         confetti({
           particleCount: 160,
           spread: 100,
@@ -449,46 +495,12 @@ export class CelebrationModalComponent implements OnDestroy {
           });
         }, 280);
         this.activeIntervals.push(interval);
-      } else if (pct >= 85) {
-        // High intensity (85% - 94%): Strong burst + side cannons (2.2s duration)
-        confetti({
-          particleCount: 110,
-          spread: 85,
-          origin: { y: 0.55 },
-          colors: ['#ffe27a', '#ffd23f', '#e11d48', '#38bdf8', '#c084fc', '#34d399'],
-          zIndex: 2100
-        });
-
-        const end = Date.now() + 2200;
-        const interval = setInterval(() => {
-          if (Date.now() > end) {
-            clearInterval(interval);
-            return;
-          }
-          confetti({
-            particleCount: 25,
-            angle: 60,
-            spread: 50,
-            origin: { x: 0.05, y: 0.7 },
-            colors: ['#ffe27a', '#ffd23f', '#38bdf8'],
-            zIndex: 2100
-          });
-          confetti({
-            particleCount: 25,
-            angle: 120,
-            spread: 50,
-            origin: { x: 0.95, y: 0.7 },
-            colors: ['#ffe27a', '#ffd23f', '#fb7185'],
-            zIndex: 2100
-          });
-        }, 350);
-        this.activeIntervals.push(interval);
       } else {
-        // Moderate intensity (70% - 84%): Single shower, no continuous cannons
+        // Simplified celebration (70% - 99%): Single gentle celebratory burst without dual cannons
         confetti({
-          particleCount: 60,
-          spread: 65,
-          origin: { y: 0.6 },
+          particleCount: pct >= 85 ? 55 : 35,
+          spread: pct >= 85 ? 70 : 55,
+          origin: { y: 0.58 },
           colors: ['#ffe27a', '#d89a00', '#34d399', '#38bdf8', '#c084fc'],
           zIndex: 2100
         });
@@ -498,8 +510,14 @@ export class CelebrationModalComponent implements OnDestroy {
     }
   }
 
-  private playCelebrationSound(): void {
+  private playCelebrationSound(isSimplified = false): void {
     if (!this.isBrowser) return;
+
+    if (isSimplified) {
+      // Softer, simpler sparkle chime for 70%-99% celebration
+      this.synthesizeGentleCelebrationChime();
+      return;
+    }
 
     try {
       // 1. Attempt HTML5 Audio element playback
@@ -513,6 +531,38 @@ export class CelebrationModalComponent implements OnDestroy {
     } catch {
       this.synthesizeCelebrationFanfare();
     }
+  }
+
+  private synthesizeGentleCelebrationChime(): void {
+    if (!this.isBrowser) return;
+    try {
+      const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
+      if (!AudioContextClass) return;
+
+      const ctx = new AudioContextClass();
+      this.audioCtx = ctx;
+      const now = ctx.currentTime;
+      const masterGain = ctx.createGain();
+      masterGain.gain.setValueAtTime(0.14, now);
+      masterGain.gain.exponentialRampToValueAtTime(0.001, now + 1.4);
+      masterGain.connect(ctx.destination);
+
+      const notes = [523.25, 659.25, 783.99]; // Light C5 - E5 - G5 chime
+      notes.forEach((f, idx) => {
+        const osc = ctx.createOscillator();
+        const noteGain = ctx.createGain();
+        const t = now + idx * 0.14;
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(f, t);
+        noteGain.gain.setValueAtTime(0.001, t);
+        noteGain.gain.linearRampToValueAtTime(0.25, t + 0.03);
+        noteGain.gain.exponentialRampToValueAtTime(0.001, t + 0.65);
+        osc.connect(noteGain);
+        noteGain.connect(masterGain);
+        osc.start(t);
+        osc.stop(t + 0.7);
+      });
+    } catch {}
   }
 
   private synthesizeCelebrationFanfare(): void {

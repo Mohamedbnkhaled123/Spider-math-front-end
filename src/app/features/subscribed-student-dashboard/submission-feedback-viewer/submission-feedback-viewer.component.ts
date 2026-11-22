@@ -56,8 +56,9 @@ export class SubmissionFeedbackViewerComponent implements OnInit {
   readonly loadError = signal<string | null>(null);
   readonly returnToHome = computed<boolean>(() => this.route.snapshot.queryParamMap.get('returnToHome') === 'true');
 
-  // Celebration Modal State
+  // Celebration / Encouragement Modal State
   readonly isCelebrationOpen = signal<boolean>(false);
+  readonly isEncouragementOpen = signal<boolean>(false);
   readonly studentName = computed(() => this.authService.currentUser()?.full_name || 'طالب متميز');
   readonly earnedXp = computed(() => {
     const f = this.feedback();
@@ -317,16 +318,23 @@ export class SubmissionFeedbackViewerComponent implements OnInit {
           this.feedback.set(this.normalizeFeedbackData(data, id));
           this.swrCache.set(cacheKey, this.feedback());
 
-          // Trigger Celebration ONLY when score >= 70% (User requirement: no celebration for score < 70%)
-          if (this.isPublished() && this.scorePercentage() >= 70 && isPlatformBrowser(this.platformId)) {
+          // Open Celebration (>= 70%) or Calm Encouragement Card (< 70%, zero celebration) once on first view
+          if (this.isPublished() && isPlatformBrowser(this.platformId)) {
+            const openTierModal = () => {
+              if (this.scorePercentage() >= 70) {
+                this.isCelebrationOpen.set(true);
+              } else {
+                this.isEncouragementOpen.set(true);
+              }
+            };
             try {
               const celebrationKey = `sm_celebration_shown_${id}`;
               if (!sessionStorage.getItem(celebrationKey)) {
                 sessionStorage.setItem(celebrationKey, 'true');
-                this.isCelebrationOpen.set(true);
+                openTierModal();
               }
             } catch {
-              this.isCelebrationOpen.set(true);
+              openTierModal();
             }
           }
         }
@@ -356,12 +364,20 @@ export class SubmissionFeedbackViewerComponent implements OnInit {
     }
   }
 
+  openEncouragementCard(): void {
+    if (this.scorePercentage() < 70) {
+      this.isEncouragementOpen.set(true);
+    }
+  }
+
   closeCelebration(): void {
     this.isCelebrationOpen.set(false);
+    this.isEncouragementOpen.set(false);
   }
 
   onCelebrationReturn(): void {
     this.isCelebrationOpen.set(false);
+    this.isEncouragementOpen.set(false);
     if (this.returnToHome()) {
       this.router.navigate(['/']);
     } else {
@@ -371,6 +387,7 @@ export class SubmissionFeedbackViewerComponent implements OnInit {
 
   onCelebrationReviewAnswers(): void {
     this.isCelebrationOpen.set(false);
+    this.isEncouragementOpen.set(false);
   }
 
   readonly activeInPlatformSolution = signal<{
