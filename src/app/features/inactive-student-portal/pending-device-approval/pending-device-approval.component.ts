@@ -53,8 +53,10 @@ export class PendingDeviceApprovalComponent implements OnInit, OnDestroy {
       this.statusMessage.set(null);
     }
 
+    const params = this.authService.buildDeviceStatusQueryParams();
     this.http.get<{ success: boolean; data: any }>('/api/v1/auth/device-status', {
-      headers: { 'X-Device-UUID': this.deviceUuid() }
+      headers: { 'X-Device-UUID': this.deviceUuid() },
+      params
     }).subscribe({
       next: (res) => {
         if (isManual) {

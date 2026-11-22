@@ -62,8 +62,14 @@
     <main class="flex-1 w-full min-w-0">
 
       <!-- Desktop Permanent Top Workspace Navigation Bar (>= 1024px) -->
-      <div class="hidden lg:flex items-center justify-between flex-wrap xl:flex-nowrap gap-3 p-3.5 mb-6 lg:mb-8 rounded-2xl spider-rim-glass-card shadow-glass bg-surface-card border border-surface-border animate-fade-in relative z-20 overflow-visible">
-        <div class="flex items-center gap-2.5 min-w-0 shrink-0">
+      <div
+        class="hidden lg:flex flex-col p-3.5 mb-6 lg:mb-8 rounded-2xl spider-rim-glass-card shadow-glass bg-surface-card border border-surface-border animate-fade-in relative z-20 overflow-visible"
+        [appClickOutside]
+        [clickOutsideEnabled]="isDesktopToolsOpen()"
+        (appClickOutside)="isDesktopToolsOpen.set(false)"
+      >
+        <div class="w-full flex items-center justify-between flex-wrap xl:flex-nowrap gap-3">
+          <div class="flex items-center gap-2.5 min-w-0 shrink-0">
           <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse shrink-0"></span>
           <h1 class="text-sm font-bold text-text-primary font-academic-serif truncate">
             @if (langService.isArabic()) {
@@ -252,12 +258,7 @@
             </div>
 
             <!-- Tools Button ("الأدوات") -->
-            <div
-              class="relative shrink-0"
-              [appClickOutside]
-              [clickOutsideEnabled]="isDesktopToolsOpen()"
-              (appClickOutside)="isDesktopToolsOpen.set(false)"
-            >
+            <div class="relative shrink-0">
               <button
                 type="button"
                 (click)="toggleDesktopTools()"
@@ -270,57 +271,47 @@
                 <span>{{ langService.isArabic() ? 'الأدوات' : 'Tools' }}</span>
                 <app-icon [name]="isDesktopToolsOpen() ? 'chevron-up' : 'chevron-down'" [size]="12" />
               </button>
-
-              <!-- Desktop Tools Dropdown -->
-              @if (isDesktopToolsOpen()) {
-                <div
-                  class="absolute start-0 sm:start-auto end-0 rtl:left-0 rtl:right-auto ltr:right-0 ltr:left-auto top-full mt-2 w-64 sm:w-72 rounded-2xl border border-surface-border bg-surface-card shadow-2xl p-2 z-50 animate-scale-up space-y-1"
-                >
-                  <div class="px-3 py-1.5 text-[10px] font-bold text-text-muted uppercase tracking-wider border-b border-surface-border/60">
-                    {{ langService.isArabic() ? 'أدوات النظام والصيانة' : 'System & Maintenance' }}
-                  </div>
-                  <button
-                    type="button"
-                    (click)="exportPlatformBackup(); isDesktopToolsOpen.set(false)"
-                    [disabled]="isExportingBackup()"
-                    class="w-full text-right rtl:text-right p-2.5 rounded-xl hover:bg-surface-bg transition-colors flex items-center gap-2.5 text-xs font-bold text-text-primary cursor-pointer disabled:opacity-50"
-                  >
-                    <app-icon [name]="isExportingBackup() ? 'loader' : 'upload-cloud'" [size]="15" [className]="isExportingBackup() ? 'animate-spin' : 'text-brand-primary'" />
-                    <div class="min-w-0">
-                      <span class="block">{{ langService.isArabic() ? 'نسخة احتياطية' : 'Platform Backup' }}</span>
-                      <span class="block text-[10px] text-text-muted font-normal">{{ langService.isArabic() ? 'تصدير قاعدة البيانات كاملة JSON' : 'Export DB as JSON' }}</span>
-                    </div>
-                  </button>
-
-                  <button
-                    type="button"
-                    (click)="showPurgeConfirmModal.set(true); isDesktopToolsOpen.set(false)"
-                    [disabled]="isPurgingHomework()"
-                    class="w-full text-right rtl:text-right p-2.5 rounded-xl hover:bg-rose-500/10 text-rose-500 transition-colors flex items-center gap-2.5 text-xs font-bold cursor-pointer disabled:opacity-50"
-                  >
-                    <app-icon name="trash" [size]="15" />
-                    <div class="min-w-0">
-                      <span class="block">{{ langService.isArabic() ? 'تفريغ الواجبات' : 'Purge Homework' }}</span>
-                      <span class="block text-[10px] text-text-muted font-normal">{{ langService.isArabic() ? 'حذف الصور المؤقتة القديمة' : 'Delete old homework photos' }}</span>
-                    </div>
-                  </button>
-
-                  <button
-                    type="button"
-                    (click)="openSecuritySettingsModal()"
-                    class="w-full text-right rtl:text-right p-2.5 rounded-xl hover:bg-brand-primary/10 text-text-primary transition-colors flex items-center gap-2.5 text-xs font-bold cursor-pointer"
-                  >
-                    <app-icon name="shield" [size]="15" className="text-brand-primary" />
-                    <div class="min-w-0">
-                      <span class="block">{{ langService.isArabic() ? 'أمان الدخول (كود المعلمة / Google / المطور)' : 'Portal Access Security' }}</span>
-                      <span class="block text-[10px] text-text-muted font-normal">{{ langService.isArabic() ? 'إيميل Google وكود المعلمة والمطور' : 'Teacher Gmail, codes & lock' }}</span>
-                    </div>
-                  </button>
-                </div>
-              }
             </div>
           </div>
         </div>
+        </div>
+
+        <!-- Desktop Inline Tools Tray (>= 1024px) -->
+        @if (isDesktopToolsOpen()) {
+          <div
+            data-testid="desktop-tools-tray"
+            class="w-full mt-3 pt-3 border-t border-surface-border grid grid-cols-2 gap-2.5 animate-fade-in text-xs"
+          >
+            <button
+              type="button"
+              (click)="exportPlatformBackup(); isDesktopToolsOpen.set(false)"
+              [disabled]="isExportingBackup()"
+              class="py-2.5 px-3 rounded-xl border border-surface-border bg-surface-bg hover:border-brand-primary/50 text-text-primary flex items-center justify-center gap-2 font-bold transition-colors cursor-pointer disabled:opacity-50"
+            >
+              <app-icon [name]="isExportingBackup() ? 'loader' : 'upload-cloud'" [size]="14" [className]="isExportingBackup() ? 'animate-spin' : 'text-brand-primary'" />
+              <span>{{ langService.isArabic() ? 'نسخة احتياطية' : 'Backup' }}</span>
+            </button>
+
+            <button
+              type="button"
+              (click)="showPurgeConfirmModal.set(true); isDesktopToolsOpen.set(false)"
+              [disabled]="isPurgingHomework()"
+              class="py-2.5 px-3 rounded-xl border border-rose-500/20 bg-rose-500/5 hover:bg-rose-500/10 text-rose-500 flex items-center justify-center gap-2 font-bold transition-colors cursor-pointer disabled:opacity-50"
+            >
+              <app-icon name="trash" [size]="14" />
+              <span>{{ langService.isArabic() ? 'تفريغ الواجبات' : 'Purge Homework' }}</span>
+            </button>
+
+            <button
+              type="button"
+              (click)="openSecuritySettingsModal()"
+              class="col-span-2 py-2.5 px-3 rounded-xl border border-brand-primary/30 bg-brand-primary/10 hover:bg-brand-primary/15 text-brand-primary flex items-center justify-center gap-2 font-bold transition-colors cursor-pointer"
+            >
+              <app-icon name="shield" [size]="14" />
+              <span>{{ langService.isArabic() ? 'أمان الدخول (كود المعلمة / Google / المطور)' : 'Portal Access Security' }}</span>
+            </button>
+          </div>
+        }
       </div>
 
       <!-- Backdrop overlay to close desktop flyouts when clicking outside -->

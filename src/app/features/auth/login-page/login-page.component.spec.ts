@@ -233,4 +233,53 @@ describe('LoginPageComponent', () => {
       expect(navByUrlSpy).toHaveBeenCalledWith('/placement-test?showResult=true&attemptId=673000000000000000000555');
     });
   });
+
+  describe('Pending Device Approval Student Scoping', () => {
+    it('should include target studentId and studentCode when polling device-status after 423 on HA code login', async () => {
+      const httpMock = TestBed.inject(HttpTestingController);
+      const authService = TestBed.inject(AuthService);
+
+      component.studentHaCode.set('HA1003');
+      await component.submitStudentLogin();
+
+      const loginReq = httpMock.expectOne('/api/v1/auth/student-code-login');
+      loginReq.flush(
+        {
+          success: false,
+          error: {
+            code: 'DEVICE_PENDING_APPROVAL_423',
+            message: 'Pending',
+            details: {
+              studentId: '507f1f77bcf86cd799439103',
+              studentCode: 'HA1003'
+            }
+          }
+        },
+        { status: 423, statusText: 'Locked' }
+      );
+
+      expect(component.isPendingApprovalModalOpen()).toBeTrue();
+      expect(authService.pendingDeviceContext()?.studentId).toBe('507f1f77bcf86cd799439103');
+      expect(authService.pendingDeviceContext()?.studentCode).toBe('HA1003');
+
+      component.pollDeviceApprovalStatus(true);
+      const statusReq = httpMock.expectOne(
+        (req) =>
+          req.url === '/api/v1/auth/device-status' &&
+          req.params.get('studentId') === '507f1f77bcf86cd799439103' &&
+          req.params.get('studentCode') === 'HA1003'
+      );
+      statusReq.flush({
+        success: true,
+        data: {
+          isApproved: false,
+          status: 'PENDING'
+        }
+      });
+
+      expect(component.isCheckingApproval()).toBeFalse();
+      expect(authService.isAuthenticated()).toBeFalse();
+      component.closePendingApprovalModal();
+    });
+  });
 });

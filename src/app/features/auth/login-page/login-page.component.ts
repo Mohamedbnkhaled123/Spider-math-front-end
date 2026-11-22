@@ -71,6 +71,7 @@ export class LoginPageComponent implements OnInit, OnDestroy {
   // Pending Device Approval Modal State (تظهر أمام الطالب مباشرة دون وميض أو توجيه)
   readonly isPendingApprovalModalOpen = signal<boolean>(false);
   readonly pendingDeviceUuid = signal<string>('');
+  readonly pendingStudentId = signal<string>('');
   readonly pendingStudentCode = signal<string>('');
   readonly isCheckingApproval = signal<boolean>(false);
   private approvalPollTimer: any = null;
@@ -180,7 +181,10 @@ export class LoginPageComponent implements OnInit, OnDestroy {
     }
 
     if (this.authService.isPendingDeviceApproval()) {
-      this.pendingDeviceUuid.set(this.fingerprintService.getExistingDeviceUuidSync());
+      const pendingCtx = this.authService.pendingDeviceContext();
+      this.pendingDeviceUuid.set(pendingCtx?.deviceUuid || this.fingerprintService.getExistingDeviceUuidSync());
+      this.pendingStudentId.set(pendingCtx?.studentId || '');
+      this.pendingStudentCode.set(pendingCtx?.studentCode || '');
       this.isPendingApprovalModalOpen.set(true);
       this.startApprovalPolling();
     }
@@ -234,13 +238,39 @@ export class LoginPageComponent implements OnInit, OnDestroy {
     }, 4000);
   }
 
+  private openPendingApprovalModal(params: {
+    deviceUuid: string;
+    studentId?: string | null;
+    studentCode?: string | null;
+  }): void {
+    const studentId = params.studentId?.trim() || '';
+    const studentCode = params.studentCode?.trim().toUpperCase() || '';
+
+    this.pendingDeviceUuid.set(params.deviceUuid);
+    this.pendingStudentId.set(studentId);
+    this.pendingStudentCode.set(studentCode);
+    this.isPendingApprovalModalOpen.set(true);
+    this.authService.setPendingDeviceApproval(true, {
+      deviceUuid: params.deviceUuid,
+      studentId: studentId || undefined,
+      studentCode: studentCode || undefined
+    });
+    this.startApprovalPolling();
+  }
+
   pollDeviceApprovalStatus(isManual = false): void {
     if (isManual) {
       this.isCheckingApproval.set(true);
     }
     const deviceUuid = this.pendingDeviceUuid() || this.fingerprintService.getExistingDeviceUuidSync();
+    const params = this.authService.buildDeviceStatusQueryParams({
+      studentId: this.pendingStudentId(),
+      studentCode: this.pendingStudentCode()
+    });
+
     this.http.get<{ success: boolean; data: any }>('/api/v1/auth/device-status', {
-      headers: { 'X-Device-UUID': deviceUuid }
+      headers: { 'X-Device-UUID': deviceUuid },
+      params
     }).subscribe({
       next: (res) => {
         if (isManual) {
@@ -252,6 +282,8 @@ export class LoginPageComponent implements OnInit, OnDestroy {
             this.approvalPollTimer = null;
           }
           this.isPendingApprovalModalOpen.set(false);
+          this.pendingStudentId.set('');
+          this.pendingStudentCode.set('');
           this.authService.setPendingDeviceApproval(false);
           this.authService.setSession(res.data.token, res.data.user);
           this.navigateStudentAfterAuth();
@@ -271,6 +303,8 @@ export class LoginPageComponent implements OnInit, OnDestroy {
       this.approvalPollTimer = null;
     }
     this.isPendingApprovalModalOpen.set(false);
+    this.pendingStudentId.set('');
+    this.pendingStudentCode.set('');
     this.authService.setPendingDeviceApproval(false);
   }
 
@@ -526,10 +560,11 @@ export class LoginPageComponent implements OnInit, OnDestroy {
         const data = res.data;
 
         if (data.isPendingApproval) {
-          this.pendingDeviceUuid.set(deviceIdentity.deviceUuid);
-          this.isPendingApprovalModalOpen.set(true);
-          this.authService.setPendingDeviceApproval(true);
-          this.startApprovalPolling();
+          this.openPendingApprovalModal({
+            deviceUuid: deviceIdentity.deviceUuid,
+            studentId: (data as any).studentId,
+            studentCode: (data as any).studentCode
+          });
           return;
         }
 
@@ -582,11 +617,13 @@ export class LoginPageComponent implements OnInit, OnDestroy {
       },
       error: (err) => {
         this.isGoogleAuthenticating.set(false);
-        if (err.status === 423 || err.error?.errorCode === 'DEVICE_PENDING_APPROVAL_423') {
-          this.pendingDeviceUuid.set(deviceIdentity.deviceUuid);
-          this.isPendingApprovalModalOpen.set(true);
-          this.authService.setPendingDeviceApproval(true);
-          this.startApprovalPolling();
+        if (err.status === 423 || err.error?.errorCode === 'DEVICE_PENDING_APPROVAL_423' || err.error?.error?.code === 'DEVICE_PENDING_APPROVAL_423') {
+          const details = err.error?.error?.details;
+          this.openPendingApprovalModal({
+            deviceUuid: deviceIdentity.deviceUuid,
+            studentId: details?.studentId,
+            studentCode: details?.studentCode
+          });
           return;
         }
         if (err.status === 404 && intent === 'login') {
@@ -673,12 +710,13 @@ export class LoginPageComponent implements OnInit, OnDestroy {
       },
       error: (err) => {
         this.isSubmitting.set(false);
-        if (err.status === 423 || err.error?.errorCode === 'DEVICE_PENDING_APPROVAL_423') {
-          this.pendingDeviceUuid.set(deviceIdentity.deviceUuid);
-          this.pendingStudentCode.set(code);
-          this.isPendingApprovalModalOpen.set(true);
-          this.authService.setPendingDeviceApproval(true);
-          this.startApprovalPolling();
+        if (err.status === 423 || err.error?.errorCode === 'DEVICE_PENDING_APPROVAL_423' || err.error?.error?.code === 'DEVICE_PENDING_APPROVAL_423') {
+          const details = err.error?.error?.details;
+          this.openPendingApprovalModal({
+            deviceUuid: deviceIdentity.deviceUuid,
+            studentId: details?.studentId,
+            studentCode: details?.studentCode || code
+          });
           return;
         }
         this.errorMessage.set(

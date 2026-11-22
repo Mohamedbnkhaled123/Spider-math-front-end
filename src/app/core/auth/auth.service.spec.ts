@@ -147,4 +147,45 @@ describe('AuthService Avatar Normalization & Persistence', () => {
     expect(navSpy).toHaveBeenCalledWith('/', { replaceUrl: true });
     expect(service.isLoggingOut()).toBeFalse();
   });
+
+  it('should persist and scope pending device approval context without leaking currentUser id on overrides', () => {
+    sessionStorage.clear();
+    service.setSession('jwt_ha1001', {
+      _id: '507f1f77bcf86cd799439101',
+      student_ha_code: 'HA1001',
+      full_name: 'Student One',
+      email: 'ha1001@spidermath.edu',
+      role: 'STUDENT'
+    });
+
+    // Override with only studentCode must NOT fall back to currentUser._id
+    expect(service.buildDeviceStatusQueryParams({ studentCode: 'HA1003' })).toEqual({
+      studentCode: 'HA1003'
+    });
+
+    service.setPendingDeviceApproval(true, {
+      studentId: '507f1f77bcf86cd799439103',
+      studentCode: 'ha1003',
+      deviceUuid: 'SM-DEV-SHARED'
+    });
+
+    expect(service.isPendingDeviceApproval()).toBeTrue();
+    expect(service.buildDeviceStatusQueryParams()).toEqual({
+      studentId: '507f1f77bcf86cd799439103',
+      studentCode: 'HA1003'
+    });
+
+    const reloadedService = TestBed.runInInjectionContext(() => new AuthService());
+    expect(reloadedService.isPendingDeviceApproval()).toBeTrue();
+    expect(reloadedService.pendingDeviceContext()).toEqual({
+      studentId: '507f1f77bcf86cd799439103',
+      studentCode: 'HA1003',
+      deviceUuid: 'SM-DEV-SHARED'
+    });
+
+    service.setPendingDeviceApproval(false);
+    expect(service.pendingDeviceContext()).toBeNull();
+    expect(sessionStorage.getItem('spider_math_pending_device_context')).toBeNull();
+    sessionStorage.clear();
+  });
 });

@@ -70,7 +70,7 @@ describe('SuperAdminDashboardComponent', () => {
     expect(desktopBar?.classList.contains('sticky')).toBeFalse();
   });
 
-  it('should render desktop tools dropdown with system maintenance actions when opened', () => {
+  it('should render desktop inline tools tray with system maintenance actions when opened', () => {
     const hostEl: HTMLElement = fixture.nativeElement;
     expect(component.isDesktopToolsOpen()).toBeFalse();
 
@@ -78,15 +78,15 @@ describe('SuperAdminDashboardComponent', () => {
     fixture.detectChanges();
 
     expect(component.isDesktopToolsOpen()).toBeTrue();
-    const dropdown = hostEl.querySelector('.animate-scale-up');
-    expect(dropdown).toBeTruthy();
-    expect(dropdown?.textContent).toContain('نسخة احتياطية');
-    expect(dropdown?.textContent).toContain('تفريغ الواجبات');
-    expect(dropdown?.textContent).toContain('أمان الدخول');
+    const tray = hostEl.querySelector('[data-testid="desktop-tools-tray"]');
+    expect(tray).toBeTruthy();
+    expect(tray?.textContent).toContain('نسخة احتياطية');
+    expect(tray?.textContent).toContain('تفريغ الواجبات');
+    expect(tray?.textContent).toContain('أمان الدخول');
 
-    // Test clicking security settings tool closes dropdown and opens modal
+    // Test clicking security settings tool closes tray and opens modal
     spyOn(component, 'openSecuritySettingsModal').and.callThrough();
-    const securityBtn = Array.from(dropdown!.querySelectorAll('button')).find(b => b.textContent?.includes('أمان الدخول'));
+    const securityBtn = Array.from(tray!.querySelectorAll('button')).find(b => b.textContent?.includes('أمان الدخول'));
     expect(securityBtn).toBeTruthy();
     securityBtn!.click();
     fixture.detectChanges();
@@ -97,7 +97,7 @@ describe('SuperAdminDashboardComponent', () => {
     component.isSecuritySettingsModalOpen.set(false);
   });
 
-  it('should close desktop tools flyout when clicking the backdrop overlay', () => {
+  it('should close desktop tools tray when clicking the backdrop overlay', () => {
     const hostEl: HTMLElement = fixture.nativeElement;
     component.isDesktopToolsOpen.set(true);
     fixture.detectChanges();
@@ -109,7 +109,7 @@ describe('SuperAdminDashboardComponent', () => {
     fixture.detectChanges();
 
     expect(component.isDesktopToolsOpen()).toBeFalse();
-    expect(hostEl.querySelector('.animate-scale-up')).toBeFalsy();
+    expect(hostEl.querySelector('[data-testid="desktop-tools-tray"]')).toBeFalsy();
   });
 
   it('should render toast notification with z-layer-toast above modals and opaque glass surface', () => {

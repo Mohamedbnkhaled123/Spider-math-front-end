@@ -24,7 +24,30 @@ export const errorRevokeInterceptor: HttpInterceptorFn = (req, next) => {
 
       // HTTP 423: Device Pending Teacher Approval
       if (error.status === 423) {
-        authService.setPendingDeviceApproval(true);
+        const details = error.error?.error?.details;
+        const pendingStudentId =
+          typeof details?.studentId === 'string' && details.studentId.trim()
+            ? details.studentId.trim()
+            : undefined;
+        const pendingStudentCode =
+          typeof details?.studentCode === 'string' && details.studentCode.trim()
+            ? details.studentCode.trim().toUpperCase()
+            : undefined;
+        const pendingDeviceUuid =
+          typeof details?.deviceUuid === 'string' && details.deviceUuid.trim()
+            ? details.deviceUuid.trim()
+            : undefined;
+
+        if (pendingStudentId || pendingStudentCode || pendingDeviceUuid) {
+          authService.setPendingDeviceApproval(true, {
+            studentId: pendingStudentId,
+            studentCode: pendingStudentCode,
+            deviceUuid: pendingDeviceUuid
+          });
+        } else {
+          authService.setPendingDeviceApproval(true);
+        }
+
         // If the user is on the login page, let the login page display the approval card/modal in front of the student.
         // Otherwise (e.g. from student dashboard or other protected routes), navigate to /pending-device-approval.
         if (!router.url.includes('/login')) {

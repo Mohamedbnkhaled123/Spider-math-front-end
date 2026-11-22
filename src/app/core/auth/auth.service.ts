@@ -26,6 +26,12 @@ export interface IUserDto {
   readonly approved_devices_count?: number;
 }
 
+export interface IPendingDeviceApprovalContext {
+  readonly studentId?: string;
+  readonly studentCode?: string;
+  readonly deviceUuid?: string;
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -37,11 +43,13 @@ export class AuthService {
   private readonly TOKEN_KEY = 'spider_math_jwt';
   private readonly USER_KEY = 'spider_math_user';
   private readonly PENDING_DEVICE_KEY = 'spider_math_pending_device';
+  private readonly PENDING_DEVICE_CONTEXT_KEY = 'spider_math_pending_device_context';
 
   // Signals
   readonly currentUser = signal<IUserDto | null>(null);
   readonly currentToken = signal<string | null>(null);
   readonly isPendingDeviceApproval = signal<boolean>(false);
+  readonly pendingDeviceContext = signal<IPendingDeviceApprovalContext | null>(null);
   readonly isLoggingOut = signal<boolean>(false);
   readonly isAuthInitialized = signal<boolean>(false);
 
@@ -71,6 +79,7 @@ export class AuthService {
     this.currentToken.set(token);
     this.currentUser.set(normalizedUser);
     this.isPendingDeviceApproval.set(false);
+    this.pendingDeviceContext.set(null);
     this.isLoggingOut.set(false);
 
     if (isPlatformBrowser(this.platformId)) {
@@ -78,6 +87,7 @@ export class AuthService {
         localStorage.setItem(this.TOKEN_KEY, token);
         localStorage.setItem(this.USER_KEY, JSON.stringify(normalizedUser));
         sessionStorage.removeItem(this.PENDING_DEVICE_KEY);
+        sessionStorage.removeItem(this.PENDING_DEVICE_CONTEXT_KEY);
       } catch (err) {
         console.error('[AuthService] Failed to save session:', err);
       }
@@ -104,19 +114,74 @@ export class AuthService {
   }
 
   /**
-   * Sets the pending device approval state (e.g. on HTTP 423).
+   * Sets the pending device approval state (e.g. on HTTP 423) and tracks the target student context.
    */
-  setPendingDeviceApproval(status: boolean): void {
+  setPendingDeviceApproval(status: boolean, context?: IPendingDeviceApprovalContext): void {
     this.isPendingDeviceApproval.set(status);
+    let nextContext = this.pendingDeviceContext();
+
+    if (!status) {
+      nextContext = null;
+      this.pendingDeviceContext.set(null);
+    } else if (context) {
+      const normalized: IPendingDeviceApprovalContext = {
+        ...(context.studentId?.trim() ? { studentId: context.studentId.trim() } : {}),
+        ...(context.studentCode?.trim() ? { studentCode: context.studentCode.trim().toUpperCase() } : {}),
+        ...(context.deviceUuid?.trim() ? { deviceUuid: context.deviceUuid.trim() } : {})
+      };
+      if (normalized.studentId || normalized.studentCode || normalized.deviceUuid) {
+        nextContext = normalized;
+        this.pendingDeviceContext.set(normalized);
+      }
+    }
+
     if (isPlatformBrowser(this.platformId)) {
       try {
         if (status) {
           sessionStorage.setItem(this.PENDING_DEVICE_KEY, 'true');
+          if (nextContext) {
+            sessionStorage.setItem(this.PENDING_DEVICE_CONTEXT_KEY, JSON.stringify(nextContext));
+          }
         } else {
           sessionStorage.removeItem(this.PENDING_DEVICE_KEY);
+          sessionStorage.removeItem(this.PENDING_DEVICE_CONTEXT_KEY);
         }
       } catch {}
     }
+  }
+
+  /**
+   * Builds query params scoping `/api/v1/auth/device-status` to the intended student
+   * without leaking an unrelated logged-in session.
+   */
+  buildDeviceStatusQueryParams(overrides?: {
+    studentId?: string | null;
+    studentCode?: string | null;
+  }): Record<string, string> {
+    const overrideId = overrides?.studentId?.trim() || '';
+    const overrideCode = overrides?.studentCode?.trim().toUpperCase() || '';
+    if (overrideId || overrideCode) {
+      return {
+        ...(overrideId ? { studentId: overrideId } : {}),
+        ...(overrideCode ? { studentCode: overrideCode } : {})
+      };
+    }
+
+    const ctx = this.pendingDeviceContext();
+    if (ctx?.studentId || ctx?.studentCode) {
+      return {
+        ...(ctx.studentId ? { studentId: ctx.studentId } : {}),
+        ...(ctx.studentCode ? { studentCode: ctx.studentCode } : {})
+      };
+    }
+
+    const user = this.currentUser();
+    const userId = user?._id?.trim() || '';
+    const userCode = user?.student_ha_code?.trim().toUpperCase() || '';
+    return {
+      ...(userId ? { studentId: userId } : {}),
+      ...(userCode ? { studentCode: userCode } : {})
+    };
   }
 
   /**
@@ -126,6 +191,7 @@ export class AuthService {
     this.currentToken.set(null);
     this.currentUser.set(null);
     this.isPendingDeviceApproval.set(false);
+    this.pendingDeviceContext.set(null);
 
     if (isPlatformBrowser(this.platformId)) {
       this.isLoggingOut.set(true);
@@ -133,6 +199,7 @@ export class AuthService {
       localStorage.removeItem(this.USER_KEY);
       try {
         sessionStorage.removeItem(this.PENDING_DEVICE_KEY);
+        sessionStorage.removeItem(this.PENDING_DEVICE_CONTEXT_KEY);
       } catch {}
 
       const navigateToTarget = () => {
@@ -173,6 +240,10 @@ export class AuthService {
 
         if (isPending) {
           this.isPendingDeviceApproval.set(true);
+          const contextJson = sessionStorage.getItem(this.PENDING_DEVICE_CONTEXT_KEY);
+          if (contextJson) {
+            this.pendingDeviceContext.set(JSON.parse(contextJson) as IPendingDeviceApprovalContext);
+          }
         }
 
         if (token && userJson) {
