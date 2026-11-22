@@ -6,6 +6,8 @@ import {
   signal,
   computed,
   inject,
+  viewChild,
+  viewChildren,
   OnInit,
   OnDestroy,
   PLATFORM_ID,
@@ -46,8 +48,13 @@ import { ISliceResult } from '../../../shared/components/manual-image-slicer-mod
 import { MathVirtualKeyboardComponent } from '../../../shared/components/math-virtual-keyboard/math-virtual-keyboard.component';
 import {
   stripLatexDelimiters,
-  toVisualMath
+  toVisualMath,
+  IVisualMathEditorTarget
 } from '../../../shared/components/math-virtual-keyboard/math-virtual-keyboard.models';
+import {
+  VisualMathEditorComponent,
+  IVisualAtomEditRequest
+} from '../../../shared/components/visual-math-editor/visual-math-editor.component';
 import { cleanOptionText, getMcqOptionLabel } from '../../../shared/utils/option-formatter.util';
 import {
   AcademicTermCode,
@@ -174,7 +181,8 @@ export function sortGradesDescending(grades: GradeOption[]): GradeOption[] {
     ImageCompressorUploaderComponent,
     AiQuestionExtractionModalComponent,
     ManualImageSlicerModalComponent,
-    MathVirtualKeyboardComponent
+    MathVirtualKeyboardComponent,
+    VisualMathEditorComponent
   ],
   templateUrl: './curriculum-studio.component.html',
   styleUrl: './curriculum-studio.component.scss',
@@ -989,8 +997,10 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
   readonly activeQuestionForSlicing = signal<QuestionAdminItem | null>(null);
 
   // Math Keyboard Signals
+  readonly mathKeyboardRef = viewChild(MathVirtualKeyboardComponent);
+  readonly visualEditors = viewChildren(VisualMathEditorComponent);
   readonly isMathKeyboardOpen = signal<boolean>(false);
-  readonly mathKeyboardTarget = signal<HTMLInputElement | HTMLTextAreaElement | null>(null);
+  readonly mathKeyboardTarget = signal<HTMLInputElement | HTMLTextAreaElement | IVisualMathEditorTarget | null>(null);
 
   // Active Question Editing (R2) & New Question Form within Assessment Builder
   readonly editingQuestionId = signal<string | null>(null);
@@ -3369,7 +3379,7 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
     });
   }
 
-  toggleMathKeyboard(fallbackTarget?: HTMLInputElement | HTMLTextAreaElement): void {
+  toggleMathKeyboard(fallbackTarget?: HTMLInputElement | HTMLTextAreaElement | IVisualMathEditorTarget): void {
     if (this.isMathKeyboardOpen()) {
       this.isMathKeyboardOpen.set(false);
     } else {
@@ -3377,12 +3387,17 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
       if (!currentTarget || !currentTarget.isConnected) {
         if (fallbackTarget) {
           this.mathKeyboardTarget.set(fallbackTarget);
-        } else if (typeof document !== 'undefined') {
-          const firstTarget = document.querySelector<HTMLTextAreaElement | HTMLInputElement>(
-            '#curriculumQuestionComposer .question-input-wrapper textarea, #curriculumQuestionComposer input[type="text"]'
-          );
-          if (firstTarget) {
-            this.mathKeyboardTarget.set(firstTarget);
+        } else {
+          const firstVisual = this.visualEditors()?.[0];
+          if (firstVisual) {
+            this.mathKeyboardTarget.set(firstVisual);
+          } else if (typeof document !== 'undefined') {
+            const firstTarget = document.querySelector<HTMLTextAreaElement | HTMLInputElement>(
+              '#curriculumQuestionComposer .question-input-wrapper textarea, #curriculumQuestionComposer input[type="text"]'
+            );
+            if (firstTarget) {
+              this.mathKeyboardTarget.set(firstTarget);
+            }
           }
         }
       }
@@ -3390,9 +3405,35 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
     }
   }
 
-  openMathKeyboard(target: HTMLInputElement | HTMLTextAreaElement): void {
+  openMathKeyboard(target: HTMLInputElement | HTMLTextAreaElement | IVisualMathEditorTarget): void {
     this.mathKeyboardTarget.set(target);
     this.isMathKeyboardOpen.set(true);
+  }
+
+  onVisualAtomEditRequest(req: IVisualAtomEditRequest): void {
+    this.mathKeyboardTarget.set(req.editor);
+    this.isMathKeyboardOpen.set(true);
+    this.mathKeyboardRef()?.openVisualAtomEditor(req.editor, req.atomId, req.latex);
+  }
+
+  onVisualQuestionChange(val: string): void {
+    this.newQuestionTextAr.set(val);
+  }
+
+  onVisualOptionChange(index: number, val: string): void {
+    this.newQuestionOptions.update((opts) => {
+      const copy = opts.length === 4 ? [...opts] : [...opts, '', '', ''].slice(0, 4);
+      copy[index] = val;
+      return copy;
+    });
+  }
+
+  onVisualAcceptedAnswerChange(idx: number, val: string): void {
+    this.newQuestionAcceptedAnswers.update((ans) => {
+      const copy = [...ans];
+      copy[idx] = val;
+      return copy;
+    });
   }
 
   private normalizeInputElementWithCursor(
@@ -3411,7 +3452,7 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
 
   onMathKeyboardValueChange(val: string): void {
     const target = this.mathKeyboardTarget();
-    if (!target) return;
+    if (!target || !('tagName' in target)) return;
     const visualVal = this.normalizeInputElementWithCursor(target, val);
     if (target.tagName.toLowerCase() === 'textarea') {
       this.newQuestionTextAr.set(visualVal);
@@ -3488,14 +3529,14 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
     const targetId = q.id || String(q.order);
     this.editingQuestionId.set(targetId);
     this.newQuestionType.set(q.type === 'ESSAY_PHOTO' ? 'ESSAY' : q.type);
-    this.newQuestionTextAr.set(toVisualMath(q.textAr || ''));
+    this.newQuestionTextAr.set(q.textAr || '');
     this.newQuestionImageUrl.set(q.questionImageUrl || null);
     const rawOpts = q.options && q.options.length === 4
       ? [...q.options]
       : (q.options?.length ? [...q.options, '', '', ''].slice(0, 4) : ['', '', '', '']);
-    this.newQuestionOptions.set(rawOpts.map((o) => toVisualMath(o || '')));
+    this.newQuestionOptions.set(rawOpts);
     this.newQuestionAcceptedAnswers.set(
-      q.acceptedAnswers && q.acceptedAnswers.length > 0 ? q.acceptedAnswers.map((a) => toVisualMath(a || '')) : ['']
+      q.acceptedAnswers && q.acceptedAnswers.length > 0 ? [...q.acceptedAnswers] : ['']
     );
     this.newQuestionCorrectIndex.set(q.correctOptionIndex >= 0 ? q.correctOptionIndex : 0);
     this.newQuestionPoints.set(Math.max(1, Math.min(50, Number(q.points) || 5)));

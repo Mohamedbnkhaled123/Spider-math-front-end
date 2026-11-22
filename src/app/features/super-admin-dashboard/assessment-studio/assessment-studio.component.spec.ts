@@ -121,25 +121,29 @@ describe('AssessmentStudioComponent', () => {
       expect(component.newQuestionOptions()).toEqual(['', '', '', '']);
     });
 
-    it('should render live math formula preview when newQuestionTextAr has content', () => {
+    it('should render visual KaTeX math in ONE single editor box with zero raw LaTeX and zero live preview duplication', () => {
       component.newQuestionTextAr.set('$$\\frac{\\sqrt{x^2 + 1}}{2x - 5} = 10$$');
       fixture.detectChanges();
 
       const hostEl: HTMLElement = fixture.nativeElement;
-      const previewTitle = hostEl.textContent;
-      expect(previewTitle).toContain('معاينة حية');
+      const surface = hostEl.querySelector('.question-input-wrapper [data-testid="visual-math-editor"]') as HTMLElement;
+      expect(surface).toBeTruthy();
+      expect(surface.querySelector('.katex')).toBeTruthy();
+      expect(hostEl.textContent).not.toContain('معاينة حية');
+      expect(surface.textContent).not.toContain('\\frac');
+      expect(surface.textContent).not.toContain('$$');
     });
 
-    it('should update newQuestionTextAr and show preview when typing into textarea', async () => {
-      const textarea: HTMLTextAreaElement = fixture.nativeElement.querySelector('textarea');
-      expect(textarea).toBeTruthy();
-      textarea.value = 'اختبار نص المسألة $x+1=0$';
-      textarea.dispatchEvent(new Event('input'));
+    it('should update newQuestionTextAr when typing into the single visual math editor box', async () => {
+      const surface = fixture.nativeElement.querySelector('.question-input-wrapper [data-testid="visual-math-editor"]') as HTMLElement;
+      expect(surface).toBeTruthy();
+      surface.textContent = 'اختبار نص المسألة س + 1 = 0';
+      surface.dispatchEvent(new Event('input', { bubbles: true }));
       fixture.detectChanges();
       await fixture.whenStable();
 
-      expect(component.newQuestionTextAr()).toBe('اختبار نص المسألة $x+1=0$');
-      expect(fixture.nativeElement.textContent).toContain('معاينة حية للمسألة الرياضية أثناء الكتابة:');
+      expect(component.newQuestionTextAr()).toBe('اختبار نص المسألة س + 1 = 0');
+      expect(fixture.nativeElement.textContent).not.toContain('معاينة حية');
     });
 
     it('should add a new MCQ question to the assessment', () => {
@@ -283,12 +287,14 @@ describe('AssessmentStudioComponent', () => {
       expect(component.activeAssessment()?.questions.length).toBe(2); // not added
     });
 
-    it('should render live KaTeX preview for option inputs when filled', () => {
+    it('should render visual KaTeX inside option editor without separate preview label', () => {
       component.updateOption(0, '\\sqrt{16} = 4');
       fixture.detectChanges();
 
       const hostEl: HTMLElement = fixture.nativeElement;
-      expect(hostEl.textContent).toContain('معاينة فورية:');
+      const optSurface = hostEl.querySelector('[data-opt-index="0"]');
+      expect(optSurface).toBeTruthy();
+      expect(hostEl.textContent).not.toContain('معاينة فورية:');
     });
 
     it('should trigger autoRegradeWarning when editing question in assessment with existing submissions', () => {
@@ -625,17 +631,17 @@ describe('AssessmentStudioComponent', () => {
       fixture.detectChanges();
       spyOn(component, 'triggerDraftAutoSave');
 
-      const textarea: HTMLTextAreaElement = fixture.nativeElement.querySelector('textarea');
-      expect(textarea).toBeTruthy();
-      textarea.value = 'تعديل نص السؤال التلقائي';
-      textarea.dispatchEvent(new Event('input'));
+      const surface = fixture.nativeElement.querySelector('.question-input-wrapper [data-testid="visual-math-editor"]') as HTMLElement;
+      expect(surface).toBeTruthy();
+      surface.textContent = 'تعديل نص السؤال التلقائي';
+      surface.dispatchEvent(new Event('input', { bubbles: true }));
 
       expect(component.triggerDraftAutoSave).toHaveBeenCalledWith(false);
 
-      const optionInput: HTMLInputElement = fixture.nativeElement.querySelector('input[data-opt-index="0"]');
-      if (optionInput) {
-        optionInput.value = 'خيار جديد';
-        optionInput.dispatchEvent(new Event('input'));
+      const optionSurface = fixture.nativeElement.querySelector('[data-opt-index="0"]') as HTMLElement;
+      if (optionSurface) {
+        optionSurface.textContent = 'خيار جديد';
+        optionSurface.dispatchEvent(new Event('input', { bubbles: true }));
         expect(component.triggerDraftAutoSave).toHaveBeenCalledWith(false);
       }
     });

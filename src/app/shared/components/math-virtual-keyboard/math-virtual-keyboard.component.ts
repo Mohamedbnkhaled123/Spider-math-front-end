@@ -23,11 +23,15 @@ import {
   IMathSymbolKey,
   NUMERIC_KEYPAD_KEYS,
   IVisualTemplate,
+  IVisualSlot,
+  IVisualMathEditorTarget,
+  MatrixBracketStyle,
   VisualTemplateType,
   IParsedMathSymbol,
   createVisualTemplate,
   compileTemplateLatex,
   parseMathSymbolsFromText,
+  parseLatexToVisualTemplate,
   findSymbolAtCursor
 } from './math-virtual-keyboard.models';
 
@@ -53,7 +57,7 @@ export class MathVirtualKeyboardComponent implements OnDestroy {
 
   // Model & Inputs
   readonly isOpen = model<boolean>(false);
-  readonly targetInput = input<HTMLInputElement | HTMLTextAreaElement | null>(null);
+  readonly targetInput = input<HTMLInputElement | HTMLTextAreaElement | IVisualMathEditorTarget | null>(null);
 
   // Outputs
   readonly valueChange = output<string>();
@@ -73,6 +77,7 @@ export class MathVirtualKeyboardComponent implements OnDestroy {
   readonly activeVisualTemplate = signal<IVisualTemplate | null>(null);
   readonly activeCursorPos = signal<number>(0);
   readonly editingSymbolRange = signal<{ start: number; end: number } | null>(null);
+  readonly editingVisualAtom = signal<{ editor: IVisualMathEditorTarget; atomId: string; originalLatex: string } | null>(null);
 
   // Parsed math symbols from preview formula
   readonly parsedMathSymbols = computed<IParsedMathSymbol[]>(() => {
@@ -91,12 +96,19 @@ export class MathVirtualKeyboardComponent implements OnDestroy {
     return compileTemplateLatex(tmpl);
   });
 
+  // Helper computed: true when targeting a VisualMathEditorComponent
+  readonly isVisualEditorTarget = computed(() => this.isVisualMathTarget(this.targetInput()));
+
   // Computed lists
   readonly categoryTabs = computed(() => MATH_CATEGORY_TABS);
   readonly numericKeys = computed(() => NUMERIC_KEYPAD_KEYS);
   readonly visibleKeys = computed(() =>
     MATH_KEYBOARD_KEYS.filter((key) => key.category === this.activeCategory())
   );
+
+  private isVisualMathTarget(el: unknown): el is IVisualMathEditorTarget {
+    return !!el && typeof (el as IVisualMathEditorTarget).insertMathAtom === 'function';
+  }
 
   constructor() {
     // Sync target element inputmode state, live input listener, and cleanup on target switch or close
@@ -105,16 +117,27 @@ export class MathVirtualKeyboardComponent implements OnDestroy {
       const el = this.targetInput();
 
       if (open && el) {
-        // Defensive guard: auto-dismiss if target element is detached from the DOM
         if (typeof el.isConnected === 'boolean' && !el.isConnected) {
           this.isOpen.set(false);
           return;
         }
+
+        if (this.isVisualMathTarget(el)) {
+          el.setInputMode('none');
+          this.isNativeMobileKeyboardActive.set(false);
+          this.previewFormula.set(el.getRawValue());
+          onCleanup(() => {
+            el.setInputMode('text');
+          });
+          return;
+        }
+
         el.setAttribute('inputmode', 'none');
         el.removeAttribute('readonly');
         this.isNativeMobileKeyboardActive.set(false);
         this.activeVisualTemplate.set(null);
         this.editingSymbolRange.set(null);
+        this.editingVisualAtom.set(null);
         this.previewFormula.set(el.value);
         this.activeCursorPos.set(el.selectionStart ?? el.value.length);
 
@@ -141,8 +164,12 @@ export class MathVirtualKeyboardComponent implements OnDestroy {
           el.removeEventListener('select', handleCursorSync);
         });
       } else if (el) {
-        el.removeAttribute('inputmode');
-        el.removeAttribute('readonly');
+        if (this.isVisualMathTarget(el)) {
+          el.setInputMode('text');
+        } else {
+          el.removeAttribute('inputmode');
+          el.removeAttribute('readonly');
+        }
       }
     });
   }
@@ -153,12 +180,25 @@ export class MathVirtualKeyboardComponent implements OnDestroy {
 
   /**
    * Opens the interactive visual template on screen so teacher can edit the
-   * math symbol directly (e.g. numerator/denominator) without touching raw LaTeX or dollars.
+   * math symbol directly (e.g. numerator/denominator/matrix cells) without touching raw LaTeX.
    */
   openVisualTemplate(type: VisualTemplateType): void {
     this.editingSymbolRange.set(null);
+    this.editingVisualAtom.set(null);
     const tmpl = createVisualTemplate(type);
     this.activeVisualTemplate.set(tmpl);
+  }
+
+  /**
+   * Opens an existing rendered Math Atom from a VisualMathEditor target directly in template mode.
+   */
+  openVisualAtomEditor(editor: IVisualMathEditorTarget, atomId: string, rawLatex: string): void {
+    const tmpl = parseLatexToVisualTemplate(rawLatex);
+    if (!tmpl) return;
+    this.editingSymbolRange.set(null);
+    this.editingVisualAtom.set({ editor, atomId, originalLatex: rawLatex });
+    this.activeVisualTemplate.set(tmpl);
+    this.previewFormula.set(editor.getRawValue());
   }
 
   /**
@@ -166,16 +206,12 @@ export class MathVirtualKeyboardComponent implements OnDestroy {
    * can modify its values (numerator, denominator, exponent, etc.) directly on screen.
    */
   editExistingSymbol(symbol: IParsedMathSymbol): void {
+    this.editingVisualAtom.set(null);
     this.editingSymbolRange.set({ start: symbol.startIndex, end: symbol.endIndex });
     this.activeVisualTemplate.set(symbol.template);
   }
 
-  /**
-   * Defensive guard: returns targetInput if it exists and is still connected to the DOM tree.
-   * If the target element has been unmounted/detached (isConnected === false),
-   * automatically dismisses the virtual keyboard to prevent orphaned mutations.
-   */
-  private getConnectedTarget(): (HTMLInputElement | HTMLTextAreaElement) | null {
+  private getConnectedTarget(): HTMLInputElement | HTMLTextAreaElement | IVisualMathEditorTarget | null {
     const el = this.targetInput();
     if (!el) return null;
     if (typeof el.isConnected === 'boolean' && !el.isConnected) {
@@ -185,10 +221,6 @@ export class MathVirtualKeyboardComponent implements OnDestroy {
     return el;
   }
 
-  /**
-   * Commits a mutated text value onto the target input element, emits events,
-   * and re-syncs internal previewFormula/cursor if the parent transformed LaTeX into visual symbols.
-   */
   private commitElementValue(
     el: HTMLInputElement | HTMLTextAreaElement,
     nextValue: string,
@@ -203,21 +235,34 @@ export class MathVirtualKeyboardComponent implements OnDestroy {
     this.activeCursorPos.set(safePos);
     this.valueChange.emit(nextValue);
 
-    // Parent components normalize raw LaTeX to visual symbols inside valueChange;
-    // re-sync so symbol chips and future edits stay aligned with el.value.
     if (el.value !== this.previewFormula()) {
       this.previewFormula.set(el.value);
       this.activeCursorPos.set(el.selectionStart ?? el.value.length);
     }
   }
 
-  /**
-   * Deletes the currently edited math symbol completely from the input behind the scenes.
-   */
+  private syncEditingAtomLive(tmpl: IVisualTemplate): void {
+    const atomCtx = this.editingVisualAtom();
+    if (!atomCtx) return;
+    const nextLatex = compileTemplateLatex(tmpl);
+    atomCtx.editor.updateAtomLatex(atomCtx.atomId, nextLatex);
+    this.previewFormula.set(atomCtx.editor.getRawValue());
+  }
+
   deleteEditingSymbol(): void {
+    const atomCtx = this.editingVisualAtom();
+    if (atomCtx) {
+      atomCtx.editor.deleteAtom(atomCtx.atomId);
+      this.previewFormula.set(atomCtx.editor.getRawValue());
+      this.editingVisualAtom.set(null);
+      this.editingSymbolRange.set(null);
+      this.activeVisualTemplate.set(null);
+      return;
+    }
+
     const range = this.editingSymbolRange();
     const el = this.getConnectedTarget();
-    if (range && el) {
+    if (range && el && !this.isVisualMathTarget(el)) {
       this.ensureInputModeSuppression(el);
       const currentVal = el.value;
       const nextVal = currentVal.slice(0, range.start) + currentVal.slice(range.end);
@@ -228,6 +273,12 @@ export class MathVirtualKeyboardComponent implements OnDestroy {
   }
 
   cancelVisualTemplate(): void {
+    const atomCtx = this.editingVisualAtom();
+    if (atomCtx) {
+      atomCtx.editor.updateAtomLatex(atomCtx.atomId, atomCtx.originalLatex);
+      this.previewFormula.set(atomCtx.editor.getRawValue());
+    }
+    this.editingVisualAtom.set(null);
     this.activeVisualTemplate.set(null);
     this.editingSymbolRange.set(null);
   }
@@ -252,19 +303,78 @@ export class MathVirtualKeyboardComponent implements OnDestroy {
     const tmpl = this.activeVisualTemplate();
     if (!tmpl || index < 0 || index >= tmpl.slots.length) return;
     const updatedSlots = tmpl.slots.map((s, i) => (i === index ? { ...s, value: val } : s));
-    this.activeVisualTemplate.set({
+    const nextTmpl: IVisualTemplate = {
       ...tmpl,
       slots: updatedSlots
-    });
+    };
+    this.activeVisualTemplate.set(nextTmpl);
+    this.syncEditingAtomLive(nextTmpl);
+  }
+
+  onSlotDirectInput(index: number, event: Event): void {
+    const input = event.target as HTMLInputElement | null;
+    if (!input) return;
+    this.updateSlotValue(index, input.value);
+  }
+
+  setMatrixStyle(style: MatrixBracketStyle): void {
+    const tmpl = this.activeVisualTemplate();
+    if (!tmpl || tmpl.type !== 'MATRIX') return;
+    const nextTmpl: IVisualTemplate = { ...tmpl, matrixStyle: style };
+    this.activeVisualTemplate.set(nextTmpl);
+    this.syncEditingAtomLive(nextTmpl);
+  }
+
+  resizeMatrix(deltaRows: number, deltaCols: number): void {
+    const tmpl = this.activeVisualTemplate();
+    if (!tmpl || tmpl.type !== 'MATRIX') return;
+    const oldRows = tmpl.matrixRows || 2;
+    const oldCols = tmpl.matrixCols || 2;
+    const nextRows = Math.max(1, Math.min(5, oldRows + deltaRows));
+    const nextCols = Math.max(1, Math.min(5, oldCols + deltaCols));
+    if (nextRows === oldRows && nextCols === oldCols) return;
+
+    const newSlots: IVisualSlot[] = [];
+    for (let r = 0; r < nextRows; r++) {
+      for (let c = 0; c < nextCols; c++) {
+        const existing = r < oldRows && c < oldCols ? tmpl.slots[r * oldCols + c] : null;
+        newSlots.push({
+          id: `r${r}_c${c}`,
+          labelAr: `${r + 1},${c + 1}`,
+          labelEn: `${r + 1},${c + 1}`,
+          placeholder: '0',
+          value: existing?.value ?? ''
+        });
+      }
+    }
+    const nextTmpl: IVisualTemplate = {
+      ...tmpl,
+      matrixRows: nextRows,
+      matrixCols: nextCols,
+      slots: newSlots,
+      activeSlotIndex: Math.min(tmpl.activeSlotIndex, newSlots.length - 1)
+    };
+    this.activeVisualTemplate.set(nextTmpl);
+    this.syncEditingAtomLive(nextTmpl);
   }
 
   applyVisualTemplate(): void {
     const tmpl = this.activeVisualTemplate();
     if (!tmpl) return;
+
+    const atomCtx = this.editingVisualAtom();
     const latex = compileTemplateLatex(tmpl);
     const range = this.editingSymbolRange();
+
     this.activeVisualTemplate.set(null);
     this.editingSymbolRange.set(null);
+
+    if (atomCtx) {
+      atomCtx.editor.updateAtomLatex(atomCtx.atomId, latex);
+      this.previewFormula.set(atomCtx.editor.getRawValue());
+      this.editingVisualAtom.set(null);
+      return;
+    }
 
     const el = this.getConnectedTarget();
     if (!el) {
@@ -272,27 +382,32 @@ export class MathVirtualKeyboardComponent implements OnDestroy {
       return;
     }
 
+    if (this.isVisualMathTarget(el)) {
+      this.ensureInputModeSuppression(el);
+      el.insertMathAtom(latex);
+      this.previewFormula.set(el.getRawValue());
+      return;
+    }
+
     this.ensureInputModeSuppression(el);
 
     if (range) {
-      // In-place replacement of existing math symbol
       const currentVal = el.value;
       const nextVal = currentVal.slice(0, range.start) + latex + currentVal.slice(range.end);
       this.commitElementValue(el, nextVal, range.start + latex.length);
     } else {
-      // Insertion of new math symbol at cursor
       this.insertSymbolDirect(latex);
     }
   }
 
-  /**
-   * Re-activates mobile keyboard suppression if native prose typing mode was active,
-   * keeping virtual keyboard controls in sync and soft keyboard dismissed without readonly freeze.
-   */
-  private ensureInputModeSuppression(el: HTMLInputElement | HTMLTextAreaElement): void {
+  private ensureInputModeSuppression(el: HTMLInputElement | HTMLTextAreaElement | IVisualMathEditorTarget): void {
     if (this.isNativeMobileKeyboardActive()) {
-      el.setAttribute('inputmode', 'none');
-      el.removeAttribute('readonly');
+      if (this.isVisualMathTarget(el)) {
+        el.setInputMode('none');
+      } else {
+        el.setAttribute('inputmode', 'none');
+        el.removeAttribute('readonly');
+      }
       this.isNativeMobileKeyboardActive.set(false);
     }
   }
@@ -321,6 +436,12 @@ export class MathVirtualKeyboardComponent implements OnDestroy {
     }
 
     this.ensureInputModeSuppression(el);
+
+    if (this.isVisualMathTarget(el)) {
+      el.insertTextOrSymbol(latexCode);
+      this.previewFormula.set(el.getRawValue());
+      return;
+    }
 
     const start = el.selectionStart ?? el.value.length;
     const end = el.selectionEnd ?? el.value.length;
@@ -384,6 +505,8 @@ export class MathVirtualKeyboardComponent implements OnDestroy {
    */
   insertDelimiter(type: 'INLINE' | 'BLOCK'): void {
     const el = this.getConnectedTarget();
+    if (this.isVisualMathTarget(el)) return;
+
     const delimiter = type === 'BLOCK' ? '$$  $$' : '$  $';
     const offset = type === 'BLOCK' ? 2 : 1;
 
@@ -418,6 +541,12 @@ export class MathVirtualKeyboardComponent implements OnDestroy {
     }
 
     this.ensureInputModeSuppression(el);
+
+    if (this.isVisualMathTarget(el)) {
+      el.backspace();
+      this.previewFormula.set(el.getRawValue());
+      return;
+    }
 
     const start = el.selectionStart ?? el.value.length;
     const end = el.selectionEnd ?? el.value.length;
@@ -458,6 +587,11 @@ export class MathVirtualKeyboardComponent implements OnDestroy {
     const el = this.getConnectedTarget();
     if (el) {
       this.ensureInputModeSuppression(el);
+      if (this.isVisualMathTarget(el)) {
+        el.clear();
+        this.previewFormula.set('');
+        return;
+      }
       el.value = '';
       el.dispatchEvent(new Event('input', { bubbles: true }));
       el.dispatchEvent(new Event('change', { bubbles: true }));
@@ -475,6 +609,18 @@ export class MathVirtualKeyboardComponent implements OnDestroy {
   toggleNativeKeyboard(): void {
     const el = this.getConnectedTarget();
     if (!el) return;
+
+    if (this.isVisualMathTarget(el)) {
+      if (this.isNativeMobileKeyboardActive()) {
+        el.setInputMode('none');
+        this.isNativeMobileKeyboardActive.set(false);
+      } else {
+        el.setInputMode('text');
+        this.isNativeMobileKeyboardActive.set(true);
+        el.focus();
+      }
+      return;
+    }
 
     if (this.isNativeMobileKeyboardActive()) {
       el.setAttribute('inputmode', 'none');
@@ -647,10 +793,16 @@ export class MathVirtualKeyboardComponent implements OnDestroy {
 
   close(): void {
     this.activeVisualTemplate.set(null);
+    this.editingVisualAtom.set(null);
+    this.editingSymbolRange.set(null);
     const el = this.targetInput();
     if (el) {
-      el.removeAttribute('inputmode');
-      el.removeAttribute('readonly');
+      if (this.isVisualMathTarget(el)) {
+        el.setInputMode('text');
+      } else {
+        el.removeAttribute('inputmode');
+        el.removeAttribute('readonly');
+      }
     }
     this.isNativeMobileKeyboardActive.set(false);
     this.isOpen.set(false);

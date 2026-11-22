@@ -78,9 +78,6 @@
               {{ langService.isArabic() ? 'حل الواجب (1–2 صورة)' : 'Homework solution (1-2 photos)' }}
             }
           </h4>
-          <p class="text-xs text-text-secondary mt-1">
-            {{ langService.isArabic() ? 'ضغط تلقائي (<150KB).' : 'Auto-compressed (<150KB).' }}
-          </p>
         </div>
 
         <!-- Action Buttons: Camera & Gallery -->
@@ -161,21 +158,13 @@
             }
           </div>
 
-          <!-- File Stats -->
+          <!-- File Info -->
           <div class="flex-1 min-w-0 text-xs">
             <div class="flex items-center gap-1.5">
               <span class="font-bold text-text-primary truncate">
                 {{ langService.isArabic() ? ('صورة رقم ' + (idx + 1)) : ('Image #' + (idx + 1)) }}
               </span>
-              <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
-                WebP
-              </span>
             </div>
-
-            <!-- Compression Stats (e.g., 4.2 MB -> 125 KB) -->
-            <p class="text-[11px] text-text-secondary mt-1 font-numeric">
-              {{ langService.isArabic() ? 'الحجم: ' : 'Size: ' }}{{ item.originalSizeKb }} KB -> <span class="font-bold text-emerald-600">{{ item.compressedSizeKb }} KB</span>
-            </p>
 
             <!-- Status Badge -->
             <div class="mt-1">

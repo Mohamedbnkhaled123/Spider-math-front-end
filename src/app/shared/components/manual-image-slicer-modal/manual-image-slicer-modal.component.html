@@ -110,7 +110,7 @@
           </button>
         </div>
 
-        <!-- Zoom & Size Indicator -->
+        <!-- Zoom Controls -->
         <div class="flex items-center gap-2">
           <div class="flex items-center gap-1 bg-[#241734] rounded-lg p-0.5 border border-amber-500/20">
             <button
@@ -130,10 +130,6 @@
               +
             </button>
           </div>
-
-          <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
-            ~{{ approxSizeKb() }} KB WebP
-          </span>
         </div>
       </section>
 
@@ -169,12 +165,8 @@
       </main>
 
       <!-- Modal Footer -->
-      <footer class="flex items-center justify-between px-5 py-3.5 bg-[#160D20]/95 border-t border-amber-500/25">
-        <div class="text-[11px] text-slate-400 hidden sm:block">
-          * ضغط تلقائي (<150KB).
-        </div>
-
-        <div class="flex items-center gap-2.5 mr-auto">
+      <footer class="flex items-center justify-end px-5 py-3.5 bg-[#160D20]/95 border-t border-amber-500/25">
+        <div class="flex items-center gap-2.5">
           <button
             type="button"
             (click)="cancelCrop()"

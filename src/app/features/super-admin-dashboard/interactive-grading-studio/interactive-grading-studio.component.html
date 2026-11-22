@@ -1271,10 +1271,7 @@
                       </div>
 
                       @if (optIdx === q.correctOptionIndex) {
-                        <span class="text-[10px] font-bold text-emerald-600 flex items-center gap-1">
-                          <app-icon name="check" [size]="12" />
-                          <span>{{ langService.isArabic() ? 'الإجابة النموذجية' : 'Model Answer' }}</span>
-                        </span>
+                        <app-icon name="check" [size]="14" className="text-emerald-600 shrink-0" />
                       }
                       @if (optIdx === q.selectedOptionIndex && optIdx !== q.correctOptionIndex) {
                         <span class="text-[10px] font-bold text-rose-600 flex items-center gap-1">

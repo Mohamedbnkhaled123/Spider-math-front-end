@@ -13,6 +13,7 @@ export type VisualTemplateType =
   | 'NTH_ROOT'
   | 'POWER'
   | 'SUBSCRIPT'
+  | 'MATRIX'
   | 'INTEGRAL'
   | 'INDEFINITE_INTEGRAL'
   | 'LIMIT'
@@ -21,6 +22,21 @@ export type VisualTemplateType =
   | 'LN'
   | 'ABS'
   | 'PARENS';
+
+export type MatrixBracketStyle = 'bmatrix' | 'pmatrix' | 'vmatrix' | 'Bmatrix';
+
+export interface IVisualMathEditorTarget {
+  isConnected?: boolean;
+  focus(): void;
+  getRawValue(): string;
+  insertTextOrSymbol(content: string): void;
+  insertMathAtom(latex: string): void;
+  updateAtomLatex(atomId: string, latex: string): void;
+  deleteAtom(atomId: string): void;
+  backspace(): void;
+  clear(): void;
+  setInputMode(mode: 'none' | 'text'): void;
+}
 
 export interface IVisualSlot {
   id: string;
@@ -36,6 +52,9 @@ export interface IVisualTemplate {
   titleEn: string;
   slots: IVisualSlot[];
   activeSlotIndex: number;
+  matrixRows?: number;
+  matrixCols?: number;
+  matrixStyle?: MatrixBracketStyle;
 }
 
 export interface IParsedMathSymbol {
@@ -154,8 +173,17 @@ export function toVisualMath(text: string): string {
     .replace(/\s*\\,\s*dx/g, ' dx')
     .replace(/\\[,;:!]/g, ' ');
 
-  // 2. Structured calculus and log forms BEFORE standalone command replacements strip backslashes
+  // 2. Matrix & structured calculus/log forms BEFORE standalone command replacements strip backslashes
   out = out
+    .replace(/\\begin\{(bmatrix|pmatrix|vmatrix|Bmatrix|matrix)\}([\s\S]*?)\\end\{\1\}/g, (_m, env, body) => {
+      const rows = (body as string)
+        .split('\\\\')
+        .map((r) => r.split('&').map((c) => c.trim()).join(' '))
+        .map((r) => r.trim())
+        .filter(Boolean);
+      const formatted = `[${rows.join(' ; ')}]`;
+      return env === 'pmatrix' ? `(${rows.join(' ; ')})` : env === 'vmatrix' ? `|${rows.join(' ; ')}|` : formatted;
+    })
     .replace(/\\sum_\{([^{}]*)\}\^\{([^{}]*)\}\s*/g, '∑($1 to $2) ')
     .replace(/\\int_\{([^{}]*)\}\^\{([^{}]*)\}\s*/g, '∫($1 to $2) ')
     .replace(/\\lim_\{([^{}]*?)\s*\\to\s*([^{}]*?)\}\s*/g, (_m, v, t) => `lim(${v.trim()}→${t.trim()}) `)
@@ -430,73 +458,131 @@ export function createVisualTemplate(type: VisualTemplateType): IVisualTemplate 
         ],
         activeSlotIndex: 0
       };
+    case 'MATRIX':
+      return {
+        type: 'MATRIX',
+        titleAr: 'تعديل المصفوفة',
+        titleEn: 'Edit Matrix',
+        matrixRows: 2,
+        matrixCols: 2,
+        matrixStyle: 'bmatrix',
+        slots: [
+          { id: 'r0_c0', labelAr: '1,1', labelEn: '1,1', placeholder: 'a', value: '' },
+          { id: 'r0_c1', labelAr: '1,2', labelEn: '1,2', placeholder: 'b', value: '' },
+          { id: 'r1_c0', labelAr: '2,1', labelEn: '2,1', placeholder: 'c', value: '' },
+          { id: 'r1_c1', labelAr: '2,2', labelEn: '2,2', placeholder: 'd', value: '' }
+        ],
+        activeSlotIndex: 0
+      };
   }
+}
+
+const SLOT_VISUAL_SUPER_MAP: Record<string, string> = {
+  '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4',
+  '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9',
+  '⁺': '+', '⁻': '-', 'ⁿ': 'n', 'ⁱ': 'i'
+};
+
+const SLOT_VISUAL_SUB_MAP: Record<string, string> = {
+  '₀': '0', '₁': '1', '₂': '2', '₃': '3', '₄': '4',
+  '₅': '5', '₆': '6', '₇': '7', '₈': '8', '₉': '9',
+  'ₐ': 'a', 'ₑ': 'e', 'ᵢ': 'i', 'ₖ': 'k', 'ₘ': 'm', 'ₙ': 'n', 'ₓ': 'x'
+};
+
+/**
+ * Converts a teacher-facing visual slot string back to valid LaTeX behind the scenes
+ * while preserving any existing valid LaTeX commands (e.g. \pi, \sin(x)).
+ */
+export function visualSlotToLatex(rawSlot: string): string {
+  const trimmed = (rawSlot || '').trim();
+  if (!trimmed) return '';
+  return trimmed
+    .replace(/([⁻⁺]?[⁰¹²³⁴⁵⁶⁷⁸⁹ⁿⁱ]+)/g, (_m, seq) => {
+      const ascii = Array.from(seq as string).map((ch) => SLOT_VISUAL_SUPER_MAP[ch] ?? ch).join('');
+      return `^{${ascii}}`;
+    })
+    .replace(/([₀₁₂₃₄₅₆₇₈₉ₐₑᵢₖₘₙₓ]+)/g, (_m, seq) => {
+      const ascii = Array.from(seq as string).map((ch) => SLOT_VISUAL_SUB_MAP[ch] ?? ch).join('');
+      return ascii.length === 1 ? `_${ascii}` : `_{${ascii}}`;
+    })
+    .replace(/½/g, '\\frac{1}{2}')
+    .replace(/([0-9a-zA-Z]+)√\(([^()]+)\)/g, '\\sqrt[$1]{$2}')
+    .replace(/([0-9a-zA-Z]+)√([0-9a-zA-Z]+(?:\^\{[^{}]*\})?)/g, '\\sqrt[$1]{$2}')
+    .replace(/√\(([^()]+)\)/g, '\\sqrt{$1}')
+    .replace(/√([0-9a-zA-Z]+(?:\^\{[^{}]*\})?)/g, '\\sqrt{$1}')
+    .replace(/π/g, '\\pi ')
+    .replace(/θ/g, '\\theta ')
+    .replace(/∞/g, '\\infty ')
+    .replace(/≤/g, '\\le ')
+    .replace(/≥/g, '\\ge ')
+    .replace(/≠/g, '\\neq ')
+    .replace(/±/g, '\\pm ')
+    .replace(/×/g, '\\times ')
+    .replace(/÷/g, '\\div ')
+    .replace(/°/g, '^{\\circ}')
+    .trim();
 }
 
 export function compileTemplateLatex(template: IVisualTemplate): string {
   const s = template.slots;
+  const val = (idx: number, fallback: string): string => {
+    const converted = visualSlotToLatex(s[idx]?.value ?? '');
+    return converted || fallback;
+  };
   switch (template.type) {
     case 'FRACTION': {
-      const num = s[0]?.value.trim() || 'a';
-      const den = s[1]?.value.trim() || 'b';
-      return `\\frac{${num}}{${den}}`;
+      return `\\frac{${val(0, 'a')}}{${val(1, 'b')}}`;
     }
     case 'SQRT': {
-      const rad = s[0]?.value.trim() || 'x';
-      return `\\sqrt{${rad}}`;
+      return `\\sqrt{${val(0, 'x')}}`;
     }
     case 'NTH_ROOT': {
-      const deg = s[0]?.value.trim() || 'n';
-      const rad = s[1]?.value.trim() || 'x';
-      return `\\sqrt[${deg}]{${rad}}`;
+      return `\\sqrt[${val(0, 'n')}]{${val(1, 'x')}}`;
     }
     case 'POWER': {
-      const base = s[0]?.value.trim() || 'x';
-      const exp = s[1]?.value.trim() || '2';
-      return `${base}^{${exp}}`;
+      return `${val(0, 'x')}^{${val(1, '2')}}`;
     }
     case 'SUBSCRIPT': {
-      const base = s[0]?.value.trim() || 'x';
-      const sub = s[1]?.value.trim() || '1';
-      return `${base}_{${sub}}`;
+      return `${val(0, 'x')}_{${val(1, '1')}}`;
+    }
+    case 'MATRIX': {
+      const rows = Math.max(1, template.matrixRows || 2);
+      const cols = Math.max(1, template.matrixCols || 2);
+      const style = template.matrixStyle || 'bmatrix';
+      const rowStrings: string[] = [];
+      for (let r = 0; r < rows; r++) {
+        const colVals: string[] = [];
+        for (let c = 0; c < cols; c++) {
+          const idx = r * cols + c;
+          colVals.push(val(idx, '0'));
+        }
+        rowStrings.push(colVals.join(' & '));
+      }
+      return `\\begin{${style}} ${rowStrings.join(' \\\\ ')} \\end{${style}}`;
     }
     case 'INTEGRAL': {
-      const a = s[0]?.value.trim() || '0';
-      const b = s[1]?.value.trim() || '1';
-      const expr = s[2]?.value.trim() || 'x';
-      return `\\int_{${a}}^{${b}} ${expr} \\, dx`;
+      return `\\int_{${val(0, '0')}}^{${val(1, '1')}} ${val(2, 'x')} \\, dx`;
     }
     case 'INDEFINITE_INTEGRAL': {
-      const expr = s[0]?.value.trim() || 'x';
-      return `\\int ${expr} \\, dx`;
+      return `\\int ${val(0, 'x')} \\, dx`;
     }
     case 'LIMIT': {
-      const to = s[0]?.value.trim() || '0';
-      const expr = s[1]?.value.trim() || 'f(x)';
-      return `\\lim_{x \\to ${to}} ${expr}`;
+      return `\\lim_{x \\to ${val(0, '0')}} ${val(1, 'f(x)')}`;
     }
     case 'SUMMATION': {
-      const lower = s[0]?.value.trim() || 'i=1';
-      const upper = s[1]?.value.trim() || 'n';
-      const expr = s[2]?.value.trim() || 'i';
-      return `\\sum_{${lower}}^{${upper}} ${expr}`;
+      return `\\sum_{${val(0, 'i=1')}}^{${val(1, 'n')}} ${val(2, 'i')}`;
     }
     case 'LOG': {
-      const base = s[0]?.value.trim() || '10';
-      const val = s[1]?.value.trim() || 'x';
-      return `\\log_{${base}}(${val})`;
+      return `\\log_{${val(0, '10')}}(${val(1, 'x')})`;
     }
     case 'LN': {
-      const val = s[0]?.value.trim() || 'x';
-      return `\\ln(${val})`;
+      return `\\ln(${val(0, 'x')})`;
     }
     case 'ABS': {
-      const val = s[0]?.value.trim() || 'x';
-      return `|${val}|`;
+      return `|${val(0, 'x')}|`;
     }
     case 'PARENS': {
-      const val = s[0]?.value.trim() || 'x';
-      return `(${val})`;
+      return `(${val(0, 'x')})`;
     }
   }
 }
@@ -563,6 +649,7 @@ export const MATH_KEYBOARD_KEYS: IMathSymbolKey[] = [
   // --- ALGEBRA & FRACTIONS ---
   { label: '½', latex: '½', category: 'ALGEBRA', ariaLabel: 'Fraction half' },
   { label: 'a/b', latex: '\\frac{a}{b}', templateType: 'FRACTION', category: 'ALGEBRA', ariaLabel: 'Fraction' },
+  { label: '[⊞]', latex: '\\begin{bmatrix} a & b \\\\ c & d \\end{bmatrix}', templateType: 'MATRIX', category: 'ALGEBRA', ariaLabel: 'Matrix' },
   { label: '√x', latex: '√x', templateType: 'SQRT', category: 'ALGEBRA', ariaLabel: 'Square root of x' },
   { label: 'ⁿ√x', latex: 'ⁿ√x', templateType: 'NTH_ROOT', category: 'ALGEBRA', ariaLabel: 'Nth root' },
   { label: 'x²', latex: 'x²', category: 'ALGEBRA', ariaLabel: 'x squared' },
@@ -636,10 +723,60 @@ export function parseMathSymbolsFromText(text: string): IParsedMathSymbol[] {
   if (!text) return [];
 
   const candidates: IParsedMathSymbol[] = [];
-
-  // 1. Fractions: \frac{num}{den}
-  const fracRegex = /\\frac\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}/g;
   let match: RegExpExecArray | null;
+
+  // 0. Matrices: \begin{bmatrix|pmatrix|vmatrix|Bmatrix|matrix}...\end{...}
+  const matrixRegex = /\\begin\{(bmatrix|pmatrix|vmatrix|Bmatrix|matrix)\}([\s\S]*?)\\end\{\1\}/g;
+  while ((match = matrixRegex.exec(text)) !== null) {
+    const raw = match[0];
+    const style = (match[1] === 'matrix' ? 'bmatrix' : match[1]) as MatrixBracketStyle;
+    const body = match[2];
+    const parsedRows = body
+      .split('\\\\')
+      .map((r) => r.trim())
+      .filter((r, idx, arr) => r.length > 0 || idx < arr.length - 1);
+    const grid = (parsedRows.length > 0 ? parsedRows : ['']).map((r) =>
+      r.split('&').map((c) => toVisualMath(c.trim()))
+    );
+    const numRows = Math.max(1, grid.length);
+    const numCols = Math.max(1, ...grid.map((r) => r.length));
+    const slots: IVisualSlot[] = [];
+    for (let r = 0; r < numRows; r++) {
+      for (let c = 0; c < numCols; c++) {
+        slots.push({
+          id: `r${r}_c${c}`,
+          labelAr: `${r + 1},${c + 1}`,
+          labelEn: `${r + 1},${c + 1}`,
+          placeholder: '0',
+          value: grid[r]?.[c] ?? ''
+        });
+      }
+    }
+    candidates.push({
+      id: `sym_mat_${match.index}`,
+      type: 'MATRIX',
+      titleAr: 'مصفوفة',
+      titleEn: 'Matrix',
+      startIndex: match.index,
+      endIndex: match.index + raw.length,
+      rawLatex: raw,
+      displayPreview: toVisualMath(raw),
+      template: {
+        type: 'MATRIX',
+        titleAr: 'تعديل المصفوفة',
+        titleEn: 'Edit Matrix',
+        matrixRows: numRows,
+        matrixCols: numCols,
+        matrixStyle: style,
+        slots,
+        activeSlotIndex: 0
+      }
+    });
+  }
+
+  // 1. Fractions: \frac{num}{den}, \dfrac{num}{den}, \tfrac{num}{den}
+  const nestedBrace = '(?:[^{}]|\\{(?:[^{}]|\\{[^{}]*\\})*\\})*';
+  const fracRegex = new RegExp(`\\\\(?:frac|dfrac|tfrac)\\{(${nestedBrace})\\}\\{(${nestedBrace})\\}`, 'g');
   while ((match = fracRegex.exec(text)) !== null) {
     const raw = match[0];
     const num = match[1];
@@ -1344,4 +1481,24 @@ function decodeSubscriptString(sub: string): string {
 export function findSymbolAtCursor(symbols: IParsedMathSymbol[], cursorPos: number): IParsedMathSymbol | null {
   if (!symbols || symbols.length === 0) return null;
   return symbols.find((s) => cursorPos >= s.startIndex && cursorPos <= s.endIndex) || null;
+}
+
+/**
+ * Parses a single LaTeX expression / math atom into a visual editing template
+ * with user-friendly slot values free of raw LaTeX delimiters.
+ */
+export function parseLatexToVisualTemplate(latex: string): IVisualTemplate | null {
+  const trimmed = (latex || '').trim();
+  if (!trimmed) return null;
+  const parsed = parseMathSymbolsFromText(trimmed);
+  if (parsed.length === 0) return null;
+
+  const tmpl = parsed[0].template;
+  return {
+    ...tmpl,
+    slots: tmpl.slots.map((s) => ({
+      ...s,
+      value: toVisualMath(s.value)
+    }))
+  };
 }

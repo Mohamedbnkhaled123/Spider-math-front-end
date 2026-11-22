@@ -106,9 +106,9 @@ describe('Requirement: In-Place Question Editing & a:, b:, c:, d: MCQ Lettering'
     const inlineEditor = q2Card?.querySelector('[data-testid="inline-question-editor"]');
     expect(inlineEditor).toBeTruthy();
 
-    // Card contains in-place title and cancel button
+    // Card contains edit title without extra 'تعديل في المكان' fluff badge
     expect(inlineEditor?.textContent).toContain('تعديل السؤال الحالي بالامتحان');
-    expect(inlineEditor?.textContent).toContain('تعديل في المكان');
+    expect(inlineEditor?.textContent).not.toContain('تعديل في المكان');
 
     // Options inside inline editor have a:, b:, c:, d: with lowercase class
     expect(inlineEditor?.textContent).toContain('a:');

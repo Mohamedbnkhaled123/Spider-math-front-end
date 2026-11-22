@@ -815,39 +815,40 @@ describe('CurriculumStudioComponent', () => {
       fixture.detectChanges();
 
       const hostEl: HTMLElement = fixture.nativeElement;
-      const textarea = hostEl.querySelector('#curriculumQuestionComposer textarea') as HTMLTextAreaElement;
-      expect(textarea).toBeTruthy();
+      const questionSurface = hostEl.querySelector('#curriculumQuestionComposer [data-testid="visual-math-editor"]') as HTMLElement;
+      expect(questionSurface).toBeTruthy();
 
-      // Focusing textarea sets target WITHOUT auto-opening keyboard
-      textarea.dispatchEvent(new FocusEvent('focus'));
+      // Focusing visual editor sets target WITHOUT auto-opening keyboard
+      questionSurface.dispatchEvent(new FocusEvent('focus'));
       fixture.detectChanges();
-      expect(component.mathKeyboardTarget()).toBe(textarea);
+      expect(component.mathKeyboardTarget()).toBeTruthy();
       expect(component.isMathKeyboardOpen()).toBeFalse();
 
       // Focusing MCQ option sets target WITHOUT auto-opening keyboard
-      const mcqInput = hostEl.querySelector('#curriculumQuestionComposer input[data-opt-index="0"]') as HTMLInputElement;
-      expect(mcqInput).toBeTruthy();
-      mcqInput.dispatchEvent(new FocusEvent('focus'));
+      const mcqSurface = hostEl.querySelector('#curriculumQuestionComposer [data-opt-index="0"]') as HTMLElement;
+      expect(mcqSurface).toBeTruthy();
+      mcqSurface.dispatchEvent(new FocusEvent('focus'));
       fixture.detectChanges();
-      expect(component.mathKeyboardTarget()).toBe(mcqInput);
+      expect(component.mathKeyboardTarget()).toBeTruthy();
       expect(component.isMathKeyboardOpen()).toBeFalse();
 
       // Explicitly opening keyboard opens it
-      component.openMathKeyboard(textarea);
+      component.openMathKeyboard(component.mathKeyboardTarget()!);
       fixture.detectChanges();
       expect(component.isMathKeyboardOpen()).toBeTrue();
       expect(hostEl.querySelector('app-math-virtual-keyboard aside')).toBeTruthy();
 
-      // Editing LaTeX question normalizes everything cleanly for non-LaTeX teachers
+      // Editing LaTeX question keeps valid LaTeX behind the scenes while rendering visual KaTeX with zero raw LaTeX in DOM
       const existingQ = component.activeAssessment()!.questions[0];
       component.editQuestion(existingQ);
       fixture.detectChanges();
-      expect(component.newQuestionTextAr()).toBe('(3/5) + √16 + x⁴');
-      expect(component.newQuestionOptions()[1]).toBe('½');
-      expect(component.newQuestionOptions()[2]).toBe('lim(x→0) x');
-      expect(component.newQuestionOptions()[3]).toBe('سم');
-      expect(textarea.value).not.toContain('$');
-      expect(textarea.value).not.toContain('\\frac');
+      expect(component.newQuestionTextAr()).toBe('$\\frac{3}{5} + \\sqrt{16} + x^{4}$');
+      const inlineSurface = hostEl.querySelector('[data-testid="curriculum-inline-question-editor"] [data-testid="visual-math-editor"]') as HTMLElement;
+      expect(inlineSurface).toBeTruthy();
+      expect(inlineSurface.querySelector('.katex')).toBeTruthy();
+      expect(inlineSurface.textContent).not.toContain('$');
+      expect(inlineSurface.textContent).not.toContain('\\frac');
+      expect(inlineSurface.textContent).not.toContain('\\sqrt');
 
       // Cancelling edit closes keyboard cleanly
       component.cancelQuestionEdit();
@@ -856,7 +857,7 @@ describe('CurriculumStudioComponent', () => {
       expect(component.mathKeyboardTarget()).toBeNull();
 
       // Closing assessment editor always dismisses and unmounts math keyboard
-      component.openMathKeyboard(textarea);
+      component.openMathKeyboard(component.visualEditors()[0]);
       fixture.detectChanges();
       expect(component.isMathKeyboardOpen()).toBeTrue();
 

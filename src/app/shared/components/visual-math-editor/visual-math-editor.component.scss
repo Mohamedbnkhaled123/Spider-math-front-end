@@ -1,0 +1,79 @@
+app-visual-math-editor {
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+
+.vme-surface {
+  color: inherit;
+  font-size: 0.8125rem;
+  line-height: 1.75;
+  white-space: pre-wrap;
+  word-break: break-word;
+  cursor: text;
+}
+
+.vme-surface.vme-multiline {
+  min-height: 3.5rem;
+}
+
+.vme-surface.vme-inline {
+  min-height: 1.5rem;
+  white-space: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.vme-surface.vme-inline::-webkit-scrollbar {
+  display: none;
+}
+
+.vme-surface:empty::before {
+  content: attr(data-placeholder);
+  color: var(--color-text-muted, #94a3b8);
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+.vme-math-run {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  direction: ltr;
+  unicode-bidi: isolate;
+  vertical-align: middle;
+  margin-inline: 0.2rem;
+}
+
+.vme-math-atom {
+  display: inline-flex;
+  align-items: center;
+  direction: ltr;
+  unicode-bidi: isolate;
+  padding: 0.15rem 0.35rem;
+  margin: 0.1rem 0.12rem;
+  border-radius: 0.5rem;
+  border: 1px solid rgba(212, 175, 106, 0.25);
+  background: rgba(212, 175, 106, 0.08);
+  cursor: pointer;
+  user-select: none;
+  vertical-align: middle;
+  transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.vme-math-atom:hover {
+  border-color: rgba(212, 175, 106, 0.65);
+  background: rgba(212, 175, 106, 0.16);
+}
+
+.vme-math-atom.is-active {
+  border-color: rgb(245, 158, 11);
+  background: rgba(245, 158, 11, 0.18);
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.28);
+}
+
+.vme-math-atom .katex {
+  font-size: 0.95em;
+  color: inherit;
+}

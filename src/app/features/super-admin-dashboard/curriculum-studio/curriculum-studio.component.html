@@ -1956,11 +1956,8 @@
                         </span>
                         <h4 class="font-black flex items-center gap-2 text-sm text-amber-500">
                           <app-icon name="edit" [size]="16" className="text-amber-500" />
-                          <span>{{ langService.isArabic() ? 'تعديل السؤال الحالي' : 'Edit Question In-Place' }}</span>
+                          <span>{{ langService.isArabic() ? 'تعديل السؤال الحالي' : 'Edit Question' }}</span>
                         </h4>
-                        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-500 border border-amber-500/40 animate-pulse">
-                          {{ langService.isArabic() ? 'تعديل في المكان' : 'In-Place Edit' }}
-                        </span>
                       </div>
 
                       <div class="flex items-center gap-2">
@@ -2069,21 +2066,24 @@
                       </div>
                     }
 
-                    <!-- Question Text Area -->
+                    <!-- Question Text Area (Single Visual Math Surface) -->
                     <div>
                       <div class="flex items-center justify-between mb-1">
                         <label class="block font-bold text-text-secondary text-xs">{{ langService.isArabic() ? 'نص السؤال الرياضي:' : 'Problem Text:' }}</label>
                       </div>
                       <div class="question-input-wrapper rounded-xl border border-surface-border bg-surface-card focus-within:border-brand-primary transition-all p-2.5">
-                        <textarea
+                        <app-visual-math-editor
                           #inlineCurriculumQTextarea
-                          rows="2"
-                          [value]="stripLatexDelimiters(newQuestionTextAr())"
-                          (input)="onQuestionTextInput($event)"
-                          (focus)="mathKeyboardTarget.set(inlineCurriculumQTextarea)"
+                          [multiline]="true"
+                          [showKeyboardButton]="true"
+                          [keyboardButtonTitle]="langService.isArabic() ? 'فتح الكيبورد الرياضي' : 'Open math keyboard'"
+                          [value]="newQuestionTextAr()"
                           [placeholder]="langService.isArabic() ? 'اكتب منطوق المسألة أو التحدي الرياضي هنا...' : 'Type problem statement here...'"
-                          class="w-full bg-transparent text-xs text-text-primary outline-none resize-y"
-                        ></textarea>
+                          (valueChange)="onVisualQuestionChange($event)"
+                          (editorFocused)="mathKeyboardTarget.set($event)"
+                          (keyboardRequested)="openMathKeyboard($event)"
+                          (atomEditRequested)="onVisualAtomEditRequest($event)"
+                        />
                       </div>
                     </div>
 
@@ -2132,24 +2132,19 @@
                                 class="accent-brand-primary cursor-pointer ms-1"
                               />
                               <span class="font-bold font-mono text-xs lowercase text-text-muted shrink-0" [class.text-emerald-600]="newQuestionCorrectIndex() === $index">{{ ['a:', 'b:', 'c:', 'd:'][$index] || (($index + 1) + ':') }}</span>
-                              <input
-                                #inlineCurriculumMcqInput
-                                type="text"
-                                [value]="stripLatexDelimiters(opt)"
-                                (input)="onOptionInput($index, $event)"
-                                (focus)="mathKeyboardTarget.set(inlineCurriculumMcqInput)"
-                                [attr.data-opt-index]="$index"
+                              <app-visual-math-editor
+                                class="flex-1 min-w-0"
+                                [multiline]="false"
+                                [showKeyboardButton]="true"
+                                [keyboardButtonTitle]="langService.isArabic() ? 'فتح لوحة الرموز الرياضية لهذا الخيار' : 'Open Math Keyboard for this option'"
+                                [dataOptIndex]="$index"
+                                [value]="opt"
                                 [placeholder]="langService.isArabic() ? ('الخيار (' + (['a', 'b', 'c', 'd'][$index] || ($index + 1)) + ')') : ('Option (' + (['a', 'b', 'c', 'd'][$index] || ($index + 1)) + ')')"
-                                class="flex-1 px-2 py-1 rounded-lg border-none bg-transparent text-xs text-text-primary outline-none min-w-0"
+                                (valueChange)="onVisualOptionChange($index, $event)"
+                                (editorFocused)="mathKeyboardTarget.set($event)"
+                                (keyboardRequested)="openMathKeyboard($event)"
+                                (atomEditRequested)="onVisualAtomEditRequest($event)"
                               />
-                              <button
-                                type="button"
-                                (click)="openMathKeyboard(inlineCurriculumMcqInput)"
-                                class="p-1 rounded text-text-muted hover:text-brand-primary cursor-pointer shrink-0"
-                                [title]="langService.isArabic() ? 'فتح لوحة الرموز الرياضية لهذا الخيار' : 'Open Math Keyboard for this option'"
-                              >
-                                <app-icon name="calculator" [size]="12" />
-                              </button>
                             </div>
                           }
                         </div>
@@ -2177,23 +2172,19 @@
                               <span class="w-5 h-5 rounded-md bg-surface-bg flex items-center justify-center text-[10px] font-bold text-text-muted shrink-0">
                                 {{ $index + 1 }}
                               </span>
-                              <input
-                                #inlineCurriculumAnsInput
-                                type="text"
-                                [value]="stripLatexDelimiters(ans)"
-                                (input)="updateAcceptedAnswer($index, $event)"
-                                (focus)="mathKeyboardTarget.set(inlineCurriculumAnsInput)"
-                                [attr.data-ans-index]="$index"
+                              <app-visual-math-editor
+                                class="flex-1 min-w-0 font-bold"
+                                [multiline]="false"
+                                [showKeyboardButton]="true"
+                                [keyboardButtonTitle]="langService.isArabic() ? 'فتح لوحة الرموز الرياضية' : 'Open Math Keyboard'"
+                                [dataAnsIndex]="$index"
+                                [value]="ans"
                                 [placeholder]="langService.isArabic() ? ('أدخل إجابة صحيحة محتملة (' + ($index + 1) + ')...') : ('Enter accepted answer (' + ($index + 1) + ')...')"
-                                class="flex-1 bg-transparent border-none text-xs text-text-primary outline-none min-w-0 font-bold"
+                                (valueChange)="onVisualAcceptedAnswerChange($index, $event)"
+                                (editorFocused)="mathKeyboardTarget.set($event)"
+                                (keyboardRequested)="openMathKeyboard($event)"
+                                (atomEditRequested)="onVisualAtomEditRequest($event)"
                               />
-                              <button
-                                type="button"
-                                (click)="openMathKeyboard(inlineCurriculumAnsInput)"
-                                class="p-1 rounded-lg text-text-muted hover:text-brand-primary transition-all cursor-pointer shrink-0"
-                              >
-                                <app-icon name="calculator" [size]="14" />
-                              </button>
                               @if (newQuestionAcceptedAnswers().length > 1) {
                                 <button
                                   type="button"
@@ -2510,15 +2501,17 @@
                   </button>
                 </div>
                 <div class="question-input-wrapper rounded-xl border border-surface-border bg-surface-card focus-within:border-brand-primary transition-all p-2.5">
-                  <textarea
+                  <app-visual-math-editor
                     #qTextarea
-                    rows="2"
-                    [value]="stripLatexDelimiters(newQuestionTextAr())"
-                    (input)="onQuestionTextInput($event)"
-                    (focus)="mathKeyboardTarget.set(qTextarea)"
+                    [multiline]="true"
+                    [showKeyboardButton]="false"
+                    [value]="newQuestionTextAr()"
                     [placeholder]="langService.isArabic() ? 'اكتب منطوق المسألة أو التحدي الرياضي هنا...' : 'Type problem statement or math question here...'"
-                    class="w-full bg-transparent text-xs text-text-primary outline-none resize-y"
-                  ></textarea>
+                    (valueChange)="onVisualQuestionChange($event)"
+                    (editorFocused)="mathKeyboardTarget.set($event)"
+                    (keyboardRequested)="openMathKeyboard($event)"
+                    (atomEditRequested)="onVisualAtomEditRequest($event)"
+                  />
                 </div>
               </div>
 
@@ -2561,24 +2554,19 @@
                           class="accent-brand-primary cursor-pointer ms-1"
                         />
                         <span class="font-bold font-mono text-xs lowercase text-text-muted shrink-0">{{ ['a:', 'b:', 'c:', 'd:'][$index] || (($index + 1) + ':') }}</span>
-                        <input
-                          #mcqInput
-                          type="text"
-                          [value]="stripLatexDelimiters(opt)"
-                          (input)="onOptionInput($index, $event)"
-                          (focus)="mathKeyboardTarget.set(mcqInput)"
-                          [attr.data-opt-index]="$index"
+                        <app-visual-math-editor
+                          class="flex-1 min-w-0"
+                          [multiline]="false"
+                          [showKeyboardButton]="true"
+                          [keyboardButtonTitle]="langService.isArabic() ? 'فتح لوحة الرموز الرياضية لهذا الخيار' : 'Open Math Keyboard for this option'"
+                          [dataOptIndex]="$index"
+                          [value]="opt"
                           [placeholder]="langService.isArabic() ? ('الخيار (' + (['a', 'b', 'c', 'd'][$index] || ($index + 1)) + ')') : ('Option (' + (['a', 'b', 'c', 'd'][$index] || ($index + 1)) + ')')"
-                          class="flex-1 px-2 py-1 rounded-lg border-none bg-transparent text-xs text-text-primary outline-none min-w-0"
+                          (valueChange)="onVisualOptionChange($index, $event)"
+                          (editorFocused)="mathKeyboardTarget.set($event)"
+                          (keyboardRequested)="openMathKeyboard($event)"
+                          (atomEditRequested)="onVisualAtomEditRequest($event)"
                         />
-                        <button
-                          type="button"
-                          (click)="openMathKeyboard(mcqInput)"
-                          class="p-1 rounded text-text-muted hover:text-brand-primary cursor-pointer shrink-0"
-                          [title]="langService.isArabic() ? 'فتح لوحة الرموز الرياضية لهذا الخيار' : 'Open Math Keyboard for this option'"
-                        >
-                          <app-icon name="calculator" [size]="12" />
-                        </button>
                       </div>
                     }
                   </div>
@@ -2606,23 +2594,19 @@
                         <span class="w-5 h-5 rounded-md bg-surface-bg flex items-center justify-center text-[10px] font-bold text-text-muted shrink-0">
                           {{ $index + 1 }}
                         </span>
-                        <input
-                          #ansInput
-                          type="text"
-                          [value]="stripLatexDelimiters(ans)"
-                          (input)="updateAcceptedAnswer($index, $event)"
-                          (focus)="mathKeyboardTarget.set(ansInput)"
-                          [attr.data-ans-index]="$index"
+                        <app-visual-math-editor
+                          class="flex-1 min-w-0 font-bold"
+                          [multiline]="false"
+                          [showKeyboardButton]="true"
+                          [keyboardButtonTitle]="langService.isArabic() ? 'فتح لوحة الرموز الرياضية' : 'Open Math Keyboard'"
+                          [dataAnsIndex]="$index"
+                          [value]="ans"
                           [placeholder]="langService.isArabic() ? ('أدخل إجابة صحيحة محتملة (' + ($index + 1) + ')...') : ('Enter accepted answer (' + ($index + 1) + ')...')"
-                          class="flex-1 bg-transparent border-none text-xs text-text-primary outline-none min-w-0 font-bold"
+                          (valueChange)="onVisualAcceptedAnswerChange($index, $event)"
+                          (editorFocused)="mathKeyboardTarget.set($event)"
+                          (keyboardRequested)="openMathKeyboard($event)"
+                          (atomEditRequested)="onVisualAtomEditRequest($event)"
                         />
-                        <button
-                          type="button"
-                          (click)="openMathKeyboard(ansInput)"
-                          class="p-1 rounded-lg text-text-muted hover:text-brand-primary transition-all cursor-pointer shrink-0"
-                        >
-                          <app-icon name="calculator" [size]="14" />
-                        </button>
                         @if (newQuestionAcceptedAnswers().length > 1) {
                           <button
                             type="button"

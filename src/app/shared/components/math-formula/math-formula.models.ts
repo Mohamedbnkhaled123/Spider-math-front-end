@@ -41,7 +41,7 @@ export function ensureKatexStylesLoaded(): void {
 export function isPureLatex(text: string): boolean {
   const trimmed = text.trim();
   if (!trimmed) return false;
-  // If starts with a backslash command: e.g. \frac, \sqrt, \int
+  // If starts with a backslash command or environment: e.g. \frac, \sqrt, \int, \begin{bmatrix}
   if (/^\\[a-zA-Z]+/.test(trimmed)) return true;
   // Single math variable letter: e.g. 'x', 'y', 'z', 'a', 'b', 'n'
   if (/^[a-zA-Z]$/.test(trimmed)) return true;
@@ -127,7 +127,22 @@ export function normalizeForKaTeX(mathStr: string): string {
  * Pattern to identify LaTeX commands, superscripts/subscripts, and standalone math symbols
  * outside dollar signs so teachers and users never need to write or see dollar signs.
  */
-const UNWRAPPED_LATEX_PATTERN = /(\\[a-zA-Z]+(?:\[[^\]]*\])?(?:\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\})*|[a-zA-Z0-9]+(?:\^\{[^{}]*\}|\^\([^()]+\)|\^[0-9a-zA-Z]|_\{[^{}]*\}|_[0-9a-zA-Z]|[⁻⁺⁰¹²³⁴⁵⁶⁷⁸⁹ⁿⁱ₀₁₂₃₄₅₆₇₈₉])+?|[0-9a-zA-Z]*√(?:\([^()]+\)|[0-9a-zA-Z]+)|∫\([^()]+\s+to\s+[^()]+\)|∑\([^()]+\s+to\s+[^()]+\)|lim\([^→()]+→[^()]+\)|\([^/()]+\/[^/()]+\)|[±×÷≤≥≠≈∞πθ°αβγΔδλωφΦσΣμρΩΠ△∠∡⊥∥≅∼∫∬∑∏→⇒⇔↔↑↓≡∝∂⁰¹²³⁴⁵⁶⁷⁸⁹ⁿⁱ₀₁₂₃₄₅₆₇₈₉½√·∈∉⊂⊆⊃⊇∪∩∀∃∅∴∵ℝℕℤℚℂ<>])/g;
+const NESTED_BRACE_BLOCK = '\\{(?:[^{}]|\\{(?:[^{}]|\\{[^{}]*\\})*\\})*\\}';
+
+const UNWRAPPED_LATEX_PATTERN = new RegExp(
+  `(?:` +
+    `\\\\begin\\{([a-zA-Z]+\\*?)\\}[\\s\\S]*?\\\\end\\{\\1\\}|` +
+    `\\\\[a-zA-Z]+(?:\\[[^\\]]*\\])?(?:${NESTED_BRACE_BLOCK})*(?:_\\{[^{}]*\\}|_[0-9a-zA-Z]|\\^\\{[^{}]*\\}|\\^[0-9a-zA-Z])*|` +
+    `(?:[a-zA-Z0-9]+|\\([^()]+\\))(?:\\^\\{[^{}]*\\}|\\^\\([^()]+\\)|\\^[0-9a-zA-Z]|_\\{[^{}]*\\}|_[0-9a-zA-Z]|[⁻⁺⁰¹²³⁴⁵⁶⁷⁸⁹ⁿⁱ₀₁₂₃₄₅₆₇₈₉])+?|` +
+    `[0-9a-zA-Z]*√(?:\\([^()]+\\)|[0-9a-zA-Z]+)|` +
+    `∫\\([^()]+\\s+to\\s+[^()]+\\)|` +
+    `∑\\([^()]+\\s+to\\s+[^()]+\\)|` +
+    `lim\\([^→()]+→[^()]+\\)|` +
+    `\\([^/()]+\\/[^/()]+\\)|` +
+    `[±×÷≤≥≠≈∞πθ°αβγΔδλωφΦσΣμρΩΠ△∠∡⊥∥≅∼∫∬∑∏→⇒⇔↔↑↓≡∝∂⁰¹²³⁴⁵⁶⁷⁸⁹ⁿⁱ₀₁₂₃₄₅₆₇₈₉½√·∈∉⊂⊆⊃⊇∪∩∀∃∅∴∵ℝℕℤℚℂ<>]` +
+  `)`,
+  'g'
+);
 
 /**
  * Splits plain text segments that may contain unwrapped LaTeX commands into TEXT and INLINE_MATH tokens.
@@ -222,9 +237,9 @@ export function getMathModeAtCursor(text: string, cursorPos: number): MathMode {
 export function parseMathTokens(rawText: string | null | undefined): IMathToken[] {
   if (!rawText) return [];
 
-  // Check if string contains unescaped dollar delimiters
-  const hasUnescapedDollar = /(?<!\\)\$/.test(rawText);
-  if (!hasUnescapedDollar) {
+  // Check if string contains explicit math delimiters ($...$, $$...$$, \(...\), \[...\])
+  const hasExplicitDelimiters = /(?<!\\)\$|\\\(|\\\[/.test(rawText);
+  if (!hasExplicitDelimiters) {
     if (isPureLatex(rawText)) {
       return [{ type: 'INLINE_MATH', raw: rawText.trim() }];
     }
@@ -232,8 +247,8 @@ export function parseMathTokens(rawText: string | null | undefined): IMathToken[
     return tokenizeUnwrappedLatex(rawText.replace(/\\\$/g, '$'));
   }
 
-  // Matches unescaped $$...$$ (block) or $...$ (inline, ignoring $$)
-  const pattern = /((?<!\\)\$\$[\s\S]+?(?<!\\)\$\$|(?<!\\)\$(?!\$)[\s\S]+?(?<!\\)\$)/g;
+  // Matches unescaped $$...$$ (block), \[...\] (block), $...$ (inline), or \(...\) (inline)
+  const pattern = /((?<!\\)\$\$[\s\S]+?(?<!\\)\$\$|\\\[[\s\S]+?\\\]|(?<!\\)\$(?!\$)[\s\S]+?(?<!\\)\$|\\\([\s\S]+?\\\))/g;
   const tokens: IMathToken[] = [];
   let lastIndex = 0;
   let match: RegExpExecArray | null;
@@ -247,7 +262,10 @@ export function parseMathTokens(rawText: string | null | undefined): IMathToken[
     }
 
     const matchedStr = match[0];
-    if (matchedStr.startsWith('$$') && matchedStr.endsWith('$$')) {
+    if (
+      (matchedStr.startsWith('$$') && matchedStr.endsWith('$$')) ||
+      (matchedStr.startsWith('\\[') && matchedStr.endsWith('\\]'))
+    ) {
       tokens.push({
         type: 'BLOCK_MATH',
         raw: matchedStr.slice(2, -2).trim()
@@ -256,6 +274,11 @@ export function parseMathTokens(rawText: string | null | undefined): IMathToken[
       tokens.push({
         type: 'INLINE_MATH',
         raw: matchedStr.slice(1, -1).trim()
+      });
+    } else if (matchedStr.startsWith('\\(') && matchedStr.endsWith('\\)')) {
+      tokens.push({
+        type: 'INLINE_MATH',
+        raw: matchedStr.slice(2, -2).trim()
       });
     }
 

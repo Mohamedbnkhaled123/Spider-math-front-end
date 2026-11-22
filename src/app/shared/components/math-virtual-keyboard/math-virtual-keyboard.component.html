@@ -82,20 +82,20 @@
 
     </div>
 
-    <!-- DIRECT VISUAL MATH SYMBOL EDITOR (Compact when editing fraction/root/power) -->
+    <!-- DIRECT VISUAL MATH SYMBOL EDITOR (Fraction / Matrix / Root / Power / Limit) -->
     @if (activeVisualTemplate(); as tmpl) {
-      <div class="visual-template-card p-2 rounded-xl bg-brand-primary/10 border border-brand-primary/30 space-y-1.5 animate-fade-in shadow-xs">
-        <div class="flex items-center justify-between">
+      <div class="visual-template-card p-2 rounded-xl bg-brand-primary/10 border border-brand-primary/30 space-y-2 animate-fade-in shadow-xs">
+        <div class="flex items-center justify-between gap-2">
           <span class="text-xs font-bold text-text-primary">
-            {{ editingSymbolRange() ? (langService.isArabic() ? ('تعديل ' + tmpl.titleAr) : ('Edit ' + tmpl.titleEn)) : (langService.isArabic() ? tmpl.titleAr : tmpl.titleEn) }}
+            {{ (editingSymbolRange() || editingVisualAtom()) ? (langService.isArabic() ? ('تعديل ' + tmpl.titleAr) : ('Edit ' + tmpl.titleEn)) : (langService.isArabic() ? tmpl.titleAr : tmpl.titleEn) }}
           </span>
           <div class="flex items-center gap-1.5">
-            @if (editingSymbolRange()) {
+            @if (editingSymbolRange() || editingVisualAtom()) {
               <button
                 type="button"
                 (pointerdown)="preventFocusLoss($event)"
                 (click)="deleteEditingSymbol()"
-                class="px-2 py-0.5 rounded text-[10px] font-bold text-rose-500 hover:bg-rose-500/10 border border-rose-500/30"
+                class="px-2 py-0.5 rounded text-[10px] font-bold text-rose-500 hover:bg-rose-500/10 border border-rose-500/30 cursor-pointer"
               >
                 {{ langService.isArabic() ? 'حذف' : 'Delete' }}
               </button>
@@ -104,7 +104,7 @@
               type="button"
               (pointerdown)="preventFocusLoss($event)"
               (click)="cancelVisualTemplate()"
-              class="text-text-muted hover:text-rose-500 p-0.5"
+              class="text-text-muted hover:text-rose-500 p-0.5 cursor-pointer"
             >
               <app-icon name="x" [size]="13" />
             </button>
@@ -112,52 +112,173 @@
         </div>
 
         <!-- Interactive Direct Visual Slots -->
-        @if (tmpl.type === 'FRACTION') {
+        @if (tmpl.type === 'MATRIX') {
+          <div class="space-y-2">
+            <!-- Matrix Dimensions & Bracket Style Controls -->
+            <div class="flex flex-wrap items-center justify-between gap-1.5 text-[10px]">
+              <div class="flex items-center gap-1">
+                <button
+                  type="button"
+                  (pointerdown)="preventFocusLoss($event)"
+                  (click)="resizeMatrix(1, 0)"
+                  class="px-2 py-0.5 rounded bg-surface-bg border border-surface-border hover:border-brand-primary font-bold text-text-primary cursor-pointer"
+                >
+                  {{ langService.isArabic() ? '+ صف' : '+ Row' }}
+                </button>
+                <button
+                  type="button"
+                  (pointerdown)="preventFocusLoss($event)"
+                  (click)="resizeMatrix(-1, 0)"
+                  [disabled]="(tmpl.matrixRows || 2) <= 1"
+                  class="px-2 py-0.5 rounded bg-surface-bg border border-surface-border hover:border-rose-400 font-bold text-text-muted disabled:opacity-40 cursor-pointer"
+                >
+                  {{ langService.isArabic() ? '- صف' : '- Row' }}
+                </button>
+                <button
+                  type="button"
+                  (pointerdown)="preventFocusLoss($event)"
+                  (click)="resizeMatrix(0, 1)"
+                  class="px-2 py-0.5 rounded bg-surface-bg border border-surface-border hover:border-brand-primary font-bold text-text-primary cursor-pointer"
+                >
+                  {{ langService.isArabic() ? '+ عمود' : '+ Col' }}
+                </button>
+                <button
+                  type="button"
+                  (pointerdown)="preventFocusLoss($event)"
+                  (click)="resizeMatrix(0, -1)"
+                  [disabled]="(tmpl.matrixCols || 2) <= 1"
+                  class="px-2 py-0.5 rounded bg-surface-bg border border-surface-border hover:border-rose-400 font-bold text-text-muted disabled:opacity-40 cursor-pointer"
+                >
+                  {{ langService.isArabic() ? '- عمود' : '- Col' }}
+                </button>
+              </div>
+
+              <div class="flex items-center gap-1">
+                <button
+                  type="button"
+                  (pointerdown)="preventFocusLoss($event)"
+                  (click)="setMatrixStyle('bmatrix')"
+                  class="px-2 py-0.5 rounded border font-mono font-bold cursor-pointer"
+                  [class.border-brand-primary]="(tmpl.matrixStyle || 'bmatrix') === 'bmatrix'"
+                  [class.bg-brand-primary/20]="(tmpl.matrixStyle || 'bmatrix') === 'bmatrix'"
+                  [class.border-surface-border]="(tmpl.matrixStyle || 'bmatrix') !== 'bmatrix'"
+                >[ ]</button>
+                <button
+                  type="button"
+                  (pointerdown)="preventFocusLoss($event)"
+                  (click)="setMatrixStyle('pmatrix')"
+                  class="px-2 py-0.5 rounded border font-mono font-bold cursor-pointer"
+                  [class.border-brand-primary]="tmpl.matrixStyle === 'pmatrix'"
+                  [class.bg-brand-primary/20]="tmpl.matrixStyle === 'pmatrix'"
+                  [class.border-surface-border]="tmpl.matrixStyle !== 'pmatrix'"
+                >( )</button>
+                <button
+                  type="button"
+                  (pointerdown)="preventFocusLoss($event)"
+                  (click)="setMatrixStyle('vmatrix')"
+                  class="px-2 py-0.5 rounded border font-mono font-bold cursor-pointer"
+                  [class.border-brand-primary]="tmpl.matrixStyle === 'vmatrix'"
+                  [class.bg-brand-primary/20]="tmpl.matrixStyle === 'vmatrix'"
+                  [class.border-surface-border]="tmpl.matrixStyle !== 'vmatrix'"
+                >| |</button>
+              </div>
+            </div>
+
+            <!-- Visual Matrix Grid -->
+            <div dir="ltr" class="flex items-stretch justify-center gap-1.5 max-w-sm mx-auto">
+              <div class="w-1.5 rounded-s-lg border-y-2 border-s-2 border-brand-primary/70"></div>
+              <div
+                class="grid gap-1.5 flex-1"
+                [style.grid-template-columns]="'repeat(' + (tmpl.matrixCols || 2) + ', minmax(0, 1fr))'"
+              >
+                @for (slot of tmpl.slots; track slot.id; let idx = $index) {
+                  <input
+                    type="text"
+                    dir="ltr"
+                    [value]="slot.value"
+                    [placeholder]="slot.placeholder"
+                    [attr.inputmode]="isNativeMobileKeyboardActive() ? null : 'none'"
+                    (focus)="selectSlot(idx)"
+                    (click)="selectSlot(idx)"
+                    (input)="onSlotDirectInput(idx, $event)"
+                    class="w-full px-2 py-1.5 rounded-lg border text-center text-xs font-mono font-bold text-text-primary outline-none transition-all"
+                    [class.border-brand-primary]="tmpl.activeSlotIndex === idx"
+                    [class.bg-brand-primary/20]="tmpl.activeSlotIndex === idx"
+                    [class.border-surface-border]="tmpl.activeSlotIndex !== idx"
+                    [class.bg-surface-bg]="tmpl.activeSlotIndex !== idx"
+                  />
+                }
+              </div>
+              <div class="w-1.5 rounded-e-lg border-y-2 border-e-2 border-brand-primary/70"></div>
+            </div>
+          </div>
+        } @else if (tmpl.type === 'FRACTION') {
           <div class="flex flex-col items-center gap-1 w-full max-w-xs mx-auto">
-            <button
-              type="button"
-              (pointerdown)="preventFocusLoss($event)"
-              (click)="selectSlot(0)"
-              class="w-full px-2 py-1 rounded-lg border text-center text-xs font-bold"
+            <div
+              class="w-full px-2 py-1 rounded-lg border text-center"
               [class.border-brand-primary]="tmpl.activeSlotIndex === 0"
               [class.bg-brand-primary/20]="tmpl.activeSlotIndex === 0"
               [class.border-surface-border]="tmpl.activeSlotIndex !== 0"
               [class.bg-surface-bg]="tmpl.activeSlotIndex !== 0"
+              (click)="selectSlot(0)"
             >
               <span class="text-[9px] text-text-muted block">{{ langService.isArabic() ? 'البسط' : 'Numerator' }}</span>
-              <span class="text-text-primary font-mono font-bold">{{ tmpl.slots[0].value || tmpl.slots[0].placeholder }}</span>
-            </button>
+              <input
+                type="text"
+                dir="ltr"
+                [value]="tmpl.slots[0].value"
+                [placeholder]="tmpl.slots[0].placeholder"
+                [attr.inputmode]="isNativeMobileKeyboardActive() ? null : 'none'"
+                (focus)="selectSlot(0)"
+                (input)="onSlotDirectInput(0, $event)"
+                class="w-full bg-transparent text-center text-text-primary font-mono text-xs font-bold outline-none"
+              />
+            </div>
             <div class="w-full h-0.5 bg-brand-primary/50 rounded-full"></div>
-            <button
-              type="button"
-              (pointerdown)="preventFocusLoss($event)"
-              (click)="selectSlot(1)"
-              class="w-full px-2 py-1 rounded-lg border text-center text-xs font-bold"
+            <div
+              class="w-full px-2 py-1 rounded-lg border text-center"
               [class.border-brand-primary]="tmpl.activeSlotIndex === 1"
               [class.bg-brand-primary/20]="tmpl.activeSlotIndex === 1"
               [class.border-surface-border]="tmpl.activeSlotIndex !== 1"
               [class.bg-surface-bg]="tmpl.activeSlotIndex !== 1"
+              (click)="selectSlot(1)"
             >
               <span class="text-[9px] text-text-muted block">{{ langService.isArabic() ? 'المقام' : 'Denominator' }}</span>
-              <span class="text-text-primary font-mono font-bold">{{ tmpl.slots[1].value || tmpl.slots[1].placeholder }}</span>
-            </button>
+              <input
+                type="text"
+                dir="ltr"
+                [value]="tmpl.slots[1].value"
+                [placeholder]="tmpl.slots[1].placeholder"
+                [attr.inputmode]="isNativeMobileKeyboardActive() ? null : 'none'"
+                (focus)="selectSlot(1)"
+                (input)="onSlotDirectInput(1, $event)"
+                class="w-full bg-transparent text-center text-text-primary font-mono text-xs font-bold outline-none"
+              />
+            </div>
           </div>
         } @else {
           <div class="flex flex-wrap items-center justify-center gap-1.5 w-full">
             @for (slot of tmpl.slots; track slot.id; let idx = $index) {
-              <button
-                type="button"
-                (pointerdown)="preventFocusLoss($event)"
-                (click)="selectSlot(idx)"
-                class="flex-1 min-w-[70px] px-2 py-1 rounded-lg border text-center"
+              <div
+                class="flex-1 min-w-[76px] px-2 py-1 rounded-lg border text-center"
                 [class.border-brand-primary]="tmpl.activeSlotIndex === idx"
                 [class.bg-brand-primary/20]="tmpl.activeSlotIndex === idx"
                 [class.border-surface-border]="tmpl.activeSlotIndex !== idx"
                 [class.bg-surface-bg]="tmpl.activeSlotIndex !== idx"
+                (click)="selectSlot(idx)"
               >
                 <span class="text-[9px] text-text-muted block">{{ langService.isArabic() ? slot.labelAr : slot.labelEn }}</span>
-                <span class="text-text-primary font-mono text-xs font-bold">{{ slot.value || slot.placeholder }}</span>
-              </button>
+                <input
+                  type="text"
+                  dir="ltr"
+                  [value]="slot.value"
+                  [placeholder]="slot.placeholder"
+                  [attr.inputmode]="isNativeMobileKeyboardActive() ? null : 'none'"
+                  (focus)="selectSlot(idx)"
+                  (input)="onSlotDirectInput(idx, $event)"
+                  class="w-full bg-transparent text-center text-text-primary font-mono text-xs font-bold outline-none"
+                />
+              </div>
             }
           </div>
         }
@@ -167,7 +288,7 @@
             type="button"
             (pointerdown)="preventFocusLoss($event)"
             (click)="nextSlot()"
-            class="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-surface-bg border border-surface-border text-text-primary"
+            class="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-surface-bg border border-surface-border text-text-primary cursor-pointer"
           >
             {{ langService.isArabic() ? 'التالي' : 'Next' }}
           </button>
@@ -175,9 +296,9 @@
             type="button"
             (pointerdown)="preventFocusLoss($event)"
             (click)="applyVisualTemplate()"
-            class="px-3 py-0.5 rounded-lg text-[10px] font-bold bg-brand-primary hover:bg-brand-secondary text-white"
+            class="px-3 py-0.5 rounded-lg text-[10px] font-bold bg-brand-primary hover:bg-brand-secondary text-white cursor-pointer"
           >
-            {{ langService.isArabic() ? 'إدراج' : 'Insert' }}
+            {{ editingVisualAtom() ? (langService.isArabic() ? 'تم' : 'Done') : (langService.isArabic() ? 'إدراج' : 'Insert') }}
           </button>
         </div>
       </div>
@@ -232,8 +353,8 @@
       }
     </div>
 
-    <!-- Interactive Math Symbol Chips Strip (Quick visual jump when editing composite math symbols) -->
-    @if (parsedMathSymbols().length > 0) {
+    <!-- Interactive Math Symbol Chips Strip (Legacy plain inputs only) -->
+    @if (!isVisualEditorTarget() && parsedMathSymbols().length > 0) {
       <div class="flex items-center gap-1 overflow-x-auto py-0.5 px-0.5 text-[10px]">
         <span class="text-text-muted font-bold shrink-0">{{ langService.isArabic() ? 'الرموز:' : 'Symbols:' }}</span>
         @for (sym of parsedMathSymbols(); track sym.id) {

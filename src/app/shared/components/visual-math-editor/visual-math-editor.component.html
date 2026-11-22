@@ -1,0 +1,43 @@
+<div
+  class="vme-wrapper flex items-start gap-2 w-full"
+  [class.vme-single-line]="!multiline()"
+>
+  <div
+    #surfaceEl
+    data-testid="visual-math-editor"
+    class="vme-surface flex-1 min-w-0 outline-none break-words"
+    [class.vme-multiline]="multiline()"
+    [class.vme-inline]="!multiline()"
+    contenteditable="true"
+    dir="auto"
+    role="textbox"
+    [attr.aria-multiline]="multiline()"
+    [attr.aria-label]="ariaLabel() || placeholder()"
+    [attr.data-placeholder]="placeholder()"
+    [attr.inputmode]="currentInputMode()"
+    [attr.data-opt-index]="dataOptIndex()"
+    [attr.data-ans-index]="dataAnsIndex()"
+    (input)="onSurfaceInput()"
+    (focus)="onSurfaceFocus()"
+    (blur)="onSurfaceBlur()"
+    (click)="onSurfaceClick($event)"
+    (keydown)="onSurfaceKeyDown($event)"
+    (keyup)="saveCursorSelection()"
+    (mouseup)="saveCursorSelection()"
+    (paste)="onSurfacePaste($event)"
+  ></div>
+
+  @if (showKeyboardButton()) {
+    <button
+      type="button"
+      data-testid="vme-keyboard-trigger"
+      (pointerdown)="preventFocusSteal($event)"
+      (click)="triggerMathKeyboard()"
+      class="vme-kbd-btn p-1.5 rounded-lg text-text-muted hover:text-brand-primary hover:bg-surface-card transition-all cursor-pointer shrink-0 self-center"
+      [title]="keyboardButtonTitle()"
+      [attr.aria-label]="keyboardButtonTitle()"
+    >
+      <app-icon name="calculator" [size]="multiline() ? 15 : 13" />
+    </button>
+  }
+</div>

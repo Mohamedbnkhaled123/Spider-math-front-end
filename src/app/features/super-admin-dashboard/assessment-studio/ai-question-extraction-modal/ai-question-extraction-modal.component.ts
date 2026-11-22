@@ -11,7 +11,8 @@ import {
   PLATFORM_ID,
   effect,
   untracked,
-  viewChild
+  viewChild,
+  viewChildren
 } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -19,7 +20,15 @@ import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
 import { MathVirtualKeyboardComponent } from '../../../../shared/components/math-virtual-keyboard/math-virtual-keyboard.component';
-import { toVisualMath, stripLatexDelimiters } from '../../../../shared/components/math-virtual-keyboard/math-virtual-keyboard.models';
+import {
+  toVisualMath,
+  stripLatexDelimiters,
+  IVisualMathEditorTarget
+} from '../../../../shared/components/math-virtual-keyboard/math-virtual-keyboard.models';
+import {
+  VisualMathEditorComponent,
+  IVisualAtomEditRequest
+} from '../../../../shared/components/visual-math-editor/visual-math-editor.component';
 import { PdfPageViewerComponent } from '../../../../shared/components/pdf-page-viewer/pdf-page-viewer.component';
 import { IPdfPageRenderEvent } from '../../../../shared/components/pdf-page-viewer/pdf-page-viewer.models';
 import { ManualImageSlicerModalComponent } from '../../../../shared/components/manual-image-slicer-modal/manual-image-slicer-modal.component';
@@ -46,6 +55,7 @@ import {
     FormsModule,
     AppIconComponent,
     MathVirtualKeyboardComponent,
+    VisualMathEditorComponent,
     PdfPageViewerComponent,
     ManualImageSlicerModalComponent
   ],
@@ -298,7 +308,9 @@ export class AiQuestionExtractionModalComponent {
 
   // Virtual Math Keyboard State
   readonly isMathKeyboardOpen = signal<boolean>(false);
-  readonly activeMathKeyboardInput = signal<HTMLInputElement | HTMLTextAreaElement | null>(null);
+  readonly mathKeyboardRef = viewChild(MathVirtualKeyboardComponent);
+  readonly visualEditors = viewChildren(VisualMathEditorComponent);
+  readonly activeMathKeyboardInput = signal<HTMLInputElement | HTMLTextAreaElement | IVisualMathEditorTarget | null>(null);
 
   // Computed Values
   readonly selectedCount = computed(() => this.stagedQuestions().filter((q) => q.checked).length);
@@ -1520,25 +1532,53 @@ export class AiQuestionExtractionModalComponent {
     if (this.isMathKeyboardOpen()) {
       this.isMathKeyboardOpen.set(false);
     } else {
-      if (!this.activeMathKeyboardInput() && typeof document !== 'undefined') {
-        const firstField = document.querySelector<HTMLTextAreaElement | HTMLInputElement>(
-          '.question-input-wrapper textarea, .question-input-wrapper input'
-        );
-        if (firstField) {
-          this.activeMathKeyboardInput.set(firstField);
+      if (!this.activeMathKeyboardInput()) {
+        const firstVisual = this.visualEditors()?.[0];
+        if (firstVisual) {
+          this.activeMathKeyboardInput.set(firstVisual);
+        } else if (typeof document !== 'undefined') {
+          const firstField = document.querySelector<HTMLTextAreaElement | HTMLInputElement>(
+            '.question-input-wrapper textarea, .question-input-wrapper input'
+          );
+          if (firstField) {
+            this.activeMathKeyboardInput.set(firstField);
+          }
         }
       }
       this.isMathKeyboardOpen.set(true);
     }
   }
 
-  onFieldFocus(target: HTMLInputElement | HTMLTextAreaElement): void {
+  onFieldFocus(target: HTMLInputElement | HTMLTextAreaElement | IVisualMathEditorTarget): void {
     this.activeMathKeyboardInput.set(target);
   }
 
-  openMathKeyboard(target: HTMLInputElement | HTMLTextAreaElement): void {
+  openMathKeyboard(target: HTMLInputElement | HTMLTextAreaElement | IVisualMathEditorTarget): void {
     this.activeMathKeyboardInput.set(target);
     this.isMathKeyboardOpen.set(true);
+  }
+
+  onVisualAtomEditRequest(req: IVisualAtomEditRequest): void {
+    this.activeMathKeyboardInput.set(req.editor);
+    this.isMathKeyboardOpen.set(true);
+    this.mathKeyboardRef()?.openVisualAtomEditor(req.editor, req.atomId, req.latex);
+  }
+
+  onVisualQuestionTextChange(q: IStagedQuestion, val: string): void {
+    q.question_text = val;
+    this.persistCurrentExtractionState();
+  }
+
+  onVisualOptionChange(q: IStagedQuestion, index: number, val: string): void {
+    q.options[index] = val;
+    this.persistCurrentExtractionState();
+  }
+
+  onVisualAcceptedAnswerChange(q: IStagedQuestion, index: number, val: string): void {
+    if (!q.acceptedAnswers) q.acceptedAnswers = [];
+    q.acceptedAnswers[index] = val;
+    q.accepted_answers = q.acceptedAnswers;
+    this.persistCurrentExtractionState();
   }
 
   onQuestionTextInput(q: IStagedQuestion, event: Event): void {
@@ -1569,7 +1609,7 @@ export class AiQuestionExtractionModalComponent {
 
   onMathKeyboardValueChange(val: string): void {
     const target = this.activeMathKeyboardInput();
-    if (target) {
+    if (target && 'tagName' in target) {
       const visual = stripLatexDelimiters(val);
       if (target.value !== visual) {
         const pos = target.selectionStart ?? visual.length;

@@ -493,7 +493,7 @@
               </h4>
 
               @for (q of questions(); track q.id; let idx = $index) {
-                <div class="p-4 sm:p-5 rounded-2xl border border-surface-border bg-surface-card space-y-3.5">
+                <div class="p-3 sm:p-5 rounded-2xl border border-surface-border bg-surface-card space-y-3.5 min-w-0 overflow-hidden">
                   
                   <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-surface-border/50">
                     <div class="flex items-center gap-2 flex-wrap">
@@ -555,7 +555,7 @@
                   </div>
 
                   <!-- Question Text -->
-                  <div class="font-bold text-text-primary text-xs sm:text-sm">
+                  <div class="font-bold text-text-primary text-xs sm:text-sm min-w-0 break-words overflow-x-auto">
                     <app-math-formula [text]="q.textAr" />
                   </div>
 
@@ -566,12 +566,12 @@
                     </div>
                   }
 
-                  <!-- 1. MCQ Option Model Answers -->
+                  <!-- 1. MCQ Option Review -->
                   @if (isQuestionMcq(q)) {
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
                       @for (opt of q.options; track $index; let optIdx = $index) {
                         <div
-                          class="p-2.5 rounded-xl border-[3px] text-xs flex items-center justify-between gap-2"
+                          class="p-2.5 sm:p-3 rounded-xl border-[2.5px] text-xs flex items-center gap-2.5 min-w-0 overflow-hidden"
                           [class.border-emerald-500]="optIdx === q.correctOptionIndex"
                           [class.bg-emerald-500/10]="optIdx === q.correctOptionIndex"
                           [class.text-emerald-700]="optIdx === q.correctOptionIndex"
@@ -583,30 +583,25 @@
                           [class.bg-surface-bg]="optIdx !== q.correctOptionIndex && optIdx !== selectedMcqAnswers()[q.id]"
                           [class.text-text-secondary]="optIdx !== q.correctOptionIndex && optIdx !== selectedMcqAnswers()[q.id]"
                         >
-                          <div class="flex items-center gap-2">
-                            <span class="font-bold font-mono text-xs lowercase shrink-0 text-text-muted" [class.text-emerald-600]="optIdx === q.correctOptionIndex">
-                              {{ ['a:', 'b:', 'c:', 'd:'][optIdx] || ((optIdx + 1) + ':') }}
-                            </span>
-                            @if (optIdx === q.correctOptionIndex) {
-                              <app-icon name="check-circle" [size]="14" className="text-emerald-500 shrink-0" />
-                            } @else if (optIdx === selectedMcqAnswers()[q.id]) {
-                              <app-icon name="x" [size]="14" className="text-rose-500 shrink-0" />
-                            } @else {
-                              <span class="w-3.5 h-3.5 rounded-full border border-surface-border shrink-0"></span>
-                            }
-                            <span class="font-bold">
-                              <app-math-formula [text]="opt" />
-                            </span>
-                          </div>
-
+                          <span
+                            class="w-7 h-7 rounded-full border-2 flex items-center justify-center shrink-0 font-mono font-bold text-xs lowercase"
+                            [class.border-emerald-500]="optIdx === q.correctOptionIndex"
+                            [class.bg-emerald-500]="optIdx === q.correctOptionIndex"
+                            [class.text-white]="optIdx === q.correctOptionIndex || (optIdx === selectedMcqAnswers()[q.id] && optIdx !== q.correctOptionIndex)"
+                            [class.border-rose-500]="optIdx === selectedMcqAnswers()[q.id] && optIdx !== q.correctOptionIndex"
+                            [class.bg-rose-500]="optIdx === selectedMcqAnswers()[q.id] && optIdx !== q.correctOptionIndex"
+                            [class.border-surface-border]="optIdx !== q.correctOptionIndex && optIdx !== selectedMcqAnswers()[q.id]"
+                            [class.text-text-muted]="optIdx !== q.correctOptionIndex && optIdx !== selectedMcqAnswers()[q.id]"
+                          >
+                            {{ ['a', 'b', 'c', 'd'][optIdx] || (optIdx + 1) }}
+                          </span>
+                          <span class="font-bold min-w-0 flex-1 break-words overflow-x-auto">
+                            <app-math-formula [text]="opt" />
+                          </span>
                           @if (optIdx === q.correctOptionIndex) {
-                            <span class="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 shrink-0">
-                              {{ langService.isArabic() ? 'الإجابة النموذجية' : 'Model Answer' }}
-                            </span>
+                            <app-icon name="check-circle" [size]="15" className="text-emerald-500 shrink-0" />
                           } @else if (optIdx === selectedMcqAnswers()[q.id]) {
-                            <span class="text-[10px] font-bold text-rose-500 shrink-0">
-                              {{ langService.isArabic() ? 'إجابتك بالمحاكاة' : 'Your choice' }}
-                            </span>
+                            <app-icon name="x" [size]="15" className="text-rose-500 shrink-0" />
                           }
                         </div>
                       }

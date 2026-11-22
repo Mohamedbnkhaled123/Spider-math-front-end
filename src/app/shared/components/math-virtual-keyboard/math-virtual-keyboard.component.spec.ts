@@ -649,5 +649,23 @@ describe('MathVirtualKeyboardComponent', () => {
       const emojiRegex = /[\u{1F300}-\u{1F9FF}]|[\u{2600}-\u{26FF}]|[\u{2700}-\u{27BF}]/u;
       expect(emojiRegex.test(fixture.nativeElement.innerHTML)).toBeFalse();
     });
+
+    it('should parse and edit matrices visually via MATRIX template without showing \\begin{bmatrix}', () => {
+      const symbols = parseMathSymbolsFromText('حل \\begin{bmatrix} 4x \\\\ 5 \\end{bmatrix}');
+      expect(symbols.length).toBe(1);
+      expect(symbols[0].type).toBe('MATRIX');
+      expect(symbols[0].template.matrixRows).toBe(2);
+      expect(symbols[0].template.matrixCols).toBe(1);
+      expect(symbols[0].template.slots[0].value).toBe('4x');
+      expect(symbols[0].template.slots[1].value).toBe('5');
+
+      component.openVisualTemplate('MATRIX');
+      component.resizeMatrix(0, -1); // 2x1 column vector
+      component.selectSlot(0);
+      component.updateSlotValue(0, '7x');
+      component.selectSlot(1);
+      component.updateSlotValue(1, '9');
+      expect(component.templateKaTeXPreview()).toBe('\\begin{bmatrix} 7x \\\\ 9 \\end{bmatrix}');
+    });
   });
 });

@@ -519,10 +519,7 @@
                                 <span>{{ langService.isArabic() ? 'إجابتك (خاطئة)' : 'Your Answer (Incorrect)' }}</span>
                               </span>
                             } @else if ($index === q.correctOptionIndex) {
-                              <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                                <app-icon name="check-circle" [size]="12" />
-                                <span>{{ langService.isArabic() ? 'الإجابة النموذجية' : 'Model Answer' }}</span>
-                              </span>
+                              <app-icon name="check-circle" [size]="15" className="text-emerald-500 shrink-0" />
                             }
                           </div>
                         </div>
