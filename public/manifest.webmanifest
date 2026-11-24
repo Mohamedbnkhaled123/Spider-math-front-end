@@ -18,7 +18,13 @@
       "purpose": "any"
     },
     {
-      "src": "/assets/branding/spider-math-logo-v3.png",
+      "src": "/assets/branding/icon-192x192-v3.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/branding/icon-512x512-v3.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"

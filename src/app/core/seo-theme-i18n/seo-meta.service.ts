@@ -167,7 +167,7 @@ export class SeoMetaService {
       name: 'Spider Math Platform',
       alternateName: 'منصة سبايدر ماث التعليمية',
       url: this.DEFAULT_BASE_URL,
-      logo: `${this.DEFAULT_BASE_URL}/assets/branding/spider-math-logo.svg`,
+      logo: `${this.DEFAULT_BASE_URL}/assets/branding/icon-512x512-v3.png`,
       description: 'Premier mathematics educational platform led by Eng. Heba Abdel-Wahab.',
       founder: {
         '@type': 'Person',
