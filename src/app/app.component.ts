@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, inject, OnInit, OnDestroy, signal, computed, PLATFORM_ID } from '@angular/core';
+import { Component, ChangeDetectionStrategy, inject, OnInit, OnDestroy, signal, computed, PLATFORM_ID, NgZone } from '@angular/core';
 import {
   RouterOutlet,
   Router,
@@ -51,13 +51,18 @@ export class AppComponent implements OnInit, OnDestroy {
   private readonly seoMetaService = inject(SeoMetaService);
   private readonly router = inject(Router);
   private readonly platformId = inject(PLATFORM_ID);
+  private readonly ngZone = inject(NgZone);
   private speedInsightsHandler: ReturnType<typeof injectSpeedInsights> | null = null;
   private navSkeletonTimer: ReturnType<typeof setTimeout> | null = null;
+  private speedInsightsTimer: ReturnType<typeof setTimeout> | null = null;
+  private ambientMathTimer: ReturnType<typeof setTimeout> | null = null;
+  private windowLoadListener: (() => void) | null = null;
   private hasCompletedInitialNav = false;
 
   readonly isExamOrQuizPage = signal<boolean>(false);
   readonly isRouteNavigating = signal<boolean>(false);
   readonly navigatingUrl = signal<string>('');
+  readonly showAmbientMathLayer = signal<boolean>(false);
 
   readonly shouldRenderFooter = computed<boolean>(() => {
     return !this.isExamOrQuizPage() && !this.uiLayoutService.isFooterSuppressed() && !this.authService.isLoggingOut();
@@ -65,7 +70,6 @@ export class AppComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     if (isPlatformBrowser(this.platformId)) {
-      // Defer analytics injection until browser idle so it never competes with initial LCP/TBT
       const initSpeedInsights = () => {
         if (!this.speedInsightsHandler) {
           this.speedInsightsHandler = injectSpeedInsights({ framework: 'angular' });
@@ -74,11 +78,34 @@ export class AppComponent implements OnInit, OnDestroy {
           }
         }
       };
-      if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
-        (window as any).requestIdleCallback(initSpeedInsights, { timeout: 3000 });
-      } else {
-        setTimeout(initSpeedInsights, 2000);
-      }
+
+      const schedulePostLoadEnhancements = () => {
+        this.ambientMathTimer = setTimeout(() => {
+          this.ambientMathTimer = null;
+          this.ngZone.run(() => {
+            this.showAmbientMathLayer.set(true);
+          });
+        }, 800);
+
+        this.speedInsightsTimer = setTimeout(() => {
+          this.speedInsightsTimer = null;
+          this.ngZone.run(() => {
+            initSpeedInsights();
+          });
+        }, 2500);
+      };
+
+      this.ngZone.runOutsideAngular(() => {
+        if (typeof document !== 'undefined' && document.readyState === 'complete') {
+          schedulePostLoadEnhancements();
+        } else if (typeof window !== 'undefined') {
+          this.windowLoadListener = () => {
+            this.windowLoadListener = null;
+            schedulePostLoadEnhancements();
+          };
+          window.addEventListener('load', this.windowLoadListener, { once: true });
+        }
+      });
     }
 
     this.seoMetaService.setDefaultPlatformSeo(this.langService.currentLang());
@@ -120,6 +147,18 @@ export class AppComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.clearRouteSkeletonTimer();
+    if (this.speedInsightsTimer !== null) {
+      clearTimeout(this.speedInsightsTimer);
+      this.speedInsightsTimer = null;
+    }
+    if (this.ambientMathTimer !== null) {
+      clearTimeout(this.ambientMathTimer);
+      this.ambientMathTimer = null;
+    }
+    if (this.windowLoadListener && typeof window !== 'undefined') {
+      window.removeEventListener('load', this.windowLoadListener);
+      this.windowLoadListener = null;
+    }
   }
 
   private scheduleRouteSkeleton(): void {

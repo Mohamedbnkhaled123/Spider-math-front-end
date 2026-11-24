@@ -1,0 +1,137 @@
+import {
+  Component,
+  ChangeDetectionStrategy,
+  DestroyRef,
+  OnInit,
+  effect,
+  inject,
+  input,
+  output,
+  untracked
+} from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { Router } from '@angular/router';
+
+import { AppIconComponent } from '../../app-icon/app-icon.component';
+import { ClickOutsideDirective } from '../../../directives/click-outside.directive';
+import { AuthService } from '../../../../core/auth/auth.service';
+import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
+import { NotificationsService } from '../../../../core/services/notifications.service';
+import { INotificationItem } from '../../../../core/services/notifications.models';
+
+@Component({
+  selector: 'app-header-notifications',
+  standalone: true,
+  imports: [DatePipe, AppIconComponent, ClickOutsideDirective],
+  templateUrl: './header-notifications.component.html',
+  changeDetection: ChangeDetectionStrategy.OnPush
+})
+export class HeaderNotificationsComponent implements OnInit {
+  readonly notificationsService = inject(NotificationsService);
+  readonly authService = inject(AuthService);
+  readonly langService = inject(LangService);
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
+
+  readonly toggleTrigger = input<number>(0);
+  readonly openOnMount = input<boolean>(false);
+  readonly activePortalRoute = input<string>('/student');
+  readonly unreadCountChange = output<number>();
+
+  private lastToggleTrigger = 0;
+  private isDestroyed = false;
+
+  constructor() {
+    this.destroyRef.onDestroy(() => {
+      this.isDestroyed = true;
+    });
+
+    effect(() => {
+      const count = this.notificationsService.unreadCount();
+      if (!this.isDestroyed) {
+        this.unreadCountChange.emit(count);
+      }
+    });
+
+    effect(() => {
+      const trigger = this.toggleTrigger();
+      if (trigger > this.lastToggleTrigger) {
+        this.lastToggleTrigger = trigger;
+        untracked(() => this.notificationsService.toggleDropdown());
+      }
+    });
+  }
+
+  ngOnInit(): void {
+    if (this.authService.isAuthenticated()) {
+      this.notificationsService.fetchNotifications();
+    }
+    if (this.openOnMount()) {
+      this.notificationsService.toggleDropdown();
+    }
+  }
+
+  async enableBackgroundPush(): Promise<void> {
+    await this.notificationsService.enableBackgroundPush();
+  }
+
+  async disableBackgroundPush(): Promise<void> {
+    await this.notificationsService.disableBackgroundPush();
+  }
+
+  async sendTestPush(): Promise<void> {
+    await this.notificationsService.sendTestPushNotification();
+  }
+
+  onNotificationClick(notif: INotificationItem): void {
+    this.notificationsService.markAsRead(notif._id).subscribe();
+    this.notificationsService.closeDropdown();
+    if (notif.action_url) {
+      if (notif.action_url === '/dashboard') {
+        this.router.navigateByUrl(this.activePortalRoute() || '/student');
+        return;
+      }
+      if (this.authService.isParent() && notif.action_url.startsWith('/student')) {
+        this.router.navigateByUrl('/parent');
+        return;
+      }
+      if (this.authService.isSuperAdmin() && notif.action_url.startsWith('/admin/')) {
+        let tab: string | null = null;
+        if (notif.action_url.includes('grading')) {
+          tab = 'grading';
+        } else if (notif.action_url.includes('device') || notif.action_url.includes('student')) {
+          tab = 'students';
+        } else if (notif.action_url.includes('lead')) {
+          tab = 'leads_cms';
+        }
+        this.router.navigate(['/admin'], tab ? { queryParams: { tab } } : undefined);
+        return;
+      }
+      this.router.navigateByUrl(notif.action_url);
+    }
+  }
+
+  markAllRead(): void {
+    this.notificationsService.markAllAsRead().subscribe();
+  }
+
+  toggleNotificationsEnabled(): void {
+    this.notificationsService.toggleNotificationsEnabled();
+  }
+
+  dismissLiveToast(event?: Event): void {
+    if (event) {
+      event.stopPropagation();
+    }
+    this.notificationsService.dismissToast();
+  }
+
+  onLiveToastClick(notif: INotificationItem): void {
+    this.notificationsService.dismissToast();
+    if (!notif.action_url || notif.alert_category === 'BATCH_SUMMARY') {
+      this.notificationsService.isDropdownOpen.set(true);
+      return;
+    }
+    this.onNotificationClick(notif);
+  }
+}

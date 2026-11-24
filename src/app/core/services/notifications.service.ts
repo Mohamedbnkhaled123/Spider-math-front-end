@@ -1013,7 +1013,7 @@ export class NotificationsService implements OnDestroy {
   toggleDropdown(): void {
     const nextState = !this.isDropdownOpen();
     this.isDropdownOpen.set(nextState);
-    if (nextState) {
+    if (nextState && this.authService.isAuthenticated()) {
       this.fetchNotifications();
     }
   }

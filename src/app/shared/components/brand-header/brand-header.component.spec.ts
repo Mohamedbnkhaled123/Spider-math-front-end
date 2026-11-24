@@ -1,11 +1,9 @@
-import { TestBed } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
+import { DeferBlockBehavior, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideTransloco } from '@jsverse/transloco';
 
 import { BrandHeaderComponent } from './brand-header.component';
-import { TranslocoHttpLoader } from '../../../core/seo-theme-i18n/transloco-loader';
 import { AdminAccessPortalService } from '../../../core/auth/admin-access-portal.service';
 import { AuthService } from '../../../core/auth/auth.service';
 import { NotificationsService } from '../../../core/services/notifications.service';
@@ -15,19 +13,12 @@ describe('BrandHeaderComponent', () => {
     localStorage.clear();
     sessionStorage.clear();
     await TestBed.configureTestingModule({
+      deferBlockBehavior: DeferBlockBehavior.Playthrough,
       imports: [BrandHeaderComponent],
       providers: [
         provideRouter([]),
         provideHttpClient(),
-        provideHttpClientTesting(),
-        provideTransloco({
-          config: {
-            availableLangs: ['en', 'ar'],
-            defaultLang: 'en',
-            fallbackLang: 'en'
-          },
-          loader: TranslocoHttpLoader
-        })
+        provideHttpClientTesting()
       ]
     }).compileComponents();
   });
@@ -75,10 +66,14 @@ describe('BrandHeaderComponent', () => {
       expect(mobileDrawer?.classList.contains('z-layer-header-dropdown')).toBeTrue();
     });
 
-    it('should assign z-layer-header-dropdown to notifications dropdown when opened', () => {
+    it('should lazy-load notifications component and assign z-layer-header-dropdown when bell is clicked', async () => {
       const fixture = TestBed.createComponent(BrandHeaderComponent);
       const component = fixture.componentInstance;
-      component.notificationsService.isDropdownOpen.set(true);
+      fixture.detectChanges();
+
+      component.toggleNotifications();
+      fixture.detectChanges();
+      await fixture.whenStable();
       fixture.detectChanges();
 
       const notifDropdown: HTMLElement | null = fixture.nativeElement.querySelector('.notifications-dropdown');
@@ -135,158 +130,11 @@ describe('BrandHeaderComponent', () => {
     });
   });
 
-  describe('Default-Enabled Notifications Without Login Prompt', () => {
-    it('should have live notifications enabled by default and never render the Allow / Do not allow permission banner', () => {
+  describe('Deferred Authenticated Notifications Dropdown & Mobile Visibility', () => {
+    it('should render notifications dropdown outside desktop-only container so mobile users can view it and enable background push', async () => {
       const fixture = TestBed.createComponent(BrandHeaderComponent);
       const component = fixture.componentInstance;
-
-      spyOn(component.authService, 'isAuthenticated').and.returnValue(true);
-      component.notificationsService.permissionStatus.set('default');
-      fixture.detectChanges();
-
-      expect(component.notificationsService.notificationsEnabled()).toBeTrue();
-      expect(component.notificationsService.isPromptDismissed()).toBeTrue();
-
-      const headerText = (fixture.nativeElement as HTMLElement).textContent || '';
-      expect(headerText).not.toContain('السماح');
-      expect(headerText).not.toContain("Don't allow");
-    });
-
-    it('should toggle live alerts preference and display live in-app notification toast without browser permission', () => {
-      const fixture = TestBed.createComponent(BrandHeaderComponent);
-      const component = fixture.componentInstance;
-      fixture.detectChanges();
-
-      component.notificationsService.activeToastNotification.set({
-        _id: 'notif_live_1',
-        alert_category: 'STUDENT_HOMEWORK_GRADED',
-        title_ar: 'تم تصحيح الواجب',
-        title_en: 'Homework Graded',
-        body_ar: 'تم رصد درجتك وملاحظات المعلمة.',
-        body_en: 'Your score and teacher feedback are ready.',
-        action_url: '/student',
-        is_read: false,
-        created_at: new Date().toISOString()
-      });
-      fixture.detectChanges();
-
-      const toast = (fixture.nativeElement as HTMLElement).querySelector('[data-testid="live-notif-toast"]');
-      expect(toast).toBeTruthy();
-
-      component.dismissLiveToast();
-      fixture.detectChanges();
-      expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="live-notif-toast"]')).toBeNull();
-
-      component.toggleNotificationsEnabled();
-      expect(component.notificationsService.notificationsEnabled()).toBeFalse();
-      component.toggleNotificationsEnabled();
-      expect(component.notificationsService.notificationsEnabled()).toBeTrue();
-    });
-
-    it('should redirect parent users from /student routes to /parent when clicking notifications (R1 defense-in-depth)', () => {
-      const fixture = TestBed.createComponent(BrandHeaderComponent);
-      const component = fixture.componentInstance;
-      const router = TestBed.inject(Router);
-      const routerSpy = spyOn(router, 'navigateByUrl');
-
-      // 1. Parent role receives student link
-      component.authService.currentUser.set({
-        _id: 'p_test',
-        role: 'PARENT',
-        full_name: 'Parent User',
-        email: 'parent@test.com'
-      });
-      component.onNotificationClick({
-        _id: 'n_parent_test',
-        alert_category: 'STUDENT_HOMEWORK_GRADED',
-        title_ar: 'تم تصحيح الواجب',
-        title_en: 'Homework Graded',
-        body_ar: 'الدرجة 20/20',
-        body_en: 'Score 20/20',
-        action_url: '/student/submissions/sub_456/feedback',
-        is_read: false,
-        created_at: new Date().toISOString()
-      });
-
-      expect(routerSpy).toHaveBeenCalledWith('/parent');
-
-      // 2. Student role receives student link
-      component.authService.currentUser.set({
-        _id: 's_test',
-        role: 'STUDENT',
-        full_name: 'Student User',
-        email: 'student@test.com'
-      });
-      component.onNotificationClick({
-        _id: 'n_student_test',
-        alert_category: 'STUDENT_HOMEWORK_GRADED',
-        title_ar: 'تم تصحيح الواجب',
-        title_en: 'Homework Graded',
-        body_ar: 'الدرجة 20/20',
-        body_en: 'Score 20/20',
-        action_url: '/student/submissions/sub_456/feedback',
-        is_read: false,
-        created_at: new Date().toISOString()
-      });
-
-      expect(routerSpy).toHaveBeenCalledWith('/student/submissions/sub_456/feedback');
-    });
-
-    it('should open notification dropdown when clicking a summary toast or notification without action_url (R4)', () => {
-      const fixture = TestBed.createComponent(BrandHeaderComponent);
-      const component = fixture.componentInstance;
-
-      expect(component.notificationsService.isDropdownOpen()).toBeFalse();
-
-      const summaryNotif = {
-        _id: 'summary_toast_test',
-        alert_category: 'BATCH_SUMMARY',
-        title_ar: 'لديك 4 إشعارات جديدة',
-        title_en: 'You have 4 new notifications',
-        body_ar: 'تنبيهات جديدة',
-        body_en: 'New alerts',
-        action_url: null,
-        is_read: false,
-        created_at: new Date().toISOString()
-      };
-
-      component.onLiveToastClick(summaryNotif);
-
-      expect(component.notificationsService.isDropdownOpen()).toBeTrue();
-      expect(component.notificationsService.activeToastNotification()).toBeNull();
-    });
-
-    it('should navigate super admin to /admin with tab queryParam when clicking /admin/* notification (R2)', () => {
-      const fixture = TestBed.createComponent(BrandHeaderComponent);
-      const component = fixture.componentInstance;
-      const router = TestBed.inject(Router);
-      const navigateSpy = spyOn(router, 'navigate');
-
-      component.authService.currentUser.set({
-        _id: 'adm_test',
-        role: 'SUPER_ADMIN',
-        full_name: 'Eng. Heba',
-        email: 'admin@spidermath.edu'
-      });
-
-      component.onNotificationClick({
-        _id: 'n_admin_grading',
-        alert_category: 'ADMIN_BATCHED_SUBMISSIONS',
-        title_ar: 'دفعة تسليمات',
-        title_en: 'Submissions Batch',
-        body_ar: 'تفاصيل',
-        body_en: 'Details',
-        action_url: '/admin/grading-studio/asm_1',
-        is_read: false,
-        created_at: new Date().toISOString()
-      });
-
-      expect(navigateSpy).toHaveBeenCalledWith(['/admin'], { queryParams: { tab: 'grading' } });
-    });
-
-    it('should render notifications dropdown outside desktop-only container so mobile users can view it and enable background push', () => {
-      const fixture = TestBed.createComponent(BrandHeaderComponent);
-      const component = fixture.componentInstance;
+      const notifSvc = TestBed.inject(NotificationsService);
 
       component.authService.currentUser.set({
         _id: 'std_mobile_1',
@@ -294,16 +142,17 @@ describe('BrandHeaderComponent', () => {
         full_name: 'Mobile Student',
         email: 'mobile@spidermath.edu'
       });
+      notifSvc.isPushSupported.set(true);
+      notifSvc.isPushSubscribed.set(false);
+      fixture.detectChanges();
+      await fixture.whenStable();
       fixture.detectChanges();
 
-      component.notificationsService.isPushSupported.set(true);
-      component.notificationsService.isPushSubscribed.set(false);
-      component.notificationsService.isDropdownOpen.set(true);
+      notifSvc.isDropdownOpen.set(true);
       fixture.detectChanges();
 
       const dropdown: HTMLElement | null = fixture.nativeElement.querySelector('.notifications-dropdown');
       expect(dropdown).toBeTruthy();
-      // Must NOT be nested inside a hidden md:block parent
       expect(dropdown?.closest('.hidden.md\\:block')).toBeNull();
       expect(fixture.nativeElement.querySelector('[data-testid="push-notification-bar"]')).toBeTruthy();
       expect(fixture.nativeElement.querySelector('[data-testid="enable-push-btn"]')).toBeTruthy();

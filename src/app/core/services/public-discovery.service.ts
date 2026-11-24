@@ -141,7 +141,8 @@ export class PublicDiscoveryService {
   getLandingData(): Observable<IPublicLandingData> {
     if (!this.landingData$) {
       this.landingData$ = this.http.get<{ success: boolean; data: any }>(
-        `${this.apiBase}/public/landing-data`
+        `${this.apiBase}/public/landing-data`,
+        { priority: 'low' }
       ).pipe(
         map(res => {
           const raw = res?.data;

@@ -1,44 +1,48 @@
 import {
   Component,
   ChangeDetectionStrategy,
+  Injector,
   inject,
   signal,
   computed,
-  OnInit,
   OnDestroy,
   PLATFORM_ID
 } from '@angular/core';
-import { CommonModule, isPlatformBrowser } from '@angular/common';
+import { isPlatformBrowser } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
-import { TranslocoPipe } from '@jsverse/transloco';
 
 import { AppIconComponent } from '../app-icon/app-icon.component';
 import { AuthRoleModalComponent } from '../auth-role-modal/auth-role-modal.component';
+import { HeaderNotificationsComponent } from './header-notifications/header-notifications.component';
 import { ThemeService } from '../../../core/seo-theme-i18n/theme.service';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
 import { AuthService } from '../../../core/auth/auth.service';
 import { AdminAccessPortalService } from '../../../core/auth/admin-access-portal.service';
 import { RapidClickTracker } from '../../../core/utils/rapid-click-trigger.util';
 import { SeoMetaService } from '../../../core/seo-theme-i18n/seo-meta.service';
-import { NotificationsService } from '../../../core/services/notifications.service';
 import { ConfirmDialogService } from '../../../core/services/confirm-dialog.service';
-import { INotificationItem } from '../../../core/services/notifications.models';
 import { ClickOutsideDirective } from '../../directives/click-outside.directive';
 
 @Component({
   selector: 'app-brand-header',
   standalone: true,
-  imports: [CommonModule, RouterLink, TranslocoPipe, AppIconComponent, AuthRoleModalComponent, ClickOutsideDirective],
+  imports: [
+    RouterLink,
+    AppIconComponent,
+    AuthRoleModalComponent,
+    HeaderNotificationsComponent,
+    ClickOutsideDirective
+  ],
   templateUrl: './brand-header.component.html',
   styleUrl: './brand-header.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class BrandHeaderComponent implements OnInit, OnDestroy {
+export class BrandHeaderComponent implements OnDestroy {
   readonly themeService = inject(ThemeService);
   readonly langService = inject(LangService);
   readonly authService = inject(AuthService);
-  readonly notificationsService = inject(NotificationsService);
   readonly confirmDialogService = inject(ConfirmDialogService);
+  private readonly injector = inject(Injector);
   private readonly adminAccessPortal = inject(AdminAccessPortalService);
   private readonly seoMetaService = inject(SeoMetaService);
   private readonly router = inject(Router);
@@ -49,6 +53,10 @@ export class BrandHeaderComponent implements OnInit, OnDestroy {
   readonly isAuthModalOpen = signal<boolean>(false);
   readonly isMobileMenuOpen = signal<boolean>(false);
   readonly isCopiedToastVisible = signal<boolean>(false);
+  readonly headerUnreadCount = signal<number>(0);
+  readonly isNotificationsActivated = signal<boolean>(false);
+  readonly openNotificationsOnMount = signal<boolean>(false);
+  readonly notifToggleCount = signal<number>(0);
 
   // Dynamic Dashboard / Portal Route & Label
   readonly activePortal = computed(() => {
@@ -87,12 +95,6 @@ export class BrandHeaderComponent implements OnInit, OnDestroy {
       label: this.langService.isArabic() ? 'لوحة التحكم' : 'Dashboard'
     };
   });
-
-  ngOnInit(): void {
-    if (this.authService.isAuthenticated()) {
-      this.notificationsService.fetchNotifications();
-    }
-  }
 
   ngOnDestroy(): void {
     this.navLogoTracker.reset();
@@ -144,71 +146,12 @@ export class BrandHeaderComponent implements OnInit, OnDestroy {
 
   toggleNotifications(): void {
     this.closeMobileMenu();
-    this.notificationsService.toggleDropdown();
-  }
-
-  async enableBackgroundPush(): Promise<void> {
-    await this.notificationsService.enableBackgroundPush();
-  }
-
-  async disableBackgroundPush(): Promise<void> {
-    await this.notificationsService.disableBackgroundPush();
-  }
-
-  async sendTestPush(): Promise<void> {
-    await this.notificationsService.sendTestPushNotification();
-  }
-
-  onNotificationClick(notif: INotificationItem): void {
-    this.notificationsService.markAsRead(notif._id).subscribe();
-    this.notificationsService.closeDropdown();
-    if (notif.action_url) {
-      if (notif.action_url === '/dashboard') {
-        this.router.navigateByUrl(this.activePortal()?.route || '/student');
-        return;
-      }
-      if (this.authService.isParent() && notif.action_url.startsWith('/student')) {
-        this.router.navigateByUrl('/parent');
-        return;
-      }
-      if (this.authService.isSuperAdmin() && notif.action_url.startsWith('/admin/')) {
-        let tab: string | null = null;
-        if (notif.action_url.includes('grading')) {
-          tab = 'grading';
-        } else if (notif.action_url.includes('device') || notif.action_url.includes('student')) {
-          tab = 'students';
-        } else if (notif.action_url.includes('lead')) {
-          tab = 'leads_cms';
-        }
-        this.router.navigate(['/admin'], tab ? { queryParams: { tab } } : undefined);
-        return;
-      }
-      this.router.navigateByUrl(notif.action_url);
-    }
-  }
-
-  markAllRead(): void {
-    this.notificationsService.markAllAsRead().subscribe();
-  }
-
-  toggleNotificationsEnabled(): void {
-    this.notificationsService.toggleNotificationsEnabled();
-  }
-
-  dismissLiveToast(event?: Event): void {
-    if (event) {
-      event.stopPropagation();
-    }
-    this.notificationsService.dismissToast();
-  }
-
-  onLiveToastClick(notif: INotificationItem): void {
-    this.notificationsService.dismissToast();
-    if (!notif.action_url || notif.alert_category === 'BATCH_SUMMARY') {
-      this.notificationsService.isDropdownOpen.set(true);
+    if (!this.authService.isAuthenticated() && !this.isNotificationsActivated()) {
+      this.openNotificationsOnMount.set(true);
+      this.isNotificationsActivated.set(true);
       return;
     }
-    this.onNotificationClick(notif);
+    this.notifToggleCount.update(c => c + 1);
   }
 
   copyHaCode(code: string, event?: Event): void {
@@ -239,7 +182,6 @@ export class BrandHeaderComponent implements OnInit, OnDestroy {
 
   async logout(): Promise<void> {
     this.closeMobileMenu();
-    this.notificationsService.closeDropdown();
 
     const confirmed = await this.confirmDialogService.confirm({
       title: this.langService.isArabic() ? 'تسجيل الخروج' : 'Logout',
@@ -253,7 +195,16 @@ export class BrandHeaderComponent implements OnInit, OnDestroy {
     });
 
     if (confirmed) {
-      await this.notificationsService.cleanupPushOnLogout();
+      try {
+        const { NotificationsService } = await import('../../../core/services/notifications.service');
+        const notifSvc = this.injector.get(NotificationsService, null);
+        if (notifSvc) {
+          notifSvc.closeDropdown();
+          await notifSvc.cleanupPushOnLogout();
+        }
+      } catch {
+        // Never block logout
+      }
       this.authService.clearSession('/');
     }
   }

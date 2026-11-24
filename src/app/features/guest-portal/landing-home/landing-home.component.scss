@@ -191,6 +191,8 @@ $axis-blue: #0284C7;
 // Below-the-fold layout/style isolation for fast initial Hero LCP layout
 .landing-below-fold-section {
   contain: layout style;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 750px;
 }
 
 .landing-deep-section {

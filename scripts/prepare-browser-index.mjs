@@ -72,9 +72,13 @@ function injectBundles(html, preloads = criticalPreloads, options = {}) {
         `<link[^>]*rel=["']stylesheet["'][^>]*href=["']\\/?${escapedStyles}["'][^>]*>`,
         'i'
       );
+      const hasAsyncStyles = new RegExp(
+        `<link[^>]*href=["']\\/?${escapedStyles}["'][^>]*onload=`,
+        'i'
+      ).test(updated);
       if (!updated.includes(stylesFile)) {
         updated = updated.replace('</head>', `${nonBlockingCss}\n</head>`);
-      } else if (blockingLinkRe.test(updated) && !updated.includes(`onload="this.media='all'"`)) {
+      } else if (blockingLinkRe.test(updated) && !hasAsyncStyles) {
         updated = updated.replace(blockingLinkRe, nonBlockingCss.trim());
       }
     }
@@ -134,7 +138,7 @@ let finalHtml = '';
 if (fs.existsSync(indexPath)) {
   const rawIndexHtml = fs.readFileSync(indexPath, 'utf8');
   const isPrerendered = rawIndexHtml.includes('ng-server-context=') || rawIndexHtml.includes('<app-landing-home');
-  finalHtml = injectBundles(rawIndexHtml, criticalPreloads, { blockingStyles: false });
+  finalHtml = injectBundles(rawIndexHtml, criticalPreloads, { blockingStyles: isPrerendered });
   fs.writeFileSync(indexPath, finalHtml, 'utf8');
   console.log(
     `[prepare-browser-index] Processed ${isPrerendered ? 'PRERENDERED SSG' : 'CSR'} index.html & index.csr.html with bundles: ${[
