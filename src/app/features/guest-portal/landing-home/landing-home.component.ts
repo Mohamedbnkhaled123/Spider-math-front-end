@@ -78,6 +78,11 @@ export class LandingHomeComponent implements OnInit, AfterViewInit, OnDestroy {
   private readonly swrCache = inject(SwrCacheService);
   private testimonialsObserver?: IntersectionObserver;
   private hasRequestedTestimonials = false;
+  private cmsFetchTimer: ReturnType<typeof setTimeout> | null = null;
+  private mascotFloatTimer: ReturnType<typeof setTimeout> | null = null;
+  private windowLoadListener: (() => void) | null = null;
+
+  readonly enableMascotFloat = signal<boolean>(false);
 
   // Testimonials State
   readonly testimonials = signal<TestimonialItem[]>([]);
@@ -811,24 +816,43 @@ export class LandingHomeComponent implements OnInit, AfterViewInit, OnDestroy {
       this.isLoading.set(false);
     } else {
       // In browser: Initial Hero is rendered instantly from getDefaultLandingData().
-      // Defer API call until idle so it does not chain into critical path before LCP.
-      const fetchCmsData = () => {
-        this.discoveryService.getLandingData().subscribe({
-          next: data => {
-            this.landingData.set(data);
-            this.isLoading.set(false);
-          },
-          error: () => {
-            this.isLoading.set(false);
-          }
-        });
+      // Defer API revalidation and mascot float animation until after window.load so
+      // neither chains into the critical path nor alters the LCP visual rect during hydration.
+      const schedulePostLoadWork = () => {
+        this.cmsFetchTimer = setTimeout(() => {
+          this.cmsFetchTimer = null;
+          this.ngZone.run(() => {
+            this.discoveryService.getLandingData().subscribe({
+              next: data => {
+                this.landingData.set(data);
+                this.isLoading.set(false);
+              },
+              error: () => {
+                this.isLoading.set(false);
+              }
+            });
+          });
+        }, 1200);
+
+        this.mascotFloatTimer = setTimeout(() => {
+          this.mascotFloatTimer = null;
+          this.ngZone.run(() => {
+            this.enableMascotFloat.set(true);
+          });
+        }, 1500);
       };
 
-      if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
-        (window as any).requestIdleCallback(fetchCmsData, { timeout: 2500 });
-      } else {
-        setTimeout(fetchCmsData, 800);
-      }
+      this.ngZone.runOutsideAngular(() => {
+        if (typeof document !== 'undefined' && document.readyState === 'complete') {
+          schedulePostLoadWork();
+        } else if (typeof window !== 'undefined') {
+          this.windowLoadListener = () => {
+            this.windowLoadListener = null;
+            schedulePostLoadWork();
+          };
+          window.addEventListener('load', this.windowLoadListener, { once: true });
+        }
+      });
     }
 
     if (isPlatformBrowser(this.platformId) && typeof IntersectionObserver === 'undefined') {
@@ -868,6 +892,18 @@ export class LandingHomeComponent implements OnInit, AfterViewInit, OnDestroy {
   ngOnDestroy(): void {
     this.testimonialsObserver?.disconnect();
     this.testimonialsObserver = undefined;
+    if (this.cmsFetchTimer !== null) {
+      clearTimeout(this.cmsFetchTimer);
+      this.cmsFetchTimer = null;
+    }
+    if (this.mascotFloatTimer !== null) {
+      clearTimeout(this.mascotFloatTimer);
+      this.mascotFloatTimer = null;
+    }
+    if (this.windowLoadListener && typeof window !== 'undefined') {
+      window.removeEventListener('load', this.windowLoadListener);
+      this.windowLoadListener = null;
+    }
   }
 
   openPlacementModal(): void {

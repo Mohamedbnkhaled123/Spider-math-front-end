@@ -45,6 +45,15 @@
       ]
     },
     {
+      "source": "/api/v1/public/landing-data",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, s-maxage=60, stale-while-revalidate=300"
+        }
+      ]
+    },
+    {
       "source": "/assets/(.*)",
       "headers": [
         {
@@ -54,7 +63,7 @@
       ]
     },
     {
-      "source": "/assets/(.*)\\.(webp|png|jpg|jpeg|svg|ico)",
+      "source": "/assets/(.*)\\.(avif|webp|png|jpg|jpeg|svg|ico)",
       "headers": [
         {
           "key": "Cache-Control",

@@ -73,8 +73,10 @@ export class NotificationsService implements OnDestroy {
   private readonly handleVisibilityChange = () => {
     if (!isPlatformBrowser(this.platformId)) return;
     if (document.visibilityState === 'visible') {
-      this.startActiveTabPolling();
-      this.refreshIfStale();
+      if (this.authService.isAuthenticated()) {
+        this.startActiveTabPolling();
+        this.refreshIfStale();
+      }
     } else {
       this.stopPollingTimer();
     }
@@ -125,8 +127,10 @@ export class NotificationsService implements OnDestroy {
 
         this.initTimer = setTimeout(() => {
           this.initTimer = null;
-          this.registerServiceWorker();
-          this.startActiveTabPolling();
+          if (this.authService.isAuthenticated()) {
+            this.registerServiceWorker();
+            this.startActiveTabPolling();
+          }
         }, 300);
       });
     }
@@ -140,6 +144,8 @@ export class NotificationsService implements OnDestroy {
         this.hasInitializedAuthEffect = true;
         this.trackedUserId = nextUserId;
         if (nextUserId && isPlatformBrowser(this.platformId)) {
+          this.registerServiceWorker();
+          this.startActiveTabPolling();
           void this.syncExistingPushSubscription();
         }
         return;
@@ -150,8 +156,12 @@ export class NotificationsService implements OnDestroy {
         this.resetInMemoryNotificationState();
 
         if (nextUserId && isPlatformBrowser(this.platformId)) {
+          this.registerServiceWorker();
+          this.startActiveTabPolling();
           this.fetchNotifications();
           this.handleAuthenticatedPushAutoActivation();
+        } else {
+          this.stopPollingTimer();
         }
       }
     });

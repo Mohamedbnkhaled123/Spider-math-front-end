@@ -1,5 +1,5 @@
-import { Component, ChangeDetectionStrategy, input } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, ChangeDetectionStrategy, computed, input } from '@angular/core';
+import { APP_ICON_REGISTRY } from './app-icon.registry';
 
 export type AppIconName =
   | 'globe'
@@ -84,7 +84,7 @@ export type AppIconName =
 @Component({
   selector: 'app-icon',
   standalone: true,
-  imports: [CommonModule],
+  imports: [],
   templateUrl: './app-icon.component.html',
   styleUrl: './app-icon.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -95,4 +95,5 @@ export class AppIconComponent {
   readonly className = input<string>('');
   readonly strokeWidth = input<number>(2);
   readonly fill = input<string>('none');
+  readonly iconDef = computed(() => APP_ICON_REGISTRY[this.name()]);
 }

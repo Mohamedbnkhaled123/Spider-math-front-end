@@ -1,4 +1,4 @@
-import { TestBed } from '@angular/core/testing';
+import { DeferBlockBehavior, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
@@ -10,6 +10,7 @@ import { TranslocoHttpLoader } from './core/seo-theme-i18n/transloco-loader';
 describe('AppComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
+      deferBlockBehavior: DeferBlockBehavior.Playthrough,
       imports: [AppComponent],
       providers: [
         provideRouter([]),
@@ -78,10 +79,12 @@ describe('AppComponent', () => {
     expect(mainEl?.classList.contains('z-1')).toBeTrue();
   });
 
-  it('should hide active route outlet and render generic skeleton transition while logging out', () => {
+  it('should hide active route outlet and render generic skeleton transition while logging out', async () => {
     const fixture = TestBed.createComponent(AppComponent);
     const app = fixture.componentInstance;
     app.authService.isLoggingOut.set(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
     fixture.detectChanges();
 
     const routeContainer: HTMLElement | null = fixture.nativeElement.querySelector('.page-route-container');

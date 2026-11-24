@@ -105,19 +105,27 @@
 
         <div class="lg:col-span-5 flex justify-center items-center w-full relative">
           <div class="relative w-full max-w-md lg:max-w-lg flex flex-col items-center">
-            <!-- 3D Mascot Image with Book (Transparent WebP with Gentle Float) -->
+            <!-- 3D Mascot Image with Book (Responsive AVIF + WebP with Deferred Float) -->
             <div class="relative z-10 w-full flex items-center justify-center pt-6">
-              <img
-                [attr.srcset]="langService.isArabic() ? '/assets/branding/spider-mascot-hero-book-ar-sm-v3.webp?v=12 480w, /assets/branding/spider-mascot-hero-book-ar-v3.webp?v=12 640w' : '/assets/branding/spider-mascot-hero-book-sm-v3.webp?v=12 480w, /assets/branding/spider-mascot-hero-book-v3.webp?v=12 640w'"
-                sizes="(max-width: 640px) 360px, (max-width: 1023px) 440px, 500px"
-                [src]="langService.isArabic() ? '/assets/branding/spider-mascot-hero-book-ar-v3.webp?v=12' : '/assets/branding/spider-mascot-hero-book-v3.webp?v=12'"
-                [alt]="langService.isArabic() ? 'رفيق سبايدر ماث الذكي للمذاكرة' : 'Spider Math AI Study Partner'"
-                width="640"
-                height="640"
-                fetchpriority="high"
-                decoding="sync"
-                class="w-full max-w-[360px] sm:max-w-[440px] lg:max-w-[500px] aspect-square h-auto object-contain drop-shadow-[0_14px_24px_rgba(0,0,0,0.42)] animate-mascot-float"
-              />
+              <picture class="w-full flex items-center justify-center">
+                <source
+                  type="image/avif"
+                  [attr.srcset]="langService.isArabic() ? '/assets/branding/spider-mascot-hero-book-ar-xs-v3.avif?v=13 360w, /assets/branding/spider-mascot-hero-book-ar-sm-v3.avif?v=13 480w, /assets/branding/spider-mascot-hero-book-ar-v3.avif?v=13 640w' : '/assets/branding/spider-mascot-hero-book-xs-v3.avif?v=13 360w, /assets/branding/spider-mascot-hero-book-sm-v3.avif?v=13 480w, /assets/branding/spider-mascot-hero-book-v3.avif?v=13 640w'"
+                  sizes="(max-width: 640px) 360px, (max-width: 1023px) 440px, 500px"
+                />
+                <img
+                  [attr.srcset]="langService.isArabic() ? '/assets/branding/spider-mascot-hero-book-ar-xs-v3.webp?v=13 360w, /assets/branding/spider-mascot-hero-book-ar-sm-v3.webp?v=13 480w, /assets/branding/spider-mascot-hero-book-ar-v3.webp?v=13 640w' : '/assets/branding/spider-mascot-hero-book-xs-v3.webp?v=13 360w, /assets/branding/spider-mascot-hero-book-sm-v3.webp?v=13 480w, /assets/branding/spider-mascot-hero-book-v3.webp?v=13 640w'"
+                  sizes="(max-width: 640px) 360px, (max-width: 1023px) 440px, 500px"
+                  [src]="langService.isArabic() ? '/assets/branding/spider-mascot-hero-book-ar-v3.webp?v=13' : '/assets/branding/spider-mascot-hero-book-v3.webp?v=13'"
+                  [alt]="langService.isArabic() ? 'رفيق سبايدر ماث الذكي للمذاكرة' : 'Spider Math AI Study Partner'"
+                  width="640"
+                  height="640"
+                  fetchpriority="high"
+                  decoding="sync"
+                  class="w-full max-w-[360px] sm:max-w-[440px] lg:max-w-[500px] aspect-square h-auto object-contain drop-shadow-[0_14px_24px_rgba(0,0,0,0.42)]"
+                  [class.animate-mascot-float]="enableMascotFloat()"
+                />
+              </picture>
             </div>
           </div>
         </div>
@@ -1027,7 +1035,7 @@
                 <div class="relative w-20 h-20 sm:w-24 sm:h-24 aspect-square shrink-0 mx-auto my-3 rounded-full p-1 bg-gradient-to-tr from-purple-500/40 via-slate-300/40 to-blue-400/40 shadow-lg flex items-center justify-center">
                   <div class="w-full h-full rounded-full bg-surface-bg flex items-center justify-center overflow-hidden border border-white/30">
                     @if (topThree()[1].avatarUrl) {
-                      <img [src]="topThree()[1].avatarUrl" [alt]="topThree()[1].nameAr" class="w-full h-full object-cover">
+                      <img [src]="topThree()[1].avatarUrl" [alt]="topThree()[1].nameAr" width="96" height="96" loading="lazy" decoding="async" class="w-full h-full object-cover">
                     } @else {
                       <app-icon name="user" [size]="36" className="text-purple-400 dark:text-purple-300" />
                     }
@@ -1096,7 +1104,7 @@
                 <div class="relative w-24 h-24 sm:w-28 sm:h-28 aspect-square shrink-0 mx-auto my-3 rounded-full p-1 bg-gradient-to-tr from-amber-600 via-brand-gold to-yellow-200 shadow-gold-glow flex items-center justify-center">
                   <div class="w-full h-full rounded-full bg-surface-bg flex items-center justify-center overflow-hidden border-2 border-brand-gold/60">
                     @if (topThree()[0].avatarUrl) {
-                      <img [src]="topThree()[0].avatarUrl" [alt]="topThree()[0].nameAr" class="w-full h-full object-cover">
+                      <img [src]="topThree()[0].avatarUrl" [alt]="topThree()[0].nameAr" width="96" height="96" loading="lazy" decoding="async" class="w-full h-full object-cover">
                     } @else {
                       <app-icon name="user" [size]="44" className="text-brand-gold" />
                     }
@@ -1152,7 +1160,7 @@
                 <div class="relative w-20 h-20 sm:w-24 sm:h-24 aspect-square shrink-0 mx-auto my-3 rounded-full p-1 bg-gradient-to-tr from-amber-800 via-amber-600 to-amber-400 shadow-md flex items-center justify-center">
                   <div class="w-full h-full rounded-full bg-surface-bg flex items-center justify-center overflow-hidden border border-amber-700/30">
                     @if (topThree()[2].avatarUrl) {
-                      <img [src]="topThree()[2].avatarUrl" [alt]="topThree()[2].nameAr" class="w-full h-full object-cover">
+                      <img [src]="topThree()[2].avatarUrl" [alt]="topThree()[2].nameAr" width="96" height="96" loading="lazy" decoding="async" class="w-full h-full object-cover">
                     } @else {
                       <app-icon name="user" [size]="36" className="text-amber-600 dark:text-amber-400" />
                     }
@@ -1205,7 +1213,7 @@
                   <div class="relative shrink-0">
                     @if (honoree.avatarUrl) {
                       <div class="w-12 h-12 rounded-xl border border-brand-gold/40 overflow-hidden bg-surface-bg flex items-center justify-center shadow-sm">
-                        <img [src]="honoree.avatarUrl" [alt]="honoree.nameAr" class="w-full h-full object-cover">
+                        <img [src]="honoree.avatarUrl" [alt]="honoree.nameAr" width="48" height="48" loading="lazy" decoding="async" class="w-full h-full object-cover">
                       </div>
                       <span class="absolute -bottom-1 -right-1 px-1.5 py-0.5 rounded-md bg-brand-gold text-[9px] font-black text-black font-numeric shadow leading-none">
                         #{{ honoree.rank }}

@@ -11,8 +11,6 @@ import {
 } from '@angular/router';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { injectSpeedInsights } from '@vercel/speed-insights';
-import { filter } from 'rxjs/operators';
-import { TranslocoPipe } from '@jsverse/transloco';
 
 import { BrandHeaderComponent } from './shared/components/brand-header/brand-header.component';
 import { BrandFooterComponent } from './shared/components/brand-footer/brand-footer.component';

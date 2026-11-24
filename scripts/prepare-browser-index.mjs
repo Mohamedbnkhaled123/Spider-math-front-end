@@ -63,7 +63,11 @@ function injectBundles(html, preloads = criticalPreloads, options = {}) {
         );
       }
     } else {
-      const nonBlockingCss = `  <link rel="preload" href="/${stylesFile}" as="style">\n  <link rel="stylesheet" href="/${stylesFile}" media="print" onload="this.media='all'">\n  <noscript><link rel="stylesheet" href="/${stylesFile}"></noscript>`;
+      updated = updated.replace(
+        new RegExp(`\\s*<link[^>]*rel=["']preload["'][^>]*href=["']\\/?${escapedStyles}["'][^>]*>`, 'gi'),
+        ''
+      );
+      const nonBlockingCss = `  <link rel="stylesheet" href="/${stylesFile}" media="print" onload="this.media='all'">\n  <noscript><link rel="stylesheet" href="/${stylesFile}"></noscript>`;
       const blockingLinkRe = new RegExp(
         `<link[^>]*rel=["']stylesheet["'][^>]*href=["']\\/?${escapedStyles}["'][^>]*>`,
         'i'
@@ -130,7 +134,7 @@ let finalHtml = '';
 if (fs.existsSync(indexPath)) {
   const rawIndexHtml = fs.readFileSync(indexPath, 'utf8');
   const isPrerendered = rawIndexHtml.includes('ng-server-context=') || rawIndexHtml.includes('<app-landing-home');
-  finalHtml = injectBundles(rawIndexHtml, criticalPreloads, { blockingStyles: isPrerendered });
+  finalHtml = injectBundles(rawIndexHtml, criticalPreloads, { blockingStyles: false });
   fs.writeFileSync(indexPath, finalHtml, 'utf8');
   console.log(
     `[prepare-browser-index] Processed ${isPrerendered ? 'PRERENDERED SSG' : 'CSR'} index.html & index.csr.html with bundles: ${[
