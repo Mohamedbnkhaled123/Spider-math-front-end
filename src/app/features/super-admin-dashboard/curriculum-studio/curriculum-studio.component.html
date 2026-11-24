@@ -53,7 +53,7 @@
     <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
       <div>
         <h2 class="text-xl font-black text-text-primary tracking-tight font-academic-serif">
-          {{ langService.isArabic() ? 'استوديو المناهج الخماسي وإدارة الامتحانات الآمنة' : 'Curriculum Studio & Protected Assessments' }}
+          {{ langService.isArabic() ? 'استوديو المناهج الدراسية وإدارة الامتحانات الآمنة' : 'Curriculum Studio & Protected Assessments' }}
         </h2>
         <p class="text-xs text-text-secondary mt-0.5">
           {{ langService.isArabic() ? 'إدارة الوحدات والمحاضرات المشفرة والملفات ومحرر الامتحانات مع الرفع المباشر لصور الأسئلة.' : 'Manage study units, encrypted lectures, PDFs, and exam editor with question image upload.' }}
@@ -283,7 +283,7 @@
             {{ langService.isArabic() ? 'خريطة وتفعيل الصفوف الدراسية لجميع المناهج' : 'Active Grades Studio & Teaching Map' }}
           </h3>
           <p class="text-[11px] text-text-secondary mt-0.5">
-            {{ langService.isArabic() ? 'حددي بنقرة واحدة الصفوف المتاحة للتدريس هذا العام في جميع المناهج الأربعة.' : 'One-click toggle for available teaching grades across all four curricula.' }}
+            {{ langService.isArabic() ? 'حددي بنقرة واحدة الصفوف المتاحة للتدريس هذا العام في جميع المناهج الدراسية.' : 'One-click toggle for available teaching grades across all curricula.' }}
           </p>
         </div>
       </div>
@@ -665,7 +665,7 @@
                         [title]="langService.isArabic() ? 'إضافة كويز أو واجب خاص بهذه المحاضرة' : 'Add quiz or homework for this lecture'"
                       >
                         <app-icon name="plus" [size]="12" />
-                        <span>{{ langService.isArabic() ? '+ كويز' : '+ Quiz' }}</span>
+                        <span>{{ langService.isArabic() ? 'كويز' : 'Quiz' }}</span>
                       </button>
                     }
 
@@ -936,6 +936,17 @@
             [placeholder]="langService.isArabic() ? 'مثال: Unit 1: Solid Geometry...' : 'e.g.: Unit 1: Solid Geometry...'"
             class="w-full px-3.5 py-2 rounded-xl border border-surface-border bg-surface-bg text-xs text-text-primary focus:outline-none focus:border-brand-primary dir-ltr text-left"
           />
+        </div>
+
+        <div>
+          <label class="block font-bold text-text-secondary mb-1">{{ langService.isArabic() ? 'نوع الباقة' : 'Package Type' }}</label>
+          <select
+            [(ngModel)]="unitForm().type"
+            class="w-full px-3.5 py-2 rounded-xl border border-surface-border bg-surface-bg text-xs font-bold text-text-primary focus:outline-none focus:border-brand-primary"
+          >
+            <option value="STUDY_UNIT">{{ langService.isArabic() ? 'وحدة شرح وتدريبات' : 'Study Unit & Lessons' }}</option>
+            <option value="REVISION_PACKAGE">{{ langService.isArabic() ? 'باقة مراجعة نهائية' : 'Final Revision Package' }}</option>
+          </select>
         </div>
 
         <!-- Promotional Discount Section -->

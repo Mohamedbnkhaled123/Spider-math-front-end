@@ -295,7 +295,7 @@
               <span class="text-[11px] text-text-secondary font-bold block">{{ langService.isArabic() ? 'الكويزات' : 'Quizzes' }}</span>
               <div class="text-base font-black font-mono text-text-primary flex items-center gap-1.5">
                 <span>{{ submissionsStats().quizzesCount }}</span>
-                @if (submissionsStats().quizzesCount > 0) {
+                @if (submissionsStats().quizzesGradedCount > 0) {
                   <span class="text-xs text-purple-600 dark:text-purple-400 font-bold">({{ submissionsStats().quizzesAvg }}%)</span>
                 }
               </div>
@@ -311,7 +311,7 @@
               <span class="text-[11px] text-text-secondary font-bold block">{{ langService.isArabic() ? 'الواجبات' : 'Homework' }}</span>
               <div class="text-base font-black font-mono text-text-primary flex items-center gap-1.5">
                 <span>{{ submissionsStats().homeworkCount }}</span>
-                @if (submissionsStats().homeworkCount > 0) {
+                @if (submissionsStats().homeworkGradedCount > 0) {
                   <span class="text-xs text-blue-600 dark:text-blue-400 font-bold">({{ submissionsStats().homeworkAvg }}%)</span>
                 }
               </div>
@@ -327,7 +327,7 @@
               <span class="text-[11px] text-text-secondary font-bold block">{{ langService.isArabic() ? 'الامتحانات' : 'Exams' }}</span>
               <div class="text-base font-black font-mono text-text-primary flex items-center gap-1.5">
                 <span>{{ submissionsStats().examsCount }}</span>
-                @if (submissionsStats().examsCount > 0) {
+                @if (submissionsStats().examsGradedCount > 0) {
                   <span class="text-xs text-amber-600 dark:text-amber-400 font-bold">({{ submissionsStats().examsAvg }}%)</span>
                 }
               </div>
@@ -828,9 +828,9 @@
                 <span class="inline-block px-2 py-0.5 rounded text-[10px] font-black bg-rose-500/10 text-rose-500 font-mono">
                   {{ langService.isArabic() ? ('السؤال رقم ' + m.questionOrder) : ('Question #' + m.questionOrder) }}
                 </span>
-                <p class="text-xs text-text-primary font-medium leading-relaxed">
-                  {{ m.errorNote }}
-                </p>
+                <div class="text-xs text-text-primary font-medium leading-relaxed">
+                  <app-math-formula [text]="m.errorNote" />
+                </div>
               </div>
 
               @if (m.youtubeSolutionUrl) {

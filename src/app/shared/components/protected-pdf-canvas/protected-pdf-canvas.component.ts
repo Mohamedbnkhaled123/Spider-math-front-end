@@ -316,8 +316,11 @@ export class ProtectedPdfCanvasComponent implements OnInit, OnDestroy {
 
   private fetchBinaryPdfStream(): void {
     const rawFileId = this.fileId() ? this.fileId().trim() : '';
-    const filePart = rawFileId ? `/${rawFileId}` : '';
-    const url = `/api/v1/lectures/${this.lectureId()}/pdf${filePart}/stream`;
+    const url = rawFileId
+      ? (rawFileId.includes('/') || rawFileId.includes(':')
+          ? `/api/v1/lectures/${this.lectureId()}/pdf/stream?fileId=${encodeURIComponent(rawFileId)}`
+          : `/api/v1/lectures/${this.lectureId()}/pdf/${encodeURIComponent(rawFileId)}/stream`)
+      : `/api/v1/lectures/${this.lectureId()}/pdf/stream`;
 
     this.http.get(url, { responseType: 'arraybuffer' }).subscribe({
       next: buffer => {

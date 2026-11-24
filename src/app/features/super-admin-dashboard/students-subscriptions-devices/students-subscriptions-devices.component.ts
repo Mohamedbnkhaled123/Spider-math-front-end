@@ -14,6 +14,7 @@ import { HttpClient } from '@angular/common/http';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
 import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.component';
 import {
+  ApprovedDeviceEntry,
   GraduationDecision,
   PendingDeviceRequest,
   PromoteStudentsResponse,
@@ -362,43 +363,50 @@ export class StudentsSubscriptionsDevicesComponent implements OnInit {
   readonly studentForXp = signal<StudentAdminSummary | null>(null);
   readonly xpDeltaAmount = signal<number>(50);
   readonly xpAdjustmentReason = signal<string>('تميز في حل أسئلة التحدي');
+  readonly processingDeviceId = signal<string | null>(null);
 
   // =========================================================================
   // Additive Device Approval Queue ($push strictly non-destructive)
   // =========================================================================
   approveDevice(dev: PendingDeviceRequest): void {
+    if (this.processingDeviceId() === dev.id) return;
+    this.processingDeviceId.set(dev.id);
     this.http.patch(`/api/v1/admin/device-requests/${dev.id}/approve`, {}).subscribe({
       next: () => {
+        this.processingDeviceId.set(null);
         this.deviceApproved.emit(dev);
         this.toastTriggered.emit({
           text: `تم اعتماد جهاز ${dev.studentName}`,
           type: 'success'
         });
       },
-      error: () => {
-        this.deviceApproved.emit(dev);
+      error: (err) => {
+        this.processingDeviceId.set(null);
         this.toastTriggered.emit({
-          text: `تم اعتماد جهاز ${dev.studentName}`,
-          type: 'success'
+          text: err?.error?.error?.message || `تعذر اعتماد جهاز ${dev.studentName}`,
+          type: 'error'
         });
       }
     });
   }
 
   rejectDevice(dev: PendingDeviceRequest): void {
+    if (this.processingDeviceId() === dev.id) return;
+    this.processingDeviceId.set(dev.id);
     this.http.patch(`/api/v1/admin/device-requests/${dev.id}/reject`, {}).subscribe({
       next: () => {
+        this.processingDeviceId.set(null);
         this.deviceRejected.emit(dev);
         this.toastTriggered.emit({
           text: `تم رفض جهاز ${dev.studentName}`,
           type: 'warning'
         });
       },
-      error: () => {
-        this.deviceRejected.emit(dev);
+      error: (err) => {
+        this.processingDeviceId.set(null);
         this.toastTriggered.emit({
-          text: `تم رفض جهاز ${dev.studentName}`,
-          type: 'warning'
+          text: err?.error?.error?.message || `تعذر رفض جهاز ${dev.studentName}`,
+          type: 'error'
         });
       }
     });
@@ -1072,6 +1080,95 @@ export class StudentsSubscriptionsDevicesComponent implements OnInit {
         this.toastTriggered.emit({ text: errMsg, type: 'error' });
       }
     });
+  }
+
+  // Approved Devices Management Modal State
+  readonly selectedStudentForDevices = signal<StudentAdminSummary | null>(null);
+  readonly isRevokingDeviceUuid = signal<string | null>(null);
+  readonly isRevokingAllDevices = signal<boolean>(false);
+
+  openApprovedDevicesModal(student: StudentAdminSummary): void {
+    if (student.role === 'PARENT') return;
+    this.selectedStudentForDevices.set(student);
+  }
+
+  closeApprovedDevicesModal(): void {
+    if (this.isRevokingDeviceUuid() || this.isRevokingAllDevices()) return;
+    this.selectedStudentForDevices.set(null);
+  }
+
+  revokeSingleApprovedDevice(student: StudentAdminSummary, device: ApprovedDeviceEntry): void {
+    if (!device.deviceUuid || this.isRevokingDeviceUuid() || this.isRevokingAllDevices()) return;
+    this.isRevokingDeviceUuid.set(device.deviceUuid);
+
+    const encodedUuid = encodeURIComponent(device.deviceUuid);
+    this.http
+      .delete<{ success: boolean; data: { approvedDevices: any[] } }>(
+        `/api/v1/admin/users/students/${student.id}/devices/${encodedUuid}`
+      )
+      .subscribe({
+        next: (res) => {
+          this.isRevokingDeviceUuid.set(null);
+          const remaining: ApprovedDeviceEntry[] = (res?.data?.approvedDevices || []).map((d: any) => ({
+            deviceUuid: d.device_uuid || '',
+            deviceType: d.device_type || 'WEB',
+            browserInfo: d.browser_info || 'Unknown Browser',
+            ipAddress: d.ip_address || '',
+            approvedAt: d.approved_at || null
+          }));
+          const updated: StudentAdminSummary = {
+            ...student,
+            approvedDevices: remaining.length,
+            approvedDevicesList: remaining
+          };
+          this.selectedStudentForDevices.set(updated);
+          this.studentUpdated.emit(updated);
+          this.toastTriggered.emit({
+            text: this.langService.isArabic()
+              ? `تم سحب صلاحية الجهاز بنجاح لـ ${student.name}`
+              : `Device revoked for ${student.name}`,
+            type: 'success'
+          });
+        },
+        error: (err) => {
+          this.isRevokingDeviceUuid.set(null);
+          const msg = err?.error?.error?.message || err?.error?.message || 'تعذر سحب الجهاز حالياً.';
+          this.toastTriggered.emit({ text: msg, type: 'error' });
+        }
+      });
+  }
+
+  revokeAllApprovedDevices(student: StudentAdminSummary): void {
+    if (this.isRevokingDeviceUuid() || this.isRevokingAllDevices()) return;
+    this.isRevokingAllDevices.set(true);
+
+    this.http
+      .delete<{ success: boolean; data: { approvedDevices: any[] } }>(
+        `/api/v1/admin/users/students/${student.id}/devices`
+      )
+      .subscribe({
+        next: () => {
+          this.isRevokingAllDevices.set(false);
+          const updated: StudentAdminSummary = {
+            ...student,
+            approvedDevices: 0,
+            approvedDevicesList: []
+          };
+          this.selectedStudentForDevices.set(updated);
+          this.studentUpdated.emit(updated);
+          this.toastTriggered.emit({
+            text: this.langService.isArabic()
+              ? `تم سحب جميع الأجهزة المعتمدة لـ ${student.name}`
+              : `Revoked all approved devices for ${student.name}`,
+            type: 'warning'
+          });
+        },
+        error: (err) => {
+          this.isRevokingAllDevices.set(false);
+          const msg = err?.error?.error?.message || err?.error?.message || 'تعذر سحب الأجهزة حالياً.';
+          this.toastTriggered.emit({ text: msg, type: 'error' });
+        }
+      });
   }
 
   openPermanentDeleteModal(student: StudentAdminSummary): void {

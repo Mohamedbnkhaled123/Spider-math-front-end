@@ -302,4 +302,69 @@ describe('QuizCacheService', () => {
     const inDb = await spiderMathDb.activeQuizzes.get(assessmentId);
     expect(inDb).toBeUndefined();
   });
+
+  it('should wipe stale expired localStorage session when backend starts a brand-new attempt/retake', async () => {
+    const assessmentId = 'test_asm_retake_fresh';
+    const staleStart = new Date(Date.now() - 40 * 60 * 1000).toISOString();
+    const staleRecord = {
+      assessmentId,
+      idempotencyKey: 'old_idem_key_1',
+      title: 'Retake Exam',
+      durationMinutes: 15,
+      isMultiModule: true,
+      module1DurationMinutes: 15,
+      module2DurationMinutes: 20,
+      currentModule: 2,
+      module1Locked: true,
+      questions: [],
+      elapsedSeconds: 1200,
+      selectedAnswers: { q_old: 1 },
+      textAnswers: { q_old_t: 'old' },
+      uploadedImages: [],
+      clientStartedAt: staleStart,
+      serverStartedAt: staleStart,
+      cachedAt: Date.now() - 40 * 60 * 1000,
+      lastSavedAt: Date.now() - 40 * 60 * 1000,
+      isCompleted: false
+    };
+
+    await spiderMathDb.activeQuizzes.put(staleRecord as any);
+    localStorage.setItem(`sm_exam_session_${assessmentId}`, JSON.stringify(staleRecord));
+
+    const freshStart = new Date().toISOString();
+    let loadedRecord: any;
+    service.startAndCache(assessmentId).subscribe((rec) => {
+      loadedRecord = rec;
+    });
+
+    const req = httpMock.expectOne(`/api/v1/assessments/${assessmentId}/start-and-cache`);
+    req.flush({
+      success: true,
+      data: {
+        idempotencyKey: 'new_idem_key_2',
+        submissionId: 'sub_new_2',
+        isResumed: false,
+        serverStartedAt: freshStart,
+        assessment: {
+          title_ar: 'Retake Exam',
+          is_multi_module: true,
+          module_1_time_minutes: 15,
+          module_2_time_minutes: 20,
+          questions: []
+        }
+      }
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(loadedRecord).toBeDefined();
+    expect(loadedRecord.idempotencyKey).toBe('new_idem_key_2');
+    expect(loadedRecord.currentModule).toBe(1);
+    expect(loadedRecord.module1Locked).toBeFalse();
+    expect(loadedRecord.selectedAnswers).toEqual({});
+    expect(loadedRecord.elapsedSeconds).toBeLessThan(5);
+    expect(service.urgencyState()).not.toBe('EXPIRED');
+
+    await service.clearQuiz(assessmentId);
+  });
 });

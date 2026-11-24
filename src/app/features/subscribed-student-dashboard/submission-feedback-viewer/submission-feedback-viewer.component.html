@@ -639,6 +639,37 @@
                 </div>
               }
             </div>
+
+            <!-- General / Custom Teacher Mistake Cases (Visible right inside All Questions view too) -->
+            @if (unlinkedCustomMistakes().length > 0) {
+              <div class="pt-4 space-y-3">
+                <h4 class="text-sm font-black text-feedback-danger flex items-center gap-2">
+                  <app-icon name="alert-circle" [size]="16" />
+                  <span>{{ langService.isArabic() ? 'ملاحظات وتوجيهات المعلمة على الأخطاء:' : 'Teacher Mistake Guidance:' }}</span>
+                </h4>
+                @for (mistake of unlinkedCustomMistakes(); track $index) {
+                  <div class="p-4 rounded-2xl border border-rose-500/25 bg-rose-500/5 space-y-2">
+                    <div class="text-xs font-bold text-text-primary leading-relaxed">
+                      <app-math-formula [text]="mistake.errorNote" />
+                    </div>
+                    @if (mistake.youtubeSolutionUrl; as ytUrl) {
+                      <button
+                        type="button"
+                        (click)="openInPlatformSolution(ytUrl, mistake.errorNote)"
+                        class="px-4 py-2 rounded-xl font-bold text-xs text-white shadow-sm transition-all inline-flex items-center gap-2 cursor-pointer"
+                        [class.bg-red-600]="!isYoutubePost(ytUrl)"
+                        [class.hover:bg-red-700]="!isYoutubePost(ytUrl)"
+                        [class.bg-brand-primary]="isYoutubePost(ytUrl)"
+                        [class.hover:bg-brand-primary/90]="isYoutubePost(ytUrl)"
+                      >
+                        <app-icon [name]="isYoutubePost(ytUrl) ? 'file-text' : 'play'" [size]="14" />
+                        <span>{{ isYoutubePost(ytUrl) ? (langService.isArabic() ? 'منشور الحل النموذجي' : 'View Post Solution') : (langService.isArabic() ? 'فيديو الحل النموذجي' : 'Watch Video Solution') }}</span>
+                      </button>
+                    }
+                  </div>
+                }
+              </div>
+            }
           </div>
         }
 
@@ -799,18 +830,18 @@
 
   <!-- In-Platform Embedded YouTube Solution Modal (Video or Community Post) -->
   @if (activeInPlatformSolution(); as sol) {
-    <div class="fixed inset-0 z-layer-modal flex items-center justify-center p-4 pt-16 sm:pt-20 bg-black/35 backdrop-blur-sm animate-fade-in" (click)="closeInPlatformSolution()">
-      <div class="spider-rim-glass-card rounded-3xl p-5 sm:p-7 max-w-3xl w-full border border-brand-gold/40 shadow-2xl space-y-4 max-h-[calc(100dvh-5.5rem)] overflow-y-auto" (click)="$event.stopPropagation()">
+    <div class="fixed inset-0 z-layer-modal flex items-center justify-center p-3 sm:p-4 pt-16 sm:pt-20 bg-black/35 backdrop-blur-sm overflow-hidden animate-fade-in" (click)="closeInPlatformSolution()">
+      <div class="spider-rim-glass-card rounded-3xl max-w-3xl w-full border border-brand-gold/40 shadow-2xl max-h-full flex flex-col overflow-hidden" (click)="$event.stopPropagation()">
         
         <!-- Modal Header -->
-        <div class="flex items-center justify-between pb-3 border-b border-surface-border">
-          <div class="flex items-center gap-2.5">
-            <span class="p-2 rounded-xl text-white" [class.bg-red-600]="sol.type === 'VIDEO'" [class.bg-brand-primary]="sol.type === 'POST'">
+        <div class="flex items-center justify-between px-4 sm:px-6 py-3.5 border-b border-surface-border shrink-0">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="p-2 rounded-xl text-white shrink-0" [class.bg-red-600]="sol.type === 'VIDEO'" [class.bg-brand-primary]="sol.type === 'POST'">
               <app-icon [name]="sol.type === 'VIDEO' ? 'video' : 'file-text'" [size]="18" />
             </span>
-            <div>
-              <h3 class="text-sm sm:text-base font-black text-text-primary font-academic-serif">
-                {{ sol.title }}
+            <div class="min-w-0">
+              <h3 class="text-sm sm:text-base font-black text-text-primary font-academic-serif truncate">
+                <app-math-formula [text]="sol.title" />
               </h3>
               <p class="text-[11px] text-text-muted">
                 {{ sol.type === 'VIDEO'
@@ -823,13 +854,15 @@
           <button
             type="button"
             (click)="closeInPlatformSolution()"
-            class="p-2 rounded-xl border border-surface-border hover:bg-surface-card text-text-muted hover:text-text-primary cursor-pointer transition-colors"
+            [attr.aria-label]="langService.isArabic() ? 'إغلاق' : 'Close'"
+            class="p-2 rounded-xl border border-surface-border hover:bg-surface-card text-text-muted hover:text-text-primary cursor-pointer transition-colors shrink-0"
           >
             <app-icon name="x" [size]="16" />
           </button>
         </div>
 
         <!-- Modal Body Content -->
+        <div class="p-4 sm:p-5 overflow-y-auto flex-1 min-h-0 overscroll-contain">
         @if (sol.type === 'VIDEO' && sol.embedUrl) {
           <div class="relative w-full aspect-video rounded-2xl overflow-hidden bg-black border border-surface-border shadow-inner">
             <iframe
@@ -866,9 +899,10 @@
             </div>
           </div>
         }
+        </div>
 
         <!-- Modal Footer -->
-        <div class="flex items-center justify-between pt-2">
+        <div class="px-4 sm:px-6 py-3 border-t border-surface-border bg-surface-bg/50 flex items-center justify-between shrink-0">
           <span class="text-[10px] text-text-muted flex items-center gap-1.5">
             <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
             <span>{{ langService.isArabic() ? 'عرض محمي' : 'Protected in-platform viewing' }}</span>

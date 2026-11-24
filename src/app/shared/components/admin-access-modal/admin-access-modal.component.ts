@@ -353,13 +353,9 @@ export class AdminAccessModalComponent implements OnDestroy {
   private completeAdminSession(token: string, user: any): void {
     this.authService.setPendingDeviceApproval(false);
     this.authService.setSession(token, user);
-    this.close();
-    if (this.modalNav.isSettling()) {
-      void this.modalNav.whenSettled().then(() => {
-        void this.router.navigateByUrl('/admin');
-      });
-    } else {
-      void this.router.navigateByUrl('/admin');
-    }
+    this.resetFormState();
+    this.modalNav.dismissModalWithoutHistoryBack(this.modalId);
+    this.isOpen.set(false);
+    void this.router.navigateByUrl('/admin', { replaceUrl: true });
   }
 }

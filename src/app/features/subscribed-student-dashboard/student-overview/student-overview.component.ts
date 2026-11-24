@@ -323,13 +323,33 @@ export class StudentOverviewComponent implements OnInit {
   // =========================================================================
   readonly completedGrades = signal<StudentCompletedGradeItem[]>([]);
 
+  readonly gradedCompletedGrades = computed(() =>
+    this.completedGrades().filter(
+      g => g.score !== null && g.score !== undefined && g.status !== 'PENDING_REVIEW' && !(g as any).isPending
+    )
+  );
+
+  readonly gradedCompletedCount = computed(() => this.gradedCompletedGrades().length);
+
   // Average Quiz Score (excludes pending review / unscored submissions)
   readonly averageScorePercentage = computed(() => {
-    const list = this.completedGrades().filter(g => g.score !== null && g.score !== undefined && g.status !== 'PENDING_REVIEW' && !(g as any).isPending);
+    const list = this.gradedCompletedGrades();
     if (list.length === 0) return 0;
     const totalAchieved = list.reduce((acc, g) => acc + (g.score || 0), 0);
     const totalPossible = list.reduce((acc, g) => acc + (g.maxScore || 0), 0);
     return totalPossible > 0 ? Math.min(100, Math.round((totalAchieved / totalPossible) * 100)) : 0;
+  });
+
+  readonly averageScoreRating = computed(() => {
+    if (this.gradedCompletedCount() === 0) {
+      return { ar: 'بانتظار التصحيح', en: 'Pending Review', colorClass: 'text-amber-500' };
+    }
+    const pct = this.averageScorePercentage();
+    if (pct >= 85) return { ar: 'ممتاز', en: 'Excellent', colorClass: 'text-emerald-500' };
+    if (pct >= 75) return { ar: 'جيد جداً', en: 'Very Good', colorClass: 'text-cyan-500' };
+    if (pct >= 65) return { ar: 'جيد', en: 'Good', colorClass: 'text-blue-500' };
+    if (pct >= 50) return { ar: 'مقبول', en: 'Fair', colorClass: 'text-amber-500' };
+    return { ar: 'يحتاج لتحسين', en: 'Needs Improvement', colorClass: 'text-rose-500' };
   });
 
   // Animation 4.5 Leaderboard Podiums (Real from Gamification API)

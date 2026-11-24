@@ -223,8 +223,8 @@ export class NotificationsService implements OnDestroy {
   }
 
   /**
-   * Smart visibility-aware polling (every 12s ONLY while tab is visible & authenticated).
-   * Pauses automatically when tab is hidden to conserve serverless & Atlas M0 resources.
+   * Smart visibility-aware polling (every 45s ONLY while tab is visible & authenticated).
+   * Pauses automatically when tab is hidden to conserve serverless, rate-limit & Atlas M0 resources.
    */
   private startActiveTabPolling(): void {
     if (!isPlatformBrowser(this.platformId) || this.pollingTimer) return;
@@ -237,7 +237,7 @@ export class NotificationsService implements OnDestroy {
             this.fetchNotifications(false, true);
           });
         }
-      }, 12000);
+      }, 45000);
     });
   }
 
@@ -484,8 +484,8 @@ export class NotificationsService implements OnDestroy {
       return false;
     }
 
-    this.isPushBusy.set(true);
     if (!silent) {
+      this.isPushBusy.set(true);
       this.pushFeedbackMessage.set(null);
       this.setPushManuallyDisabledByUser(false);
     }
@@ -493,20 +493,43 @@ export class NotificationsService implements OnDestroy {
     try {
       // Request permission synchronously before awaiting Service Worker / HTTP
       // so Safari iOS PWA, Firefox, and Chrome preserve transient user activation.
-      const perm = Notification.permission === 'granted'
-        ? 'granted'
-        : await Notification.requestPermission();
+      // Never lock the bell UI permanently if the browser displays a quiet/unresolved prompt.
+      let perm: NotificationPermission;
+      if (Notification.permission === 'granted') {
+        perm = 'granted';
+      } else {
+        const permPromise = Notification.requestPermission();
+        if (silent) {
+          perm = await permPromise;
+        } else {
+          let timeoutId: ReturnType<typeof setTimeout> | null = null;
+          perm = await Promise.race<NotificationPermission>([
+            permPromise,
+            new Promise<NotificationPermission>((resolve) => {
+              timeoutId = setTimeout(() => resolve(Notification.permission), 12000);
+            })
+          ]);
+          if (timeoutId) {
+            clearTimeout(timeoutId);
+          }
+        }
+      }
       this.permissionStatus.set(perm);
 
       if (perm !== 'granted') {
         this.isPushSubscribed.set(false);
         if (!silent) {
-          this.setTemporaryFeedback('تم رفض إذن الإشعارات. يمكنك تفعيله من إعدادات المتصفح.');
+          this.setTemporaryFeedback(
+            perm === 'denied'
+              ? 'تم رفض إذن الإشعارات. يمكنك تفعيله من إعدادات المتصفح.'
+              : 'يرجى الضغط على "سماح / Allow" في نافذة المتصفح لتفعيل الإشعارات.'
+          );
         }
         return false;
       }
 
       this.detachAutoPushGestureListener();
+      this.isPushBusy.set(true);
 
       const reg = await this.getOrRegisterServiceWorker();
       if (!reg) {

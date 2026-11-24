@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { ConfirmDialogService, ConfirmDialogConfig } from './confirm-dialog.service';
+import { ModalNavigationService } from './modal-navigation.service';
 
 describe('ConfirmDialogService', () => {
   let service: ConfirmDialogService;
@@ -124,5 +125,29 @@ describe('ConfirmDialogService', () => {
     const result = await promise;
     expect(result).toBeFalse();
     expect(service.state().isOpen).toBeFalse();
+  });
+
+  it('should wait for modalNav.whenSettled() before resolving true when history settle is in progress', async () => {
+    const modalNav = TestBed.inject(ModalNavigationService);
+    let resolveSettle!: () => void;
+    const settlePromise = new Promise<void>((r) => {
+      resolveSettle = r;
+    });
+    spyOn(modalNav, 'isSettling').and.returnValue(true);
+    spyOn(modalNav, 'whenSettled').and.returnValue(settlePromise);
+
+    let settledResult: boolean | undefined;
+    const promise = service.confirm({ title: 'Start Quiz', message: 'Timer starts now' });
+    void promise.then((res) => {
+      settledResult = res;
+    });
+
+    service.handleConfirm();
+    await Promise.resolve();
+    expect(settledResult).toBeUndefined();
+
+    resolveSettle();
+    expect(await promise).toBeTrue();
+    expect(settledResult).toBeTrue();
   });
 });

@@ -440,4 +440,28 @@ describe('NotificationsService', () => {
       expect(result).toBeFalse();
     }
   });
+
+  it('should NOT lock isPushBusy while silent enableBackgroundPush awaits a pending permission prompt', async () => {
+    service.isPushSupported.set(true);
+    service.isIosNeedsHomeScreen.set(false);
+    if (typeof Notification === 'undefined') {
+      expect(true).toBeTrue();
+      return;
+    }
+
+    let resolvePerm!: (val: NotificationPermission) => void;
+    const pendingPerm = new Promise<NotificationPermission>((resolve) => {
+      resolvePerm = resolve;
+    });
+    spyOnProperty(Notification, 'permission', 'get').and.returnValue('default');
+    spyOn(Notification, 'requestPermission').and.returnValue(pendingPerm);
+
+    const runPromise = service.enableBackgroundPush({ sendTestPush: false, silent: true });
+    expect(service.isPushBusy()).toBeFalse();
+
+    resolvePerm('denied');
+    const result = await runPromise;
+    expect(result).toBeFalse();
+    expect(service.isPushBusy()).toBeFalse();
+  });
 });

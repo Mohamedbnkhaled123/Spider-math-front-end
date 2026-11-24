@@ -383,6 +383,73 @@ describe('InteractiveGradingStudioComponent', () => {
       expect(component.previewImageUrl()).toBeNull();
     });
 
+    it('should neutralize parent space-y margin on fixed modal overlays so backdrop touches navbar with zero bottom clipping', () => {
+      component.selectedSubmissionForReview.set({
+        id: 'sub_modal_geom_1',
+        studentId: 'stu_1',
+        studentName: 'Mohammed Khaled',
+        haCode: 'HA1001',
+        assessmentId: 'asm_1',
+        assessmentTitle: 'QA Test 2-Module Exam - S1',
+        assessmentType: 'EXAM',
+        attemptNumber: 1,
+        curriculum: 'EGYPTIAN',
+        gradeLevel: 'SEC_1',
+        academicTerm: 'TERM_1',
+        status: 'PENDING',
+        finalTotalScore: 0,
+        totalPoints: 9,
+        scorePercentage: 0,
+        mcqAutoScore: 0,
+        essayManualScore: 0,
+        hasEssayQuestions: false,
+        elapsedTimeSec: 120,
+        isSuspiciousFastSolve: false,
+        clockTamperDetected: false,
+        submittedAt: new Date().toISOString(),
+        answers: [
+          {
+            questionId: 'q1',
+            questionType: 'MCQ',
+            questionText: 'Solve 5x = 20',
+            points: 2,
+            pointsEarned: 0,
+            isCorrect: false,
+            options: ['x = 2', 'x = 3', 'x = 4', 'x = 5'],
+            correctOptionIndex: 2,
+            selectedOptionIndex: 0
+          },
+          {
+            questionId: 'q2',
+            questionType: 'INPUT_TEXT',
+            questionText: 'What is sqrt(81)?',
+            points: 2,
+            pointsEarned: 0,
+            isCorrect: false,
+            studentTextAnswer: '',
+            acceptedAnswers: ['9']
+          }
+        ]
+      });
+      component.isAnswersModalOpen.set(true);
+      fixture.detectChanges();
+
+      const hostEl: HTMLElement = fixture.nativeElement;
+      const overlay = hostEl.querySelector('.z-layer-modal.fixed.inset-0') as HTMLElement | null;
+      const card = overlay?.firstElementChild as HTMLElement | null;
+      expect(overlay).toBeTruthy();
+      expect(card).toBeTruthy();
+
+      const overlayStyle = window.getComputedStyle(overlay!);
+      expect(parseFloat(overlayStyle.marginTop)).toBe(0);
+      expect(parseFloat(overlayStyle.marginBottom)).toBe(0);
+
+      const overlayRect = overlay!.getBoundingClientRect();
+      const cardRect = card!.getBoundingClientRect();
+      expect(overlayRect.bottom).toBeLessThanOrEqual(window.innerHeight + 1);
+      expect(cardRect.bottom).toBeLessThanOrEqual(window.innerHeight + 1);
+    });
+
     it('should contain zero Unicode emojis in rendered template', () => {
       const emojiRegex = /[\u{1F300}-\u{1F9FF}]|[\u{2600}-\u{26FF}]|[\u{2700}-\u{27BF}]/u;
       expect(emojiRegex.test(fixture.nativeElement.innerHTML)).toBeFalse();

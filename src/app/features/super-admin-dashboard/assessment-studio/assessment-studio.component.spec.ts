@@ -989,8 +989,8 @@ describe('AssessmentStudioComponent', () => {
       const modalContainer = hostEl.querySelector('.z-layer-modal > div');
       expect(modalContainer).toBeTruthy();
       expect(modalContainer?.classList.contains('overflow-hidden')).toBeTrue();
-      expect(modalContainer?.classList.contains('lg:h-[calc(100dvh-10.5rem)]')).toBeTrue();
-      expect(modalContainer?.classList.contains('lg:max-h-[calc(100dvh-10.5rem)]')).toBeTrue();
+      expect(modalContainer?.classList.contains('h-full')).toBeTrue();
+      expect(modalContainer?.classList.contains('max-h-full')).toBeTrue();
 
       const innerBody = modalContainer?.querySelector('.overflow-y-auto');
       expect(innerBody).toBeTruthy();

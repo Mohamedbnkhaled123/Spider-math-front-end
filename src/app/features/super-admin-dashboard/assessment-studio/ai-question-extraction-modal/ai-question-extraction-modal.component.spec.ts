@@ -887,7 +887,8 @@ describe('AiQuestionExtractionModalComponent', () => {
       expect(modalWin).toBeTruthy();
       expect(modalWin?.classList.contains('md:max-w-3xl')).toBeTrue();
       expect(modalWin?.classList.contains('lg:max-w-[820px]')).toBeTrue();
-      expect(modalWin?.classList.contains('md:h-[calc(100dvh-2.5rem)]')).toBeTrue();
+      expect(modalWin?.classList.contains('h-full')).toBeTrue();
+      expect(modalWin?.classList.contains('max-h-full')).toBeTrue();
       expect(modalWin?.classList.contains('max-w-5xl')).toBeFalse();
       expect(modalWin?.classList.contains('lg:h-[calc(100dvh-10.5rem)]')).toBeFalse();
     });

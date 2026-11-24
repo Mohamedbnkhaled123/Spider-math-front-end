@@ -200,6 +200,10 @@ app-brand-header {
 .fixed.inset-0[class*="backdrop-blur"],
 .fixed.inset-0[class*="bg-black/"],
 .fixed.inset-0[class*="bg-slate-950/"] {
+  margin: 0 !important;
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+  box-sizing: border-box !important;
   top: 4rem !important;
   height: calc(100vh - 4rem) !important;
   height: calc(100dvh - 4rem) !important;
@@ -210,9 +214,20 @@ app-brand-header {
     top: 5rem !important;
     height: calc(100vh - 5rem) !important;
     height: calc(100dvh - 5rem) !important;
-    padding-top: 0.75rem !important;
-    padding-bottom: 0.75rem !important;
+    padding-top: 0.5rem !important;
+    padding-bottom: 0.5rem !important;
   }
+}
+
+// Prevent any modal card from overflowing its safe-clearance flex container on short laptop screens
+.z-layer-modal.fixed.inset-0 > :not(.fixed),
+.z-layer-submodal.fixed.inset-0 > :not(.fixed),
+.z-layer-preview.fixed.inset-0 > :not(.fixed),
+.z-layer-preview-submodal.fixed.inset-0 > :not(.fixed),
+.z-layer-slicer.fixed.inset-0 > :not(.fixed),
+.z-layer-dialog.fixed.inset-0 > :not(.fixed),
+.z-layer-image-lightbox.fixed.inset-0 > :not(.fixed) {
+  max-height: 100% !important;
 }
 
 // Clean Translucent Frosted Glass Modal Backdrops (Replacing pitch-black heavy curtains)

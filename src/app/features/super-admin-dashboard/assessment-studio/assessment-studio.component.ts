@@ -1571,7 +1571,7 @@ export class AssessmentStudioComponent implements OnInit, OnDestroy {
       availableFrom: fromIso,
       availableUntil: untilIso,
       isScheduled: !!(fromIso || untilIso),
-      totalPoints: a.total_points || (a.questions?.length ? a.questions.reduce((sum: number, q: any) => sum + (Number(q.points) || 1), 0) : 20),
+      totalPoints: a.total_points || (a.questions?.length ? a.questions.reduce((sum: number, q: any) => sum + (Number(q.points) || 1), 0) : 0),
       isPublished: !!a.is_published,
       isPlacementTest: !!a.is_placement_test,
       assessmentType: a.assessment_type || a.assessmentType || 'QUIZ',

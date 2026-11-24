@@ -72,6 +72,22 @@ export class ModalNavigationService {
     }
   }
 
+  /**
+   * Removes a modal entry from the stack without invoking window.history.back().
+   * Use when closing a modal immediately before a forward router navigation (with replaceUrl: true)
+   * so async popstate events never cancel or revert the new route.
+   */
+  dismissModalWithoutHistoryBack(id: string): void {
+    const idx = this.modalStack.findIndex((m) => m.id === id);
+    if (idx === -1) return;
+
+    this.modalStack.splice(idx, 1);
+    this.openModalCount.set(this.modalStack.length);
+    this.topModalId.set(
+      this.modalStack.length > 0 ? this.modalStack[this.modalStack.length - 1].id : null
+    );
+  }
+
   async dismissModal(id: string): Promise<void> {
     const idx = this.modalStack.findIndex((m) => m.id === id);
     if (idx === -1) return;
@@ -108,7 +124,7 @@ export class ModalNavigationService {
   async handlePopState(event?: PopStateEvent): Promise<void> {
     if (this.isProgrammaticDismiss) {
       this.isProgrammaticDismiss = false;
-      this.resolveSettleWaiters();
+      setTimeout(() => this.resolveSettleWaiters(), 0);
       return;
     }
 

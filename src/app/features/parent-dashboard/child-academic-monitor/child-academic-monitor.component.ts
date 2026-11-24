@@ -3,6 +3,7 @@ import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.component';
+import { MathFormulaComponent } from '../../../shared/components/math-formula/math-formula.component';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
 import { SwrCacheService } from '../../../core/services/swr-cache.service';
 import { ChildAcademicReport, AssessmentCategoryType, ChildSubmissionSummary, ChildUnitWatchMetric } from './child-academic-monitor.models';
@@ -22,7 +23,7 @@ import {
 @Component({
   selector: 'app-child-academic-monitor',
   standalone: true,
-  imports: [CommonModule, AppIconComponent],
+  imports: [CommonModule, AppIconComponent, MathFormulaComponent],
   templateUrl: './child-academic-monitor.component.html',
   styleUrl: './child-academic-monitor.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -119,7 +120,7 @@ export class ChildAcademicMonitorComponent {
     const groupMap = new Map<string, ChildSubmissionSummary[]>();
 
     for (const s of subs) {
-      const unitKey = s.unitTitleAr || 'الوحدة الدراسية';
+      const unitKey = (this.langService.isArabic() ? s.unitTitleAr : s.unitTitleEn) || (this.langService.isArabic() ? 'تقييم عام' : 'General Assessment');
       if (!groupMap.has(unitKey)) {
         groupMap.set(unitKey, []);
       }
@@ -138,10 +139,13 @@ export class ChildAcademicMonitorComponent {
       return {
         totalCount: 0,
         quizzesCount: 0,
+        quizzesGradedCount: 0,
         quizzesAvg: 0,
         homeworkCount: 0,
+        homeworkGradedCount: 0,
         homeworkAvg: 0,
         examsCount: 0,
+        examsGradedCount: 0,
         examsAvg: 0
       };
     }
@@ -151,21 +155,30 @@ export class ChildAcademicMonitorComponent {
     const homework = subs.filter(s => s.category === 'HOMEWORK');
     const exams = subs.filter(s => s.category === 'EXAM');
 
-    const calcAvg = (items: ChildSubmissionSummary[]) => {
-      const completed = items.filter(i => !i.isPendingReview && !i.isInProgress);
-      if (completed.length === 0) return 0;
-      const sum = completed.reduce((acc, curr) => acc + curr.scorePercentage, 0);
-      return Math.round(sum / completed.length);
+    const getGraded = (items: ChildSubmissionSummary[]) =>
+      items.filter(i => !i.isPendingReview && !i.isInProgress);
+
+    const calcAvg = (gradedItems: ChildSubmissionSummary[]) => {
+      if (gradedItems.length === 0) return 0;
+      const sum = gradedItems.reduce((acc, curr) => acc + curr.scorePercentage, 0);
+      return Math.round(sum / gradedItems.length);
     };
+
+    const gradedQuizzes = getGraded(quizzes);
+    const gradedHomework = getGraded(homework);
+    const gradedExams = getGraded(exams);
 
     return {
       totalCount: subs.length,
       quizzesCount: quizzes.length,
-      quizzesAvg: calcAvg(quizzes),
+      quizzesGradedCount: gradedQuizzes.length,
+      quizzesAvg: calcAvg(gradedQuizzes),
       homeworkCount: homework.length,
-      homeworkAvg: calcAvg(homework),
+      homeworkGradedCount: gradedHomework.length,
+      homeworkAvg: calcAvg(gradedHomework),
       examsCount: exams.length,
-      examsAvg: calcAvg(exams)
+      examsGradedCount: gradedExams.length,
+      examsAvg: calcAvg(gradedExams)
     };
   });
 
@@ -239,8 +252,8 @@ export class ChildAcademicMonitorComponent {
             submissionId: s.submissionId || s._id,
             assessmentTitleAr: s.titleAr || s.assessmentTitleAr || 'تقييم دراسي',
             assessmentTitleEn: sanitizeEnglishText(s.titleEn || s.assessmentTitleEn, s.titleAr || s.assessmentTitleAr, 'Assessment'),
-            unitTitleAr: s.unitTitleAr || 'الوحدة الدراسية',
-            unitTitleEn: sanitizeEnglishText(s.unitTitleEn, s.unitTitleAr, 'Course Unit'),
+            unitTitleAr: s.unitTitleAr || 'تقييم عام',
+            unitTitleEn: sanitizeEnglishText(s.unitTitleEn, s.unitTitleAr, 'General Assessment'),
             unitId: s.unitPackageId || s.unitId,
             category,
             scorePercentage: s.percentage ?? s.scorePercentage ?? 0,

@@ -4,6 +4,7 @@ import { ParentShellComponent } from './parent-shell/parent-shell.component';
 export const PARENT_ROUTES: Routes = [
   {
     path: '',
-    component: ParentShellComponent
+    component: ParentShellComponent,
+    title: 'Parent Portal | بوابة متابعة ولي الأمر — سبايدر ماث'
   }
 ];

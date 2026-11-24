@@ -64,9 +64,22 @@ export class ConfirmDialogService implements IConfirmDialogService {
     });
   }
 
+  private dismissDialogOverlay(): void {
+    this.modalNav.dismissModalWithoutHistoryBack('confirm-dialog');
+    if (
+      typeof window !== 'undefined' &&
+      window.history?.state?.isModalOverlay === true &&
+      window.history?.state?.modalId === 'confirm-dialog'
+    ) {
+      try {
+        window.history.replaceState(null, '');
+      } catch {}
+    }
+  }
+
   handleConfirm(): void {
-    this.modalNav.dismissModal('confirm-dialog');
-    const s = this._state();
+    this.dismissDialogOverlay();
+    const s = this.state();
     const resolve = s.resolve;
     this._state.set({
       isOpen: false,
@@ -74,12 +87,16 @@ export class ConfirmDialogService implements IConfirmDialogService {
       resolve: undefined
     });
     if (resolve) {
-      resolve(true);
+      if (this.modalNav.isSettling()) {
+        void this.modalNav.whenSettled().then(() => resolve(true));
+      } else {
+        resolve(true);
+      }
     }
   }
 
   handleCancel(): void {
-    this.modalNav.dismissModal('confirm-dialog');
+    this.dismissDialogOverlay();
     const s = this._state();
     const resolve = s.resolve;
     this._state.set({
@@ -93,7 +110,7 @@ export class ConfirmDialogService implements IConfirmDialogService {
   }
 
   close(): void {
-    this.modalNav.dismissModal('confirm-dialog');
+    this.dismissDialogOverlay();
     const s = this._state();
     const resolve = s.resolve;
     this._state.set({

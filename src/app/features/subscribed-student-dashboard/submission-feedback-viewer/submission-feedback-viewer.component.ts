@@ -158,6 +158,9 @@ export class SubmissionFeedbackViewerComponent implements OnInit {
   readonly mistakesCount = computed(
     () => this.feedback().customMistakeCases.length || this.feedback().questionsReview.filter((q) => q.isCorrect === false).length
   );
+  readonly unlinkedCustomMistakes = computed(
+    () => this.feedback().customMistakeCases.filter((m) => !m.questionId)
+  );
 
   readonly scorePercentage = computed(() => {
     const f = this.feedback();

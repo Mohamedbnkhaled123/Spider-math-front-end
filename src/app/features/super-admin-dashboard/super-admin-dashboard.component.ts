@@ -183,8 +183,8 @@ export class SuperAdminDashboardComponent implements OnInit {
 
   // Dynamic Analytics KPI Snapshot
   readonly analyticsSnapshot = computed<AnalyticsSnapshot>(() => ({
-    registeredStudents: this.studentsList().length,
-    activeSubscriptions: this.studentsList().filter((s) => s.hasActiveSubscription).length,
+    registeredStudents: this.studentsList().filter((s) => s.role !== 'PARENT' && !s.isArchived).length,
+    activeSubscriptions: this.studentsList().filter((s) => s.role !== 'PARENT' && !s.isArchived && s.hasActiveSubscription).length,
     pendingGradingCount: this.pendingGrading().filter((g) => g.status === 'PENDING').length,
     pendingDevicesCount: this.pendingDevices().length,
     newLeadsCount: this.leadsList().length
@@ -344,7 +344,16 @@ export class SuperAdminDashboardComponent implements OnInit {
               hasActiveSubscription: !!u.has_active_subscription,
               subscriptionStatus: u.has_active_subscription ? 'ACTIVE' : 'CANCELLED',
               totalXp: u.total_xp || 0,
-              approvedDevices: Array.isArray(u.approved_devices) ? u.approved_devices.length : 1,
+              approvedDevices: Array.isArray(u.approved_devices) ? u.approved_devices.length : 0,
+              approvedDevicesList: Array.isArray(u.approved_devices)
+                ? u.approved_devices.map((d: any) => ({
+                    deviceUuid: d.device_uuid || '',
+                    deviceType: d.device_type || 'WEB',
+                    browserInfo: d.browser_info || 'Unknown Browser',
+                    ipAddress: d.ip_address || '',
+                    approvedAt: d.approved_at || null
+                  }))
+                : [],
               isLocked: u.account_lock_status === 'LOCKED',
               isLeaderboardHidden: !!u.is_leaderboard_hidden,
               isProfileCompleted: u.is_profile_completed ?? (!!u.student_code),
@@ -382,42 +391,73 @@ export class SuperAdminDashboardComponent implements OnInit {
     });
 
     // 3. Fetch Pending Submissions
+    this.refreshPendingGradingQueue();
+  }
+
+  refreshPendingGradingQueue(): void {
     this.http.get<{ success: boolean; data: any }>('/api/v1/admin/submissions/pending-review').subscribe({
       next: (res) => {
         const rawSubmissions: any[] = Array.isArray(res?.data)
           ? res.data
           : (res?.data?.submissions ?? []);
-        if (rawSubmissions && rawSubmissions.length > 0) {
-          const mappedSubmissions: PendingEssayGrading[] = rawSubmissions.map((s) => ({
-            id: s._id,
-            studentId: typeof s.student_id === 'object' ? s.student_id?._id : s.student_id,
-            studentName: typeof s.student_id === 'object' ? s.student_id?.full_name : (s.student_name || 'طالب سبايدر ماث'),
-            haCode: typeof s.student_id === 'object' ? s.student_id?.student_code : (s.student_ha_code || 'HA4920'),
-            assessmentId: typeof s.assessment_id === 'object' ? s.assessment_id?._id : s.assessment_id,
-            assessmentTitle: typeof s.assessment_id === 'object' ? s.assessment_id?.title_ar : (s.assessment_title || 'تقييم المحاضرة'),
-            curriculum: (typeof s.assessment_id === 'object' ? s.assessment_id?.curriculum : '') || (typeof s.student_id === 'object' ? s.student_id?.curriculum : '') || '',
-            gradeLevel: (typeof s.assessment_id === 'object' ? s.assessment_id?.grade_level : '') || (typeof s.student_id === 'object' ? s.student_id?.grade_level : '') || '',
-            academicTerm: (typeof s.assessment_id === 'object' ? s.assessment_id?.academic_term : '') || (typeof s.student_id === 'object' ? s.student_id?.academic_term : '') || '',
-            country: typeof s.student_id === 'object' ? (s.student_id?.country || '') : '',
-            questionNumber: 2,
-            questionText: 'مسألة مقالية: أثبت صحة العلاقة الرياضية بالخطوات اليدوية.',
-            studentAnswerImageWebp: s.homework_images?.[0]?.image_url || 'https://res.cloudinary.com/spider-math/image/upload/v1729000000/spider-math-questions/sample_curve_prompt.webp',
-            maxScore: typeof s.assessment_id === 'object'
-              ? (s.assessment_id?.total_points || (s.assessment_id?.questions?.length ? s.assessment_id.questions.reduce((sum: number, q: any) => sum + (Number(q.points) || 1), 0) : 10))
-              : 10,
-            awardedScore: s.essay_manual_score ?? 0,
-            generalTeacherNote: s.teacher_feedback_notes || '',
-            mistakes: [],
-            status: s.result_visibility === 'PUBLISHED_TO_STUDENT_AND_PARENT' ? 'PUBLISHED' : 'PENDING',
-            submittedAt: new Date(s.createdAt).toLocaleTimeString('ar-EG')
-          }));
-          this.pendingGrading.set(mappedSubmissions);
-          this.swrCache.set('admin_pending_grading', mappedSubmissions);
-        } else {
-          this.pendingGrading.set([]);
-        }
+        const mappedSubmissions = this.mapPendingSubmissions(rawSubmissions || []);
+        this.pendingGrading.set(mappedSubmissions);
+        this.swrCache.set('admin_pending_grading', mappedSubmissions);
       },
-      error: () => this.pendingGrading.set([])
+      error: () => {
+        this.pendingGrading.set([]);
+        this.swrCache.set('admin_pending_grading', []);
+      }
+    });
+  }
+
+  private mapPendingSubmissions(rawSubmissions: any[]): PendingEssayGrading[] {
+    return rawSubmissions.map((s) => {
+      const assessmentObj = typeof s.assessment_id === 'object' ? s.assessment_id : null;
+      const questionsList: any[] = Array.isArray(assessmentObj?.questions) ? assessmentObj.questions : [];
+      const essayQuestions = questionsList.filter((q: any) => {
+        const qType = (q?.question_type || q?.type || '').toUpperCase();
+        return qType === 'ESSAY_PHOTO' || qType === 'ESSAY';
+      });
+      const firstEssayIdx = questionsList.findIndex((q: any) => {
+        const qType = (q?.question_type || q?.type || '').toUpperCase();
+        return qType === 'ESSAY_PHOTO' || qType === 'ESSAY';
+      });
+      const targetQuestion = firstEssayIdx >= 0 ? questionsList[firstEssayIdx] : questionsList[0];
+      const resolvedQuestionNum = firstEssayIdx >= 0 ? firstEssayIdx + 1 : 1;
+      const resolvedQuestionText =
+        (targetQuestion?.question_text || targetQuestion?.text_ar || targetQuestion?.textAr || '').trim() ||
+        assessmentObj?.title_ar ||
+        s.assessment_title ||
+        'مسألة مقالية بانتظار التصحيح اليدوي';
+      const resolvedEssayMaxScore =
+        essayQuestions.length > 0
+          ? essayQuestions.reduce((sum: number, q: any) => sum + (Number(q.points) || 1), 0)
+          : assessmentObj
+            ? (assessmentObj.total_points || (questionsList.length ? questionsList.reduce((sum: number, q: any) => sum + (Number(q.points) || 1), 0) : 10))
+            : 10;
+
+      return {
+        id: s._id,
+        studentId: typeof s.student_id === 'object' ? s.student_id?._id : s.student_id,
+        studentName: typeof s.student_id === 'object' ? s.student_id?.full_name : (s.student_name || 'طالب سبايدر ماث'),
+        haCode: typeof s.student_id === 'object' ? s.student_id?.student_code : (s.student_ha_code || 'HA4920'),
+        assessmentId: assessmentObj ? assessmentObj._id : s.assessment_id,
+        assessmentTitle: assessmentObj ? assessmentObj.title_ar : (s.assessment_title || 'تقييم المحاضرة'),
+        curriculum: (assessmentObj ? assessmentObj.curriculum : '') || (typeof s.student_id === 'object' ? s.student_id?.curriculum : '') || '',
+        gradeLevel: (assessmentObj ? assessmentObj.grade_level : '') || (typeof s.student_id === 'object' ? s.student_id?.grade_level : '') || '',
+        academicTerm: (assessmentObj ? assessmentObj.academic_term : '') || (typeof s.student_id === 'object' ? s.student_id?.academic_term : '') || '',
+        country: typeof s.student_id === 'object' ? (s.student_id?.country || '') : '',
+        questionNumber: resolvedQuestionNum,
+        questionText: resolvedQuestionText,
+        studentAnswerImageWebp: s.homework_images?.[0]?.image_url || s.uploaded_solution_imgs?.[0]?.image_url || '',
+        maxScore: resolvedEssayMaxScore,
+        awardedScore: s.essay_manual_score ?? 0,
+        generalTeacherNote: s.teacher_feedback_notes || '',
+        mistakes: [],
+        status: s.result_visibility === 'PUBLISHED_TO_STUDENT_AND_PARENT' ? 'PUBLISHED' : 'PENDING',
+        submittedAt: new Date(s.createdAt).toLocaleTimeString('ar-EG')
+      };
     });
   }
 
@@ -886,9 +926,13 @@ export class SuperAdminDashboardComponent implements OnInit {
 
   // Grading Events
   onGradingSubmitted(item: PendingEssayGrading): void {
-    this.pendingGrading.update((list) =>
-      list.map((g) => (g.id === item.id ? item : g))
-    );
+    this.pendingGrading.update((list) => {
+      const updated = item.status === 'PUBLISHED'
+        ? list.filter((g) => g.id !== item.id)
+        : list.map((g) => (g.id === item.id ? item : g));
+      this.swrCache.set('admin_pending_grading', updated);
+      return updated;
+    });
   }
 
   // Student & Device Events
@@ -914,7 +958,12 @@ export class SuperAdminDashboardComponent implements OnInit {
     this.fetchRealAtlasData();
   }
 
-  onDeviceApproved(dev: PendingDeviceRequest): void {
+  onDeviceApproved(dev: PendingDeviceRequest, alreadyHandled = false): void {
+    if (alreadyHandled) {
+      this.pendingDevices.update((list) => list.filter((d) => d.id !== dev.id));
+      this.fetchRealAtlasData();
+      return;
+    }
     this.http.patch(`/api/v1/admin/device-requests/${dev.id}/approve`, {}).subscribe({
       next: () => {
         this.pendingDevices.update((list) => list.filter((d) => d.id !== dev.id));
@@ -928,7 +977,12 @@ export class SuperAdminDashboardComponent implements OnInit {
     });
   }
 
-  onDeviceRejected(dev: PendingDeviceRequest): void {
+  onDeviceRejected(dev: PendingDeviceRequest, alreadyHandled = false): void {
+    if (alreadyHandled) {
+      this.pendingDevices.update((list) => list.filter((d) => d.id !== dev.id));
+      this.fetchRealAtlasData();
+      return;
+    }
     this.http.patch(`/api/v1/admin/device-requests/${dev.id}/reject`, {}).subscribe({
       next: () => {
         this.pendingDevices.update((list) => list.filter((d) => d.id !== dev.id));

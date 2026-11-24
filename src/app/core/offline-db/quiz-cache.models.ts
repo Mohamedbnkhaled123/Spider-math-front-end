@@ -31,6 +31,8 @@ export interface CachedQuestion {
 
 export interface ActiveQuizRecord {
   assessmentId: string;
+  submissionId?: string;
+  attemptNumber?: number;
   idempotencyKey?: string;
   title: string;
   unitId?: string;
@@ -95,7 +97,13 @@ export interface AssessmentStartResponse {
   client_started_at?: string;
   server_started_at?: string;
   serverStartedAt?: string;
+  submissionId?: string;
+  attemptNumber?: number;
   idempotencyKey?: string;
+  isResumed?: boolean;
+  savedMcqAnswers?: Record<string, number>;
+  savedTextAnswers?: Record<string, string>;
+  savedSolutionImages?: Array<{ questionId?: string; imageUrl: string; rotationDeg?: number; sizeKb?: number }>;
   assessment?: any;
 }
 

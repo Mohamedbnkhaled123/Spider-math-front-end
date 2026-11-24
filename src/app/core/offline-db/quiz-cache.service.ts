@@ -1,7 +1,7 @@
 import { Injectable, inject, signal, computed, PLATFORM_ID, OnDestroy } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { Observable, catchError, from, map, switchMap, throwError } from 'rxjs';
+import { Observable, catchError, from, map, of, switchMap, throwError } from 'rxjs';
 import { spiderMathDb } from './spider-math-db';
 import {
   ActiveQuizRecord,
@@ -35,10 +35,11 @@ export class QuizCacheService implements OnDestroy {
   readonly elapsedSeconds = signal<number>(0);
   readonly isTimerRunning = signal<boolean>(false);
 
-  // Monotonic Clock Internal State
+  // Monotonic Clock & Draft Sync Internal State
   private startPerformanceNow = 0;
   private baseElapsedSeconds = 0;
   private timerIntervalId: any = null;
+  private draftSyncTimerId: ReturnType<typeof setTimeout> | null = null;
 
   // Computed Remaining Time & Urgency (Animation 4.6)
   readonly remainingSeconds = computed(() => {
@@ -79,16 +80,25 @@ export class QuizCacheService implements OnDestroy {
 
   ngOnDestroy(): void {
     this.stopMonotonicClock();
+    this.clearDraftSyncTimer();
   }
 
   /**
    * Starts assessment via backend API, sanitizes questions, and saves to Dexie.js & localStorage.
-   * Merges previously saved answers/images and computes monotonic elapsed time from authoritative start.
-   * If offline or API fails, attempts to load from existing Dexie.js & localStorage cache.
+   * Resets stale expired/previous attempt caches whenever the backend starts a fresh attempt.
    */
   startAndCache(assessmentId: string): Observable<ActiveQuizRecord> {
     const localSession = this.getLocalSession(assessmentId);
-    const initialClientStartedAt = localSession?.clientStartedAt || new Date().toISOString();
+    const localDurationMins = localSession?.isMultiModule
+      ? (localSession.currentModule === 2 ? (localSession.module2DurationMinutes || 35) : (localSession.module1DurationMinutes || 35))
+      : (localSession?.durationMinutes || 30);
+    const isLocalStaleOrExpired =
+      !localSession ||
+      Boolean(localSession.isCompleted) ||
+      (localSession.elapsedSeconds ?? 0) >= localDurationMins * 60;
+    const initialClientStartedAt = !isLocalStaleOrExpired && localSession?.clientStartedAt
+      ? localSession.clientStartedAt
+      : new Date().toISOString();
 
     return this.http
       .post<{ success: boolean; data: AssessmentStartResponse }>(
@@ -132,7 +142,25 @@ export class QuizCacheService implements OnDestroy {
           });
 
           // Check Dexie and synchronous localStorage fallback before updating record
-          const cached = await this.getExistingState(assessmentId);
+          const rawCached = await this.getExistingState(assessmentId);
+
+          // Determine if backend returned the SAME active attempt or a brand-new attempt/retake
+          const incomingKey = data.idempotencyKey;
+          const incomingSubId = data.submissionId;
+          const isNewAttempt =
+            data.isResumed === false ||
+            Boolean(rawCached?.isCompleted) ||
+            (Boolean(incomingKey) && Boolean(rawCached?.idempotencyKey) && incomingKey !== rawCached?.idempotencyKey) ||
+            (Boolean(incomingSubId) && Boolean(rawCached?.submissionId) && incomingSubId !== rawCached?.submissionId);
+
+          if (isNewAttempt && rawCached) {
+            this.removeLocalSession(assessmentId);
+            if (isPlatformBrowser(this.platformId)) {
+              spiderMathDb.activeQuizzes.delete(assessmentId).catch(() => {});
+            }
+          }
+
+          const cached = isNewAttempt ? undefined : rawCached;
 
           // Multi-module metadata resolution
           const isMultiModule = Boolean(asm.is_multi_module ?? asm.isMultiModule ?? data.isMultiModule ?? cached?.isMultiModule);
@@ -143,16 +171,24 @@ export class QuizCacheService implements OnDestroy {
           const module1ElapsedSeconds = cached?.module1ElapsedSeconds ?? 0;
           const module2StartedAt = cached?.module2StartedAt;
 
-          // Merge answers and images: never overwrite with empty structures
+          // Merge local cached answers with server-saved draft answers cleanly
+          const serverMcq: Record<string, number> = data.savedMcqAnswers || {};
+          const serverText: Record<string, string> = data.savedTextAnswers || {};
+          const serverImgs: ISolutionImageItem[] = Array.isArray(data.savedSolutionImages)
+            ? data.savedSolutionImages
+            : [];
+
           const preservedAnswers: Record<string, number> = {
+            ...serverMcq,
             ...(cached?.selectedAnswers ?? {})
           };
           const preservedTextAnswers: Record<string, string> = {
+            ...serverText,
             ...(cached?.textAnswers ?? {})
           };
           const preservedImages = (cached?.uploadedImages && cached.uploadedImages.length > 0)
             ? cached.uploadedImages
-            : [];
+            : serverImgs;
 
           // Authoritative start timestamp: data.serverStartedAt || cached.serverStartedAt || cached.clientStartedAt || clientStartedAt
           const serverStartedAt = data.serverStartedAt || data.server_started_at || cached?.serverStartedAt;
@@ -187,7 +223,9 @@ export class QuizCacheService implements OnDestroy {
 
           const record: ActiveQuizRecord = {
             assessmentId,
-            idempotencyKey: data.idempotencyKey || cached?.idempotencyKey || undefined,
+            submissionId: incomingSubId || cached?.submissionId,
+            attemptNumber: data.attemptNumber || cached?.attemptNumber,
+            idempotencyKey: incomingKey || cached?.idempotencyKey || undefined,
             title: asm.title_ar || asm.titleAr || data.title || cached?.title || 'Interactive Assessment',
             unitId: asm.unit_package_id || asm.unit_id || data.unit_id || cached?.unitId,
             referenceSheetUrl: optimizeCloudinaryUrl(asm.reference_sheet_url || asm.referenceSheetUrl || data.reference_sheet_url || cached?.referenceSheetUrl || null, 1280),
@@ -345,6 +383,7 @@ export class QuizCacheService implements OnDestroy {
 
     if (isPlatformBrowser(this.platformId)) {
       this.saveLocalSession(current);
+      this.scheduleDraftSync();
       try {
         await spiderMathDb.activeQuizzes.update(current.assessmentId, {
           selectedAnswers: updatedAnswers,
@@ -374,6 +413,7 @@ export class QuizCacheService implements OnDestroy {
 
     if (isPlatformBrowser(this.platformId)) {
       this.saveLocalSession(current);
+      this.scheduleDraftSync();
       try {
         await spiderMathDb.activeQuizzes.update(current.assessmentId, {
           textAnswers: updatedTextAnswers,
@@ -420,6 +460,7 @@ export class QuizCacheService implements OnDestroy {
 
     if (isPlatformBrowser(this.platformId)) {
       this.saveLocalSession(current);
+      this.scheduleDraftSync();
       try {
         await spiderMathDb.activeQuizzes.update(current.assessmentId, {
           uploadedImages: current.uploadedImages,
@@ -446,6 +487,7 @@ export class QuizCacheService implements OnDestroy {
 
     if (isPlatformBrowser(this.platformId)) {
       this.saveLocalSession(current);
+      this.scheduleDraftSync();
       try {
         await spiderMathDb.activeQuizzes.update(current.assessmentId, {
           uploadedImages: current.uploadedImages,
@@ -489,6 +531,7 @@ export class QuizCacheService implements OnDestroy {
    */
   async clearQuiz(assessmentId: string): Promise<void> {
     this.stopMonotonicClock();
+    this.clearDraftSyncTimer();
     if (this.activeQuiz()?.assessmentId === assessmentId) {
       this.activeQuiz.set(null);
       this.elapsedSeconds.set(0);
@@ -694,5 +737,50 @@ export class QuizCacheService implements OnDestroy {
       this.timerIntervalId = null;
     }
     this.isTimerRunning.set(false);
+  }
+
+  private clearDraftSyncTimer(): void {
+    if (this.draftSyncTimerId) {
+      clearTimeout(this.draftSyncTimerId);
+      this.draftSyncTimerId = null;
+    }
+  }
+
+  private scheduleDraftSync(): void {
+    if (!isPlatformBrowser(this.platformId) || navigator.onLine === false) return;
+    this.clearDraftSyncTimer();
+    this.draftSyncTimerId = setTimeout(() => {
+      this.draftSyncTimerId = null;
+      const quiz = this.activeQuiz();
+      if (!quiz || quiz.isCompleted || !quiz.idempotencyKey || navigator.onLine === false) return;
+
+      const mcqAnswers = Object.entries(quiz.selectedAnswers || {}).map(([question_id, selected_option_index]) => ({
+        question_id,
+        selected_option_index
+      }));
+      const textAnswers = Object.entries(quiz.textAnswers || {})
+        .filter(([, text_answer]) => typeof text_answer === 'string' && text_answer.trim().length > 0)
+        .map(([question_id, text_answer]) => ({
+          question_id,
+          text_answer
+        }));
+      const uploadedImgs = (quiz.uploadedImages || []).map((img) => ({
+        question_id: img.questionId,
+        image_url: img.imageUrl,
+        size_kb: img.sizeKb,
+        rotation_deg: img.rotationDeg ?? 0
+      }));
+
+      this.http
+        .patch(`${this.apiBase}/${quiz.assessmentId}/save-draft`, {
+          idempotency_key: quiz.idempotencyKey,
+          mcq_answers: mcqAnswers,
+          text_answers: textAnswers,
+          uploaded_solution_imgs: uploadedImgs,
+          elapsed_time_sec: this.elapsedSeconds()
+        })
+        .pipe(catchError(() => of(null)))
+        .subscribe();
+    }, 1500);
   }
 }

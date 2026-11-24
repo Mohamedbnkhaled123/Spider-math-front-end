@@ -123,7 +123,10 @@ export class BrandHeaderComponent implements OnInit, OnDestroy {
 
   toggleLanguage(): void {
     this.langService.toggleLanguage();
-    this.seoMetaService.setDefaultPlatformSeo(this.langService.currentLang());
+    const currentUrl = (this.router.url || '').split('#')[0];
+    if (currentUrl === '' || currentUrl === '/' || currentUrl.startsWith('/?') || currentUrl.startsWith('/landing')) {
+      this.seoMetaService.setDefaultPlatformSeo(this.langService.currentLang());
+    }
   }
 
   toggleMobileMenu(): void {

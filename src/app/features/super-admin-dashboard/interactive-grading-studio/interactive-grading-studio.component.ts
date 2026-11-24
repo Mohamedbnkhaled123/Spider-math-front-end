@@ -140,6 +140,7 @@ export class InteractiveGradingStudioComponent implements OnInit {
   readonly pendingSubmissions = input.required<PendingEssayGrading[]>();
   readonly isLoading = input<boolean>(false);
   readonly gradingSubmitted = output<PendingEssayGrading>();
+  readonly pendingQueueRefreshRequested = output<void>();
   readonly toastTriggered = output<{ text: string; type: 'success' | 'warning' | 'error' }>();
 
   // Submissions State
@@ -180,6 +181,7 @@ export class InteractiveGradingStudioComponent implements OnInit {
 
   // Approval & Confirmation State
   readonly isApprovingId = signal<string | null>(null);
+  readonly isSavingTeacherNote = signal<boolean>(false);
   readonly pendingApprovalSubmission = signal<AllQuizSubmissionItem | null>(null);
 
   // Lightbox Preview Modal State
@@ -350,11 +352,27 @@ export class InteractiveGradingStudioComponent implements OnInit {
   });
 
   readonly allTrackGradeGroups = computed(() => {
-    return this.allCurriculaTracks().map((track) => ({
-      code: track.code,
-      label: this.getCurriculumTrackName(track.code),
-      grades: track.grades
-    }));
+    const seenCodes = new Set<string>();
+    return this.allCurriculaTracks()
+      .map((track) => {
+        const seenTitlesInTrack = new Set<string>();
+        const uniqueGrades = (track.grades || []).filter((g) => {
+          const codeKey = (g.code || '').trim().toUpperCase();
+          const titleKey = (g.titleAr || g.titleEn || g.code || '').trim();
+          if (!codeKey || seenCodes.has(codeKey) || seenTitlesInTrack.has(titleKey)) {
+            return false;
+          }
+          seenCodes.add(codeKey);
+          seenTitlesInTrack.add(titleKey);
+          return true;
+        });
+        return {
+          code: track.code,
+          label: this.getCurriculumTrackName(track.code),
+          grades: uniqueGrades
+        };
+      })
+      .filter((group) => group.grades.length > 0);
   });
 
   getGulfStagesForFilter(): readonly IGulfStageDefinition[] {
@@ -1132,7 +1150,14 @@ export class InteractiveGradingStudioComponent implements OnInit {
 
             const totalEssay = questionsList.filter((x: any) => (x.question_type || 'MCQ') === 'ESSAY_PHOTO').length;
 
-            if (status !== 'IN_PROGRESS' && essayAns) {
+            const hasExplicitEssayGrade =
+              !!essayAns &&
+              (Boolean(essayAns.decision) ||
+                Boolean(essayAns.graded_at) ||
+                Number(essayAns.points_earned) > 0 ||
+                status === 'PUBLISHED');
+
+            if (status !== 'IN_PROGRESS' && hasExplicitEssayGrade) {
               isPendingManualGrading = false;
               pointsEarned = Number(essayAns.points_earned) || 0;
               gradingDecision = essayAns.decision || (pointsEarned >= points ? 'FULL' : pointsEarned > 0 ? 'HALF' : 'ZERO');
@@ -1358,6 +1383,7 @@ export class InteractiveGradingStudioComponent implements OnInit {
         if (submissionsMemoryCache) {
           submissionsMemoryCache.submissions = this.allSubmissions();
         }
+        this.pendingQueueRefreshRequested.emit();
       },
       error: () => {
         // Rollback on failure
@@ -1472,6 +1498,7 @@ export class InteractiveGradingStudioComponent implements OnInit {
             : `Result for ${sub.studentName} successfully approved & published`,
           type: 'success'
         });
+        this.pendingQueueRefreshRequested.emit();
         this.fetchAllSubmissions(true);
       },
       error: (err) => {
@@ -1479,6 +1506,62 @@ export class InteractiveGradingStudioComponent implements OnInit {
         this.pendingApprovalSubmission.set(null);
         this.toastTriggered.emit({
           text: err?.error?.message || (this.langService.isArabic() ? 'تعذر اعتماد النتيجة. أعد المحاولة.' : 'Failed to approve result.'),
+          type: 'error'
+        });
+      }
+    });
+  }
+
+  updateSelectedTeacherNote(note: string): void {
+    const sub = this.selectedSubmissionForReview();
+    if (!sub) return;
+    sub.teacherFeedbackNotes = note;
+  }
+
+  saveTeacherNoteInModal(sub: AllQuizSubmissionItem): void {
+    if (!sub || this.isSavingTeacherNote()) return;
+    this.isSavingTeacherNote.set(true);
+
+    const essayAnswersPayload = sub.answers
+      .filter((a) => a.questionType === 'ESSAY_PHOTO' && a.questionId && !a.isPendingManualGrading)
+      .map((a) => ({
+        question_id: a.questionId!,
+        points_earned: a.pointsEarned,
+        decision: a.gradingDecision || 'ZERO'
+      }));
+
+    const updatedNote = (sub.teacherFeedbackNotes || '').trim();
+    const payload = {
+      essay_manual_score: sub.essayManualScore || 0,
+      essay_answers: essayAnswersPayload,
+      teacher_feedback_notes: updatedNote,
+      custom_mistake_cases: [],
+      publish: sub.status === 'PUBLISHED'
+    };
+
+    this.http.post<{ success: boolean; data: any }>(`/api/v1/admin/submissions/${sub.id}/grade`, payload).subscribe({
+      next: () => {
+        this.isSavingTeacherNote.set(false);
+        sub.teacherFeedbackNotes = updatedNote;
+        this.selectedSubmissionForReview.set({ ...sub });
+        this.allSubmissions.update((list) =>
+          list.map((item) => (item.id === sub.id ? { ...item, teacherFeedbackNotes: updatedNote } : item))
+        );
+        if (submissionsMemoryCache) {
+          submissionsMemoryCache.submissions = this.allSubmissions();
+        }
+        this.pendingQueueRefreshRequested.emit();
+        this.toastTriggered.emit({
+          text: this.langService.isArabic()
+            ? 'تم حفظ ملاحظة المعلمة بنجاح'
+            : 'Teacher feedback note saved successfully',
+          type: 'success'
+        });
+      },
+      error: (err) => {
+        this.isSavingTeacherNote.set(false);
+        this.toastTriggered.emit({
+          text: err?.error?.message || (this.langService.isArabic() ? 'تعذر حفظ الملاحظة. أعد المحاولة.' : 'Failed to save teacher note.'),
           type: 'error'
         });
       }

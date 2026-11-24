@@ -309,7 +309,7 @@ export class CelebrationModalComponent implements OnDestroy {
     const isAr = this.langService ? this.langService.isArabic() : true;
     this.selectedCelebrationPhrase.set(getRandomCelebrationPhrase(pct, isAr));
 
-    // Reset initial counter texts
+    // Initialize counters with target values when non-animated or fast tick-up from 0
     this.displayedScore.set(`0/${tot}`);
     this.displayedPercentage.set('0%');
     this.displayedXp.set('+0 XP');
@@ -335,7 +335,7 @@ export class CelebrationModalComponent implements OnDestroy {
           }
           return updated;
         });
-      }, 1600 + i * 350 + 700);
+      }, 600 + i * 220);
       this.activeTimers.push(timer);
     }
 
@@ -385,19 +385,22 @@ export class CelebrationModalComponent implements OnDestroy {
       this.isAnimationActive.set(true);
     }, 20);
 
-    // Number counters tick up smoothly starting at 3000ms
-    this.animateCounter(3000, 2200, p => {
-      const curr = Math.round(g * p);
+    // Responsive counter tick-up so real score is visible immediately (~750ms)
+    const isIntScore = Number.isInteger(g);
+    this.animateCounter(80, 650, p => {
+      const curr = p >= 1
+        ? g
+        : (isIntScore ? Math.round(g * p) : Math.round(g * p * 10) / 10);
       this.displayedScore.set(`${curr}/${tot}`);
     });
 
-    this.animateCounter(3000, 3000, p => {
-      const currPct = Math.round(pct * p);
+    this.animateCounter(80, 750, p => {
+      const currPct = p >= 1 ? pct : Math.round(pct * p);
       this.displayedPercentage.set(`${currPct}%`);
     });
 
-    this.animateCounter(3000, 2600, p => {
-      const currXp = Math.round(xp * p);
+    this.animateCounter(80, 700, p => {
+      const currXp = p >= 1 ? xp : Math.round(xp * p);
       this.displayedXp.set(`+${currXp} XP`);
     });
 

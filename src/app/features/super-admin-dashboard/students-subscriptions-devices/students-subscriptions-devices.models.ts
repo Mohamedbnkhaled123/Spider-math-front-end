@@ -14,6 +14,14 @@ export interface PendingDeviceRequest {
   status: 'PENDING' | 'APPROVED' | 'REJECTED';
 }
 
+export interface ApprovedDeviceEntry {
+  deviceUuid: string;
+  deviceType: string;
+  browserInfo: string;
+  ipAddress?: string;
+  approvedAt?: string | Date | null;
+}
+
 export interface StudentAdminSummary {
   id: string;
   name: string;
@@ -37,6 +45,7 @@ export interface StudentAdminSummary {
   subscriptionStatus: 'ACTIVE' | 'FROZEN' | 'CANCELLED';
   totalXp: number;
   approvedDevices: number;
+  approvedDevicesList?: ApprovedDeviceEntry[];
   isLocked: boolean;
   isLeaderboardHidden: boolean;
   isProfileCompleted?: boolean;

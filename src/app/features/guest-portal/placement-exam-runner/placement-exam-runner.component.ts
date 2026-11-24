@@ -241,7 +241,17 @@ export class PlacementExamRunnerComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    this.discoveryService.loadActiveGradesAndTracks().subscribe();
+    let hasExplicitGradeParam = false;
+    this.discoveryService.loadActiveGradesAndTracks().subscribe(() => {
+      if (!this.authService.isAuthenticated() && !hasExplicitGradeParam) {
+        const prevGrade = this.gradeLevel();
+        this.syncAvailableGradeSelection();
+        if (this.gradeLevel() !== prevGrade) {
+          this.loadExam();
+        }
+      }
+    });
+
     const student = this.authService.currentUser();
     if (this.authService.isAuthenticated() && student) {
       if (student.curriculum) {
@@ -280,8 +290,11 @@ export class PlacementExamRunnerComponent implements OnInit, OnDestroy {
         } else if (this.curriculum() === 'INTERNATIONAL' && params['gradeLevel']) {
           this.selectedIntlDivision.set(detectInternationalDivisionForGrade(params['gradeLevel']));
         }
+        hasExplicitGradeParam = Boolean(params['gradeLevel']);
         if (params['gradeLevel']) {
           this.gradeLevel.set(params['gradeLevel']);
+        } else {
+          this.syncAvailableGradeSelection();
         }
         if (params['term']) {
           this.term.set(params['term'] as AcademicTermCode);

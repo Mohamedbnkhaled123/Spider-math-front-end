@@ -220,17 +220,26 @@
           @if (isLoadingUnits() && completedGrades().length === 0) {
             <span class="inline-block skeleton-gold h-8 w-16 rounded-lg"></span>
           } @else {
-            <span class="text-2xl sm:text-3xl font-black font-numeric text-emerald-600 dark:text-emerald-400">
-              {{ averageScorePercentage() }}%
+            <span class="text-2xl sm:text-3xl font-black font-numeric"
+                  [class.text-emerald-600]="gradedCompletedCount() > 0"
+                  [class.dark:text-emerald-400]="gradedCompletedCount() > 0"
+                  [class.text-text-muted]="gradedCompletedCount() === 0">
+              {{ gradedCompletedCount() > 0 ? (averageScorePercentage() + '%') : '—' }}
             </span>
-            <span class="text-xs font-bold text-emerald-500">{{ langService.isArabic() ? 'ممتاز' : 'Excellent' }}</span>
+            <span class="text-xs font-bold" [class]="averageScoreRating().colorClass">
+              @if (gradedCompletedCount() === 0 && completedGrades().length === 0) {
+                {{ langService.isArabic() ? 'لا توجد درجات بعد' : 'No grades yet' }}
+              } @else {
+                {{ langService.isArabic() ? averageScoreRating().ar : averageScoreRating().en }}
+              }
+            </span>
           }
         </div>
         <p class="text-[11px] text-text-muted">
           @if (isLoadingUnits() && completedGrades().length === 0) {
             <span class="inline-block skeleton-shimmer h-3 w-32 rounded"></span>
           } @else {
-            {{ langService.isArabic() ? (completedGrades().length + ' اختبارات مصححة') : (completedGrades().length + ' Graded Tests') }}
+            {{ langService.isArabic() ? (gradedCompletedCount() + ' اختبارات مصححة') : (gradedCompletedCount() + ' Graded Tests') }}
           }
         </p>
       </div>
@@ -873,7 +882,7 @@
             </div>
 
             <span class="px-2.5 py-1 rounded-full text-xs font-black bg-emerald-500/15 text-emerald-500 font-numeric">
-              {{ langService.isArabic() ? (completedGrades().length + ' معتمدة') : (completedGrades().length + ' Certified') }}
+              {{ langService.isArabic() ? (gradedCompletedCount() + ' مصححة') : (gradedCompletedCount() + ' Graded') }}
             </span>
           </div>
 
