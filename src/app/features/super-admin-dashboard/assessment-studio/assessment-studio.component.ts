@@ -40,9 +40,9 @@ import {
   findGulfCountry,
   IGulfStageDefinition,
   INTERNATIONAL_DIVISIONS_DATA,
-  findInternationalDivision
+  findInternationalDivision,
+  sortGradesDescending
 } from '../../../core/constants/curriculum-tree.constant';
-import { sortGradesDescending } from '../curriculum-studio/curriculum-studio.component';
 import { AssessmentDraftService } from '../../../core/offline-db/assessment-draft.service';
 import { AssessmentDraft } from '../../../core/offline-db/assessment-draft.models';
 import { AiExtractionSessionService } from '../../../core/offline-db/ai-extraction-session.service';

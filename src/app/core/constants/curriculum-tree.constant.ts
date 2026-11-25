@@ -13,7 +13,8 @@ import {
   ACADEMIC_TERM_CODES,
   AcademicTermCode,
   CURRICULUM_CODES,
-  CurriculumCode
+  CurriculumCode,
+  IGradeOption
 } from '@core/models';
 
 export { ACADEMIC_TERM_CODES, CURRICULUM_CODES };
@@ -1587,4 +1588,97 @@ export function detectInternationalDivisionForGrade(
     return 'BRITISH_CURRICULUM';
   }
   return 'AMERICAN_CURRICULUM';
+}
+
+const GRADE_DESCENDING_ORDER: Record<string, number> = {
+  // Egyptian / Baccalaureate
+  SEC_3: 10,
+  SEC_2: 11,
+  SEC_1: 12,
+  BACC_12: 13,
+  BACC_11: 14,
+  BACC_10: 15,
+  PREP_3: 20,
+  PREP_2: 21,
+  PREP_1: 22,
+  PRI_6: 30,
+  PRI_5: 31,
+  PRI_4: 32,
+  PRI_3: 33,
+  PRI_2: 34,
+  PRI_1: 35,
+
+  // Gulf
+  GRADE_12: 10,
+  GRADE_11: 11,
+  GRADE_10: 12,
+  GRADE_9: 20,
+  GRADE_8: 21,
+  GRADE_7: 22,
+  GRADE_6: 30,
+  GRADE_5: 31,
+  GRADE_4: 32,
+  GRADE_3: 33,
+  GRADE_2: 34,
+  GRADE_1: 35,
+
+  // International
+  IGCSE_AL: 10,
+  IGCSE_AS: 11,
+  IGCSE_YEAR_13: 12,
+  IGCSE_YEAR_12: 13,
+  IGCSE_OL: 14,
+  IGCSE_YEAR_11: 15,
+  IGCSE_YEAR_10: 16,
+  IGCSE_YEAR_9: 20,
+  IGCSE_YEAR_8: 21,
+  IGCSE_YEAR_7: 22,
+  IGCSE_YEAR_6: 30,
+  IGCSE_YEAR_5: 31,
+  IGCSE_YEAR_4: 32,
+  IGCSE_YEAR_3: 33,
+  IGCSE_YEAR_2: 34,
+  IGCSE_YEAR_1: 35,
+  US_GRADE_12: 40,
+  US_GRADE_11: 41,
+  US_GRADE_10: 42,
+  US_GRADE_9: 43,
+  US_GRADE_8: 44,
+  US_GRADE_7: 45,
+  US_GRADE_6: 46,
+  US_GRADE_5: 47,
+  US_GRADE_4: 48,
+  US_GRADE_3: 49,
+  US_GRADE_2: 50,
+  US_GRADE_1: 51,
+
+  // American Diploma
+  ACT_2: 10,
+  ACT_1: 11,
+  ACT_MATH: 12,
+  EST_2: 13,
+  EST_1: 14,
+  EST_MATH: 15,
+  SAT_2: 16,
+  SAT_1: 17,
+  SAT_MATH: 18,
+  SAT: 19
+};
+
+export function sortGradesDescending(grades: IGradeOption[]): IGradeOption[] {
+  const hasCustomOrder = grades.some((g) => g.order !== undefined);
+  if (hasCustomOrder) {
+    return [...grades].sort((a, b) => {
+      const orderA = a.order ?? GRADE_DESCENDING_ORDER[a.code] ?? 999;
+      const orderB = b.order ?? GRADE_DESCENDING_ORDER[b.code] ?? 999;
+      if (orderA !== orderB) return orderA - orderB;
+      return a.code.localeCompare(b.code);
+    });
+  }
+  return [...grades].sort((a, b) => {
+    const orderA = GRADE_DESCENDING_ORDER[a.code] ?? 999;
+    const orderB = GRADE_DESCENDING_ORDER[b.code] ?? 999;
+    if (orderA !== orderB) return orderA - orderB;
+    return a.code.localeCompare(b.code);
+  });
 }

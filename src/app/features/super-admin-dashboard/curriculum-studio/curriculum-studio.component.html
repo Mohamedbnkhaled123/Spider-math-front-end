@@ -277,7 +277,7 @@
   <div class="p-6 rounded-3xl spider-rim-glass-card shadow-sm space-y-4">
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
       <div class="flex items-center gap-2.5">
-        <span class="w-3 h-3 rounded-full bg-emerald-500 animate-pulse"></span>
+        <span class="w-3 h-3 rounded-full bg-emerald-500"></span>
         <div>
           <h3 class="text-sm font-black text-text-primary tracking-tight">
             {{ langService.isArabic() ? 'خريطة وتفعيل الصفوف الدراسية لجميع المناهج' : 'Active Grades Studio & Teaching Map' }}
@@ -2409,7 +2409,7 @@
               <div class="flex items-center justify-between gap-2 flex-wrap">
                 <div class="flex items-center gap-2">
                   <span class="font-black text-amber-600 dark:text-amber-400 block text-xs flex items-center gap-1.5">
-                    <span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+                    <span class="w-2 h-2 rounded-full bg-amber-500"></span>
                     <span>{{ langService.isArabic() ? 'محرر السؤال قيد الإنشاء حالياً:' : 'Active Question Composer:' }}</span>
                   </span>
                 </div>
@@ -4139,32 +4139,36 @@
     </div>
   }
 
-  <!-- AI Question Extraction Modal -->
-  <app-ai-question-extraction-modal
-    [(isOpen)]="isAiExtractionModalOpen"
-    [assessmentId]="activeAssessment()?.id || ''"
-    [curriculum]="selectedCurriculum()"
-    [gradeLevel]="selectedGrade()"
-    [existingSession]="cachedFileSession()"
-    [isMultiModule]="!!activeAssessment()?.isMultiModule"
-    [defaultModuleIndex]="moduleFilterTab() === 2 ? 2 : newQuestionModuleIndex()"
-    (questionsExtracted)="onQuestionsExtracted($event)"
-    (fileSessionCached)="onFileSessionCached($event)"
-    (extractionSourceUpdated)="onExtractionSourceUpdated($event)"
-    (manualSlicingRequested)="onManualSlicingRequestedFromExtraction($event)"
-    (cancelled)="isAiExtractionModalOpen.set(false)"
-  />
+  <!-- AI Question Extraction Modal (Deferred until first open) -->
+  @defer (when isAiExtractionModalOpen()) {
+    <app-ai-question-extraction-modal
+      [(isOpen)]="isAiExtractionModalOpen"
+      [assessmentId]="activeAssessment()?.id || ''"
+      [curriculum]="selectedCurriculum()"
+      [gradeLevel]="selectedGrade()"
+      [existingSession]="cachedFileSession()"
+      [isMultiModule]="!!activeAssessment()?.isMultiModule"
+      [defaultModuleIndex]="moduleFilterTab() === 2 ? 2 : newQuestionModuleIndex()"
+      (questionsExtracted)="onQuestionsExtracted($event)"
+      (fileSessionCached)="onFileSessionCached($event)"
+      (extractionSourceUpdated)="onExtractionSourceUpdated($event)"
+      (manualSlicingRequested)="onManualSlicingRequestedFromExtraction($event)"
+      (cancelled)="isAiExtractionModalOpen.set(false)"
+    />
+  }
 
   <!-- Manual Image Slicer Modal -->
   @if (cachedFileSession()) {
-    <app-manual-image-slicer-modal
-      [(isOpen)]="isManualSlicerOpen"
-      [imageSource]="getManualSlicerImageSource()"
-      [uploadToCloudinary]="true"
-      [modalTitle]="langService.isArabic() ? 'قص يدوي للمسألة' : 'Manual Question Crop'"
-      (sliceSaved)="onManualSliceSaved($event)"
-      (cancelled)="isManualSlicerOpen.set(false)"
-    />
+    @defer (when isManualSlicerOpen()) {
+      <app-manual-image-slicer-modal
+        [(isOpen)]="isManualSlicerOpen"
+        [imageSource]="getManualSlicerImageSource()"
+        [uploadToCloudinary]="true"
+        [modalTitle]="langService.isArabic() ? 'قص يدوي للمسألة' : 'Manual Question Crop'"
+        (sliceSaved)="onManualSliceSaved($event)"
+        (cancelled)="isManualSlicerOpen.set(false)"
+      />
+    }
   }
 
   <!-- Teacher Virtual Math Keyboard (Mounted strictly while Question/Assessment Editor is open) -->

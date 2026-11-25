@@ -2147,12 +2147,12 @@
                       }
                     </h4>
                     @if (editingQuestionId()) {
-                      <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-500 border border-amber-500/40 animate-pulse">
+                      <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-500 border border-amber-500/40">
                         {{ langService.isArabic() ? 'وضع التعديل النشط' : 'Active Edit Mode' }}
                       </span>
                     } @else {
                       <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 dark:bg-amber-400/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 flex items-center gap-1">
-                        <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-ping"></span>
+                        <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
                         <span>{{ langService.isArabic() ? 'السؤال الحالي' : 'Current Draft' }}</span>
                       </span>
                     }
@@ -3223,39 +3223,45 @@
     (valueChange)="onMathKeyboardValueChange($event)"
   />
 
-  <!-- AI Question Extraction Modal (Phase 5) -->
-  <app-ai-question-extraction-modal
-    [(isOpen)]="isAiExtractionModalOpen"
-    [assessmentId]="activeAssessment()?.id || ''"
-    [curriculum]="activeAssessment()?.curriculum || 'EGYPTIAN'"
-    [gradeLevel]="activeAssessment()?.gradeLevel || 'SEC_3'"
-    [existingSession]="cachedFileSession()"
-    [isMultiModule]="!!activeAssessment()?.isMultiModule"
-    [defaultModuleIndex]="moduleFilterTab() === 2 ? 2 : newQuestionModuleIndex()"
-    (questionsExtracted)="onQuestionsExtracted($event)"
-    (fileSessionCached)="onFileSessionCached($event)"
-    (extractionSourceUpdated)="onExtractionSourceUpdated($event)"
-    (manualSlicingRequested)="onManualSlicingRequestedFromExtraction($event)"
-    (cancelled)="isAiExtractionModalOpen.set(false)"
-  />
-
-  <!-- Manual Image Slicer Modal for Existing Questions & Composer -->
-  @if (cachedFileSession()) {
-    <app-manual-image-slicer-modal
-      [(isOpen)]="isManualSlicerOpen"
-      [imageSource]="getManualSlicerImageSource()"
-      [uploadToCloudinary]="true"
-      [modalTitle]="langService.isArabic() ? 'قص يدوي للمسألة' : 'Manual Question Crop'"
-      (sliceSaved)="onManualSliceSaved($event)"
-      (cancelled)="isManualSlicerOpen.set(false)"
+  <!-- AI Question Extraction Modal (Phase 5 - Deferred until first open) -->
+  @defer (when isAiExtractionModalOpen()) {
+    <app-ai-question-extraction-modal
+      [(isOpen)]="isAiExtractionModalOpen"
+      [assessmentId]="activeAssessment()?.id || ''"
+      [curriculum]="activeAssessment()?.curriculum || 'EGYPTIAN'"
+      [gradeLevel]="activeAssessment()?.gradeLevel || 'SEC_3'"
+      [existingSession]="cachedFileSession()"
+      [isMultiModule]="!!activeAssessment()?.isMultiModule"
+      [defaultModuleIndex]="moduleFilterTab() === 2 ? 2 : newQuestionModuleIndex()"
+      (questionsExtracted)="onQuestionsExtracted($event)"
+      (fileSessionCached)="onFileSessionCached($event)"
+      (extractionSourceUpdated)="onExtractionSourceUpdated($event)"
+      (manualSlicingRequested)="onManualSlicingRequestedFromExtraction($event)"
+      (cancelled)="isAiExtractionModalOpen.set(false)"
     />
   }
 
+  <!-- Manual Image Slicer Modal for Existing Questions & Composer -->
+  @if (cachedFileSession()) {
+    @defer (when isManualSlicerOpen()) {
+      <app-manual-image-slicer-modal
+        [(isOpen)]="isManualSlicerOpen"
+        [imageSource]="getManualSlicerImageSource()"
+        [uploadToCloudinary]="true"
+        [modalTitle]="langService.isArabic() ? 'قص يدوي للمسألة' : 'Manual Question Crop'"
+        (sliceSaved)="onManualSliceSaved($event)"
+        (cancelled)="isManualSlicerOpen.set(false)"
+      />
+    }
+  }
+
   <!-- Milestone 3: Teacher Student-Simulation Preview Modal -->
-  <app-assessment-preview-modal
-    [isOpen]="isPreviewModalOpen()"
-    [assessment]="previewAssessment()"
-    (close)="closePreviewModal()"
-  />
+  @defer (when isPreviewModalOpen()) {
+    <app-assessment-preview-modal
+      [isOpen]="isPreviewModalOpen()"
+      [assessment]="previewAssessment()"
+      (close)="closePreviewModal()"
+    />
+  }
 
 </section>

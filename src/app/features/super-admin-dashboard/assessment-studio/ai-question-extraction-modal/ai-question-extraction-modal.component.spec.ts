@@ -1614,9 +1614,14 @@ describe('AiQuestionExtractionModalComponent', () => {
 
       const pdfFile = new File(['%PDF-1.4\n%%EOF'], 'quiz_a_book.pdf', { type: 'application/pdf' });
       component.handleSelectedFile(pdfFile);
-      await new Promise((r) => setTimeout(r, 20));
 
-      const sigReq = httpTestingController.expectOne('/api/v1/assessments/upload-signature?target=extraction_pdf');
+      let sigReqs = httpTestingController.match('/api/v1/assessments/upload-signature?target=extraction_pdf');
+      for (let i = 0; i < 20 && sigReqs.length === 0; i++) {
+        await new Promise((r) => setTimeout(r, 15));
+        sigReqs = httpTestingController.match('/api/v1/assessments/upload-signature?target=extraction_pdf');
+      }
+      expect(sigReqs.length).toBe(1);
+      const sigReq = sigReqs[0];
       sigReq.flush({
         success: true,
         data: {

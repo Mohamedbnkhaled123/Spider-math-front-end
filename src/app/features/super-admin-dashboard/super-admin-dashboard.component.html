@@ -70,7 +70,7 @@
       >
         <div class="w-full flex items-center justify-between flex-wrap xl:flex-nowrap gap-3">
           <div class="flex items-center gap-2.5 min-w-0 shrink-0">
-          <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse shrink-0"></span>
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0"></span>
           <h1 class="text-sm font-bold text-text-primary font-academic-serif truncate">
             @if (langService.isArabic()) {
               <span class="text-gold-accent">لوحة تحكم الإدارة</span>
@@ -182,7 +182,7 @@
               >
                 <app-icon name="bell" [size]="15" />
                 @if (notificationsService.unreadCount() > 0) {
-                  <span class="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-rose-500 text-white font-mono text-[8px] font-bold flex items-center justify-center animate-bounce">
+                  <span class="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-rose-500 text-white font-mono text-[8px] font-bold flex items-center justify-center">
                     {{ notificationsService.unreadCount() }}
                   </span>
                 }
@@ -512,68 +512,98 @@
 
         <!-- TAB 2: 5-Level Curriculum Studio -->
         @case ('curriculum') {
-          <app-curriculum-studio
-            [units]="unitsList()"
-            [selectedCurriculum]="selectedCurriculum()"
-            [selectedGrade]="selectedGrade()"
-            [selectedTerm]="selectedTerm()"
-            [isLoading]="isLoading()"
-            (curriculumChange)="onCurriculumChanged($event)"
-            (gradeChange)="onGradeChanged($event)"
-            (termChange)="onTermChanged($event)"
-            (unitUpdated)="onUnitUpdated($event)"
-            (unitsReordered)="onUnitsReordered($event)"
-            (unitDeleted)="onUnitDeleted($event)"
-            (unitCreated)="onUnitCreated($event)"
-            (assessmentSaved)="onAssessmentSaved($event)"
-            (toastTriggered)="showToast($event.text, $event.type)"
-          />
+          @defer (on immediate) {
+            <app-curriculum-studio
+              [units]="unitsList()"
+              [selectedCurriculum]="selectedCurriculum()"
+              [selectedGrade]="selectedGrade()"
+              [selectedTerm]="selectedTerm()"
+              [isLoading]="isLoading()"
+              (curriculumChange)="onCurriculumChanged($event)"
+              (gradeChange)="onGradeChanged($event)"
+              (termChange)="onTermChanged($event)"
+              (unitUpdated)="onUnitUpdated($event)"
+              (unitsReordered)="onUnitsReordered($event)"
+              (unitDeleted)="onUnitDeleted($event)"
+              (unitCreated)="onUnitCreated($event)"
+              (assessmentSaved)="onAssessmentSaved($event)"
+              (toastTriggered)="showToast($event.text, $event.type)"
+            />
+          } @placeholder {
+            <div class="p-6 rounded-3xl border border-surface-border bg-surface-card min-h-[420px] flex items-center justify-center">
+              <div class="w-8 h-8 rounded-full border-2 border-brand-primary border-t-transparent animate-spin"></div>
+            </div>
+          }
         }
 
         <!-- TAB 2b: Dedicated Assessment & Exam Studio -->
         @case ('assessments') {
-          <app-assessment-studio
-            (toastTriggered)="showToast($event.text, $event.type)"
-          />
+          @defer (on immediate) {
+            <app-assessment-studio
+              (toastTriggered)="showToast($event.text, $event.type)"
+            />
+          } @placeholder {
+            <div class="p-6 rounded-3xl border border-surface-border bg-surface-card min-h-[420px] flex items-center justify-center">
+              <div class="w-8 h-8 rounded-full border-2 border-brand-primary border-t-transparent animate-spin"></div>
+            </div>
+          }
         }
 
         <!-- TAB 3: Interactive Grading Studio -->
         @case ('grading') {
-          <app-interactive-grading-studio
-            [pendingSubmissions]="pendingGrading()"
-            [isLoading]="isLoading()"
-            (gradingSubmitted)="onGradingSubmitted($event)"
-            (pendingQueueRefreshRequested)="refreshPendingGradingQueue()"
-            (toastTriggered)="showToast($event.text, $event.type)"
-          />
+          @defer (on immediate) {
+            <app-interactive-grading-studio
+              [pendingSubmissions]="pendingGrading()"
+              [isLoading]="isLoading()"
+              (gradingSubmitted)="onGradingSubmitted($event)"
+              (pendingQueueRefreshRequested)="refreshPendingGradingQueue()"
+              (toastTriggered)="showToast($event.text, $event.type)"
+            />
+          } @placeholder {
+            <div class="p-6 rounded-3xl border border-surface-border bg-surface-card min-h-[420px] flex items-center justify-center">
+              <div class="w-8 h-8 rounded-full border-2 border-brand-primary border-t-transparent animate-spin"></div>
+            </div>
+          }
         }
 
         <!-- TAB 4: Students, Subscriptions, Devices & XP -->
         @case ('students') {
-          <app-students-subscriptions-devices
-            [studentsList]="studentsList()"
-            [pendingDevices]="pendingDevices()"
-            [availableUnits]="unitsList()"
-            [isLoading]="isLoading()"
-            (studentUpdated)="onStudentUpdated($event)"
-            (studentsDeleted)="onStudentsDeleted($event)"
-            (studentsReloadRequested)="onStudentsReloadRequested()"
-            (deviceApproved)="onDeviceApproved($event, true)"
-            (deviceRejected)="onDeviceRejected($event, true)"
-            (toastTriggered)="showToast($event.text, $event.type)"
-          />
+          @defer (on immediate) {
+            <app-students-subscriptions-devices
+              [studentsList]="studentsList()"
+              [pendingDevices]="pendingDevices()"
+              [availableUnits]="unitsList()"
+              [isLoading]="isLoading()"
+              (studentUpdated)="onStudentUpdated($event)"
+              (studentsDeleted)="onStudentsDeleted($event)"
+              (studentsReloadRequested)="onStudentsReloadRequested()"
+              (deviceApproved)="onDeviceApproved($event, true)"
+              (deviceRejected)="onDeviceRejected($event, true)"
+              (toastTriggered)="showToast($event.text, $event.type)"
+            />
+          } @placeholder {
+            <div class="p-6 rounded-3xl border border-surface-border bg-surface-card min-h-[420px] flex items-center justify-center">
+              <div class="w-8 h-8 rounded-full border-2 border-brand-primary border-t-transparent animate-spin"></div>
+            </div>
+          }
         }
 
         <!-- TAB 5: Leads CRM & Landing Page CMS -->
         @case ('leads_cms') {
-          <app-leads-and-landing-cms
-            [leadsList]="leadsList()"
-            [cmsConfig]="cmsConfig()"
-            [isLoading]="isLoading()"
-            (leadStatusUpdated)="onLeadStatusUpdated($event)"
-            (cmsConfigSaved)="onCmsConfigSaved($event)"
-            (toastTriggered)="showToast($event.text, $event.type)"
-          />
+          @defer (on immediate) {
+            <app-leads-and-landing-cms
+              [leadsList]="leadsList()"
+              [cmsConfig]="cmsConfig()"
+              [isLoading]="isLoading()"
+              (leadStatusUpdated)="onLeadStatusUpdated($event)"
+              (cmsConfigSaved)="onCmsConfigSaved($event)"
+              (toastTriggered)="showToast($event.text, $event.type)"
+            />
+          } @placeholder {
+            <div class="p-6 rounded-3xl border border-surface-border bg-surface-card min-h-[420px] flex items-center justify-center">
+              <div class="w-8 h-8 rounded-full border-2 border-brand-primary border-t-transparent animate-spin"></div>
+            </div>
+          }
         }
 
       }

@@ -36,8 +36,15 @@ const criticalPreloads = collectCriticalModulePreloads(true);
 const coreOnlyPreloads = collectCriticalModulePreloads(false);
 
 function injectBundles(html, preloads = criticalPreloads, options = {}) {
-  const { blockingStyles = false } = options;
+  const { blockingStyles = false, stripLandingHeroPreload = false } = options;
   let updated = html;
+
+  if (stripLandingHeroPreload) {
+    updated = updated.replace(
+      /\s*<link[^>]*rel=["']preload["'][^>]*spider-mascot-hero-book[^>]*>/gi,
+      ''
+    );
+  }
 
   if (stylesFile) {
     const escapedStyles = stylesFile.replace('.', '\\.');
@@ -129,7 +136,7 @@ const indexPath = path.join(browserDir, 'index.html');
 let csrHtml = '';
 if (fs.existsSync(csrPath)) {
   const rawCsrHtml = fs.readFileSync(csrPath, 'utf8');
-  csrHtml = injectBundles(rawCsrHtml, coreOnlyPreloads);
+  csrHtml = injectBundles(rawCsrHtml, coreOnlyPreloads, { stripLandingHeroPreload: true });
   fs.writeFileSync(csrPath, csrHtml, 'utf8');
 }
 
@@ -204,7 +211,7 @@ function updateServerChunk(chunkPath, assetKey, preloads = criticalPreloads, opt
 }
 
 syncPrerenderedHtmlChunk();
-updateServerChunk(csrChunkPath, 'index.csr.html', coreOnlyPreloads, { blockingStyles: true });
+updateServerChunk(csrChunkPath, 'index.csr.html', coreOnlyPreloads, { blockingStyles: true, stripLandingHeroPreload: true });
 updateServerChunk(serverChunkPath, 'index.server.html', criticalPreloads, { blockingStyles: true });
 
 
