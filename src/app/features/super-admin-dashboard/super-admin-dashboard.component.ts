@@ -20,6 +20,7 @@ import { LangService } from '../../core/seo-theme-i18n/lang.service';
 import { SwrCacheService } from '../../core/services/swr-cache.service';
 import { PublicDiscoveryService } from '../../core/services/public-discovery.service';
 import { NotificationsService } from '../../core/services/notifications.service';
+import { mapBackendExtractionSource } from '@core/models';
 import { CurriculumCode, AcademicTermCode, CANONICAL_CURRICULUM_TREE, curriculumHasTerms } from '../../core/constants/curriculum-tree.constant';
 
 // Subcomponents Partitioned as per Phase 14
@@ -540,6 +541,7 @@ export class SuperAdminDashboardComponent implements OnInit {
                               module2TimeMinutes: a.module_2_time_minutes ?? a.module2TimeMinutes ?? 35,
                               xpReward: a.xp_reward ?? null,
                               referenceSheetUrl: a.reference_sheet_url || a.referenceSheetUrl || null,
+                              extractionSource: mapBackendExtractionSource(a.extraction_source || a.extractionSource),
                               requiresTeacherReview: !!(a.requires_teacher_review ?? a.requiresTeacherReview),
                               submissionsCount: a.submissions_count || 0,
                               questions: (a.questions || []).map((q: any, idx: number) => ({

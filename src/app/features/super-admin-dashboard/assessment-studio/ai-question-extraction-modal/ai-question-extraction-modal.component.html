@@ -374,6 +374,17 @@
                 <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-surface-bg text-text-secondary border border-surface-border">
                   {{ langService.isArabic() ? ('مستخرج: ' + stagedQuestions().length) : ('Staged: ' + stagedQuestions().length) }}
                 </span>
+                @if (isUploadingRemoteFile()) {
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-600 border border-amber-500/25 inline-flex items-center gap-1" data-testid="cloud-syncing-badge">
+                    <app-icon name="upload-cloud" [size]="11" />
+                    <span>{{ langService.isArabic() ? 'جاري حفظ الملف سحابياً...' : 'Syncing file...' }}</span>
+                  </span>
+                } @else if (remoteFileUrl()) {
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 border border-emerald-500/25 inline-flex items-center gap-1" data-testid="cloud-synced-badge">
+                    <app-icon name="check" [size]="11" />
+                    <span>{{ langService.isArabic() ? 'متزامن بين الأجهزة' : 'Synced across devices' }}</span>
+                  </span>
+                }
                 <span class="text-text-muted text-[11px]">
                   {{ langService.isArabic() ? 'اختر الصفحة المراد استخراجها:' : 'Select target page:' }}
                 </span>
@@ -560,6 +571,43 @@
               </div>
             }
 
+            <!-- Non-blocking Cloud Sync Warning Banner -->
+            @if (remoteSyncWarning()) {
+              <div class="px-3.5 py-2 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-600 text-[11px] flex items-center justify-between gap-2" data-testid="cloud-sync-warning">
+                <div class="flex items-center gap-2">
+                  <app-icon name="alert-circle" [size]="14" />
+                  <span>{{ remoteSyncWarning() }}</span>
+                </div>
+                <button type="button" (click)="remoteSyncWarning.set(null)" class="text-amber-600 hover:text-amber-700 cursor-pointer shrink-0">
+                  <app-icon name="x" [size]="13" />
+                </button>
+              </div>
+            }
+
+            <!-- Remote Cloud Download State (Cross-Device / Cache Recovery) -->
+            @if (isDownloadingRemoteFile()) {
+              <div class="rounded-2xl border border-surface-border p-8 bg-surface-bg/50 flex flex-col items-center justify-center min-h-[320px] gap-3 text-center" data-testid="remote-file-loading">
+                <div class="w-10 h-10 rounded-full border-2 border-brand-primary border-t-transparent animate-spin"></div>
+                <p class="text-xs font-bold text-text-primary">
+                  {{ langService.isArabic() ? 'جاري تحميل الملف الكامل المحفوظ من السحابة...' : 'Loading saved file from cloud storage...' }}
+                </p>
+              </div>
+            } @else if (remoteDownloadError() && !uploadedFile() && uploadedImages().length === 0) {
+              <div class="rounded-2xl border border-rose-500/25 p-6 bg-rose-500/5 flex flex-col items-center justify-center min-h-[260px] gap-3 text-center" data-testid="remote-file-error">
+                <app-icon name="alert-circle" [size]="28" className="text-rose-500" />
+                <p class="text-xs font-bold text-rose-500 max-w-md">{{ remoteDownloadError() }}</p>
+                <button
+                  type="button"
+                  (click)="retryRemoteDownload()"
+                  class="px-4 py-2 rounded-xl bg-brand-primary hover:bg-brand-secondary text-white font-bold text-xs cursor-pointer inline-flex items-center gap-1.5"
+                  data-testid="retry-remote-download-btn"
+                >
+                  <app-icon name="rotate-ccw" [size]="13" />
+                  <span>{{ langService.isArabic() ? 'إعادة المحاولة' : 'Retry' }}</span>
+                </button>
+              </div>
+            }
+
             <!-- PDF Page Viewer Component -->
             @if (fileType() === 'pdf' && uploadedFile()) {
               <div dir="ltr" class="rounded-2xl border border-surface-border overflow-hidden bg-black/10">
@@ -574,7 +622,7 @@
               </div>
             }
 
-            @if (fileType() === 'pdf' && !uploadedFile() && currentDataUrl()) {
+            @if (fileType() === 'pdf' && !uploadedFile() && !isDownloadingRemoteFile() && currentDataUrl()) {
               <div class="rounded-2xl border border-surface-border p-4 bg-surface-bg/50 flex flex-col items-center justify-center min-h-[350px] gap-3" data-testid="pdf-fallback-preview">
                 <img
                   [src]="currentDataUrl()"
@@ -585,7 +633,7 @@
             }
 
             <!-- Standalone Image Preview (When uploading single or multiple image files) -->
-            @if (fileType() === 'image') {
+            @if (fileType() === 'image' && !isDownloadingRemoteFile()) {
               <div class="rounded-2xl border border-surface-border p-4 bg-surface-bg/50 flex flex-col items-center justify-center min-h-[350px] gap-3">
                 @if (totalPages() > 1) {
                   <div class="flex items-center gap-3 px-3 py-1.5 rounded-xl bg-surface-card border border-surface-border text-xs font-bold">
@@ -876,21 +924,21 @@
                   <!-- Auto-Cropped Diagram Preview & Manual Slicer Override -->
                   @if (q.localCropPreviewUrl || q.question_image_url) {
                     <div class="p-3 rounded-xl border border-amber-500/30 bg-amber-500/5 space-y-2">
-                      <div class="flex items-center justify-between">
-                        <span class="text-[11px] font-bold text-amber-500 flex items-center gap-1.5">
-                          <app-icon name="image" [size]="13" />
-                          <span>{{ langService.isArabic() ? 'الرسم المقصوص:' : 'Auto-cropped Diagram:' }}</span>
+                      <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="text-[11px] font-bold text-amber-500 flex items-center gap-1.5 min-w-0">
+                          <app-icon name="image" [size]="13" className="shrink-0" />
+                          <span class="truncate">{{ langService.isArabic() ? 'الرسم المقصوص:' : 'Auto-cropped Diagram:' }}</span>
                         </span>
 
-                        <div class="flex items-center gap-2">
+                        <div class="flex items-center gap-1.5 shrink-0">
                           <button
                             type="button"
                             (click)="openManualSlicerForQuestion(q)"
-                            class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-500/15 text-amber-500 hover:bg-amber-500/25 border border-amber-500/30 flex items-center gap-1 cursor-pointer transition-all"
+                            class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-500/15 text-amber-500 hover:bg-amber-500/25 border border-amber-500/30 flex items-center gap-1 cursor-pointer transition-all whitespace-nowrap shrink-0"
                             [title]="langService.isArabic() ? 'تعديل مساحة القص' : 'Fine-tune crop area'"
                           >
-                            <app-icon name="edit" [size]="12" />
-                            <span>{{ langService.isArabic() ? 'تعديل القص' : 'Fine-tune Crop' }}</span>
+                            <app-icon name="edit" [size]="12" className="shrink-0" />
+                            <span>{{ langService.isArabic() ? 'قص' : 'Crop' }}</span>
                           </button>
 
                           <button

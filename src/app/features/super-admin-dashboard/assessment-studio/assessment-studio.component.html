@@ -1268,12 +1268,12 @@
 
               <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-surface-bg border border-surface-border font-semibold text-text-secondary shrink-0 whitespace-nowrap">
                 <app-icon name="clock" [size]="10" className="text-amber-500 shrink-0" />
-                <span>{{ asm.durationMinutes }} دقيقة</span>
+                <span>{{ asm.durationMinutes }} {{ langService.isArabic() ? 'دقيقة' : 'min' }}</span>
               </span>
 
               <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-surface-bg border border-surface-border font-semibold text-text-secondary shrink-0 whitespace-nowrap">
                 <app-icon name="check" [size]="10" className="text-emerald-500 shrink-0" />
-                <span>النجاح: {{ asm.passPercentage }}%</span>
+                <span>{{ langService.isArabic() ? ('النجاح: ' + asm.passPercentage + '%') : ('Pass: ' + asm.passPercentage + '%') }}</span>
               </span>
 
               <!-- Auto-Save Status Badge -->
@@ -1360,7 +1360,7 @@
           </div>
         }
 
-        <div class="px-3 sm:px-4 pb-3 sm:pb-4 pt-0 space-y-3 overflow-y-auto flex-1 min-h-0 text-xs overscroll-contain" (input)="triggerDraftAutoSave(false)">
+        <div class="px-3 sm:px-4 pb-3 sm:pb-4 pt-0 space-y-3 overflow-y-auto overflow-x-hidden flex-1 min-h-0 text-xs overscroll-contain" (input)="triggerDraftAutoSave(false)">
           
           <!-- TAB 1: EXAM SETTINGS & SCHEDULING -->
           @if (editorActiveTab() === 'SETTINGS') {
@@ -1885,7 +1885,7 @@
               <div class="sticky top-0 z-30 bg-surface-card/95 backdrop-blur-sm px-2.5 py-1.5 rounded-xl border border-surface-border shadow-sm flex flex-wrap items-center justify-between gap-1.5">
                 <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
                   <!-- Direct Inline Question Type Switcher -->
-                  <div class="inline-flex items-center gap-1 p-0.5 rounded-lg bg-surface-bg border border-surface-border shrink-0" role="group" [attr.aria-label]="langService.isArabic() ? 'نوع السؤال المطلوب' : 'Question Type'">
+                  <div class="inline-flex flex-wrap items-center gap-1 p-0.5 rounded-lg bg-surface-bg border border-surface-border max-w-full" role="group" [attr.aria-label]="langService.isArabic() ? 'نوع السؤال المطلوب' : 'Question Type'">
                     <button
                       type="button"
                       (click)="newQuestionType.set('MCQ')"
@@ -1933,7 +1933,7 @@
                   }
                 </div>
 
-                <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                <div class="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
                   @if (cachedFileSession()) {
                     <div class="flex items-center gap-1 px-2 py-1 rounded-lg bg-surface-bg border border-amber-500/30 text-[10px] text-text-primary">
                       <app-icon [name]="cachedFileSession()?.fileType === 'pdf' ? 'file-text' : 'image'" [size]="11" className="text-amber-500" />
@@ -3234,6 +3234,7 @@
     [defaultModuleIndex]="moduleFilterTab() === 2 ? 2 : newQuestionModuleIndex()"
     (questionsExtracted)="onQuestionsExtracted($event)"
     (fileSessionCached)="onFileSessionCached($event)"
+    (extractionSourceUpdated)="onExtractionSourceUpdated($event)"
     (manualSlicingRequested)="onManualSlicingRequestedFromExtraction($event)"
     (cancelled)="isAiExtractionModalOpen.set(false)"
   />
@@ -3242,7 +3243,7 @@
   @if (cachedFileSession()) {
     <app-manual-image-slicer-modal
       [(isOpen)]="isManualSlicerOpen"
-      [imageSource]="cachedFileSession()?.canvas || cachedFileSession()?.dataUrl || null"
+      [imageSource]="getManualSlicerImageSource()"
       [uploadToCloudinary]="true"
       [modalTitle]="langService.isArabic() ? 'قص يدوي للمسألة' : 'Manual Question Crop'"
       (sliceSaved)="onManualSliceSaved($event)"

@@ -46,6 +46,76 @@ export interface IStagedQuestion {
 export interface IPersistedImageEntry {
   fileName: string;
   dataUrl: string;
+  remoteUrl?: string;
+  publicId?: string;
+}
+
+export interface IAssessmentExtractionSource {
+  fileUrl: string;
+  fileUrls?: string[];
+  fileNames?: string[];
+  publicId?: string | null;
+  publicIds?: string[];
+  resourceType?: 'raw' | 'image';
+  fileName: string;
+  fileType: 'pdf' | 'image';
+  pageNumber: number;
+  totalPages: number;
+  updatedAt?: string | null;
+}
+
+export function mapBackendExtractionSource(raw: any): IAssessmentExtractionSource | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const rawUrls: string[] = Array.isArray(raw.file_urls || raw.fileUrls)
+    ? (raw.file_urls || raw.fileUrls).filter((u: any) => typeof u === 'string' && u.trim().length > 0)
+    : [];
+  const fileUrl = String(raw.file_url || raw.fileUrl || rawUrls[0] || '').trim();
+  if (!fileUrl) return null;
+
+  const fileType: 'pdf' | 'image' = (raw.file_type || raw.fileType) === 'image' ? 'image' : 'pdf';
+  const rawNames: string[] = Array.isArray(raw.file_names || raw.fileNames)
+    ? (raw.file_names || raw.fileNames).filter((n: any) => typeof n === 'string')
+    : [];
+  const rawPublicIds: string[] = Array.isArray(raw.public_ids || raw.publicIds)
+    ? (raw.public_ids || raw.publicIds).filter((p: any) => typeof p === 'string' && p.trim().length > 0)
+    : [];
+  const totalPages = Math.max(
+    1,
+    Number(raw.total_pages ?? raw.totalPages ?? (fileType === 'image' && rawUrls.length > 0 ? rawUrls.length : 1)) || 1
+  );
+  const pageNumber = Math.max(1, Math.min(totalPages, Number(raw.page_number ?? raw.pageNumber ?? 1) || 1));
+
+  return {
+    fileUrl,
+    ...(rawUrls.length > 0 ? { fileUrls: rawUrls } : {}),
+    ...(rawNames.length > 0 ? { fileNames: rawNames } : {}),
+    publicId: raw.public_id ?? raw.publicId ?? rawPublicIds[0] ?? null,
+    ...(rawPublicIds.length > 0 ? { publicIds: rawPublicIds } : {}),
+    resourceType: (raw.resource_type || raw.resourceType) === 'image' || fileType === 'image' ? 'image' : 'raw',
+    fileName: String(raw.file_name || raw.fileName || (fileType === 'pdf' ? 'document.pdf' : 'image.webp')).trim(),
+    fileType,
+    pageNumber,
+    totalPages,
+    updatedAt: raw.updated_at ? new Date(raw.updated_at).toISOString() : (raw.updatedAt || null)
+  };
+}
+
+export function toBackendExtractionSourcePayload(
+  source: IAssessmentExtractionSource | null | undefined
+): Record<string, any> | null {
+  if (!source || !source.fileUrl) return null;
+  return {
+    file_url: source.fileUrl,
+    ...(source.fileUrls && source.fileUrls.length > 0 ? { file_urls: source.fileUrls } : {}),
+    ...(source.fileNames && source.fileNames.length > 0 ? { file_names: source.fileNames } : {}),
+    public_id: source.publicId ?? null,
+    ...(source.publicIds && source.publicIds.length > 0 ? { public_ids: source.publicIds } : {}),
+    resource_type: source.resourceType || (source.fileType === 'image' ? 'image' : 'raw'),
+    file_name: source.fileName || (source.fileType === 'image' ? 'image.webp' : 'document.pdf'),
+    file_type: source.fileType,
+    page_number: Math.max(1, Number(source.pageNumber) || 1),
+    total_pages: Math.max(1, Number(source.totalPages) || 1)
+  };
 }
 
 export interface ICachedFileSession {
@@ -62,6 +132,13 @@ export interface ICachedFileSession {
   extractionMode?: AiExtractionMode;
   stagedQuestions?: IStagedQuestion[];
   targetModuleIndex?: ModuleIndex;
+  remoteFileUrl?: string | null;
+  remoteFileUrls?: string[];
+  remoteFileNames?: string[];
+  remotePublicId?: string | null;
+  remotePublicIds?: string[];
+  remoteResourceType?: 'raw' | 'image';
+  remoteUpdatedAt?: string | null;
 }
 
 export interface IAiExtractionSessionRecord {
@@ -69,6 +146,8 @@ export interface IAiExtractionSessionRecord {
   fileName: string;
   fileType: 'pdf' | 'image';
   fileBlob: File | Blob | null;
+  fileBytes?: ArrayBuffer | null;
+  fileMimeType?: string;
   uploadedImages: IPersistedImageEntry[];
   pageNumber: number;
   totalPages: number;
@@ -79,5 +158,12 @@ export interface IAiExtractionSessionRecord {
   stagedQuestions: IStagedQuestion[];
   targetModuleIndex?: ModuleIndex;
   currentStep: AiExtractionStep;
+  remoteFileUrl?: string | null;
+  remoteFileUrls?: string[];
+  remoteFileNames?: string[];
+  remotePublicId?: string | null;
+  remotePublicIds?: string[];
+  remoteResourceType?: 'raw' | 'image';
+  remoteUpdatedAt?: string | null;
   updatedAt: number;
 }

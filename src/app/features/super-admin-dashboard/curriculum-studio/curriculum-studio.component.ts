@@ -44,11 +44,13 @@ import {
   AcademicTermCode,
   CurriculumCode,
   IAdminAssessmentQuestion,
+  IAssessmentExtractionSource,
   ICachedFileSession,
   ICurriculumDivision,
   ICurriculumStage,
   ICurriculumTrack,
-  IGradeOption
+  IGradeOption,
+  toBackendExtractionSourcePayload
 } from '@core/models';
 import { AiQuestionExtractionModalComponent } from '../assessment-studio/ai-question-extraction-modal/ai-question-extraction-modal.component';
 import { ManualImageSlicerModalComponent } from '../../../shared/components/manual-image-slicer-modal/manual-image-slicer-modal.component';
@@ -1173,8 +1175,18 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
   }
 
   restoreDraft(draft: AssessmentDraft): void {
+    const targetId = draft.assessmentId || draft.draftId;
+    let existingExtractionSource: IAssessmentExtractionSource | null = null;
+    for (const unit of this.units() || []) {
+      const found = (unit.assessments || []).find((a) => a.id === targetId);
+      if (found?.extractionSource) {
+        existingExtractionSource = found.extractionSource;
+        break;
+      }
+    }
+
     const baseItem: AssessmentAdminItem = {
-      id: draft.assessmentId || draft.draftId,
+      id: targetId,
       unitId: draft.unitId || '',
       lectureId: draft.lectureId || null,
       titleAr: draft.titleAr || '',
@@ -1187,6 +1199,7 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
       module2TimeMinutes: draft.module2TimeMinutes ?? 35,
       submissionsCount: 0,
       referenceSheetUrl: draft.referenceSheetUrl || null,
+      extractionSource: existingExtractionSource,
       requiresTeacherReview: !!draft.requiresTeacherReview,
       questions: (draft.questions || []).map((q, idx) => ({
         id: q.id || `q_${idx}`,
@@ -3084,6 +3097,7 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
       module_1_time_minutes: mod1Time,
       module_2_time_minutes: mod2Time,
       reference_sheet_url: asm.referenceSheetUrl || null,
+      ...(asm.extractionSource ? { extraction_source: toBackendExtractionSourcePayload(asm.extractionSource) } : {}),
       xp_reward: asm.xpReward !== null && asm.xpReward !== undefined ? Number(asm.xpReward) : undefined,
       requires_teacher_review: requiresTeacherReview,
       lecture_id: asm.lectureId !== undefined ? (asm.lectureId || null) : undefined,
@@ -3187,30 +3201,47 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
       close: () => this.closeAssessmentEditor()
     });
 
-    // Restore cached AI extraction file session from memory or IndexedDB after refresh
-    if (cloned.id && !this.assessmentFileSessions()[cloned.id]) {
+    // Restore cached AI extraction file session from memory/IndexedDB and merge with cross-device cloud extractionSource
+    if (cloned.id) {
+      const existingInMemory = this.assessmentFileSessions()[cloned.id] || null;
       const syncFileRecord = this.aiExtractionSessionService.getSessionSync(cloned.id);
-      if (syncFileRecord && (syncFileRecord.fileName || syncFileRecord.fileBlob || syncFileRecord.currentDataUrl)) {
-        const cached = this.aiExtractionSessionService.toCachedFileSession(syncFileRecord);
+      const localSyncSession =
+        existingInMemory ||
+        (syncFileRecord && (syncFileRecord.fileName || syncFileRecord.fileBlob || syncFileRecord.fileBytes || syncFileRecord.currentDataUrl || syncFileRecord.remoteFileUrl)
+          ? this.aiExtractionSessionService.toCachedFileSession(syncFileRecord)
+          : null);
+
+      const mergedSync = this.aiExtractionSessionService.mergeLocalAndRemoteSession(
+        localSyncSession,
+        cloned.extractionSource
+      );
+      if (mergedSync) {
         this.assessmentFileSessions.update((sessions) => ({
           ...sessions,
-          [cloned.id]: cached
+          [cloned.id]: mergedSync
         }));
-      } else {
+      }
+
+      if (!localSyncSession) {
         this.aiExtractionSessionService.getSession(cloned.id).then((persistedRecord) => {
           if (
             persistedRecord &&
-            (persistedRecord.fileName || persistedRecord.fileBlob || persistedRecord.currentDataUrl) &&
+            (persistedRecord.fileName || persistedRecord.fileBlob || persistedRecord.fileBytes || persistedRecord.currentDataUrl || persistedRecord.remoteFileUrl) &&
             !this.isDestroyed &&
             this.isAssessmentEditorOpen() &&
-            this.activeAssessment()?.id === cloned.id &&
-            !this.assessmentFileSessions()[cloned.id]
+            this.activeAssessment()?.id === cloned.id
           ) {
             const cached = this.aiExtractionSessionService.toCachedFileSession(persistedRecord);
-            this.assessmentFileSessions.update((sessions) => ({
-              ...sessions,
-              [cloned.id]: cached
-            }));
+            const mergedAsync = this.aiExtractionSessionService.mergeLocalAndRemoteSession(
+              cached,
+              this.activeAssessment()?.extractionSource
+            );
+            if (mergedAsync) {
+              this.assessmentFileSessions.update((sessions) => ({
+                ...sessions,
+                [cloned.id]: mergedAsync
+              }));
+            }
           }
         });
       }
@@ -3327,6 +3358,17 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
     }
   }
 
+  onExtractionSourceUpdated(source: IAssessmentExtractionSource | null): void {
+    const asm = this.activeAssessment();
+    if (!asm) return;
+    const updatedAsm: AssessmentAdminItem = {
+      ...asm,
+      extractionSource: source
+    };
+    this.activeAssessment.set(updatedAsm);
+    this.assessmentSaved.emit(updatedAsm);
+  }
+
   onManualSlicingRequestedFromExtraction(session: ICachedFileSession): void {
     const asm = this.activeAssessment();
     if (asm && asm.id) {
@@ -3347,12 +3389,37 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
     this.openManualSlicerForComposer();
   }
 
+  getManualSlicerImageSource(): HTMLCanvasElement | string | null {
+    const sess = this.cachedFileSession();
+    if (!sess) return null;
+    if (sess.canvas) return sess.canvas;
+    if (sess.dataUrl) return sess.dataUrl;
+    if (sess.fileType === 'image') {
+      const pageIdx = Math.max(0, (sess.pageNumber || 1) - 1);
+      if (sess.remoteFileUrls && sess.remoteFileUrls.length > 0) {
+        return sess.remoteFileUrls[pageIdx] || sess.remoteFileUrls[0] || sess.remoteFileUrl || null;
+      }
+      return sess.remoteFileUrl || null;
+    }
+    return null;
+  }
+
   openManualSlicerForExistingQuestion(q: IAdminAssessmentQuestion): void {
+    const sess = this.cachedFileSession();
+    if (sess && !sess.canvas && !sess.dataUrl && sess.fileType === 'pdf' && sess.remoteFileUrl) {
+      this.isAiExtractionModalOpen.set(true);
+      return;
+    }
     this.activeQuestionForSlicing.set(q);
     this.isManualSlicerOpen.set(true);
   }
 
   openManualSlicerForComposer(): void {
+    const sess = this.cachedFileSession();
+    if (sess && !sess.canvas && !sess.dataUrl && sess.fileType === 'pdf' && sess.remoteFileUrl) {
+      this.isAiExtractionModalOpen.set(true);
+      return;
+    }
     this.activeQuestionForSlicing.set(null);
     this.isManualSlicerOpen.set(true);
   }
@@ -3856,6 +3923,7 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
       module_1_time_minutes: mod1Time,
       module_2_time_minutes: mod2Time,
       reference_sheet_url: asm.referenceSheetUrl || null,
+      ...(asm.extractionSource ? { extraction_source: toBackendExtractionSourcePayload(asm.extractionSource) } : {}),
       xp_reward: asm.xpReward !== null && asm.xpReward !== undefined ? Number(asm.xpReward) : undefined,
       requires_teacher_review: requiresTeacherReview,
       lecture_id: asm.lectureId !== undefined ? (asm.lectureId || null) : undefined,

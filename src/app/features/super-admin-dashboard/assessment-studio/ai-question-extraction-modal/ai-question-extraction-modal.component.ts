@@ -12,7 +12,8 @@ import {
   effect,
   untracked,
   viewChild,
-  viewChildren
+  viewChildren,
+  OnDestroy
 } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -34,15 +35,25 @@ import { IPdfPageRenderEvent } from '../../../../shared/components/pdf-page-view
 import { ManualImageSlicerModalComponent } from '../../../../shared/components/manual-image-slicer-modal/manual-image-slicer-modal.component';
 import { ISliceResult } from '../../../../shared/components/manual-image-slicer-modal/manual-image-slicer-modal.models';
 import { cropBoundingBoxToBlob, uploadBlobToCloudinary, applyBoundingBoxPadding } from '../../../../shared/utils/box2d-cropper.util';
+import {
+  MAX_CLOUD_EXTRACTION_PDF_BYTES,
+  downloadRemotePdfFile,
+  isValidMongoObjectId,
+  loadRemoteImageToCanvas,
+  uploadExtractionImageToCloudinary,
+  uploadExtractionPdfToCloudinary
+} from '../../../../shared/utils/extraction-source-storage.util';
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
 import { ModalNavigationService } from '../../../../core/services/modal-navigation.service';
 import { AiExtractionSessionService } from '../../../../core/offline-db/ai-extraction-session.service';
 import {
   AiExtractionMode,
   IAdminAssessmentQuestion,
+  IAssessmentExtractionSource,
   ICachedFileSession,
   IStagedQuestion,
-  PageScopeMode
+  PageScopeMode,
+  toBackendExtractionSourcePayload
 } from '@core/models';
 import {
   IAiExtractionBackendResponse,
@@ -65,7 +76,7 @@ import {
   styleUrl: './ai-question-extraction-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class AiQuestionExtractionModalComponent {
+export class AiQuestionExtractionModalComponent implements OnDestroy {
   readonly toVisualMath = toVisualMath;
   readonly stripLatexDelimiters = stripLatexDelimiters;
   private readonly platformId = inject(PLATFORM_ID);
@@ -85,14 +96,19 @@ export class AiQuestionExtractionModalComponent {
   readonly defaultModuleIndex = input<1 | 2>(1);
 
   private readonly stagedByAssessment = new Map<string, IStagedQuestion[]>();
+  private readonly uploadTokenByAssessment = new Map<string, number>();
   private lastAssessmentId: string | null = null;
   private wasOpen = false;
   private activeHydrationToken = 0;
+  private activeCloudDownloadToken = 0;
+  private pageSyncTimer: ReturnType<typeof setTimeout> | null = null;
+  private lastSyncedPageKey = '';
   readonly targetModuleIndex = signal<1 | 2>(1);
 
   // Outputs
   readonly questionsExtracted = output<IAdminAssessmentQuestion[]>();
   readonly fileSessionCached = output<ICachedFileSession>();
+  readonly extractionSourceUpdated = output<IAssessmentExtractionSource | null>();
   readonly manualSlicingRequested = output<ICachedFileSession>();
   readonly cancelled = output<void>();
 
@@ -106,6 +122,19 @@ export class AiQuestionExtractionModalComponent {
   readonly fileType = signal<'pdf' | 'image' | null>(null);
   readonly fileName = signal<string>('');
   readonly isDragging = signal<boolean>(false);
+
+  // Cross-Device Cloud Sync State (Cloudinary URLs stored in MongoDB without binary DB bloat)
+  readonly remoteFileUrl = signal<string | null>(null);
+  readonly remoteFileUrls = signal<string[]>([]);
+  readonly remoteFileNames = signal<string[]>([]);
+  readonly remotePublicId = signal<string | null>(null);
+  readonly remotePublicIds = signal<string[]>([]);
+  readonly remoteResourceType = signal<'raw' | 'image' | undefined>(undefined);
+  readonly remoteUpdatedAt = signal<string | null>(null);
+  readonly isUploadingRemoteFile = signal<boolean>(false);
+  readonly isDownloadingRemoteFile = signal<boolean>(false);
+  readonly remoteSyncWarning = signal<string | null>(null);
+  readonly remoteDownloadError = signal<string | null>(null);
 
   // Page View State
   readonly currentPageNumber = signal<number>(1);
@@ -159,7 +188,9 @@ export class AiQuestionExtractionModalComponent {
       this.uploadedFile() ||
       this.currentCanvas ||
       this.currentDataUrl() ||
-      this.uploadedImages().length > 0
+      this.uploadedImages().length > 0 ||
+      this.remoteFileUrl() ||
+      this.remoteFileUrls().length > 0
     );
   }
 
@@ -277,6 +308,7 @@ export class AiQuestionExtractionModalComponent {
     this.persistPageToSessionStorage(this.getEffectiveAssessmentId(), this.fileName(), page);
     this.emitFileSession();
     this.persistCurrentExtractionState();
+    this.scheduleRemotePageSync();
   }
 
   // Extraction & Staging State
@@ -359,6 +391,9 @@ export class AiQuestionExtractionModalComponent {
           if (this.lastAssessmentId !== currentId) {
             this.lastAssessmentId = currentId;
             this.activeHydrationToken++;
+            this.activeCloudDownloadToken++;
+            this.clearPendingPageSync();
+            this.lastSyncedPageKey = '';
             this.uploadedFile.set(null);
             this.uploadedImages.set([]);
             this.fileType.set(null);
@@ -368,6 +403,17 @@ export class AiQuestionExtractionModalComponent {
             this.currentDataUrl.set(null);
             this.currentCanvas = null;
             this.errorMessage.set(null);
+            this.remoteFileUrl.set(null);
+            this.remoteFileUrls.set([]);
+            this.remoteFileNames.set([]);
+            this.remotePublicId.set(null);
+            this.remotePublicIds.set([]);
+            this.remoteResourceType.set(undefined);
+            this.remoteUpdatedAt.set(null);
+            this.isUploadingRemoteFile.set(false);
+            this.isDownloadingRemoteFile.set(false);
+            this.remoteSyncWarning.set(null);
+            this.remoteDownloadError.set(null);
             this.pageScopeMode.set('CURRENT_PAGE');
             this.rangeStartPage.set(1);
             this.rangeEndPage.set(1);
@@ -389,7 +435,7 @@ export class AiQuestionExtractionModalComponent {
               } else {
                 this.currentStep.set('PREVIEW_AND_PAGE');
               }
-              this.rebuildSessionCanvases(effectiveSession);
+              void this.rebuildOrHydrateSession(effectiveSession);
             } else {
               this.currentStep.set(restoredStaged.length > 0 ? 'STAGING_REVIEW' : 'UPLOAD_AND_SELECT');
               this.hydrateFromIndexedDb(effId, this.activeHydrationToken);
@@ -408,9 +454,28 @@ export class AiQuestionExtractionModalComponent {
               this.stagedQuestions.set(syncPersisted.stagedQuestions);
             }
 
-            if (effectiveSession && !this.uploadedFile() && !this.currentCanvas && !this.currentDataUrl()) {
+            const needsPdfBinaryRecovery = Boolean(
+              effectiveSession &&
+              effectiveSession.fileType === 'pdf' &&
+              !this.uploadedFile() &&
+              (effectiveSession.file || effectiveSession.remoteFileUrl)
+            );
+            const needsImageRecovery = Boolean(
+              effectiveSession &&
+              effectiveSession.fileType === 'image' &&
+              this.uploadedImages().length === 0 &&
+              !this.currentCanvas &&
+              (effectiveSession.dataUrl || effectiveSession.uploadedImages?.length || effectiveSession.remoteFileUrl || effectiveSession.remoteFileUrls?.length)
+            );
+
+            if (
+              effectiveSession &&
+              ((!this.uploadedFile() && !this.currentCanvas && !this.currentDataUrl()) ||
+                needsPdfBinaryRecovery ||
+                needsImageRecovery)
+            ) {
               this.restoreCachedSession(effectiveSession);
-              this.rebuildSessionCanvases(effectiveSession);
+              void this.rebuildOrHydrateSession(effectiveSession);
             } else if (session?.pageNumber) {
               this.currentPageNumber.set(session.pageNumber);
             } else {
@@ -443,7 +508,7 @@ export class AiQuestionExtractionModalComponent {
             } else {
               this.currentStep.set('PREVIEW_AND_PAGE');
             }
-            this.rebuildSessionCanvases(session);
+            void this.rebuildOrHydrateSession(session);
           }
         } else {
           this.wasOpen = false;
@@ -472,21 +537,405 @@ export class AiQuestionExtractionModalComponent {
       this.stagedQuestions.set(staged);
     }
 
-    if (cachedSession.file || cachedSession.dataUrl || cachedSession.uploadedImages?.length) {
+    if (
+      cachedSession.file ||
+      cachedSession.dataUrl ||
+      cachedSession.uploadedImages?.length ||
+      cachedSession.remoteFileUrl ||
+      cachedSession.remoteFileUrls?.length
+    ) {
       this.restoreCachedSession(cachedSession);
-      await this.rebuildSessionCanvases(cachedSession);
+      await this.rebuildOrHydrateSession(cachedSession);
     }
 
     if (staged.length > 0) {
       this.currentStep.set('STAGING_REVIEW');
-    } else if (this.uploadedFile() || this.currentDataUrl() || this.uploadedImages().length > 0) {
+    } else if (this.canPreviewPage()) {
       this.currentStep.set('PREVIEW_AND_PAGE');
     }
 
-    if (this.uploadedFile() || this.currentDataUrl() || this.currentCanvas) {
+    if (this.uploadedFile() || this.currentDataUrl() || this.currentCanvas || this.remoteFileUrl()) {
       this.emitFileSession();
     }
     this.cdr.markForCheck();
+  }
+
+  private async rebuildOrHydrateSession(session: ICachedFileSession): Promise<void> {
+    if (session.fileType === 'image') {
+      await this.rebuildSessionCanvases(session);
+      const needsRemoteImages =
+        this.uploadedImages().length === 0 &&
+        !this.currentCanvas &&
+        Boolean(session.remoteFileUrls?.length || session.remoteFileUrl);
+      if (needsRemoteImages) {
+        await this.hydrateRemoteExtractionSource(session);
+      }
+      return;
+    }
+
+    // PDF: if local binary is missing (other device OR old fallback cache), download full multi-page PDF from Cloudinary
+    if (!this.uploadedFile() && (session.remoteFileUrl || this.remoteFileUrl())) {
+      await this.hydrateRemoteExtractionSource(session);
+    }
+  }
+
+  ngOnDestroy(): void {
+    this.clearPendingPageSync();
+    this.modalNav.dismissModalWithoutHistoryBack('ai-question-extraction-modal');
+  }
+
+  private clearPendingPageSync(): void {
+    if (this.pageSyncTimer) {
+      clearTimeout(this.pageSyncTimer);
+      this.pageSyncTimer = null;
+    }
+  }
+
+  private nextUploadTokenFor(asmId: string): number {
+    const cleanId = (asmId || '').trim() || this.getEffectiveAssessmentId();
+    const next = (this.uploadTokenByAssessment.get(cleanId) || 0) + 1;
+    this.uploadTokenByAssessment.set(cleanId, next);
+    return next;
+  }
+
+  private async syncCompletedUploadForBackgroundAssessment(
+    asmId: string,
+    fallbackSource: IAssessmentExtractionSource
+  ): Promise<void> {
+    let finalSource = fallbackSource;
+    try {
+      const existingRecord = await this.aiExtractionSessionService.getSession(asmId);
+      if (existingRecord) {
+        const mergedTotal = Math.max(1, existingRecord.totalPages || fallbackSource.totalPages || 1);
+        const mergedPage = Math.max(1, Math.min(mergedTotal, existingRecord.pageNumber || fallbackSource.pageNumber || 1));
+        finalSource = {
+          ...fallbackSource,
+          fileName: existingRecord.fileName || fallbackSource.fileName,
+          pageNumber: mergedPage,
+          totalPages: mergedTotal
+        };
+        await this.aiExtractionSessionService.saveSession({
+          ...existingRecord,
+          remoteFileUrl: finalSource.fileUrl,
+          remoteFileUrls: finalSource.fileUrls,
+          remoteFileNames: finalSource.fileNames,
+          remotePublicId: finalSource.publicId ?? null,
+          remotePublicIds: finalSource.publicIds,
+          remoteResourceType: finalSource.resourceType,
+          remoteUpdatedAt: finalSource.updatedAt ?? new Date().toISOString()
+        });
+      }
+    } catch {
+      // Proceed with fallback metadata patch even if IndexedDB read fails
+    }
+    this.patchExtractionSourceToBackend(asmId, finalSource);
+  }
+
+  buildCurrentExtractionSource(): IAssessmentExtractionSource | null {
+    const fUrl = this.remoteFileUrl();
+    const fUrls = this.remoteFileUrls();
+    const primaryUrl = fUrl || fUrls[0] || '';
+    if (!primaryUrl) return null;
+
+    const fType: 'pdf' | 'image' = this.fileType() === 'image' ? 'image' : 'pdf';
+    const total = Math.max(1, this.totalPages(), fType === 'image' ? fUrls.length : 1);
+    const page = Math.max(1, Math.min(total, this.currentPageNumber()));
+
+    return {
+      fileUrl: primaryUrl,
+      ...(fType === 'image' && fUrls.length > 0 ? { fileUrls: [...fUrls] } : {}),
+      ...(fType === 'image' && this.remoteFileNames().length > 0 ? { fileNames: [...this.remoteFileNames()] } : {}),
+      publicId: this.remotePublicId() ?? (this.remotePublicIds()[0] || null),
+      ...(this.remotePublicIds().length > 0 ? { publicIds: [...this.remotePublicIds()] } : {}),
+      resourceType: this.remoteResourceType() || (fType === 'image' ? 'image' : 'raw'),
+      fileName: this.fileName() || (fType === 'image' ? 'image.webp' : 'document.pdf'),
+      fileType: fType,
+      pageNumber: page,
+      totalPages: total,
+      updatedAt: this.remoteUpdatedAt() || new Date().toISOString()
+    };
+  }
+
+  private patchExtractionSourceToBackend(asmId: string, source: IAssessmentExtractionSource): void {
+    if (!isValidMongoObjectId(asmId) || !source?.fileUrl) return;
+    const payload = toBackendExtractionSourcePayload(source);
+    if (!payload) return;
+
+    const syncKey = `${asmId}:${source.fileUrl}:${source.pageNumber}:${source.totalPages}`;
+    if (this.lastSyncedPageKey === syncKey) return;
+    this.lastSyncedPageKey = syncKey;
+
+    this.http
+      .patch<{ success: boolean; data: any }>(`/api/v1/admin/assessments/${asmId}/extraction-source`, {
+        extraction_source: payload
+      })
+      .subscribe({
+        next: () => {},
+        error: () => {
+          if (this.lastSyncedPageKey === syncKey) {
+            this.lastSyncedPageKey = '';
+          }
+        }
+      });
+  }
+
+  private scheduleRemotePageSync(): void {
+    const asmId = (this.assessmentId() || '').trim();
+    const source = this.buildCurrentExtractionSource();
+    if (!source) return;
+
+    this.extractionSourceUpdated.emit(source);
+    if (!isValidMongoObjectId(asmId)) return;
+
+    this.clearPendingPageSync();
+    this.pageSyncTimer = setTimeout(() => {
+      this.pageSyncTimer = null;
+      const latest = this.buildCurrentExtractionSource();
+      if (latest && (this.assessmentId() || '').trim() === asmId) {
+        this.patchExtractionSourceToBackend(asmId, latest);
+      }
+    }, 1200);
+  }
+
+  private flushRemotePageSync(): void {
+    this.clearPendingPageSync();
+    const asmId = (this.assessmentId() || '').trim();
+    const source = this.buildCurrentExtractionSource();
+    if (source && isValidMongoObjectId(asmId)) {
+      this.extractionSourceUpdated.emit(source);
+      this.patchExtractionSourceToBackend(asmId, source);
+    }
+  }
+
+  private async syncLocalPdfToCloud(file: File, asmId: string): Promise<void> {
+    if (!isPlatformBrowser(this.platformId) || !isValidMongoObjectId(asmId)) return;
+
+    const token = this.nextUploadTokenFor(asmId);
+    const initialFileName = file.name || this.fileName() || 'document.pdf';
+    const initialPageNumber = Math.max(1, this.currentPageNumber());
+    const initialTotalPages = Math.max(1, this.totalPages());
+    this.remoteSyncWarning.set(null);
+
+    if (file.size > MAX_CLOUD_EXTRACTION_PDF_BYTES) {
+      this.remoteSyncWarning.set(
+        this.langService.isArabic()
+          ? 'حجم ملف PDF يتجاوز 10 ميجابايت؛ سيتم حفظه محلياً على هذا الجهاز فقط ولن يتزامن مع الأجهزة الأخرى.'
+          : 'PDF exceeds the 10MB cloud sync limit; saved locally on this device only.'
+      );
+      this.cdr.markForCheck();
+      return;
+    }
+
+    this.isUploadingRemoteFile.set(true);
+    this.cdr.markForCheck();
+
+    try {
+      const uploaded = await uploadExtractionPdfToCloudinary(file, this.http);
+      if (token !== this.uploadTokenByAssessment.get(asmId)) {
+        return;
+      }
+
+      const nowIso = new Date().toISOString();
+      const isStillActive = (this.assessmentId() || '').trim() === asmId;
+
+      if (!isStillActive) {
+        await this.syncCompletedUploadForBackgroundAssessment(asmId, {
+          fileUrl: uploaded.fileUrl,
+          publicId: uploaded.publicId,
+          ...(uploaded.publicId ? { publicIds: [uploaded.publicId] } : {}),
+          resourceType: 'raw',
+          fileName: initialFileName,
+          fileType: 'pdf',
+          pageNumber: initialPageNumber,
+          totalPages: initialTotalPages,
+          updatedAt: nowIso
+        });
+        return;
+      }
+
+      this.remoteFileUrl.set(uploaded.fileUrl);
+      this.remoteFileUrls.set([]);
+      this.remoteFileNames.set([]);
+      this.remotePublicId.set(uploaded.publicId);
+      this.remotePublicIds.set(uploaded.publicId ? [uploaded.publicId] : []);
+      this.remoteResourceType.set('raw');
+      this.remoteUpdatedAt.set(nowIso);
+      this.remoteSyncWarning.set(null);
+
+      const source = this.buildCurrentExtractionSource();
+      if (source) {
+        this.extractionSourceUpdated.emit(source);
+        this.patchExtractionSourceToBackend(asmId, source);
+      }
+      this.emitFileSession();
+      this.persistCurrentExtractionState();
+    } catch {
+      if (token !== this.uploadTokenByAssessment.get(asmId) || (this.assessmentId() || '').trim() !== asmId) return;
+      this.remoteSyncWarning.set(
+        this.langService.isArabic()
+          ? 'تعذر رفع ملف PDF للسحابة حالياً؛ تم حفظه على هذا الجهاز ويمكنك استخراج الأسئلة بشكل طبيعي.'
+          : 'Cloud sync failed for this PDF; saved locally on this device so you can keep extracting.'
+      );
+    } finally {
+      if (token === this.uploadTokenByAssessment.get(asmId) && (this.assessmentId() || '').trim() === asmId) {
+        this.isUploadingRemoteFile.set(false);
+        this.cdr.markForCheck();
+      }
+    }
+  }
+
+  private async syncLocalImagesToCloud(
+    items: Array<{ fileName: string; canvas: HTMLCanvasElement; dataUrl: string }>,
+    asmId: string
+  ): Promise<void> {
+    if (!isPlatformBrowser(this.platformId) || !isValidMongoObjectId(asmId) || items.length === 0) return;
+
+    const token = this.nextUploadTokenFor(asmId);
+    const initialDisplayName = this.fileName() || items[0]?.fileName || 'image.webp';
+    this.remoteSyncWarning.set(null);
+    this.isUploadingRemoteFile.set(true);
+    this.cdr.markForCheck();
+
+    try {
+      const uploadedUrls: string[] = [];
+      const uploadedPublicIds: string[] = [];
+      const uploadedNames: string[] = [];
+
+      for (const item of items) {
+        const uploaded = await uploadExtractionImageToCloudinary(item.canvas, this.http);
+        if (token !== this.uploadTokenByAssessment.get(asmId)) {
+          return;
+        }
+        uploadedUrls.push(uploaded.fileUrl);
+        if (uploaded.publicId) uploadedPublicIds.push(uploaded.publicId);
+        uploadedNames.push(item.fileName || 'image.webp');
+      }
+
+      const nowIso = new Date().toISOString();
+      const isStillActive = (this.assessmentId() || '').trim() === asmId;
+
+      if (!isStillActive) {
+        await this.syncCompletedUploadForBackgroundAssessment(asmId, {
+          fileUrl: uploadedUrls[0] || '',
+          fileUrls: uploadedUrls,
+          fileNames: uploadedNames,
+          publicId: uploadedPublicIds[0] || null,
+          ...(uploadedPublicIds.length > 0 ? { publicIds: uploadedPublicIds } : {}),
+          resourceType: 'image',
+          fileName: initialDisplayName,
+          fileType: 'image',
+          pageNumber: 1,
+          totalPages: uploadedUrls.length,
+          updatedAt: nowIso
+        });
+        return;
+      }
+
+      this.remoteFileUrl.set(uploadedUrls[0] || null);
+      this.remoteFileUrls.set(uploadedUrls);
+      this.remoteFileNames.set(uploadedNames);
+      this.remotePublicId.set(uploadedPublicIds[0] || null);
+      this.remotePublicIds.set(uploadedPublicIds);
+      this.remoteResourceType.set('image');
+      this.remoteUpdatedAt.set(nowIso);
+      this.remoteSyncWarning.set(null);
+
+      const source = this.buildCurrentExtractionSource();
+      if (source) {
+        this.extractionSourceUpdated.emit(source);
+        this.patchExtractionSourceToBackend(asmId, source);
+      }
+      this.emitFileSession();
+      this.persistCurrentExtractionState();
+    } catch {
+      if (token !== this.uploadTokenByAssessment.get(asmId) || (this.assessmentId() || '').trim() !== asmId) return;
+      this.remoteSyncWarning.set(
+        this.langService.isArabic()
+          ? 'تعذر مزامنة الصور مع السحابة حالياً؛ تم حفظها على هذا الجهاز فقط.'
+          : 'Cloud sync failed for images; saved locally on this device only.'
+      );
+    } finally {
+      if (token === this.uploadTokenByAssessment.get(asmId) && (this.assessmentId() || '').trim() === asmId) {
+        this.isUploadingRemoteFile.set(false);
+        this.cdr.markForCheck();
+      }
+    }
+  }
+
+  async hydrateRemoteExtractionSource(session?: ICachedFileSession | null): Promise<void> {
+    if (!isPlatformBrowser(this.platformId)) return;
+
+    const fType = session?.fileType || this.fileType() || 'pdf';
+    const primaryUrl = session?.remoteFileUrl || this.remoteFileUrl();
+    const urlsList =
+      session?.remoteFileUrls && session.remoteFileUrls.length > 0
+        ? session.remoteFileUrls
+        : this.remoteFileUrls().length > 0
+          ? this.remoteFileUrls()
+          : primaryUrl
+            ? [primaryUrl]
+            : [];
+    const publicId = session?.remotePublicId ?? this.remotePublicId();
+    const fName = session?.fileName || this.fileName() || (fType === 'pdf' ? 'document.pdf' : 'image.webp');
+    const effId = this.getEffectiveAssessmentId();
+
+    if (fType === 'pdf' && !primaryUrl) return;
+    if (fType === 'image' && urlsList.length === 0) return;
+
+    const token = ++this.activeCloudDownloadToken;
+    this.isDownloadingRemoteFile.set(true);
+    this.remoteDownloadError.set(null);
+    this.cdr.markForCheck();
+
+    try {
+      if (fType === 'pdf' && primaryUrl) {
+        const downloadedPdf = await downloadRemotePdfFile(primaryUrl, fName, publicId, this.http);
+        if (token !== this.activeCloudDownloadToken || this.getEffectiveAssessmentId() !== effId) {
+          return;
+        }
+        this.uploadedFile.set(downloadedPdf);
+        this.remoteDownloadError.set(null);
+        this.emitFileSession();
+        this.persistCurrentExtractionState();
+      } else if (fType === 'image' && urlsList.length > 0) {
+        const names = session?.remoteFileNames || this.remoteFileNames();
+        const rebuilt: Array<{ fileName: string; canvas: HTMLCanvasElement; dataUrl: string }> = [];
+        for (let i = 0; i < urlsList.length; i++) {
+          const loaded = await loadRemoteImageToCanvas(urlsList[i], names[i] || `page_${i + 1}.webp`);
+          if (token !== this.activeCloudDownloadToken || this.getEffectiveAssessmentId() !== effId) {
+            return;
+          }
+          rebuilt.push(loaded);
+        }
+        if (rebuilt.length > 0) {
+          this.uploadedImages.set(rebuilt);
+          this.totalPages.set(rebuilt.length);
+          const clampedPage = Math.max(1, Math.min(rebuilt.length, this.currentPageNumber()));
+          this.currentPageNumber.set(clampedPage);
+          this.currentCanvas = rebuilt[clampedPage - 1].canvas;
+          this.currentDataUrl.set(rebuilt[clampedPage - 1].dataUrl);
+          this.remoteDownloadError.set(null);
+          this.emitFileSession();
+          this.persistCurrentExtractionState();
+        }
+      }
+    } catch {
+      if (token !== this.activeCloudDownloadToken) return;
+      this.remoteDownloadError.set(
+        this.langService.isArabic()
+          ? 'تعذر تحميل الملف المحفوظ من السحابة. تحقق من الاتصال ثم اضغط إعادة المحاولة أو ارفع الملف مجدداً.'
+          : 'Unable to load the saved file from cloud storage. Check your connection and retry or re-upload.'
+      );
+    } finally {
+      if (token === this.activeCloudDownloadToken) {
+        this.isDownloadingRemoteFile.set(false);
+        this.cdr.markForCheck();
+      }
+    }
+  }
+
+  retryRemoteDownload(): void {
+    void this.hydrateRemoteExtractionSource(null);
   }
 
   private async createCanvasFromDataUrl(dataUrl: string): Promise<HTMLCanvasElement | null> {
@@ -563,8 +1012,10 @@ export class AiQuestionExtractionModalComponent {
     const f = this.uploadedFile();
     const dUrl = this.currentDataUrl();
     const imgs = this.uploadedImages();
+    const rUrl = this.remoteFileUrl();
+    const rUrls = this.remoteFileUrls();
 
-    if (!aid || (!fName && !f && !dUrl && imgs.length === 0 && stagedCopy.length === 0)) {
+    if (!aid || (!fName && !f && !dUrl && imgs.length === 0 && !rUrl && rUrls.length === 0 && stagedCopy.length === 0)) {
       return;
     }
 
@@ -573,6 +1024,7 @@ export class AiQuestionExtractionModalComponent {
       fileName: fName,
       fileType: this.fileType() || 'pdf',
       fileBlob: f,
+      fileMimeType: f?.type || (this.fileType() === 'image' ? 'image/webp' : 'application/pdf'),
       uploadedImages: imgs.map((img) => ({ fileName: img.fileName, dataUrl: img.dataUrl })),
       pageNumber: this.currentPageNumber(),
       totalPages: this.totalPages(),
@@ -586,6 +1038,13 @@ export class AiQuestionExtractionModalComponent {
       stagedQuestions: stagedCopy,
       targetModuleIndex: this.targetModuleIndex(),
       currentStep: this.currentStep(),
+      remoteFileUrl: rUrl,
+      remoteFileUrls: rUrls.length > 0 ? [...rUrls] : undefined,
+      remoteFileNames: this.remoteFileNames().length > 0 ? [...this.remoteFileNames()] : undefined,
+      remotePublicId: this.remotePublicId(),
+      remotePublicIds: this.remotePublicIds().length > 0 ? [...this.remotePublicIds()] : undefined,
+      remoteResourceType: this.remoteResourceType(),
+      remoteUpdatedAt: this.remoteUpdatedAt(),
       updatedAt: Date.now()
     });
   }
@@ -593,17 +1052,20 @@ export class AiQuestionExtractionModalComponent {
   private restoreCachedSession(session: ICachedFileSession): void {
     this.fileName.set(session.fileName);
     this.fileType.set(session.fileType);
-    let pageNum = session.pageNumber || 1;
+    const hasExplicitTotal = typeof session.totalPages === 'number' && session.totalPages >= 1;
+    let pageNum = Math.max(1, Number(session.pageNumber) || 1);
     const storedPage = this.getStoredPageFromSessionStorage(this.getEffectiveAssessmentId(), session.fileName);
-    if (storedPage) {
+    // Only fall back to tab-local sessionStorage when the merged session is still on page 1 and not carrying a newer synced page
+    if (storedPage && storedPage > 1 && pageNum <= 1 && !session.remoteUpdatedAt) {
       pageNum = storedPage;
+    }
+    if (hasExplicitTotal) {
+      pageNum = Math.max(1, Math.min(session.totalPages!, pageNum));
+      this.totalPages.set(session.totalPages!);
     }
     this.currentPageNumber.set(pageNum);
     this.currentCanvas = session.canvas;
     this.currentDataUrl.set(session.dataUrl);
-    if (session.totalPages) {
-      this.totalPages.set(session.totalPages);
-    }
     if (session.pageScopeMode) {
       this.pageScopeMode.set(session.pageScopeMode);
     }
@@ -619,6 +1081,26 @@ export class AiQuestionExtractionModalComponent {
       );
       this.rangeStartPage.set(clampedStart);
       this.rangeEndPage.set(clampedEnd);
+    }
+
+    this.remoteFileUrl.set(session.remoteFileUrl || null);
+    this.remoteFileUrls.set(session.remoteFileUrls?.length ? [...session.remoteFileUrls] : []);
+    this.remoteFileNames.set(session.remoteFileNames?.length ? [...session.remoteFileNames] : []);
+    this.remotePublicId.set(session.remotePublicId ?? null);
+    this.remotePublicIds.set(session.remotePublicIds?.length ? [...session.remotePublicIds] : []);
+    this.remoteResourceType.set(session.remoteResourceType);
+    this.remoteUpdatedAt.set(session.remoteUpdatedAt ?? null);
+    this.remoteDownloadError.set(null);
+
+    const primaryRemote = session.remoteFileUrl || session.remoteFileUrls?.[0] || '';
+    const rawAsmId = (this.assessmentId() || '').trim();
+    if (primaryRemote && isValidMongoObjectId(rawAsmId)) {
+      const restoredTotal = Math.max(
+        1,
+        this.totalPages(),
+        session.fileType === 'image' ? (session.remoteFileUrls?.length || 1) : 1
+      );
+      this.lastSyncedPageKey = `${rawAsmId}:${primaryRemote}:${pageNum}:${restoredTotal}`;
     }
 
     if (session.file instanceof File) {
@@ -859,10 +1341,26 @@ export class AiQuestionExtractionModalComponent {
     const isImg = lowerType.startsWith('image/') || /\.(png|jpe?g|webp|bmp|gif)$/i.test(file.name);
 
     if (isPdf) {
+      this.nextUploadTokenFor(this.getEffectiveAssessmentId());
+      this.activeCloudDownloadToken++;
+      this.remoteFileUrl.set(null);
+      this.remoteFileUrls.set([]);
+      this.remoteFileNames.set([]);
+      this.remotePublicId.set(null);
+      this.remotePublicIds.set([]);
+      this.remoteResourceType.set('raw');
+      this.remoteUpdatedAt.set(null);
+      this.remoteSyncWarning.set(null);
+      this.remoteDownloadError.set(null);
+      this.lastSyncedPageKey = '';
       this.fileType.set('pdf');
       this.currentStep.set('PREVIEW_AND_PAGE');
       this.emitFileSession();
       this.persistCurrentExtractionState();
+      const rawAsmId = (this.assessmentId() || '').trim();
+      if (isValidMongoObjectId(rawAsmId)) {
+        void this.syncLocalPdfToCloud(file, rawAsmId);
+      }
     } else if (isImg) {
       this.fileType.set('image');
       this.processImageFile(file);
@@ -943,9 +1441,25 @@ export class AiQuestionExtractionModalComponent {
       this.pageScopeMode.set('PAGE_RANGE');
       this.rangeStartPage.set(1);
       this.rangeEndPage.set(Math.min(items.length, this.maxExtractablePages));
+      this.nextUploadTokenFor(this.getEffectiveAssessmentId());
+      this.activeCloudDownloadToken++;
+      this.remoteFileUrl.set(null);
+      this.remoteFileUrls.set([]);
+      this.remoteFileNames.set([]);
+      this.remotePublicId.set(null);
+      this.remotePublicIds.set([]);
+      this.remoteResourceType.set('image');
+      this.remoteUpdatedAt.set(null);
+      this.remoteSyncWarning.set(null);
+      this.remoteDownloadError.set(null);
+      this.lastSyncedPageKey = '';
       this.currentStep.set('PREVIEW_AND_PAGE');
       this.emitFileSession();
       this.persistCurrentExtractionState();
+      const rawAsmId = (this.assessmentId() || '').trim();
+      if (isValidMongoObjectId(rawAsmId)) {
+        void this.syncLocalImagesToCloud(items, rawAsmId);
+      }
     } catch {
       this.errorMessage.set(
         this.langService.isArabic()
@@ -968,6 +1482,7 @@ export class AiQuestionExtractionModalComponent {
     this.currentDataUrl.set(entry.dataUrl);
     this.emitFileSession();
     this.persistCurrentExtractionState();
+    this.scheduleRemotePageSync();
   }
 
   private async processImageFile(file: File): Promise<void> {
@@ -985,9 +1500,25 @@ export class AiQuestionExtractionModalComponent {
       this.currentDataUrl.set(rendered.dataUrl);
       this.currentPageNumber.set(1);
       this.totalPages.set(1);
+      this.nextUploadTokenFor(this.getEffectiveAssessmentId());
+      this.activeCloudDownloadToken++;
+      this.remoteFileUrl.set(null);
+      this.remoteFileUrls.set([]);
+      this.remoteFileNames.set([]);
+      this.remotePublicId.set(null);
+      this.remotePublicIds.set([]);
+      this.remoteResourceType.set('image');
+      this.remoteUpdatedAt.set(null);
+      this.remoteSyncWarning.set(null);
+      this.remoteDownloadError.set(null);
+      this.lastSyncedPageKey = '';
       this.currentStep.set('PREVIEW_AND_PAGE');
       this.emitFileSession();
       this.persistCurrentExtractionState();
+      const rawAsmId = (this.assessmentId() || '').trim();
+      if (isValidMongoObjectId(rawAsmId)) {
+        void this.syncLocalImagesToCloud([rendered], rawAsmId);
+      }
     } catch {
       this.errorMessage.set(
         this.langService.isArabic()
@@ -1019,10 +1550,11 @@ export class AiQuestionExtractionModalComponent {
     this.persistPageToSessionStorage(this.getEffectiveAssessmentId(), this.fileName(), event.pageNumber);
     this.emitFileSession();
     this.persistCurrentExtractionState();
+    this.scheduleRemotePageSync();
   }
 
-  emitFileSession(): void {
-    this.fileSessionCached.emit({
+  private buildCachedFileSession(): ICachedFileSession {
+    return {
       fileName: this.fileName(),
       fileType: this.fileType() || 'pdf',
       file: this.uploadedFile(),
@@ -1041,8 +1573,19 @@ export class AiQuestionExtractionModalComponent {
       pageScopeMode: this.pageScopeMode(),
       extractionMode: this.extractionMode(),
       stagedQuestions: this.stagedQuestions(),
-      targetModuleIndex: this.targetModuleIndex()
-    });
+      targetModuleIndex: this.targetModuleIndex(),
+      remoteFileUrl: this.remoteFileUrl(),
+      remoteFileUrls: this.remoteFileUrls().length > 0 ? [...this.remoteFileUrls()] : undefined,
+      remoteFileNames: this.remoteFileNames().length > 0 ? [...this.remoteFileNames()] : undefined,
+      remotePublicId: this.remotePublicId(),
+      remotePublicIds: this.remotePublicIds().length > 0 ? [...this.remotePublicIds()] : undefined,
+      remoteResourceType: this.remoteResourceType(),
+      remoteUpdatedAt: this.remoteUpdatedAt()
+    };
+  }
+
+  emitFileSession(): void {
+    this.fileSessionCached.emit(this.buildCachedFileSession());
   }
 
   useFileForManualSlicing(): void {
@@ -1054,20 +1597,7 @@ export class AiQuestionExtractionModalComponent {
       );
       return;
     }
-    const session: ICachedFileSession = {
-      fileName: this.fileName(),
-      fileType: this.fileType() || 'pdf',
-      file: this.uploadedFile(),
-      pageNumber: this.currentPageNumber(),
-      canvas: this.currentCanvas,
-      dataUrl: this.currentDataUrl(),
-      totalPages: this.totalPages(),
-      lastSelectedRange: {
-        startPage: this.rangeStartPage(),
-        endPage: this.rangeEndPage()
-      },
-      targetModuleIndex: this.targetModuleIndex()
-    };
+    const session = this.buildCachedFileSession();
     this.fileSessionCached.emit(session);
     this.manualSlicingRequested.emit(session);
     this.close();
@@ -1322,6 +1852,7 @@ export class AiQuestionExtractionModalComponent {
         }
       }
       this.emitFileSession();
+      this.scheduleRemotePageSync();
 
       if (failedPages.length > 0) {
         this.errorMessage.set(
@@ -1789,12 +2320,13 @@ export class AiQuestionExtractionModalComponent {
   }
 
   close(): void {
-    if (this.uploadedFile() || this.fileName() || this.currentDataUrl() || this.stagedQuestions().length > 0) {
+    if (this.uploadedFile() || this.fileName() || this.currentDataUrl() || this.remoteFileUrl() || this.stagedQuestions().length > 0) {
       if (this.fileName()) {
         this.persistPageToSessionStorage(this.getEffectiveAssessmentId(), this.fileName(), this.currentPageNumber());
       }
       this.persistCurrentExtractionState();
       this.emitFileSession();
+      this.flushRemotePageSync();
     }
     this.modalNav.dismissModal('ai-question-extraction-modal');
     this.isOpen.set(false);

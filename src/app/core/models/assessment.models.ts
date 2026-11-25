@@ -10,6 +10,7 @@ import {
   QuestionType,
   StudentQuestionType
 } from './academic.models';
+import { IAssessmentExtractionSource } from './ai-extraction-session.models';
 
 export interface IBaseAssessmentQuestion {
   id: string;
@@ -104,6 +105,7 @@ export interface IBaseAdminAssessment extends IBaseAssessmentTiming {
   titleEn?: string;
   calculatorType: CalculatorType;
   requiresTeacherReview?: boolean;
+  extractionSource?: IAssessmentExtractionSource | null;
   submissionsCount: number;
   questions: IAdminAssessmentQuestion[];
 }

@@ -5,6 +5,7 @@ import { PLATFORM_ID } from '@angular/core';
 import { AiQuestionExtractionModalComponent } from './ai-question-extraction-modal.component';
 import { IAdminAssessmentQuestion, ICachedFileSession, IStagedQuestion } from '@core/models';
 import { AiExtractionSessionService } from '../../../../core/offline-db/ai-extraction-session.service';
+import { ModalNavigationService } from '../../../../core/services/modal-navigation.service';
 
 describe('AiQuestionExtractionModalComponent', () => {
   let component: AiQuestionExtractionModalComponent;
@@ -17,7 +18,15 @@ describe('AiQuestionExtractionModalComponent', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
-        { provide: PLATFORM_ID, useValue: 'browser' }
+        { provide: PLATFORM_ID, useValue: 'browser' },
+        {
+          provide: ModalNavigationService,
+          useValue: {
+            registerModal: jasmine.createSpy('registerModal'),
+            dismissModal: jasmine.createSpy('dismissModal').and.returnValue(Promise.resolve()),
+            dismissModalWithoutHistoryBack: jasmine.createSpy('dismissModalWithoutHistoryBack')
+          }
+        }
       ]
     }).compileComponents();
 
@@ -28,6 +37,7 @@ describe('AiQuestionExtractionModalComponent', () => {
   });
 
   afterEach(() => {
+    fixture.destroy();
     httpTestingController.verify();
   });
 
@@ -1331,6 +1341,469 @@ describe('AiQuestionExtractionModalComponent', () => {
 
       expect(fakeInput.value).toBe('');
       expect(ingestSpy).toHaveBeenCalledWith([drivePdfFile]);
+    });
+  });
+
+  describe('Cross-Device Cloud PDF & Image Sync', () => {
+    it('should upload selected PDF to Cloudinary raw endpoint and PATCH lightweight metadata to backend', async () => {
+      const validMongoId = '65f0a1b2c3d4e5f60718293a';
+      const emittedSources: any[] = [];
+      component.extractionSourceUpdated.subscribe((src) => emittedSources.push(src));
+
+      fixture.componentRef.setInput('assessmentId', validMongoId);
+      fixture.componentRef.setInput('isOpen', true);
+      fixture.detectChanges();
+
+      const pdfBytes = '%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\n%%EOF';
+      const pdfFile = new File([pdfBytes], 'chapter4_exam.pdf', { type: 'application/pdf' });
+
+      const fetchSpy = spyOn(window, 'fetch').and.callFake(async (url: RequestInfo | URL, init?: RequestInit) => {
+        expect(String(url)).toContain('/raw/upload');
+        expect(init?.method).toBe('POST');
+        const fd = init?.body as FormData;
+        const uploadedEntry = fd.get('file') as File;
+        expect(uploadedEntry.name.endsWith('.bin')).toBeTrue();
+        return new Response(
+          JSON.stringify({
+            secure_url: 'https://res.cloudinary.com/demo/raw/upload/v1/spider-math-extraction-sources/source_99.bin',
+            public_id: 'spider-math-extraction-sources/source_99.bin'
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      });
+
+      component.handleSelectedFile(pdfFile);
+      await new Promise((r) => setTimeout(r, 30));
+
+      const sigReq = httpTestingController.expectOne('/api/v1/assessments/upload-signature?target=extraction_pdf');
+      expect(sigReq.request.method).toBe('GET');
+      sigReq.flush({
+        success: true,
+        data: {
+          signature: 'abc123sig',
+          timestamp: 1700000000,
+          folder: 'spider-math-extraction-sources',
+          apiKey: 'demo_key',
+          cloudName: 'demo',
+          uploadUrl: 'https://api.cloudinary.com/v1_1/demo/raw/upload',
+          resourceType: 'raw'
+        }
+      });
+
+      await new Promise((r) => setTimeout(r, 50));
+
+      const patchReq = httpTestingController.expectOne(`/api/v1/admin/assessments/${validMongoId}/extraction-source`);
+      expect(patchReq.request.method).toBe('PATCH');
+      expect(patchReq.request.body.extraction_source.file_url).toContain('spider-math-extraction-sources/source_99.bin');
+      expect(patchReq.request.body.extraction_source.file_type).toBe('pdf');
+      expect(patchReq.request.body.extraction_source.resource_type).toBe('raw');
+      patchReq.flush({ success: true, data: { id: validMongoId } });
+
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      expect(component.remoteFileUrl()).toContain('source_99.bin');
+      expect(emittedSources.length).toBeGreaterThan(0);
+      expect(emittedSources[emittedSources.length - 1].publicId).toBe('spider-math-extraction-sources/source_99.bin');
+      expect(component.isUploadingRemoteFile()).toBeFalse();
+    });
+
+    it('should automatically hydrate full multi-page PDF on Device B from remoteFileUrl with signed fallback on 401', async () => {
+      const validMongoId = '65f0a1b2c3d4e5f60718293b';
+      const remoteUrl = 'https://res.cloudinary.com/demo/raw/upload/v1/spider-math-extraction-sources/restricted.pdf';
+      const signedUrl = 'https://api.cloudinary.com/v1_1/demo/raw/download?signature=ok';
+      const pdfBytes = new TextEncoder().encode('%PDF-1.4\n%MultiPageBook\n%%EOF');
+
+      spyOn(window, 'fetch').and.callFake(async (url: RequestInfo | URL) => {
+        if (String(url) === remoteUrl) {
+          return new Response('Unauthorized', { status: 401 });
+        }
+        if (String(url) === signedUrl) {
+          return new Response(pdfBytes, { status: 200, headers: { 'Content-Type': 'application/octet-stream' } });
+        }
+        return new Response('Not Found', { status: 404 });
+      });
+
+      const deviceBSession: ICachedFileSession = {
+        fileName: 'term2_book.pdf',
+        fileType: 'pdf',
+        file: null,
+        pageNumber: 7,
+        canvas: null,
+        dataUrl: null,
+        totalPages: 18,
+        remoteFileUrl: remoteUrl,
+        remotePublicId: 'spider-math-extraction-sources/restricted.pdf',
+        remoteResourceType: 'raw'
+      };
+
+      fixture.componentRef.setInput('assessmentId', validMongoId);
+      fixture.componentRef.setInput('existingSession', deviceBSession);
+      fixture.componentRef.setInput('isOpen', true);
+      fixture.detectChanges();
+
+      await new Promise((r) => setTimeout(r, 30));
+
+      const signedReq = httpTestingController.expectOne(
+        `/api/v1/assessments/extraction-source-download?publicId=${encodeURIComponent('spider-math-extraction-sources/restricted.pdf')}`
+      );
+      expect(signedReq.request.method).toBe('GET');
+      signedReq.flush({ success: true, data: { downloadUrl: signedUrl } });
+
+      await new Promise((r) => setTimeout(r, 60));
+      fixture.detectChanges();
+
+      expect(component.isDownloadingRemoteFile()).toBeFalse();
+      expect(component.remoteDownloadError()).toBeNull();
+      expect(component.uploadedFile() instanceof File).toBeTrue();
+      expect(component.uploadedFile()!.type).toBe('application/pdf');
+      expect(component.uploadedFile()!.name).toBe('term2_book.pdf');
+      expect(component.currentPageNumber()).toBe(7);
+      expect(component.totalPages()).toBe(18);
+      expect(component.currentStep()).toBe('PREVIEW_AND_PAGE');
+
+      const sessionService = TestBed.inject(AiExtractionSessionService);
+      await sessionService.deleteSession(validMongoId);
+    });
+
+    it('should show non-blocking warning without failing local preview when PDF exceeds 10MB cloud limit', async () => {
+      const validMongoId = '65f0a1b2c3d4e5f60718293c';
+      fixture.componentRef.setInput('assessmentId', validMongoId);
+      fixture.componentRef.setInput('isOpen', true);
+      fixture.detectChanges();
+
+      const bigPdf = new File(['%PDF-1.4'], 'huge_textbook.pdf', { type: 'application/pdf' });
+      Object.defineProperty(bigPdf, 'size', { value: 12 * 1024 * 1024 });
+
+      component.handleSelectedFile(bigPdf);
+      await new Promise((r) => setTimeout(r, 20));
+      fixture.detectChanges();
+
+      expect(component.currentStep()).toBe('PREVIEW_AND_PAGE');
+      expect(component.uploadedFile()).toBe(bigPdf);
+      expect(component.remoteSyncWarning()).toBeTruthy();
+      expect(component.isUploadingRemoteFile()).toBeFalse();
+    });
+
+    it('should display retryable remoteDownloadError when cloud download fails and recover on retry', async () => {
+      const validMongoId = '65f0a1b2c3d4e5f60718293d';
+      const remoteUrl = 'https://res.cloudinary.com/demo/raw/upload/v1/spider-math-extraction-sources/flaky.bin';
+      const pdfBytes = new TextEncoder().encode('%PDF-1.4\n%%EOF');
+      let attempts = 0;
+
+      spyOn(window, 'fetch').and.callFake(async () => {
+        attempts++;
+        if (attempts === 1) {
+          return new Response('Server Error', { status: 500 });
+        }
+        return new Response(pdfBytes, { status: 200 });
+      });
+
+      const session: ICachedFileSession = {
+        fileName: 'flaky.pdf',
+        fileType: 'pdf',
+        file: null,
+        pageNumber: 3,
+        canvas: null,
+        dataUrl: null,
+        totalPages: 10,
+        remoteFileUrl: remoteUrl,
+        remotePublicId: null,
+        remoteResourceType: 'raw'
+      };
+
+      fixture.componentRef.setInput('assessmentId', validMongoId);
+      fixture.componentRef.setInput('existingSession', session);
+      fixture.componentRef.setInput('isOpen', true);
+      fixture.detectChanges();
+
+      await new Promise((r) => setTimeout(r, 50));
+      fixture.detectChanges();
+
+      expect(component.remoteDownloadError()).toBeTruthy();
+      expect(component.uploadedFile()).toBeNull();
+      const retryBtn: HTMLButtonElement | null = fixture.nativeElement.querySelector('[data-testid="retry-remote-download-btn"]');
+      expect(retryBtn).toBeTruthy();
+
+      retryBtn!.click();
+      await new Promise((r) => setTimeout(r, 50));
+      fixture.detectChanges();
+
+      expect(component.remoteDownloadError()).toBeNull();
+      expect(component.uploadedFile() instanceof File).toBeTrue();
+      expect(component.currentPageNumber()).toBe(3);
+
+      const sessionService = TestBed.inject(AiExtractionSessionService);
+      await sessionService.deleteSession(validMongoId);
+    });
+
+    it('should fall back to authenticated backend stream (?stream=1) when both direct CDN 401 and signed URL CORS fail', async () => {
+      const validMongoId = '65f0a1b2c3d4e5f60718293e';
+      const remoteUrl = 'https://res.cloudinary.com/demo/raw/upload/v1/spider-math-extraction-sources/cors_blocked.bin';
+      const signedUrl = 'https://api.cloudinary.com/v1_1/demo/raw/download?signature=cors';
+      const pdfBytes = new TextEncoder().encode('%PDF-1.4\n%StreamedFallback\n%%EOF');
+
+      spyOn(window, 'fetch').and.callFake(async (url: RequestInfo | URL) => {
+        if (String(url) === remoteUrl) {
+          return new Response('Unauthorized', { status: 401 });
+        }
+        if (String(url) === signedUrl) {
+          throw new TypeError('Failed to fetch (CORS blocked)');
+        }
+        return new Response('Not Found', { status: 404 });
+      });
+
+      const session: ICachedFileSession = {
+        fileName: 'cors_book.pdf',
+        fileType: 'pdf',
+        file: null,
+        pageNumber: 4,
+        canvas: null,
+        dataUrl: null,
+        totalPages: 12,
+        remoteFileUrl: remoteUrl,
+        remotePublicId: 'spider-math-extraction-sources/cors_blocked.bin',
+        remoteResourceType: 'raw'
+      };
+
+      fixture.componentRef.setInput('assessmentId', validMongoId);
+      fixture.componentRef.setInput('existingSession', session);
+      fixture.componentRef.setInput('isOpen', true);
+      fixture.detectChanges();
+
+      await new Promise((r) => setTimeout(r, 30));
+
+      const signedReq = httpTestingController.expectOne(
+        `/api/v1/assessments/extraction-source-download?publicId=${encodeURIComponent('spider-math-extraction-sources/cors_blocked.bin')}`
+      );
+      signedReq.flush({ success: true, data: { downloadUrl: signedUrl } });
+
+      await new Promise((r) => setTimeout(r, 30));
+
+      const streamReq = httpTestingController.expectOne(
+        `/api/v1/assessments/extraction-source-download?publicId=${encodeURIComponent('spider-math-extraction-sources/cors_blocked.bin')}&stream=1`
+      );
+      expect(streamReq.request.responseType).toBe('arraybuffer');
+      streamReq.flush(pdfBytes.buffer.slice(0));
+
+      await new Promise((r) => setTimeout(r, 50));
+      fixture.detectChanges();
+
+      expect(component.remoteDownloadError()).toBeNull();
+      expect(component.uploadedFile() instanceof File).toBeTrue();
+      expect(component.uploadedFile()!.name).toBe('cors_book.pdf');
+      expect(component.currentPageNumber()).toBe(4);
+
+      const sessionService = TestBed.inject(AiExtractionSessionService);
+      await sessionService.deleteSession(validMongoId);
+    });
+
+    it('should still PATCH Quiz A extraction_source when teacher switches to Quiz B before Cloudinary upload completes', async () => {
+      const quizA = '65f0a1b2c3d4e5f60718294a';
+      const quizB = '65f0a1b2c3d4e5f60718294b';
+      let resolveUpload!: (res: Response) => void;
+
+      spyOn(window, 'fetch').and.callFake(
+        () =>
+          new Promise<Response>((resolve) => {
+            resolveUpload = resolve;
+          })
+      );
+
+      fixture.componentRef.setInput('assessmentId', quizA);
+      fixture.componentRef.setInput('isOpen', true);
+      fixture.detectChanges();
+
+      const pdfFile = new File(['%PDF-1.4\n%%EOF'], 'quiz_a_book.pdf', { type: 'application/pdf' });
+      component.handleSelectedFile(pdfFile);
+      await new Promise((r) => setTimeout(r, 20));
+
+      const sigReq = httpTestingController.expectOne('/api/v1/assessments/upload-signature?target=extraction_pdf');
+      sigReq.flush({
+        success: true,
+        data: {
+          signature: 'sigA',
+          timestamp: 1700000000,
+          folder: 'spider-math-extraction-sources',
+          apiKey: 'demo_key',
+          cloudName: 'demo',
+          uploadUrl: 'https://api.cloudinary.com/v1_1/demo/raw/upload',
+          resourceType: 'raw'
+        }
+      });
+
+      await new Promise((r) => setTimeout(r, 20));
+
+      // Teacher switches to Quiz B before Cloudinary responds
+      fixture.componentRef.setInput('assessmentId', quizB);
+      fixture.detectChanges();
+
+      // Cloudinary finishes uploading Quiz A's PDF
+      resolveUpload(
+        new Response(
+          JSON.stringify({
+            secure_url: 'https://res.cloudinary.com/demo/raw/upload/v1/spider-math-extraction-sources/quiz_a.bin',
+            public_id: 'spider-math-extraction-sources/quiz_a.bin'
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      );
+
+      await new Promise((r) => setTimeout(r, 60));
+
+      // Quiz A MUST still receive its PATCH so it does not lose its cloud URL or orphan the Cloudinary file
+      const patchReq = httpTestingController.expectOne(`/api/v1/admin/assessments/${quizA}/extraction-source`);
+      expect(patchReq.request.method).toBe('PATCH');
+      expect(patchReq.request.body.extraction_source.file_url).toContain('quiz_a.bin');
+      patchReq.flush({ success: true, data: { id: quizA } });
+
+      // Quiz B UI must remain clean (not polluted by Quiz A's URL)
+      expect(component.remoteFileUrl()).toBeNull();
+
+      const sessionService = TestBed.inject(AiExtractionSessionService);
+      await sessionService.deleteSession(quizA);
+      await sessionService.deleteSession(quizB);
+    });
+
+    it('should preserve remote cloud metadata when useFileForManualSlicing() emits manualSlicingRequested', () => {
+      const validMongoId = '65f0a1b2c3d4e5f60718294c';
+      const emittedSlicing: ICachedFileSession[] = [];
+      component.manualSlicingRequested.subscribe((s) => emittedSlicing.push(s));
+
+      fixture.componentRef.setInput('assessmentId', validMongoId);
+      fixture.componentRef.setInput('isOpen', true);
+      fixture.detectChanges();
+
+      component.fileName.set('geom.pdf');
+      component.fileType.set('pdf');
+      component.currentDataUrl.set('data:image/webp;base64,page2');
+      component.currentPageNumber.set(2);
+      component.totalPages.set(9);
+      component.remoteFileUrl.set('https://res.cloudinary.com/demo/raw/upload/v1/spider-math-extraction-sources/geom.bin');
+      component.remotePublicId.set('spider-math-extraction-sources/geom.bin');
+      component.remoteResourceType.set('raw');
+
+      component.useFileForManualSlicing();
+
+      const syncReq = httpTestingController.expectOne(`/api/v1/admin/assessments/${validMongoId}/extraction-source`);
+      expect(syncReq.request.method).toBe('PATCH');
+      syncReq.flush({ success: true, data: { id: validMongoId } });
+
+      expect(emittedSlicing.length).toBe(1);
+      expect(emittedSlicing[0].remoteFileUrl).toContain('geom.bin');
+      expect(emittedSlicing[0].remotePublicId).toBe('spider-math-extraction-sources/geom.bin');
+      expect(emittedSlicing[0].remoteResourceType).toBe('raw');
+      expect(emittedSlicing[0].pageNumber).toBe(2);
+    });
+
+    it('should prevent stale sessionStorage page from overriding an explicitly synced remote pageNumber', () => {
+      const validMongoId = '65f0a1b2c3d4e5f60718294d';
+      component.persistPageToSessionStorage(validMongoId, 'exam.pdf', 9);
+
+      const syncedSession: ICachedFileSession = {
+        fileName: 'exam.pdf',
+        fileType: 'pdf',
+        file: new File(['%PDF-1.4'], 'exam.pdf', { type: 'application/pdf' }),
+        pageNumber: 3,
+        canvas: null,
+        dataUrl: null,
+        totalPages: 5,
+        remoteFileUrl: 'https://res.cloudinary.com/demo/raw/upload/v1/spider-math-extraction-sources/exam.bin',
+        remoteUpdatedAt: '2026-11-25T14:00:00.000Z'
+      };
+
+      fixture.componentRef.setInput('assessmentId', validMongoId);
+      fixture.componentRef.setInput('existingSession', syncedSession);
+      fixture.componentRef.setInput('isOpen', true);
+      fixture.detectChanges();
+
+      expect(component.currentPageNumber()).toBe(3);
+      expect(component.totalPages()).toBe(5);
+    });
+
+    it('should upload multiple images to Cloudinary and hydrate them on Device B preserving pageNumber', async () => {
+      const validMongoId = '65f0a1b2c3d4e5f60718294e';
+      // Build a real 1x1 PNG blob via canvas so Image decoding works cleanly in ChromeHeadless
+      const makePngBlob = async (): Promise<Blob> => {
+        const c = document.createElement('canvas');
+        c.width = 4;
+        c.height = 4;
+        const ctx = c.getContext('2d')!;
+        ctx.fillStyle = '#2563eb';
+        ctx.fillRect(0, 0, 4, 4);
+        return new Promise<Blob>((resolve) => c.toBlob((b) => resolve(b!), 'image/png'));
+      };
+      const pngBlob = await makePngBlob();
+      const imgFile1 = new File([pngBlob], 'sheet1.png', { type: 'image/png' });
+      const imgFile2 = new File([pngBlob], 'sheet2.png', { type: 'image/png' });
+
+      let uploadIdx = 0;
+      spyOn(window, 'fetch').and.callFake(async (url: RequestInfo | URL) => {
+        const u = String(url);
+        if (u.includes('/image/upload')) {
+          uploadIdx++;
+          return new Response(
+            JSON.stringify({
+              secure_url: `https://res.cloudinary.com/demo/image/upload/v1/spider-math-extraction-sources/img_${uploadIdx}.webp`,
+              public_id: `spider-math-extraction-sources/img_${uploadIdx}`
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+          );
+        }
+        return new Response(pngBlob, { status: 200, headers: { 'Content-Type': 'image/png' } });
+      });
+
+      fixture.componentRef.setInput('assessmentId', validMongoId);
+      fixture.componentRef.setInput('isOpen', true);
+      fixture.detectChanges();
+
+      component.handleSelectedFiles([imgFile1, imgFile2]);
+      await new Promise((r) => setTimeout(r, 80));
+
+      // Flush signature #1
+      const sig1 = httpTestingController.expectOne('/api/v1/assessments/upload-signature?target=extraction_image');
+      sig1.flush({
+        success: true,
+        data: {
+          signature: 'imgsig1',
+          timestamp: 1700000000,
+          folder: 'spider-math-extraction-sources',
+          apiKey: 'demo_key',
+          cloudName: 'demo',
+          uploadUrl: 'https://api.cloudinary.com/v1_1/demo/image/upload',
+          resourceType: 'image'
+        }
+      });
+
+      await new Promise((r) => setTimeout(r, 60));
+
+      // Flush signature #2
+      const sig2 = httpTestingController.expectOne('/api/v1/assessments/upload-signature?target=extraction_image');
+      sig2.flush({
+        success: true,
+        data: {
+          signature: 'imgsig2',
+          timestamp: 1700000001,
+          folder: 'spider-math-extraction-sources',
+          apiKey: 'demo_key',
+          cloudName: 'demo',
+          uploadUrl: 'https://api.cloudinary.com/v1_1/demo/image/upload',
+          resourceType: 'image'
+        }
+      });
+
+      await new Promise((r) => setTimeout(r, 60));
+
+      const patchReq = httpTestingController.expectOne(`/api/v1/admin/assessments/${validMongoId}/extraction-source`);
+      expect(patchReq.request.method).toBe('PATCH');
+      expect(patchReq.request.body.extraction_source.file_type).toBe('image');
+      expect(patchReq.request.body.extraction_source.file_urls.length).toBe(2);
+      expect(patchReq.request.body.extraction_source.public_ids.length).toBe(2);
+      patchReq.flush({ success: true, data: { id: validMongoId } });
+
+      expect(component.remoteFileUrls().length).toBe(2);
+      expect(component.totalPages()).toBe(2);
+
+      const sessionService = TestBed.inject(AiExtractionSessionService);
+      await sessionService.deleteSession(validMongoId);
     });
   });
 });

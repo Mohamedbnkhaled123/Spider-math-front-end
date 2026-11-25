@@ -173,14 +173,37 @@ export class PdfPageViewerComponent implements OnInit, OnDestroy {
         }
       } else if (typeof src === 'string') {
         const res = await fetch(src);
+        if (!res.ok) {
+          throw new Error(`Failed to fetch PDF (HTTP ${res.status})`);
+        }
         pdfData = await res.arrayBuffer();
       } else {
-        pdfData = src;
+        pdfData = src.slice(0);
       }
 
-      const loadingTask = pdfjsLib.getDocument({ data: pdfData });
-      this.pdfDoc = await loadingTask.promise;
-      if (this.isDestroyed) return;
+      const safeBytes = pdfData instanceof ArrayBuffer
+        ? new Uint8Array(pdfData.slice(0))
+        : new Uint8Array(pdfData);
+
+      const loadingTask = pdfjsLib.getDocument({ data: safeBytes });
+      const loadedDoc = await loadingTask.promise;
+      if (this.isDestroyed || genId !== this.currentThumbnailGenId) {
+        try {
+          loadedDoc?.destroy?.();
+        } catch {
+          // ignore cleanup on superseded load
+        }
+        return;
+      }
+
+      if (this.pdfDoc && this.pdfDoc !== loadedDoc) {
+        try {
+          this.pdfDoc.destroy?.();
+        } catch {
+          // ignore previous doc cleanup
+        }
+      }
+      this.pdfDoc = loadedDoc;
 
       const numPages = this.pdfDoc.numPages;
       this.totalPages.set(numPages);
@@ -200,6 +223,7 @@ export class PdfPageViewerComponent implements OnInit, OnDestroy {
       }
     } catch (err: any) {
       if (this.isDestroyed) return;
+      this.lastLoadedSrc = null;
       console.error('Failed to load PDF document:', err);
       const msg = this.langService.isArabic()
         ? 'تعذر فتح ملف PDF. تحقق من الملف وأعد المحاولة.'

@@ -25,10 +25,13 @@ import {
   CalculatorType,
   CurriculumCode,
   IAdminAssessmentQuestion,
+  IAssessmentExtractionSource,
   ICachedFileSession,
   ICurriculumTrack,
   IGradeOption,
-  QuestionType
+  QuestionType,
+  mapBackendExtractionSource,
+  toBackendExtractionSourcePayload
 } from '@core/models';
 import { AssessmentItem } from './assessment-studio.models';
 import {
@@ -964,6 +967,17 @@ export class AssessmentStudioComponent implements OnInit, OnDestroy {
     }
   }
 
+  onExtractionSourceUpdated(source: IAssessmentExtractionSource | null): void {
+    const asm = this.activeAssessment();
+    if (!asm) return;
+    const updatedAsm: AssessmentItem = {
+      ...asm,
+      extractionSource: source
+    };
+    this.activeAssessment.set(updatedAsm);
+    this.syncAssessmentInMemoryList(updatedAsm);
+  }
+
   onManualSlicingRequestedFromExtraction(session: ICachedFileSession): void {
     const asm = this.activeAssessment();
     if (asm && asm.id) {
@@ -984,12 +998,83 @@ export class AssessmentStudioComponent implements OnInit, OnDestroy {
     this.openManualSlicerForComposer();
   }
 
+  getManualSlicerImageSource(): HTMLCanvasElement | string | null {
+    const sess = this.cachedFileSession();
+    if (!sess) return null;
+    if (sess.canvas) return sess.canvas;
+    if (sess.dataUrl) return sess.dataUrl;
+    if (sess.fileType === 'image') {
+      const pageIdx = Math.max(0, (sess.pageNumber || 1) - 1);
+      if (sess.remoteFileUrls && sess.remoteFileUrls.length > 0) {
+        return sess.remoteFileUrls[pageIdx] || sess.remoteFileUrls[0] || sess.remoteFileUrl || null;
+      }
+      return sess.remoteFileUrl || null;
+    }
+    return null;
+  }
+
+  private hydrateExtractionSessionForAssessment(asm: AssessmentItem): void {
+    if (!asm?.id) return;
+    const existingInMemory = this.assessmentFileSessions()[asm.id] || null;
+    const syncFileRecord = this.aiExtractionSessionService.getSessionSync(asm.id);
+    const localSyncSession =
+      existingInMemory ||
+      (syncFileRecord && (syncFileRecord.fileName || syncFileRecord.fileBlob || syncFileRecord.fileBytes || syncFileRecord.currentDataUrl || syncFileRecord.remoteFileUrl)
+        ? this.aiExtractionSessionService.toCachedFileSession(syncFileRecord)
+        : null);
+
+    const mergedSync = this.aiExtractionSessionService.mergeLocalAndRemoteSession(
+      localSyncSession,
+      asm.extractionSource
+    );
+    if (mergedSync) {
+      this.assessmentFileSessions.update((sessions) => ({
+        ...sessions,
+        [asm.id]: mergedSync
+      }));
+    }
+
+    if (!localSyncSession) {
+      this.aiExtractionSessionService.getSession(asm.id).then((persistedRecord) => {
+        if (
+          persistedRecord &&
+          (persistedRecord.fileName || persistedRecord.fileBlob || persistedRecord.fileBytes || persistedRecord.currentDataUrl || persistedRecord.remoteFileUrl) &&
+          !this.isDestroyed &&
+          this.isEditorOpen() &&
+          this.activeAssessment()?.id === asm.id
+        ) {
+          const cached = this.aiExtractionSessionService.toCachedFileSession(persistedRecord);
+          const mergedAsync = this.aiExtractionSessionService.mergeLocalAndRemoteSession(
+            cached,
+            this.activeAssessment()?.extractionSource
+          );
+          if (mergedAsync) {
+            this.assessmentFileSessions.update((sessions) => ({
+              ...sessions,
+              [asm.id]: mergedAsync
+            }));
+          }
+        }
+      });
+    }
+  }
+
   openManualSlicerForExistingQuestion(q: IAdminAssessmentQuestion): void {
+    const sess = this.cachedFileSession();
+    if (sess && !sess.canvas && !sess.dataUrl && sess.fileType === 'pdf' && sess.remoteFileUrl) {
+      this.isAiExtractionModalOpen.set(true);
+      return;
+    }
     this.activeQuestionForSlicing.set(q);
     this.isManualSlicerOpen.set(true);
   }
 
   openManualSlicerForComposer(): void {
+    const sess = this.cachedFileSession();
+    if (sess && !sess.canvas && !sess.dataUrl && sess.fileType === 'pdf' && sess.remoteFileUrl) {
+      this.isAiExtractionModalOpen.set(true);
+      return;
+    }
     this.activeQuestionForSlicing.set(null);
     this.isManualSlicerOpen.set(true);
   }
@@ -1261,6 +1346,7 @@ export class AssessmentStudioComponent implements OnInit, OnDestroy {
       calculator_mode: asm.calculatorType,
       graph_calculator: asm.calculatorType,
       reference_sheet_url: asm.referenceSheetUrl || null,
+      ...(asm.extractionSource ? { extraction_source: toBackendExtractionSourcePayload(asm.extractionSource) } : {}),
       duration_minutes: asm.isMultiModule ? ((Number(asm.module1TimeMinutes) || 35) + (Number(asm.module2TimeMinutes) || 35)) : asm.durationMinutes,
       time_limit_minutes: asm.isMultiModule ? ((Number(asm.module1TimeMinutes) || 35) + (Number(asm.module2TimeMinutes) || 35)) : asm.durationMinutes,
       is_multi_module: !!asm.isMultiModule,
@@ -1401,6 +1487,7 @@ export class AssessmentStudioComponent implements OnInit, OnDestroy {
 
     this.isEditorOpen.set(true);
     this.pendingDraft.set(null);
+    this.hydrateExtractionSessionForAssessment(restoredAsm);
 
     this.toastTriggered.emit({
       text: this.langService.isArabic()
@@ -1562,6 +1649,7 @@ export class AssessmentStudioComponent implements OnInit, OnDestroy {
       term: a.academic_term || a.term || 'TERM_1',
       calculatorType: (a.graph_calculator === 'DESMOS' || a.calculator_mode === 'DESMOS' || a.calculatorType === 'DESMOS') ? 'DESMOS' : 'NONE',
       referenceSheetUrl: a.reference_sheet_url || a.referenceSheetUrl || null,
+      extractionSource: mapBackendExtractionSource(a.extraction_source || a.extractionSource),
       durationMinutes: a.time_limit_minutes || a.duration_minutes || a.durationMinutes || 45,
       isMultiModule: !!(a.is_multi_module ?? a.isMultiModule),
       module1TimeMinutes: a.module_1_time_minutes ?? a.module1TimeMinutes ?? 35,
@@ -2183,34 +2271,8 @@ export class AssessmentStudioComponent implements OnInit, OnDestroy {
     });
     this.loadUnitsForEditor(copy.curriculum, copy.gradeLevel, copy.term);
 
-    // Restore cached AI extraction file session synchronously if already in memory, or async from IndexedDB after refresh
-    if (copy.id && !this.assessmentFileSessions()[copy.id]) {
-      const syncFileRecord = this.aiExtractionSessionService.getSessionSync(copy.id);
-      if (syncFileRecord && (syncFileRecord.fileName || syncFileRecord.fileBlob || syncFileRecord.currentDataUrl)) {
-        const cached = this.aiExtractionSessionService.toCachedFileSession(syncFileRecord);
-        this.assessmentFileSessions.update((sessions) => ({
-          ...sessions,
-          [copy.id]: cached
-        }));
-      } else {
-        this.aiExtractionSessionService.getSession(copy.id).then((persistedRecord) => {
-          if (
-            persistedRecord &&
-            (persistedRecord.fileName || persistedRecord.fileBlob || persistedRecord.currentDataUrl) &&
-            !this.isDestroyed &&
-            this.isEditorOpen() &&
-            this.activeAssessment()?.id === copy.id &&
-            !this.assessmentFileSessions()[copy.id]
-          ) {
-            const cached = this.aiExtractionSessionService.toCachedFileSession(persistedRecord);
-            this.assessmentFileSessions.update((sessions) => ({
-              ...sessions,
-              [copy.id]: cached
-            }));
-          }
-        });
-      }
-    }
+    // Restore cached AI extraction file session from memory/IndexedDB and merge with cross-device cloud extractionSource
+    this.hydrateExtractionSessionForAssessment(copy);
 
     // Also check async Dexie draft in case IndexedDB holds a newer version than localStorage
     this.draftService.getDraft(copy.id).then((asyncDraft) => {
@@ -2807,6 +2869,7 @@ export class AssessmentStudioComponent implements OnInit, OnDestroy {
         calculator_mode: currentAsm.calculatorType,
         graph_calculator: currentAsm.calculatorType,
         reference_sheet_url: currentAsm.referenceSheetUrl || null,
+        ...(currentAsm.extractionSource ? { extraction_source: toBackendExtractionSourcePayload(currentAsm.extractionSource) } : {}),
         duration_minutes: currentAsm.isMultiModule
           ? ((Number(currentAsm.module1TimeMinutes) || 35) + (Number(currentAsm.module2TimeMinutes) || 35))
           : currentAsm.durationMinutes,

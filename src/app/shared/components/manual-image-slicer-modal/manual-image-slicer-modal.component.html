@@ -155,6 +155,7 @@
             <img
               #cropperImage
               dir="ltr"
+              [attr.crossorigin]="imageSrcUrl().startsWith('http') ? 'anonymous' : null"
               [src]="imageSrcUrl()"
               alt="Source for math question cropping"
               class="max-w-full max-h-full block opacity-0 transition-opacity"

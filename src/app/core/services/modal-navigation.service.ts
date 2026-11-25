@@ -1,4 +1,4 @@
-import { Injectable, inject, PLATFORM_ID, signal } from '@angular/core';
+import { Injectable, OnDestroy, inject, PLATFORM_ID, signal } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 
 export interface ModalNavigationEntry {
@@ -10,13 +10,16 @@ export interface ModalNavigationEntry {
 @Injectable({
   providedIn: 'root'
 })
-export class ModalNavigationService {
+export class ModalNavigationService implements OnDestroy {
   private readonly platformId = inject(PLATFORM_ID);
   private modalStack: ModalNavigationEntry[] = [];
   private isProgrammaticDismiss = false;
   private hasPendingHistoryBack = false;
   private pendingSettleResolvers: Array<() => void> = [];
   private settleFallbackTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly boundHandlePopState = (event: PopStateEvent) => {
+    void this.handlePopState(event);
+  };
 
   readonly openModalCount = signal<number>(0);
   readonly topModalId = signal<string | null>(null);
@@ -48,7 +51,17 @@ export class ModalNavigationService {
 
   constructor() {
     if (isPlatformBrowser(this.platformId)) {
-      window.addEventListener('popstate', this.handlePopState.bind(this));
+      window.addEventListener('popstate', this.boundHandlePopState);
+    }
+  }
+
+  ngOnDestroy(): void {
+    if (isPlatformBrowser(this.platformId)) {
+      window.removeEventListener('popstate', this.boundHandlePopState);
+    }
+    if (this.settleFallbackTimer) {
+      clearTimeout(this.settleFallbackTimer);
+      this.settleFallbackTimer = null;
     }
   }
 
