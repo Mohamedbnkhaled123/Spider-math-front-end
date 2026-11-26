@@ -99,12 +99,34 @@ export class PublicDiscoveryService {
     return this.curriculumTree$;
   }
 
+  private readonly CMS_BUST_KEY = 'spider_cms_bust_ts';
+
   /**
-   * Clears both the RxJS replay cache and persisted SWR cache for landing CMS data.
+   * Clears both the RxJS replay cache and persisted SWR cache for landing CMS data,
+   * and marks a short local bust token so the admin's own browser bypasses Vercel Edge CDN.
    */
   invalidateLandingCache(): void {
     this.landingData$ = undefined;
     this.swrCache.remove('public_landing_data');
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(this.CMS_BUST_KEY, String(Date.now()));
+      }
+    } catch {}
+  }
+
+  private getLandingDataUrl(): string {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        const rawTs = localStorage.getItem(this.CMS_BUST_KEY);
+        const ts = rawTs ? Number(rawTs) : 0;
+        if (ts > 0 && Date.now() - ts < 10 * 60 * 1000) {
+          return `${this.apiBase}/public/landing-data?_t=${ts}`;
+        }
+        if (rawTs) localStorage.removeItem(this.CMS_BUST_KEY);
+      }
+    } catch {}
+    return `${this.apiBase}/public/landing-data`;
   }
 
   private pickOpt(camelVal: unknown, snakeVal: unknown, fallback: string): string {
@@ -141,7 +163,7 @@ export class PublicDiscoveryService {
   getLandingData(): Observable<IPublicLandingData> {
     if (!this.landingData$) {
       this.landingData$ = this.http.get<{ success: boolean; data: any }>(
-        `${this.apiBase}/public/landing-data`,
+        this.getLandingDataUrl(),
         { priority: 'low' }
       ).pipe(
         map(res => {
