@@ -218,7 +218,7 @@
                 [encryptedVideoId]="playbackToken() || lec.encryptedVideoId"
                 [videoDurationSec]="lec.videoDurationSec || (lec.durationMinutes * 60)"
                 [lectureId]="lec._id"
-                [watermarkText]="'Spider Math | ' + (authService.currentUser()?.student_ha_code ?? 'HA4920')"
+                [watermarkText]="authService.currentUser()?.student_ha_code || ''"
                 (chunkCompleted)="onChunkWatched($event)"
                 (progressUpdated)="onProgressUpdated($event)"
               />
@@ -250,7 +250,7 @@
                   [lectureId]="lec._id"
                   [fileId]="lec.googleDrivePdfFileId || ''"
                   [isPrintAllowed]="lec.isPrintAllowed"
-                  [watermarkText]="'Spider Math | ' + (authService.currentUser()?.student_ha_code ?? 'HA4920')"
+                  [watermarkText]="authService.currentUser()?.student_ha_code || ''"
                 />
               </div>
             } @else {

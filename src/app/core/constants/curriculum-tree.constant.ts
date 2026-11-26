@@ -1682,3 +1682,23 @@ export function sortGradesDescending(grades: IGradeOption[]): IGradeOption[] {
     return a.code.localeCompare(b.code);
   });
 }
+
+/**
+ * Preserves teacher-configured dynamic grade order loaded from the backend.
+ * If explicit numeric `order` values exist, sorts by them (breaking ties by saved array index);
+ * otherwise preserves the exact saved array order from MongoDB and stamps `order`.
+ */
+export function normalizeDynamicTrackGrades(grades: IGradeOption[]): IGradeOption[] {
+  if (!Array.isArray(grades) || grades.length === 0) return [];
+  const indexed = grades.map((g, idx) => ({ g, idx }));
+  const hasExplicitOrder = grades.some((g) => typeof g.order === 'number' && Number.isFinite(g.order));
+  if (hasExplicitOrder) {
+    indexed.sort((a, b) => {
+      const orderA = typeof a.g.order === 'number' && Number.isFinite(a.g.order) ? a.g.order : a.idx + 1;
+      const orderB = typeof b.g.order === 'number' && Number.isFinite(b.g.order) ? b.g.order : b.idx + 1;
+      if (orderA !== orderB) return orderA - orderB;
+      return a.idx - b.idx;
+    });
+  }
+  return indexed.map(({ g }, i) => ({ ...g, order: i + 1 }));
+}

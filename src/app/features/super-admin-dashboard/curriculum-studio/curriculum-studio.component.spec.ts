@@ -692,6 +692,38 @@ describe('CurriculumStudioComponent', () => {
       );
     });
 
+    it('should preserve custom persisted grade order after refresh instead of resetting to hardcoded descending order', () => {
+      const http = (component as any).http;
+      spyOn(http, 'get').and.returnValue({
+        subscribe: (callbacks: any) =>
+          callbacks.next?.({
+            success: true,
+            data: {
+              activeGrades: ['PRI_1', 'SEC_3', 'PREP_2'],
+              curriculaTracks: [
+                {
+                  code: 'EGYPTIAN',
+                  nameAr: 'المنهج المصري',
+                  nameEn: 'Egyptian Curriculum',
+                  grades: [
+                    { code: 'PRI_1', titleAr: 'الأول الابتدائي', order: 1 },
+                    { code: 'PREP_2', titleAr: 'الثاني الإعدادي', order: 2 },
+                    { code: 'SEC_3', titleAr: 'الثالث الثانوي', order: 3 }
+                  ]
+                }
+              ]
+            }
+          })
+      });
+
+      component.loadActiveGrades();
+
+      const reloaded = component.allCurriculaTracks().find((t) => t.code === 'EGYPTIAN');
+      expect(reloaded).toBeDefined();
+      expect(reloaded!.grades.map((g) => g.code)).toEqual(['PRI_1', 'PREP_2', 'SEC_3']);
+      expect(reloaded!.grades.map((g) => g.order)).toEqual([1, 2, 3]);
+    });
+
     it('should reorder international stages inside division', () => {
       const track = component.allCurriculaTracks().find((t) => t.code === 'INTERNATIONAL');
       expect(track).toBeDefined();

@@ -23,7 +23,9 @@ import { LangService } from '../../../core/seo-theme-i18n/lang.service';
 import {
   IPlaybackProgress,
   IPlaybackHeartbeatResponse,
-  PlaybackRate
+  PlaybackRate,
+  VideoQuality,
+  IVideoQualityOption
 } from './protected-youtube-player.models';
 import { ITamperEvent } from '../anti-tamper-watermark/anti-tamper-watermark.models';
 
@@ -52,7 +54,7 @@ export class ProtectedYoutubePlayerComponent implements OnInit, OnDestroy {
   readonly videoDurationSec = input<number>(0); // 0 default until metadata loaded
   readonly resumePositionSec = input<number>(0);
   readonly completionThresholdPct = input<number>(85);
-  readonly watermarkText = input<string>('Spider Math | HA1001');
+  readonly watermarkText = input<string>('');
 
   // Outputs
   readonly progressUpdated = output<IPlaybackProgress>();
@@ -61,6 +63,14 @@ export class ProtectedYoutubePlayerComponent implements OnInit, OnDestroy {
   readonly tamperAlert = output<string>();
 
   readonly availableSpeeds: PlaybackRate[] = [0.75, 1, 1.25, 1.5, 1.75, 2];
+  readonly availableQualities: IVideoQualityOption[] = [
+    { code: 'auto', labelAr: 'تلقائي', labelEn: 'Auto', shortLabel: 'Auto' },
+    { code: 'hd1080', labelAr: '1080p HD', labelEn: '1080p HD', shortLabel: '1080p' },
+    { code: 'hd720', labelAr: '720p HD', labelEn: '720p HD', shortLabel: '720p' },
+    { code: 'large', labelAr: '480p', labelEn: '480p', shortLabel: '480p' },
+    { code: 'medium', labelAr: '360p', labelEn: '360p', shortLabel: '360p' },
+    { code: 'small', labelAr: '240p', labelEn: '240p', shortLabel: '240p' }
+  ];
 
   // View Containers
   readonly playerContainer = viewChild<ElementRef<HTMLElement>>('playerContainer');
@@ -76,19 +86,35 @@ export class ProtectedYoutubePlayerComponent implements OnInit, OnDestroy {
   readonly isMuted = signal<boolean>(false);
   readonly playbackRate = signal<PlaybackRate>(1);
   readonly isSpeedMenuOpen = signal<boolean>(false);
+  readonly selectedQuality = signal<VideoQuality>('auto');
+  readonly actualQuality = signal<string>('');
+  readonly isQualityMenuOpen = signal<boolean>(false);
+  readonly qualityButtonLabel = computed<string>(() => {
+    const sel = this.selectedQuality();
+    if (sel !== 'auto') {
+      return this.availableQualities.find((q) => q.code === sel)?.shortLabel || 'HD';
+    }
+    const actual = this.actualQuality();
+    const mapped = this.availableQualities.find((q) => q.code === actual);
+    return mapped ? mapped.shortLabel : 'Auto';
+  });
   readonly isFullscreen = signal<boolean>(false);
   readonly isPseudoFullscreen = signal<boolean>(false);
   readonly isEffectiveFullscreen = computed<boolean>(() => this.isFullscreen() || this.isPseudoFullscreen());
   readonly isScrubbing = signal<boolean>(false);
   readonly showControls = signal<boolean>(true);
   readonly seekFeedback = signal<{ side: 'left' | 'right'; deltaSec: number } | null>(null);
+  readonly thumbnailFallbackJpg = signal<boolean>(false);
 
-  // Computed Thumbnail for Facade
+  // Computed Thumbnail for Facade (with automatic .jpg fallback if .webp 404s)
   readonly thumbnailUrl = computed<string | null>(() => {
     const videoId = this.resolveVideoId(this.encryptedVideoId());
     if (!videoId) return null;
     if (videoId === 'AOtzdDq7vrI') {
       return '/assets/branding/hero-video-poster-v3.webp?v=4';
+    }
+    if (this.thumbnailFallbackJpg()) {
+      return `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
     }
     return `https://i.ytimg.com/vi_webp/${videoId}/hqdefault.webp`;
   });
@@ -98,6 +124,7 @@ export class ProtectedYoutubePlayerComponent implements OnInit, OnDestroy {
   readonly xpAwarded = signal<boolean>(false);
 
   private ytPlayer: any = null;
+  private isPlayerReady = false;
   private pendingPlay = false;
   private trackingInterval: ReturnType<typeof setInterval> | null = null;
   private heartbeatInterval: ReturnType<typeof setInterval> | null = null;
@@ -147,24 +174,30 @@ export class ProtectedYoutubePlayerComponent implements OnInit, OnDestroy {
 
     effect(() => {
       const token = this.encryptedVideoId();
+      this.thumbnailFallbackJpg.set(false);
       if (!isPlatformBrowser(this.platformId)) return;
-      if (this.isPublicHeroPromo() && !this.hasStarted()) return;
       const newVideoId = this.resolveVideoId(token);
       if (!newVideoId) return;
 
       const mountEl = this.iframeMount()?.nativeElement;
       if (!this.ytPlayer && mountEl) {
         if (window.YT && window.YT.Player) {
-          this.mountPlayer(mountEl);
+          this.mountPlayer(mountEl, this.pendingPlay);
         } else {
-          this.initYouTubeIframe();
+          this.initYouTubeIframe(this.pendingPlay);
         }
-      } else if (this.ytPlayer) {
+      } else if (this.ytPlayer && this.isPlayerReady) {
         if (this.ytPlayer.cueVideoById) {
           this.ytPlayer.cueVideoById(newVideoId);
         }
       }
     });
+  }
+
+  onThumbnailError(): void {
+    if (!this.thumbnailFallbackJpg()) {
+      this.thumbnailFallbackJpg.set(true);
+    }
   }
 
   private readonly handleFullscreenChange = () => {
@@ -179,10 +212,9 @@ export class ProtectedYoutubePlayerComponent implements OnInit, OnDestroy {
 
     if (isPlatformBrowser(this.platformId)) {
       document.addEventListener('fullscreenchange', this.handleFullscreenChange);
-      if (!this.isPublicHeroPromo()) {
-        this.hasStarted.set(true);
-        this.initYouTubeIframe();
-      }
+      // Pre-warm YouTube player on mount (About video is already @defer(on viewport))
+      // so the very first user click triggers synchronous 1-click playback with sound.
+      this.initYouTubeIframe(false);
     }
   }
 
@@ -198,8 +230,15 @@ export class ProtectedYoutubePlayerComponent implements OnInit, OnDestroy {
   // Playback Controls
   // =========================================================================
   togglePlay(): void {
+    this.isSpeedMenuOpen.set(false);
+    this.isQualityMenuOpen.set(false);
+
     if (!this.hasStarted()) {
       this.hasStarted.set(true);
+    }
+
+    if (!this.ytPlayer) {
+      this.pendingPlay = true;
       const mountEl = this.iframeMount()?.nativeElement;
       if (mountEl) {
         if (window.YT && window.YT.Player) {
@@ -210,10 +249,7 @@ export class ProtectedYoutubePlayerComponent implements OnInit, OnDestroy {
       }
       return;
     }
-    if (!this.ytPlayer) {
-      this.pendingPlay = true;
-      return;
-    }
+
     if (this.isPlaying()) {
       this.ytPlayer.pauseVideo?.();
     } else {
@@ -221,7 +257,12 @@ export class ProtectedYoutubePlayerComponent implements OnInit, OnDestroy {
         this.ytPlayer.seekTo?.(0, true);
         this.currentTimeSec.set(0);
       }
-      this.ytPlayer.playVideo?.();
+      if (typeof this.ytPlayer.playVideo === 'function') {
+        this.pendingPlay = false;
+        this.ytPlayer.playVideo();
+      } else {
+        this.pendingPlay = true;
+      }
     }
   }
 
@@ -314,8 +355,11 @@ export class ProtectedYoutubePlayerComponent implements OnInit, OnDestroy {
 
   skipBy(deltaSec: number): void {
     if (!this.hasStarted()) {
-      this.togglePlay();
-      return;
+      if (!this.ytPlayer) {
+        this.togglePlay();
+        return;
+      }
+      this.hasStarted.set(true);
     }
     const dur = this.resolveEffectiveDuration();
     const currentFromPlayer = this.ytPlayer?.getCurrentTime ? Number(this.ytPlayer.getCurrentTime()) : NaN;
@@ -334,7 +378,9 @@ export class ProtectedYoutubePlayerComponent implements OnInit, OnDestroy {
   }
 
   onShieldClick(event: MouseEvent): void {
-    if (!this.hasStarted()) {
+    // Immediate synchronous 1-click play when not currently playing so browser
+    // user-gesture activation is never lost to a setTimeout delay.
+    if (!this.hasStarted() || !this.isPlaying()) {
       this.togglePlay();
       return;
     }
@@ -370,6 +416,7 @@ export class ProtectedYoutubePlayerComponent implements OnInit, OnDestroy {
     this.singleTapTimer = setTimeout(() => {
       this.singleTapTimer = null;
       this.isSpeedMenuOpen.set(false);
+      this.isQualityMenuOpen.set(false);
       this.togglePlay();
     }, 230);
   }
@@ -412,6 +459,7 @@ export class ProtectedYoutubePlayerComponent implements OnInit, OnDestroy {
 
   toggleSpeedMenu(event: Event): void {
     event.stopPropagation();
+    this.isQualityMenuOpen.set(false);
     this.isSpeedMenuOpen.update((v) => !v);
     this.onMouseMove();
   }
@@ -423,6 +471,42 @@ export class ProtectedYoutubePlayerComponent implements OnInit, OnDestroy {
       this.ytPlayer.setPlaybackRate(speed);
     }
     this.onMouseMove();
+  }
+
+  toggleQualityMenu(event: Event): void {
+    event.stopPropagation();
+    this.isSpeedMenuOpen.set(false);
+    this.isQualityMenuOpen.update((v) => !v);
+    this.onMouseMove();
+  }
+
+  setQuality(quality: VideoQuality): void {
+    this.selectedQuality.set(quality);
+    this.isQualityMenuOpen.set(false);
+    this.applyQualityToPlayer(quality, this.isPlaying());
+    this.onMouseMove();
+  }
+
+  private applyQualityToPlayer(quality: VideoQuality, reloadIfPlaying: boolean): void {
+    if (!this.ytPlayer) return;
+    const ytQuality = quality === 'auto' ? 'default' : quality;
+    try {
+      this.ytPlayer.setPlaybackQualityRange?.(ytQuality, ytQuality);
+      this.ytPlayer.setPlaybackQuality?.(ytQuality);
+      if (reloadIfPlaying && quality !== 'auto' && typeof this.ytPlayer.loadVideoById === 'function') {
+        const videoId = this.resolveVideoId(this.encryptedVideoId());
+        if (videoId) {
+          const currentSec = Math.max(0, Number(this.ytPlayer.getCurrentTime?.() || this.currentTimeSec() || 0));
+          this.ytPlayer.loadVideoById({
+            videoId,
+            startSeconds: currentSec,
+            suggestedQuality: ytQuality
+          });
+        }
+      }
+    } catch {
+      // Ignore YouTube API quality hints if player is not yet ready
+    }
   }
 
   toggleMute(): void {
@@ -519,9 +603,9 @@ export class ProtectedYoutubePlayerComponent implements OnInit, OnDestroy {
     if (this.hideControlsTimeout) {
       clearTimeout(this.hideControlsTimeout);
     }
-    if (this.isPlaying() && !this.isSpeedMenuOpen() && !this.isScrubbing()) {
+    if (this.isPlaying() && !this.isSpeedMenuOpen() && !this.isQualityMenuOpen() && !this.isScrubbing()) {
       this.hideControlsTimeout = setTimeout(() => {
-        if (!this.isSpeedMenuOpen() && !this.isScrubbing()) {
+        if (!this.isSpeedMenuOpen() && !this.isQualityMenuOpen() && !this.isScrubbing()) {
           this.showControls.set(false);
         }
       }, 3500);
@@ -546,17 +630,22 @@ export class ProtectedYoutubePlayerComponent implements OnInit, OnDestroy {
     if (!mountEl) return;
 
     const onReady = () => {
-      this.mountPlayer(mountEl, autoPlay);
+      if (!this.ytPlayer) {
+        this.mountPlayer(mountEl, autoPlay || this.pendingPlay);
+      }
     };
 
     if (window.YT && window.YT.Player) {
       onReady();
     } else {
-      const tag = document.createElement('script');
-      tag.src = 'https://www.youtube.com/iframe_api';
-      tag.async = true;
-      const firstScriptTag = document.getElementsByTagName('script')[0];
-      firstScriptTag?.parentNode?.insertBefore(tag, firstScriptTag);
+      const existingScript = document.querySelector('script[src="https://www.youtube.com/iframe_api"]');
+      if (!existingScript) {
+        const tag = document.createElement('script');
+        tag.src = 'https://www.youtube.com/iframe_api';
+        tag.async = true;
+        const firstScriptTag = document.getElementsByTagName('script')[0];
+        firstScriptTag?.parentNode?.insertBefore(tag, firstScriptTag);
+      }
 
       const prevCallback = window.onYouTubeIframeAPIReady;
       window.onYouTubeIframeAPIReady = () => {
@@ -578,6 +667,7 @@ export class ProtectedYoutubePlayerComponent implements OnInit, OnDestroy {
       } catch {}
       this.ytPlayer = null;
     }
+    this.isPlayerReady = false;
 
     this.ytPlayer = new window.YT.Player(mountEl, {
       host: 'https://www.youtube-nocookie.com',
@@ -596,6 +686,7 @@ export class ProtectedYoutubePlayerComponent implements OnInit, OnDestroy {
       },
       events: {
         onReady: (e: any) => {
+          this.isPlayerReady = true;
           const currentVideo = this.resolveVideoId(this.encryptedVideoId());
           if (currentVideo && currentVideo !== videoId) {
             e.target.cueVideoById(currentVideo);
@@ -606,8 +697,16 @@ export class ProtectedYoutubePlayerComponent implements OnInit, OnDestroy {
           if (this.playbackRate() !== 1 && e.target.setPlaybackRate) {
             e.target.setPlaybackRate(this.playbackRate());
           }
+          const initialQuality = e.target.getPlaybackQuality?.();
+          if (typeof initialQuality === 'string' && initialQuality) {
+            this.actualQuality.set(initialQuality);
+          }
+          if (this.selectedQuality() !== 'auto') {
+            this.applyQualityToPlayer(this.selectedQuality(), false);
+          }
           if (autoPlay || this.pendingPlay) {
             this.pendingPlay = false;
+            this.hasStarted.set(true);
             e.target.playVideo();
           }
           const dur = e.target.getDuration();
@@ -615,6 +714,11 @@ export class ProtectedYoutubePlayerComponent implements OnInit, OnDestroy {
             const rounded = Math.round(dur);
             this.duration.set(rounded);
             this.syncRealDuration(rounded);
+          }
+        },
+        onPlaybackQualityChange: (e: any) => {
+          if (typeof e?.data === 'string' && e.data) {
+            this.actualQuality.set(e.data);
           }
         },
         onStateChange: (e: any) => {
@@ -626,8 +730,13 @@ export class ProtectedYoutubePlayerComponent implements OnInit, OnDestroy {
           }
 
           if (e.data === 1) {
+            this.hasStarted.set(true);
             if (this.playbackRate() !== 1 && e.target?.setPlaybackRate) {
               e.target.setPlaybackRate(this.playbackRate());
+            }
+            const liveQ = e.target?.getPlaybackQuality?.();
+            if (typeof liveQ === 'string' && liveQ) {
+              this.actualQuality.set(liveQ);
             }
             this.isPlaying.set(true);
             this.startTracking();

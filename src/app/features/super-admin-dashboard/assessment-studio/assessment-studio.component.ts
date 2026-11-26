@@ -41,7 +41,8 @@ import {
   IGulfStageDefinition,
   INTERNATIONAL_DIVISIONS_DATA,
   findInternationalDivision,
-  sortGradesDescending
+  sortGradesDescending,
+  normalizeDynamicTrackGrades
 } from '../../../core/constants/curriculum-tree.constant';
 import { AssessmentDraftService } from '../../../core/offline-db/assessment-draft.service';
 import { AssessmentDraft } from '../../../core/offline-db/assessment-draft.models';
@@ -1596,12 +1597,13 @@ export class AssessmentStudioComponent implements OnInit, OnDestroy {
                 grades = node.grades.map((g) => ({ code: g.code, titleAr: g.titleAr, titleEn: g.titleEn }));
               }
             }
+            const hasRemoteGrades = Array.isArray(t?.grades) && t.grades.length > 0 && !(node.code === 'INTERNATIONAL' && t.grades.length <= 4);
             return {
               code: node.code as CurriculumCode,
               nameAr,
               nameEn,
               divisions,
-              grades: sortGradesDescending(grades)
+              grades: hasRemoteGrades ? normalizeDynamicTrackGrades(grades) : sortGradesDescending(grades)
             };
           });
           this.allCurriculaTracks.set(mergedTracks);

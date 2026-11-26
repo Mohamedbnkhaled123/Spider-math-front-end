@@ -51,7 +51,9 @@ describe('ProtectedYoutubePlayerComponent', () => {
       expect(fixture.debugElement.query(By.css('[data-testid="skip-forward-btn"]'))).toBeTruthy();
       expect(fixture.debugElement.query(By.css('button[aria-label="Mute sound"], button[aria-label="Unmute sound"]'))).toBeTruthy();
       expect(fixture.debugElement.query(By.css('[data-testid="player-time-display"]'))).toBeTruthy();
-      expect(fixture.debugElement.query(By.css('[data-testid="speed-toggle-btn"]')).nativeElement.textContent.trim()).toBe('1x');
+      const speedToggle = fixture.nativeElement.querySelector('[data-testid="speed-toggle-btn"]') as HTMLButtonElement;
+      expect(speedToggle.textContent?.trim()).toBe('1x');
+      expect(fixture.debugElement.query(By.css('[data-testid="quality-toggle-btn"]'))).toBeTruthy();
       expect(fixture.debugElement.query(By.css('[data-testid="fullscreen-toggle-btn"]'))).toBeTruthy();
 
       expect(fixture.debugElement.query(By.css('input[type="range"]'))).toBeNull();
@@ -278,6 +280,77 @@ describe('ProtectedYoutubePlayerComponent', () => {
       expect(speedToggle.textContent?.trim()).toBe('1.5x');
     });
 
+    it('should open quality popover, apply selected quality, and update button label', () => {
+      const mockPlayer = {
+        setPlaybackQualityRange: jasmine.createSpy('setPlaybackQualityRange'),
+        setPlaybackQuality: jasmine.createSpy('setPlaybackQuality'),
+        loadVideoById: jasmine.createSpy('loadVideoById'),
+        getCurrentTime: () => 42
+      };
+      (component as any).ytPlayer = mockPlayer;
+      fixture.componentRef.setInput('encryptedVideoId', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+      component.isPlaying.set(true);
+      fixture.detectChanges();
+
+      const qualityToggle = fixture.nativeElement.querySelector('[data-testid="quality-toggle-btn"]') as HTMLButtonElement;
+      expect(qualityToggle).toBeTruthy();
+      qualityToggle.click();
+      fixture.detectChanges();
+
+      expect(component.isQualityMenuOpen()).toBeTrue();
+      const qualityButtons = Array.from(
+        fixture.nativeElement.querySelectorAll('.quality-popover-menu button')
+      ) as HTMLButtonElement[];
+      expect(qualityButtons.length).toBe(6);
+
+      const hd720Btn = qualityButtons.find((b) => b.textContent?.includes('720p')) as HTMLButtonElement;
+      expect(hd720Btn).toBeTruthy();
+      hd720Btn.click();
+      fixture.detectChanges();
+
+      expect(component.selectedQuality()).toBe('hd720');
+      expect(component.qualityButtonLabel()).toBe('720p');
+      expect(mockPlayer.setPlaybackQualityRange).toHaveBeenCalledWith('hd720', 'hd720');
+      expect(mockPlayer.setPlaybackQuality).toHaveBeenCalledWith('hd720');
+      expect(mockPlayer.loadVideoById).toHaveBeenCalledWith({
+        videoId: 'dQw4w9WgXcQ',
+        startSeconds: 42,
+        suggestedQuality: 'hd720'
+      });
+    });
+
+    it('should start playback synchronously on first shield click when paused and fall back to jpg thumbnail on error', () => {
+      const mockPlayer = {
+        playVideo: jasmine.createSpy('playVideo'),
+        pauseVideo: jasmine.createSpy('pauseVideo')
+      };
+      (component as any).ytPlayer = mockPlayer;
+      fixture.componentRef.setInput('encryptedVideoId', 'https://youtu.be/dQw4w9WgXcQ');
+      component.hasStarted.set(false);
+      component.isPlaying.set(false);
+      fixture.detectChanges();
+
+      expect(component.thumbnailUrl()).toBe('https://i.ytimg.com/vi_webp/dQw4w9WgXcQ/hqdefault.webp');
+      component.onThumbnailError();
+      expect(component.thumbnailUrl()).toBe('https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg');
+
+      const shield = fixture.nativeElement.querySelector('.yt-security-shield') as HTMLElement;
+      shield.click();
+      expect(component.hasStarted()).toBeTrue();
+      expect(mockPlayer.playVideo).toHaveBeenCalledTimes(1);
+    });
+
+    it('should hide watermark by default and show only student code when provided', () => {
+      expect(fixture.nativeElement.querySelector('app-anti-tamper-watermark')).toBeNull();
+
+      fixture.componentRef.setInput('watermarkText', 'HA9087');
+      fixture.detectChanges();
+      const wm = fixture.nativeElement.querySelector('app-anti-tamper-watermark') as HTMLElement;
+      expect(wm).toBeTruthy();
+      expect(wm.textContent?.trim()).toContain('HA9087');
+      expect(wm.textContent).not.toContain('Spider Math');
+    });
+
     it('should fall back to CSS pseudo-fullscreen when native requestFullscreen is unavailable and exit on Escape', () => {
       const containerEl = (component as any).playerContainer().nativeElement as HTMLElement;
       Object.defineProperty(containerEl, 'requestFullscreen', { value: undefined, configurable: true });
@@ -341,7 +414,7 @@ describe('ProtectedYoutubePlayerComponent', () => {
         expect(controlsRow.scrollWidth).toBeLessThanOrEqual(controlsRow.clientWidth);
 
         const buttons = Array.from(controlsRow.querySelectorAll('button'));
-        expect(buttons.length).toBe(6);
+        expect(buttons.length).toBe(7);
 
         const firstRect = buttons[0].getBoundingClientRect();
         for (const btn of buttons) {
@@ -374,7 +447,7 @@ describe('ProtectedYoutubePlayerComponent', () => {
       expect(controlsRow).toBeTruthy();
 
       const buttons = Array.from(controlsRow.querySelectorAll('button'));
-      expect(buttons.length).toBe(6);
+      expect(buttons.length).toBe(7);
 
       const firstRect = buttons[0].getBoundingClientRect();
       for (const btn of buttons) {

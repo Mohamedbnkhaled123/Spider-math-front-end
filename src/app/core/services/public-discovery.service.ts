@@ -391,6 +391,37 @@ export class PublicDiscoveryService {
     return this.activeGrades().includes(code);
   }
 
+  syncActiveGradesAndTracks(activeGrades: string[], curriculaTracks: ICurriculumTrackItemData[]): void {
+    this.activeGrades.set(activeGrades);
+    if (curriculaTracks.length > 0) {
+      this.curriculaTracks.set(curriculaTracks);
+    }
+    this.isTracksLoaded.set(true);
+    this.activeGrades$ = undefined;
+    this.swrCache.set('public_active_grades_tracks', { activeGrades, curriculaTracks });
+  }
+
+  private sortByTrackGradeOrder<T extends { code: string }>(
+    items: T[],
+    track: ICurriculumTrackItemData | undefined
+  ): T[] {
+    if (!track?.grades || track.grades.length === 0) return items;
+    const orderByCode = new Map<string, number>();
+    track.grades.forEach((g: any, idx: number) => {
+      const ord = typeof g?.order === 'number' && Number.isFinite(g.order) ? g.order : idx + 1;
+      orderByCode.set(g.code, ord);
+    });
+    return items
+      .map((item, idx) => ({ item, idx }))
+      .sort((a, b) => {
+        const orderA = orderByCode.get(a.item.code) ?? (10000 + a.idx);
+        const orderB = orderByCode.get(b.item.code) ?? (10000 + b.idx);
+        if (orderA !== orderB) return orderA - orderB;
+        return a.idx - b.idx;
+      })
+      .map((entry) => entry.item);
+  }
+
   getAvailableGradesForCurriculum(curr: CurriculumCode, activeOnly = true, subFilter?: string): IGradeItemData[] {
     const tracks = this.curriculaTracks();
     const track = tracks.find(t => t.code === curr);
@@ -436,7 +467,7 @@ export class PublicDiscoveryService {
           isCustom: true
         }));
 
-      const combined = [...countryGrades, ...customGrades];
+      const combined = this.sortByTrackGradeOrder([...countryGrades, ...customGrades], track);
       return activeOnly ? combined.filter(g => this.isGradeActive(g.code)) : combined;
     }
 
@@ -478,7 +509,7 @@ export class PublicDiscoveryService {
           isCustom: true
         }));
 
-      const combined = [...divGrades, ...customGrades];
+      const combined = this.sortByTrackGradeOrder([...divGrades, ...customGrades], track);
       return activeOnly ? combined.filter(g => this.isGradeActive(g.code)) : combined;
     }
 
@@ -507,10 +538,11 @@ export class PublicDiscoveryService {
       };
     });
 
+    const orderedGrades = this.sortByTrackGradeOrder(grades, track);
     if (activeOnly) {
-      return grades.filter(g => this.isGradeActive(g.code));
+      return orderedGrades.filter(g => this.isGradeActive(g.code));
     }
-    return grades;
+    return orderedGrades;
   }
 
   getGradeTitle(curr: CurriculumCode, gradeCode: string, isAr: boolean): string {

@@ -31,6 +31,7 @@ import {
   IGradeOption
 } from '@core/models';
 import { sortGradesDescending } from '../curriculum-studio/curriculum-studio.component';
+import { normalizeDynamicTrackGrades } from '../../../core/constants/curriculum-tree.constant';
 import {
   GradingMistake,
   PendingEssayGrading,
@@ -942,12 +943,13 @@ export class InteractiveGradingStudioComponent implements OnInit {
               grades = node.grades.map((g) => ({ code: g.code, titleAr: g.titleAr, titleEn: g.titleEn }));
             }
           }
+          const hasRemoteGrades = Array.isArray(t?.grades) && t.grades.length > 0 && !(node.code === 'INTERNATIONAL' && t.grades.length <= 4);
           return {
             code: node.code as CurriculumCode,
             nameAr,
             nameEn,
             divisions,
-            grades: sortGradesDescending(grades)
+            grades: hasRemoteGrades ? normalizeDynamicTrackGrades(grades) : sortGradesDescending(grades)
           };
         });
         this.allCurriculaTracks.set(mergedTracks);

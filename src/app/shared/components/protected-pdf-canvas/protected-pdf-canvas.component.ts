@@ -38,7 +38,7 @@ export class ProtectedPdfCanvasComponent implements OnInit, OnDestroy {
   readonly fileId = input.required<string>();
   readonly documentTitle = input<string>('مذكرة الشرح والتمارين — سبايدر ماث');
   readonly isPrintAllowed = input<boolean>(false);
-  readonly watermarkText = input<string>('Spider Math | HA1001');
+  readonly watermarkText = input<string>('');
 
   // Outputs
   readonly pageRendered = output<{ currentPage: number; totalPages: number }>();

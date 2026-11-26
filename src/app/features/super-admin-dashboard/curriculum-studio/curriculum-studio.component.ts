@@ -37,7 +37,8 @@ import {
   IInternationalDivisionData,
   IInternationalStageDefinition,
   findInternationalDivision,
-  sortGradesDescending
+  sortGradesDescending,
+  normalizeDynamicTrackGrades
 } from '../../../core/constants/curriculum-tree.constant';
 import { ImageCompressorUploaderComponent } from '../../../shared/components/image-compressor-uploader/image-compressor-uploader.component';
 import { PublicDiscoveryService } from '../../../core/services/public-discovery.service';
@@ -1207,7 +1208,7 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
               nameAr,
               nameEn,
               divisions,
-              grades: sortGradesDescending(grades)
+              grades: normalizeDynamicTrackGrades(grades)
             };
           });
           this.allCurriculaTracks.set(formattedTracks);
@@ -1431,11 +1432,17 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
     const existingTrack = this.allCurriculaTracks().find((t) => t.code === gm.trackCode);
     const existingGrade = existingTrack?.grades.find((g) => g.code === (gm.mode === 'edit' ? gm.originalCode : cleanCode));
 
+    const maxOrder = existingTrack?.grades.reduce(
+      (max, g, idx) => Math.max(max, typeof g.order === 'number' ? g.order : idx + 1),
+      0
+    ) || 0;
+
     const newGrade: IGradeOption = {
       code: cleanCode,
       titleAr: cleanTitleAr,
       titleEn: cleanTitleEn,
       isCustom: true,
+      order: existingGrade?.order ?? (maxOrder + 1),
       countryCode: isGulf ? (existingGrade?.countryCode || this.modalAddGradeCountry()) : undefined,
       divisionCode: isIntl ? (existingGrade?.divisionCode || this.modalAddGradeIntlDivision()) : undefined,
       stageCode: existingGrade?.stageCode || 'OTHER',
@@ -1455,13 +1462,13 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
             updatedExisting = true;
             const nextGrades = [...track.grades];
             nextGrades[existingIdx] = newGrade;
-            return { ...track, grades: sortGradesDescending(nextGrades) };
+            return { ...track, grades: normalizeDynamicTrackGrades(nextGrades) };
           }
-          return { ...track, grades: sortGradesDescending([...track.grades, newGrade]) };
+          return { ...track, grades: normalizeDynamicTrackGrades([...track.grades, newGrade]) };
         } else {
           return {
             ...track,
-            grades: sortGradesDescending(track.grades.map((g) => (g.code === gm.originalCode ? newGrade : g)))
+            grades: normalizeDynamicTrackGrades(track.grades.map((g) => (g.code === gm.originalCode ? newGrade : g)))
           };
         }
       })
@@ -1837,8 +1844,10 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
         if (closeModal) {
           this.isGradesModalOpen.set(false);
         }
-        this.discoveryService.activeGrades.set(this.activeGrades());
-        this.discoveryService.curriculaTracks.set(this.allCurriculaTracks() as any);
+        this.discoveryService.syncActiveGradesAndTracks(
+          this.activeGrades(),
+          this.allCurriculaTracks() as any
+        );
         this.toastTriggered.emit({
           text: successMessage,
           type: 'success'
