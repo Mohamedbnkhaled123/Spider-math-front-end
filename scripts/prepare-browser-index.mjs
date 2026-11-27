@@ -64,7 +64,7 @@ function buildProgressiveBootstrapScript({ stylesHref, fontHref, manifestHref, p
   }
 
   const mDecl = mainHref ? `,m=${JSON.stringify(mainHref)}` : '';
-  const body = `(()=>{const d=document${mDecl},e=['pointerdown','touchstart','keydown','scroll'],l=(r,u,a)=>{const x=d.createElement('link');x.rel=r;x.href=u;if(a)x.crossOrigin='';d.head.appendChild(x)},s=(u,f)=>{const x=d.createElement('script');x.type='module';x.src=u;if(f)x.onload=x.onerror=f;d.body.appendChild(x)};let b,t;const g=()=>{if(b)return;b=1;clearTimeout(t);e.forEach(k=>removeEventListener(k,g,!0));${actions.join(';')}};try{if(localStorage.getItem('spider_math_jwt')||localStorage.getItem('spider_math_lang')==='en')return g()}catch{}e.forEach(k=>addEventListener(k,g,{capture:!0,once:!0,passive:!0}));t=setTimeout(g,1e3);const i=d.querySelector('img[fetchpriority=high]'),f=()=>requestAnimationFrame(()=>requestAnimationFrame(g));!i||i.complete&&i.naturalWidth?f():i.decode?i.decode().then(f,()=>i.complete?f():i.onload=i.onerror=f):i.onload=i.onerror=f})()`;
+  const body = `(()=>{const d=document,r=requestAnimationFrame${mDecl},e=['pointerdown','touchstart','keydown','scroll'],l=(a,u,c)=>{const x=d.createElement('link');x.rel=a;x.href=u;if(c)x.crossOrigin='';d.head.appendChild(x)},s=(u,f)=>{const x=d.createElement('script');x.type='module';x.src=u;if(f)x.onload=x.onerror=f;d.body.appendChild(x)};let b,t;const g=()=>{if(b)return;b=1;clearTimeout(t);e.forEach(k=>removeEventListener(k,g,!0));${actions.join(';')}};try{const L=localStorage;if(L.getItem('spider_math_jwt')||L.getItem('spider_math_lang')==='en')return g()}catch{}e.forEach(k=>addEventListener(k,g,{capture:!0,once:!0,passive:!0}));t=setTimeout(g,1e3);const i=d.querySelector('img[fetchpriority=high]'),f=()=>r(()=>r(g));!i||i.complete&&i.naturalWidth?f():i.decode?i.decode().then(f,()=>i.complete?f():i.onload=i.onerror=f):i.onload=i.onerror=f})()`;
 
   return `  <script>${body}</script>`;
 }
@@ -114,13 +114,17 @@ function injectBundles(html, preloads = criticalPreloads, options = {}) {
     );
     const manifestHref = manifestMatch ? (manifestMatch[1] || manifestMatch[2]).replace(/&amp;/g, '&') : null;
 
-    // Strip eager Google Fonts preconnects & eager stylesheet link (preserve <noscript> fallback)
+    // Strip eager Google Fonts preconnects, eager stylesheet link, and SSR-escaped <noscript> font block
     updated = updated.replace(
       /\s*<link\b[^>]*rel=["']preconnect["'][^>]*fonts\.(?:googleapis|gstatic)\.com[^>]*>/gi,
       ''
     );
     updated = updated.replace(
       /\s*<link\b(?![^>]*<\/noscript)[^>]*href=["']https:\/\/fonts\.googleapis\.com\/css2[^"']*["'][^>]*onload=[^>]*>/gi,
+      ''
+    );
+    updated = updated.replace(
+      /\s*<noscript>[\s\S]*?fonts\.googleapis\.com\/css2[\s\S]*?<\/noscript>/gi,
       ''
     );
 
@@ -130,9 +134,13 @@ function injectBundles(html, preloads = criticalPreloads, options = {}) {
       ''
     );
 
-    // Strip eager styles-*.css links and ensure <noscript> fallback
+    // Strip eager styles-*.css links and re-inject clean unescaped <noscript> fallbacks
+    const noscriptLinks = [];
+    if (fontHref) {
+      noscriptLinks.push(`  <noscript><link rel="stylesheet" href="${fontHref.replace(/&/g, '&amp;')}"></noscript>`);
+    }
     if (stylesFile) {
-      const escapedStyles = stylesFile.replace('.', '\\.');
+      const escapedStyles = stylesFile.replace(/\./g, '\\.');
       updated = updated.replace(
         new RegExp(`\\s*<link[^>]*rel=["']preload["'][^>]*href=["']\\/?${escapedStyles}["'][^>]*>`, 'gi'),
         ''
@@ -145,22 +153,22 @@ function injectBundles(html, preloads = criticalPreloads, options = {}) {
         new RegExp(`\\s*<link(?:[^>]*rel=["']stylesheet["'][^>]*href=["']\\/?${escapedStyles}["']|[^>]*href=["']\\/?${escapedStyles}["'][^>]*rel=["']stylesheet["'])[^>]*>`, 'gi'),
         ''
       );
-      updated = updated.replace(
-        '</head>',
-        `  <noscript><link rel="stylesheet" href="/${stylesFile}"></noscript>\n</head>`
-      );
+      noscriptLinks.push(`  <noscript><link rel="stylesheet" href="/${stylesFile}"></noscript>`);
+    }
+    if (noscriptLinks.length > 0) {
+      updated = updated.replace('</head>', `${noscriptLinks.join('\n')}\n</head>`);
     }
 
     // Strip eager polyfills & main scripts
     if (polyfillsFile) {
       updated = updated.replace(
-        new RegExp(`\\s*<script[^>]*src=["']\\/?${polyfillsFile.replace('.', '\\.')}["'][^>]*><\\/script>`, 'gi'),
+        new RegExp(`\\s*<script[^>]*src=["']\\/?${polyfillsFile.replace(/\./g, '\\.')}["'][^>]*><\\/script>`, 'gi'),
         ''
       );
     }
     if (mainFile) {
       updated = updated.replace(
-        new RegExp(`\\s*<script[^>]*src=["']\\/?${mainFile.replace('.', '\\.')}["'][^>]*><\\/script>`, 'gi'),
+        new RegExp(`\\s*<script[^>]*src=["']\\/?${mainFile.replace(/\./g, '\\.')}["'][^>]*><\\/script>`, 'gi'),
         ''
       );
     }

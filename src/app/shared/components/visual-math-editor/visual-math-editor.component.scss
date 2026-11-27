@@ -75,5 +75,7 @@ app-visual-math-editor {
 
 .vme-math-atom .katex {
   font-size: 0.95em;
+  line-height: 1.2 !important;
+  box-sizing: content-box;
   color: inherit;
 }

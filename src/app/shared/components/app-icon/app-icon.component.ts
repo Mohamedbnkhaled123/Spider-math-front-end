@@ -11,10 +11,15 @@ export function loadExtendedIcons(): Promise<Partial<Record<AppIconName, AppIcon
     return Promise.resolve(cached);
   }
   if (!extendedIconsPromise) {
-    extendedIconsPromise = import('./app-icon-extended.registry').then((m) => {
-      loadedExtendedIcons.set(m.APP_ICON_EXTENDED_REGISTRY);
-      return m.APP_ICON_EXTENDED_REGISTRY;
-    });
+    extendedIconsPromise = import('./app-icon-extended.registry')
+      .then((m) => {
+        loadedExtendedIcons.set(m.APP_ICON_EXTENDED_REGISTRY);
+        return m.APP_ICON_EXTENDED_REGISTRY;
+      })
+      .catch((err) => {
+        extendedIconsPromise = null;
+        throw err;
+      });
   }
   return extendedIconsPromise;
 }
@@ -123,7 +128,7 @@ export class AppIconComponent {
     if (extended) {
       return extended[iconName] ?? EMPTY_ICON_DEF;
     }
-    void loadExtendedIcons();
+    void loadExtendedIcons().catch(() => undefined);
     return EMPTY_ICON_DEF;
   });
 }

@@ -165,4 +165,20 @@ describe('VisualMathEditorComponent', () => {
     expect(surface.querySelectorAll('.vme-math-atom').length).toBe(1);
     expect(emitted).toContain('x^{2}');
   });
+
+  it('should isolate KaTeX box-sizing and tight line-height inside visual math atoms', () => {
+    fixture.componentRef.setInput('value', 'احسب $\\frac{3}{5}$');
+    fixture.detectChanges();
+
+    const katexEl = fixture.nativeElement.querySelector('.vme-math-atom .katex') as HTMLElement | null;
+    expect(katexEl).toBeTruthy();
+
+    const style = getComputedStyle(katexEl!);
+    expect(style.boxSizing).toBe('content-box');
+    const fontSize = parseFloat(style.fontSize);
+    const lineHeight = parseFloat(style.lineHeight);
+    if (!Number.isNaN(fontSize) && !Number.isNaN(lineHeight) && fontSize > 0) {
+      expect(lineHeight / fontSize).toBeLessThanOrEqual(1.3);
+    }
+  });
 });
