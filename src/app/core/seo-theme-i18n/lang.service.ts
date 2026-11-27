@@ -28,13 +28,19 @@ export class LangService {
    * Sets the active language, updates Transloco and changes document direction.
    */
   setLanguage(lang: SupportedLanguage): void {
-    this.currentLang.set(lang);
-    this.translocoService?.setActiveLang(lang);
+    if (this.currentLang() !== lang) {
+      this.currentLang.set(lang);
+    }
+    if (this.translocoService && this.translocoService.getActiveLang() !== lang) {
+      this.translocoService.setActiveLang(lang);
+    }
     this.applyDocumentDirection(lang);
 
     if (isPlatformBrowser(this.platformId)) {
       try {
-        localStorage.setItem(this.LANG_STORAGE_KEY, lang);
+        if (localStorage.getItem(this.LANG_STORAGE_KEY) !== lang) {
+          localStorage.setItem(this.LANG_STORAGE_KEY, lang);
+        }
       } catch (err) {
         console.warn('[LangService] LocalStorage write error:', err);
       }
@@ -68,8 +74,12 @@ export class LangService {
 
   private applyDocumentDirection(lang: SupportedLanguage): void {
     const root = this.document.documentElement;
-    const isAr = lang === 'ar';
-    root.setAttribute('dir', isAr ? 'rtl' : 'ltr');
-    root.setAttribute('lang', lang);
+    const dir = lang === 'ar' ? 'rtl' : 'ltr';
+    if (root.getAttribute('dir') !== dir) {
+      root.setAttribute('dir', dir);
+    }
+    if (root.getAttribute('lang') !== lang) {
+      root.setAttribute('lang', lang);
+    }
   }
 }

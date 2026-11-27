@@ -67,36 +67,46 @@ export class SeoMetaService {
    * 100% Code-Managed SSR SEO Setter for any route.
    */
   setCustomPageSeo(config: IPageSeoConfig): void {
-    this.titleService.setTitle(config.title);
+    if (this.titleService.getTitle() !== config.title) {
+      this.titleService.setTitle(config.title);
+    }
 
     // Standard Meta Tags
-    this.metaService.updateTag({ name: 'description', content: config.description });
+    this.updateMetaTagIfChanged(`name="description"`, { name: 'description', content: config.description });
     if (config.keywords?.length) {
-      this.metaService.updateTag({ name: 'keywords', content: config.keywords.join(', ') });
+      this.updateMetaTagIfChanged(`name="keywords"`, { name: 'keywords', content: config.keywords.join(', ') });
     }
-    this.metaService.updateTag({ name: 'author', content: 'Eng. Heba Abdel-Wahab (Spider Math)' });
-    this.metaService.updateTag({ name: 'robots', content: 'index, follow, max-image-preview:large' });
+    this.updateMetaTagIfChanged(`name="author"`, { name: 'author', content: 'Eng. Heba Abdel-Wahab (Spider Math)' });
+    this.updateMetaTagIfChanged(`name="robots"`, { name: 'robots', content: 'index, follow, max-image-preview:large' });
 
     // OpenGraph Tags
     const url = config.canonicalUrl || this.DEFAULT_BASE_URL;
     const image = config.ogImage || this.DEFAULT_OG_IMAGE;
     const type = config.ogType || 'website';
 
-    this.metaService.updateTag({ property: 'og:title', content: config.title });
-    this.metaService.updateTag({ property: 'og:description', content: config.description });
-    this.metaService.updateTag({ property: 'og:url', content: url });
-    this.metaService.updateTag({ property: 'og:image', content: image });
-    this.metaService.updateTag({ property: 'og:type', content: type });
-    this.metaService.updateTag({ property: 'og:site_name', content: 'Spider Math Educational Platform' });
+    this.updateMetaTagIfChanged(`property="og:title"`, { property: 'og:title', content: config.title });
+    this.updateMetaTagIfChanged(`property="og:description"`, { property: 'og:description', content: config.description });
+    this.updateMetaTagIfChanged(`property="og:url"`, { property: 'og:url', content: url });
+    this.updateMetaTagIfChanged(`property="og:image"`, { property: 'og:image', content: image });
+    this.updateMetaTagIfChanged(`property="og:type"`, { property: 'og:type', content: type });
+    this.updateMetaTagIfChanged(`property="og:site_name"`, { property: 'og:site_name', content: 'Spider Math Educational Platform' });
 
     // Twitter Card Tags
-    this.metaService.updateTag({ name: 'twitter:card', content: 'summary_large_image' });
-    this.metaService.updateTag({ name: 'twitter:title', content: config.title });
-    this.metaService.updateTag({ name: 'twitter:description', content: config.description });
-    this.metaService.updateTag({ name: 'twitter:image', content: image });
+    this.updateMetaTagIfChanged(`name="twitter:card"`, { name: 'twitter:card', content: 'summary_large_image' });
+    this.updateMetaTagIfChanged(`name="twitter:title"`, { name: 'twitter:title', content: config.title });
+    this.updateMetaTagIfChanged(`name="twitter:description"`, { name: 'twitter:description', content: config.description });
+    this.updateMetaTagIfChanged(`name="twitter:image"`, { name: 'twitter:image', content: image });
 
     // Canonical Link
     this.setCanonicalUrl(url);
+  }
+
+  private updateMetaTagIfChanged(selector: string, tag: { name?: string; property?: string; content: string }): void {
+    const existing = this.metaService.getTag(selector);
+    if (existing && existing.getAttribute('content') === tag.content) {
+      return;
+    }
+    this.metaService.updateTag(tag);
   }
 
   /**
@@ -133,13 +143,16 @@ export class SeoMetaService {
       link.setAttribute('rel', 'canonical');
       this.document.head.appendChild(link);
     }
-    link.setAttribute('href', url);
+    if (link.getAttribute('href') !== url) {
+      link.setAttribute('href', url);
+    }
   }
 
   /**
    * Injects dynamic Schema.org JSON-LD script into <head>.
    */
   injectSchemaJsonLd(schema: Record<string, unknown>, scriptId: string = 'spider-math-jsonld'): void {
+    const serialized = JSON.stringify(schema);
     let script: HTMLScriptElement | null = this.document.getElementById(scriptId) as HTMLScriptElement | null;
     if (!script) {
       script = this.document.createElement('script');
@@ -147,7 +160,9 @@ export class SeoMetaService {
       script.type = 'application/ld+json';
       this.document.head.appendChild(script);
     }
-    script.text = JSON.stringify(schema);
+    if (script.text !== serialized) {
+      script.text = serialized;
+    }
   }
 
   /**

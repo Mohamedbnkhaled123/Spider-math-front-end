@@ -36,7 +36,13 @@ const criticalPreloads = collectCriticalModulePreloads(true);
 const coreOnlyPreloads = collectCriticalModulePreloads(false);
 
 function injectBundles(html, preloads = criticalPreloads, options = {}) {
-  const { blockingStyles = false, stripLandingHeroPreload = false } = options;
+  const {
+    blockingStyles = false,
+    stripLandingHeroPreload = false,
+    stripModulePreloads = false,
+    lowPriorityScripts = false,
+    stripSkeletonCss = false,
+  } = options;
   let updated = html;
 
   if (stripLandingHeroPreload) {
@@ -46,16 +52,28 @@ function injectBundles(html, preloads = criticalPreloads, options = {}) {
     );
   }
 
+  if (stripModulePreloads) {
+    updated = updated.replace(
+      /\s*<link[^>]*\brel=["']?modulepreload["']?[^>]*>/gi,
+      ''
+    );
+  }
+
+  if (stripSkeletonCss) {
+    updated = updated.replace(
+      /\s*\/\*spider-skel:start\*\/[\s\S]*?\/\*spider-skel:end\*\//g,
+      ''
+    );
+  }
+
   if (stylesFile) {
     const escapedStyles = stylesFile.replace('.', '\\.');
     if (blockingStyles) {
-      // On prerendered SSG pages, load the small (~16 KB gzipped) main stylesheet synchronously
-      // so the prerendered DOM paints 100% styled on frame 1 with zero FOUC and zero CLS.
+      // Optional blocking stylesheet mode for server templates
       const blockingCss = `  <link rel="stylesheet" href="/${stylesFile}">`;
       if (!updated.includes(stylesFile)) {
         updated = updated.replace('</head>', `${blockingCss}\n</head>`);
       } else {
-        // Normalize any media="print" async trick back to standard blocking stylesheet on SSG page
         updated = updated.replace(
           new RegExp(`\\s*<link[^>]*rel=["']preload["'][^>]*href=["']\\/?${escapedStyles}["'][^>]*>`, 'gi'),
           ''
@@ -65,7 +83,7 @@ function injectBundles(html, preloads = criticalPreloads, options = {}) {
           ''
         );
         updated = updated.replace(
-          new RegExp(`<link[^>]*rel=["']stylesheet["'][^>]*href=["']\\/?${escapedStyles}["'][^>]*>`, 'gi'),
+          new RegExp(`<link(?:[^>]*rel=["']stylesheet["'][^>]*href=["']\\/?${escapedStyles}["']|[^>]*href=["']\\/?${escapedStyles}["'][^>]*rel=["']stylesheet["'])[^>]*>`, 'gi'),
           `<link rel="stylesheet" href="/${stylesFile}">`
         );
       }
@@ -76,7 +94,7 @@ function injectBundles(html, preloads = criticalPreloads, options = {}) {
       );
       const nonBlockingCss = `  <link rel="stylesheet" href="/${stylesFile}" media="print" onload="this.media='all'">\n  <noscript><link rel="stylesheet" href="/${stylesFile}"></noscript>`;
       const blockingLinkRe = new RegExp(
-        `<link[^>]*rel=["']stylesheet["'][^>]*href=["']\\/?${escapedStyles}["'][^>]*>`,
+        `<link(?:[^>]*rel=["']stylesheet["'][^>]*href=["']\\/?${escapedStyles}["']|[^>]*href=["']\\/?${escapedStyles}["'][^>]*rel=["']stylesheet["'])[^>]*>`,
         'i'
       );
       const hasAsyncStyles = new RegExp(
@@ -96,28 +114,31 @@ function injectBundles(html, preloads = criticalPreloads, options = {}) {
     );
   }
 
-  // Inject lean modulepreload links for critical chunks
-  const preloadTags = preloads
-    .filter((chunk) => !updated.includes(`href="/${chunk}"`) && !updated.includes(`href="${chunk}"`))
-    .map((chunk) => `  <link rel="modulepreload" href="/${chunk}">`);
-  if (preloadTags.length > 0) {
-    updated = updated.replace('</head>', `${preloadTags.join('\n')}\n</head>`);
+  // Inject lean modulepreload links for critical chunks (skipped on prerendered SSG index.html)
+  if (!stripModulePreloads) {
+    const preloadTags = preloads
+      .filter((chunk) => !updated.includes(`href="/${chunk}"`) && !updated.includes(`href="${chunk}"`))
+      .map((chunk) => `  <link rel="modulepreload" href="/${chunk}">`);
+    if (preloadTags.length > 0) {
+      updated = updated.replace('</head>', `${preloadTags.join('\n')}\n</head>`);
+    }
   }
 
+  const fetchPriorityAttr = lowPriorityScripts ? ' fetchpriority="low"' : '';
   const scriptsToInject = [];
   if (polyfillsFile) {
     updated = updated.replace(
       new RegExp(`\\s*<script[^>]*src=["']\\/?${polyfillsFile.replace('.', '\\.')}["'][^>]*><\\/script>`, 'gi'),
       ''
     );
-    scriptsToInject.push(`  <script type="module" src="/${polyfillsFile}"></script>`);
+    scriptsToInject.push(`  <script type="module" src="/${polyfillsFile}"${fetchPriorityAttr}></script>`);
   }
   if (mainFile) {
     updated = updated.replace(
       new RegExp(`\\s*<script[^>]*src=["']\\/?${mainFile.replace('.', '\\.')}["'][^>]*><\\/script>`, 'gi'),
       ''
     );
-    scriptsToInject.push(`  <script type="module" src="/${mainFile}"></script>`);
+    scriptsToInject.push(`  <script type="module" src="/${mainFile}"${fetchPriorityAttr}></script>`);
   }
 
   if (scriptsToInject.length > 0) {
@@ -145,7 +166,12 @@ let finalHtml = '';
 if (fs.existsSync(indexPath)) {
   const rawIndexHtml = fs.readFileSync(indexPath, 'utf8');
   const isPrerendered = rawIndexHtml.includes('ng-server-context=') || rawIndexHtml.includes('<app-landing-home');
-  finalHtml = injectBundles(rawIndexHtml, criticalPreloads, { blockingStyles: isPrerendered });
+  finalHtml = injectBundles(rawIndexHtml, isPrerendered ? [] : criticalPreloads, {
+    blockingStyles: false,
+    stripModulePreloads: isPrerendered,
+    lowPriorityScripts: isPrerendered,
+    stripSkeletonCss: isPrerendered,
+  });
   fs.writeFileSync(indexPath, finalHtml, 'utf8');
   console.log(
     `[prepare-browser-index] Processed ${isPrerendered ? 'PRERENDERED SSG' : 'CSR'} index.html & index.csr.html with bundles: ${[

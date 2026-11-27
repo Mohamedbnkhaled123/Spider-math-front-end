@@ -23,12 +23,16 @@ export class ThemeService {
    * Sets the theme explicitly.
    */
   setTheme(theme: AppTheme): void {
-    this.currentTheme.set(theme);
+    if (this.currentTheme() !== theme) {
+      this.currentTheme.set(theme);
+    }
     this.applyThemeToDom(theme);
 
     if (isPlatformBrowser(this.platformId)) {
       try {
-        localStorage.setItem(this.THEME_STORAGE_KEY, theme);
+        if (localStorage.getItem(this.THEME_STORAGE_KEY) !== theme) {
+          localStorage.setItem(this.THEME_STORAGE_KEY, theme);
+        }
       } catch (err) {
         console.warn('[ThemeService] LocalStorage write error:', err);
       }
@@ -64,13 +68,23 @@ export class ThemeService {
 
   private applyThemeToDom(theme: AppTheme): void {
     const root = this.document.documentElement;
-    root.setAttribute('data-theme', theme);
+    if (root.getAttribute('data-theme') !== theme) {
+      root.setAttribute('data-theme', theme);
+    }
     if (theme === 'dark') {
-      root.classList.add('dark');
-      root.classList.remove('light');
+      if (!root.classList.contains('dark')) {
+        root.classList.add('dark');
+      }
+      if (root.classList.contains('light')) {
+        root.classList.remove('light');
+      }
     } else {
-      root.classList.remove('dark');
-      root.classList.add('light');
+      if (root.classList.contains('dark')) {
+        root.classList.remove('dark');
+      }
+      if (!root.classList.contains('light')) {
+        root.classList.add('light');
+      }
     }
   }
 }

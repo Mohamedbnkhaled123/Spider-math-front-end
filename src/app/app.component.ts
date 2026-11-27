@@ -10,7 +10,7 @@ import {
   RouteConfigLoadEnd
 } from '@angular/router';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
-import { injectSpeedInsights } from '@vercel/speed-insights';
+import type { injectSpeedInsights } from '@vercel/speed-insights';
 
 import { BrandHeaderComponent } from './shared/components/brand-header/brand-header.component';
 import { BrandFooterComponent } from './shared/components/brand-footer/brand-footer.component';
@@ -53,6 +53,8 @@ export class AppComponent implements OnInit, OnDestroy {
   private readonly platformId = inject(PLATFORM_ID);
   private readonly ngZone = inject(NgZone);
   private speedInsightsHandler: ReturnType<typeof injectSpeedInsights> | null = null;
+  private speedInsightsLoading = false;
+  private isDestroyed = false;
   private navSkeletonTimer: ReturnType<typeof setTimeout> | null = null;
   private speedInsightsTimer: ReturnType<typeof setTimeout> | null = null;
   private ambientMathTimer: ReturnType<typeof setTimeout> | null = null;
@@ -71,12 +73,19 @@ export class AppComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     if (isPlatformBrowser(this.platformId)) {
       const initSpeedInsights = () => {
-        if (!this.speedInsightsHandler) {
-          this.speedInsightsHandler = injectSpeedInsights({ framework: 'angular' });
-          if (this.router.url) {
-            this.speedInsightsHandler?.setRoute(this.router.url);
-          }
-        }
+        if (this.speedInsightsHandler || this.speedInsightsLoading || this.isDestroyed) return;
+        this.speedInsightsLoading = true;
+        void import('@vercel/speed-insights')
+          .then(({ injectSpeedInsights }) => {
+            if (this.isDestroyed) return;
+            this.speedInsightsHandler = injectSpeedInsights({ framework: 'angular' });
+            if (this.router.url) {
+              this.speedInsightsHandler?.setRoute(this.router.url);
+            }
+          })
+          .catch(() => {
+            this.speedInsightsLoading = false;
+          });
       };
 
       const schedulePostLoadEnhancements = () => {
@@ -146,6 +155,7 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.isDestroyed = true;
     this.clearRouteSkeletonTimer();
     if (this.speedInsightsTimer !== null) {
       clearTimeout(this.speedInsightsTimer);

@@ -1,4 +1,4 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, DeferBlockBehavior, DeferBlockState, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
@@ -14,6 +14,7 @@ describe('LandingHomeComponent', () => {
     localStorage.clear();
     sessionStorage.clear();
     await TestBed.configureTestingModule({
+      deferBlockBehavior: DeferBlockBehavior.Playthrough,
       imports: [
         LandingHomeComponent,
         TranslocoTestingModule.forRoot({
@@ -67,14 +68,17 @@ describe('LandingHomeComponent', () => {
       expect(component.landingData()?.heroHeadlineAr).toBeTruthy();
     });
 
-    it('should render Hero LCP image with decoding="sync" and fetchpriority="high"', () => {
+    it('should render Hero LCP image with decoding="async" and fetchpriority="high"', () => {
       const heroImg: HTMLImageElement | null = fixture.nativeElement.querySelector('section img[fetchpriority="high"]');
+      const heroAvifSource: HTMLSourceElement | null = fixture.nativeElement.querySelector('section picture source[type="image/avif"]');
       expect(heroImg).toBeTruthy();
-      expect(heroImg?.getAttribute('decoding')).toBe('sync');
+      expect(heroImg?.getAttribute('decoding')).toBe('async');
       expect(heroImg?.getAttribute('fetchpriority')).toBe('high');
       expect(heroImg?.getAttribute('width')).toBe('640');
       expect(heroImg?.getAttribute('height')).toBe('640');
       expect(heroImg?.getAttribute('src')).toContain('spider-mascot-hero-book');
+      expect(heroAvifSource).toBeTruthy();
+      expect(heroAvifSource?.getAttribute('sizes')).toBe(heroImg?.getAttribute('sizes'));
     });
   });
 
@@ -155,7 +159,7 @@ describe('LandingHomeComponent', () => {
   });
 
   describe('Dynamic CMS Binding Across All Landing Sections', () => {
-    it('should bind Hero, About, Curricula, Honor Board CTA, and Testimonials headings to CMS data', () => {
+    it('should bind Hero, About, Curricula, Honor Board CTA, and Testimonials headings to CMS data', async () => {
       component.langService.setLanguage('ar');
       const base = component.landingData()!;
       component.landingData.set({
@@ -177,6 +181,10 @@ describe('LandingHomeComponent', () => {
         testimonialsTitleAr: 'تجارب حقيقية لطلابنا',
         testimonialsSubtitleAr: 'آراء منشورة ومعتمدة.'
       });
+      fixture.detectChanges();
+      for (const deferBlock of await fixture.getDeferBlocks()) {
+        await deferBlock.render(DeferBlockState.Complete);
+      }
       fixture.detectChanges();
 
       const el: HTMLElement = fixture.nativeElement;
@@ -218,9 +226,11 @@ describe('LandingHomeComponent', () => {
   });
 
   describe('Placement Track Modal Subdivisions (Gulf Countries & International Divisions)', () => {
-    it('should render all 4 Gulf countries when Gulf curriculum is selected in placement modal and pass countryCode to runner', () => {
+    it('should render all 4 Gulf countries when Gulf curriculum is selected in placement modal and pass countryCode to runner', async () => {
       component.isPlacementModalOpen.set(true);
       component.setPlacementCurriculum('GULF');
+      fixture.detectChanges();
+      await fixture.whenStable();
       fixture.detectChanges();
 
       const gulfSection = fixture.nativeElement.querySelector('[data-testid="placement-gulf-countries"]') as HTMLElement;
@@ -247,9 +257,11 @@ describe('LandingHomeComponent', () => {
       );
     });
 
-    it('should render American & British division switchers when International curriculum is selected in placement modal', () => {
+    it('should render American & British division switchers when International curriculum is selected in placement modal', async () => {
       component.isPlacementModalOpen.set(true);
       component.setPlacementCurriculum('INTERNATIONAL');
+      fixture.detectChanges();
+      await fixture.whenStable();
       fixture.detectChanges();
 
       const intlSection = fixture.nativeElement.querySelector('[data-testid="placement-intl-divisions"]') as HTMLElement;
@@ -275,8 +287,10 @@ describe('LandingHomeComponent', () => {
       );
     });
 
-    it('should reserve logical end padding and place chevron at end-3.5 on placement select controls for RTL Arabic', () => {
+    it('should reserve logical end padding and place chevron at end-3.5 on placement select controls for RTL Arabic', async () => {
       component.isPlacementModalOpen.set(true);
+      fixture.detectChanges();
+      await fixture.whenStable();
       fixture.detectChanges();
 
       const hostEl: HTMLElement = fixture.nativeElement;
