@@ -55,10 +55,12 @@ describe('BrandHeaderComponent', () => {
       expect(headerEl?.classList.contains('z-layer-header')).toBeTrue();
     });
 
-    it('should assign z-layer-header-dropdown to the mobile drawer when opened', () => {
+    it('should assign z-layer-header-dropdown to the mobile drawer when opened', async () => {
       const fixture = TestBed.createComponent(BrandHeaderComponent);
       const component = fixture.componentInstance;
       component.isMobileMenuOpen.set(true);
+      fixture.detectChanges();
+      await fixture.whenStable();
       fixture.detectChanges();
 
       const mobileDrawer: HTMLElement | null = fixture.nativeElement.querySelector('.drawer-smooth-05');

@@ -2,7 +2,6 @@ import { Component, ChangeDetectionStrategy, inject, signal, OnInit, OnDestroy }
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
-import { TranslocoPipe } from '@jsverse/transloco';
 
 import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.component';
 import { AuthService } from '../../../core/auth/auth.service';
@@ -12,7 +11,7 @@ import { LangService } from '../../../core/seo-theme-i18n/lang.service';
 @Component({
   selector: 'app-pending-device-approval',
   standalone: true,
-  imports: [CommonModule, TranslocoPipe, AppIconComponent],
+  imports: [CommonModule, AppIconComponent],
   templateUrl: './pending-device-approval.component.html',
   styleUrl: './pending-device-approval.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush

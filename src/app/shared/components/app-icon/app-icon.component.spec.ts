@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
-import { AppIconComponent, AppIconName } from './app-icon.component';
-import { APP_ICON_REGISTRY } from './app-icon.registry';
+import { AppIconComponent, AppIconName, loadExtendedIcons } from './app-icon.component';
+import { APP_ICON_CORE_REGISTRY, APP_ICON_REGISTRY } from './app-icon.registry';
 
 describe('AppIconComponent', () => {
   beforeEach(async () => {
@@ -16,6 +16,10 @@ describe('AppIconComponent', () => {
     expect(fixture.componentInstance).toBeTruthy();
   });
 
+  it('should keep eager core icon registry strictly to the 10 core header/landing icons', () => {
+    expect(Object.keys(APP_ICON_CORE_REGISTRY).length).toBe(10);
+  });
+
   it('should render the target placement icon with concentric circles and an arrow hitting the center', () => {
     const fixture = TestBed.createComponent(AppIconComponent);
     fixture.componentRef.setInput('name', 'target');
@@ -27,10 +31,12 @@ describe('AppIconComponent', () => {
     expect(el.querySelectorAll('polyline').length).toBeGreaterThanOrEqual(2);
   });
 
-  it('should render SVG primitives for every registered icon and preserve whatsapp/telegram fill and stroke', () => {
+  it('should render SVG primitives for every registered icon and preserve whatsapp/telegram fill and stroke', async () => {
     const fixture = TestBed.createComponent(AppIconComponent);
     const iconNames = Object.keys(APP_ICON_REGISTRY) as AppIconName[];
     expect(iconNames.length).toBe(78);
+
+    await loadExtendedIcons();
 
     for (const iconName of iconNames) {
       fixture.componentRef.setInput('name', iconName);

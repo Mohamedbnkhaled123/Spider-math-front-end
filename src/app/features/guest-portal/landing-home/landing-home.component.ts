@@ -2,7 +2,7 @@ import {
   Component, ChangeDetectionStrategy, signal, computed, inject,
   OnInit, AfterViewInit, OnDestroy, NgZone, PLATFORM_ID
 } from '@angular/core';
-import { CommonModule, isPlatformBrowser } from '@angular/common';
+import { isPlatformBrowser } from '@angular/common';
 import { Router, RouterLink, ActivatedRoute } from '@angular/router';
 import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.component';
 import { CurriculumSelectorCardsComponent } from '../../../shared/components/curriculum-selector-cards/curriculum-selector-cards.component';
@@ -29,6 +29,7 @@ import {
   resolveCurriculumSectionCopy, resolvePlacementSectionCopy, resolveScheduleSectionCopy,
   resolvePricingSectionCopy, resolveHallOfFameCopy, resolveTestimonialsSectionCopy
 } from './landing-cms-copy.util';
+import { LandingPlacementSectionComponent } from './landing-placement-section/landing-placement-section.component';
 import { LandingPlacementModalComponent } from './landing-placement-modal/landing-placement-modal.component';
 import type { PlacementGulfCode, PlacementIntlDivisionCode } from './landing-placement-modal/landing-placement-modal.models';
 import { LandingHallOfFameComponent } from './landing-hall-of-fame/landing-hall-of-fame.component';
@@ -40,10 +41,10 @@ import { LandingSchedulePricingComponent } from './landing-schedule-pricing/land
   selector: 'app-landing-home',
   standalone: true,
   imports: [
-    CommonModule, RouterLink, AppIconComponent, CurriculumSelectorCardsComponent,
-    ProtectedYoutubePlayerComponent, ComingSoonModalComponent, LandingPlacementModalComponent,
-    LandingHallOfFameComponent, LandingTestimonialsComponent, LandingStudentUnitsComponent,
-    LandingSchedulePricingComponent
+    RouterLink, AppIconComponent, CurriculumSelectorCardsComponent,
+    ProtectedYoutubePlayerComponent, ComingSoonModalComponent, LandingPlacementSectionComponent,
+    LandingPlacementModalComponent, LandingHallOfFameComponent, LandingTestimonialsComponent,
+    LandingStudentUnitsComponent, LandingSchedulePricingComponent
   ],
   templateUrl: './landing-home.component.html',
   styleUrl: './landing-home.component.scss',

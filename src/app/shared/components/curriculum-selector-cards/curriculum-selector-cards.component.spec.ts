@@ -2,7 +2,6 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { Router } from '@angular/router';
-import { TranslocoTestingModule } from '@jsverse/transloco';
 
 import { CurriculumSelectorCardsComponent } from './curriculum-selector-cards.component';
 import { IGradeLevelAvailability } from './curriculum-selector-cards.models';
@@ -18,13 +17,7 @@ describe('CurriculumSelectorCardsComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [
-        CurriculumSelectorCardsComponent,
-        TranslocoTestingModule.forRoot({
-          langs: { en: {}, ar: {} },
-          translocoConfig: { availableLangs: ['en', 'ar'], defaultLang: 'en' }
-        })
-      ],
+      imports: [CurriculumSelectorCardsComponent],
       providers: [
         provideHttpClient(),
         provideHttpClientTesting()

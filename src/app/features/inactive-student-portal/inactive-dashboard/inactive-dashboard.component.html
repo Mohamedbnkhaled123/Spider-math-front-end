@@ -474,7 +474,7 @@
       class="text-xs font-bold text-text-muted hover:text-red-500 transition-colors inline-flex items-center gap-1.5 cursor-pointer"
     >
       <app-icon name="log-out" [size]="14" />
-      <span>{{ 'NAV.LOGOUT' | transloco }}</span>
+      <span>{{ langService.isArabic() ? 'خروج' : 'Sign Out' }}</span>
     </button>
   </div>
 

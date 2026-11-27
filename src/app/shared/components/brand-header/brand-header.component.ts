@@ -14,6 +14,9 @@ import { Router, RouterLink } from '@angular/router';
 import { AppIconComponent } from '../app-icon/app-icon.component';
 import { AuthRoleModalComponent } from '../auth-role-modal/auth-role-modal.component';
 import { HeaderNotificationsComponent } from './header-notifications/header-notifications.component';
+import { HeaderAuthNavComponent } from './header-auth-nav/header-auth-nav.component';
+import { HeaderAuthControlsComponent } from './header-auth-controls/header-auth-controls.component';
+import { HeaderMobileDrawerComponent } from './header-mobile-drawer/header-mobile-drawer.component';
 import { ThemeService } from '../../../core/seo-theme-i18n/theme.service';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
 import { AuthService } from '../../../core/auth/auth.service';
@@ -21,7 +24,6 @@ import { AdminAccessPortalService } from '../../../core/auth/admin-access-portal
 import { RapidClickTracker } from '../../../core/utils/rapid-click-trigger.util';
 import { SeoMetaService } from '../../../core/seo-theme-i18n/seo-meta.service';
 import { ConfirmDialogService } from '../../../core/services/confirm-dialog.service';
-import { ClickOutsideDirective } from '../../directives/click-outside.directive';
 
 @Component({
   selector: 'app-brand-header',
@@ -31,7 +33,9 @@ import { ClickOutsideDirective } from '../../directives/click-outside.directive'
     AppIconComponent,
     AuthRoleModalComponent,
     HeaderNotificationsComponent,
-    ClickOutsideDirective
+    HeaderAuthNavComponent,
+    HeaderAuthControlsComponent,
+    HeaderMobileDrawerComponent
   ],
   templateUrl: './brand-header.component.html',
   styleUrl: './brand-header.component.scss',

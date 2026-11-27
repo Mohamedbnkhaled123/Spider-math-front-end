@@ -1,7 +1,6 @@
-import { Injectable, signal, computed, inject, PLATFORM_ID } from '@angular/core';
+import { Injectable, Injector, signal, computed, inject, PLATFORM_ID } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { Router } from '@angular/router';
-import { ModalNavigationService } from '../services/modal-navigation.service';
 import { SwrCacheService } from '../services/swr-cache.service';
 
 export type UserRole = 'SUPER_ADMIN' | 'STUDENT' | 'PARENT';
@@ -39,7 +38,7 @@ export interface IPendingDeviceApprovalContext {
 export class AuthService {
   private readonly platformId = inject(PLATFORM_ID);
   private readonly router = inject(Router);
-  private readonly modalNav = inject(ModalNavigationService);
+  private readonly injector = inject(Injector);
   private readonly swrCache = inject(SwrCacheService);
 
   private readonly TOKEN_KEY = 'spider_math_jwt';
@@ -219,15 +218,22 @@ export class AuthService {
           });
       };
 
-      if (this.modalNav.isSettling()) {
-        void this.modalNav.whenSettled().then(() => {
-          this.modalNav.clearStack();
+      void import('../services/modal-navigation.service')
+        .then(({ ModalNavigationService }) => {
+          const modalNav = this.injector.get(ModalNavigationService, null);
+          if (modalNav?.isSettling()) {
+            return modalNav.whenSettled().then(() => {
+              modalNav.clearStack();
+              navigateToTarget();
+            });
+          }
+          modalNav?.clearStack();
+          navigateToTarget();
+          return;
+        })
+        .catch(() => {
           navigateToTarget();
         });
-      } else {
-        this.modalNav.clearStack();
-        navigateToTarget();
-      }
     }
   }
 

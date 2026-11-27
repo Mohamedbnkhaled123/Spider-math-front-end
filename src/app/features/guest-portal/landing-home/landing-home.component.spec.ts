@@ -2,7 +2,6 @@ import { ComponentFixture, DeferBlockBehavior, DeferBlockState, TestBed } from '
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
-import { TranslocoTestingModule } from '@jsverse/transloco';
 
 import { LandingHomeComponent } from './landing-home.component';
 
@@ -15,13 +14,7 @@ describe('LandingHomeComponent', () => {
     sessionStorage.clear();
     await TestBed.configureTestingModule({
       deferBlockBehavior: DeferBlockBehavior.Playthrough,
-      imports: [
-        LandingHomeComponent,
-        TranslocoTestingModule.forRoot({
-          langs: { en: {}, ar: {} },
-          translocoConfig: { availableLangs: ['en', 'ar'], defaultLang: 'en' }
-        })
-      ],
+      imports: [LandingHomeComponent],
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
@@ -68,11 +61,11 @@ describe('LandingHomeComponent', () => {
       expect(component.landingData()?.heroHeadlineAr).toBeTruthy();
     });
 
-    it('should render Hero LCP image with decoding="async" and fetchpriority="high"', () => {
+    it('should render Hero LCP image with decoding="sync" and fetchpriority="high"', () => {
       const heroImg: HTMLImageElement | null = fixture.nativeElement.querySelector('section img[fetchpriority="high"]');
       const heroAvifSource: HTMLSourceElement | null = fixture.nativeElement.querySelector('section picture source[type="image/avif"]');
       expect(heroImg).toBeTruthy();
-      expect(heroImg?.getAttribute('decoding')).toBe('async');
+      expect(heroImg?.getAttribute('decoding')).toBe('sync');
       expect(heroImg?.getAttribute('fetchpriority')).toBe('high');
       expect(heroImg?.getAttribute('width')).toBe('640');
       expect(heroImg?.getAttribute('height')).toBe('640');
@@ -83,7 +76,15 @@ describe('LandingHomeComponent', () => {
   });
 
   describe('Placement Test Section Responsive & Ribbon Enhancements', () => {
-    it('should render placement section with lg:flex-row container preventing 768px tablet text squeezing', () => {
+    const renderAllDeferBlocks = async () => {
+      for (const deferBlock of await fixture.getDeferBlocks()) {
+        await deferBlock.render(DeferBlockState.Complete);
+      }
+      fixture.detectChanges();
+    };
+
+    it('should render placement section with lg:flex-row container preventing 768px tablet text squeezing', async () => {
+      await renderAllDeferBlocks();
       const placementSec: HTMLElement | null = fixture.nativeElement.querySelector('#placement-test-section');
       expect(placementSec).toBeTruthy();
 
@@ -93,9 +94,10 @@ describe('LandingHomeComponent', () => {
       expect(flexContainer?.classList.contains('md:flex-row')).toBeFalse();
     });
 
-    it('should render corner ribbon, badge, features, and dynamically reflect Placement CMS updates and clears', () => {
+    it('should render corner ribbon, badge, features, and dynamically reflect Placement CMS updates and clears', async () => {
       component.langService.setLanguage('ar');
       fixture.detectChanges();
+      await renderAllDeferBlocks();
 
       const placementSec: HTMLElement | null = fixture.nativeElement.querySelector('#placement-test-section');
       const ribbon = placementSec?.querySelector('[data-testid="placement-section-ribbon"]');
@@ -143,9 +145,10 @@ describe('LandingHomeComponent', () => {
       expect(placementSec?.querySelector('[data-testid="placement-section-features"]')).toBeNull();
     });
 
-    it('should render compact placement CTA button controlled by CMS placementCtaAr/En', () => {
+    it('should render compact placement CTA button controlled by CMS placementCtaAr/En', async () => {
       component.langService.setLanguage('ar');
       fixture.detectChanges();
+      await renderAllDeferBlocks();
 
       const placementSec: HTMLElement | null = fixture.nativeElement.querySelector('#placement-test-section');
       const btn = placementSec?.querySelector('button.btn-gold-metallic');

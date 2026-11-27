@@ -2,6 +2,18 @@
   display: inline;
 }
 
+:host ::ng-deep .katex {
+  line-height: 1.2 !important;
+  box-sizing: content-box;
+}
+
+:host ::ng-deep .math-katex-wrap {
+  direction: ltr !important;
+  unicode-bidi: isolate !important;
+  text-align: left;
+  display: inline-block;
+}
+
 .math-formula-host {
   display: inline;
   vertical-align: baseline;

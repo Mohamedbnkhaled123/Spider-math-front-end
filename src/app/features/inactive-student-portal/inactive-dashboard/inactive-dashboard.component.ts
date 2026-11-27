@@ -14,7 +14,6 @@ import { HttpClient } from '@angular/common/http';
 import { Router, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { EMPTY, Subscription, finalize, map, of, switchMap } from 'rxjs';
-import { TranslocoPipe } from '@jsverse/transloco';
 
 import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.component';
 import { ComingSoonModalComponent } from '../../../shared/components/coming-soon-modal/coming-soon-modal.component';
@@ -49,7 +48,6 @@ import { SwrCacheService } from '../../../core/services/swr-cache.service';
   imports: [
     CommonModule,
     RouterLink,
-    TranslocoPipe,
     AppIconComponent,
     ComingSoonModalComponent,
     YoutubeSolutionModalComponent

@@ -21,6 +21,17 @@ export interface ILandingSectionHeaderCopy {
   readonly subtitle: string;
 }
 
+export interface IPlacementSectionCopy {
+  readonly ribbon: string;
+  readonly badge: string;
+  readonly headline: string;
+  readonly subtitle: string;
+  readonly feature1: string;
+  readonly feature2: string;
+  readonly feature3: string;
+  readonly cta: string;
+}
+
 export function splitHeadlineLines(raw: string): string[] {
   return raw
     .split(/\r?\n/)
@@ -88,7 +99,7 @@ export function resolveCurriculumSectionCopy(data: IPublicLandingData | null, is
   };
 }
 
-export function resolvePlacementSectionCopy(data: IPublicLandingData | null, isAr: boolean) {
+export function resolvePlacementSectionCopy(data: IPublicLandingData | null, isAr: boolean): IPlacementSectionCopy {
   return {
     ribbon: isAr
       ? data?.placementRibbonAr !== undefined ? data.placementRibbonAr.trim() : 'مجاني'

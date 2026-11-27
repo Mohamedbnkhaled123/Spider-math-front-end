@@ -2,7 +2,6 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { provideRouter, Router } from '@angular/router';
-import { TranslocoTestingModule } from '@jsverse/transloco';
 
 import { LoginStudentSignupTabComponent } from '../auth/login-page/login-student-signup-tab/login-student-signup-tab.component';
 import { LoginPageComponent } from '../auth/login-page/login-page.component';
@@ -151,13 +150,7 @@ describe('Phase 4 Guest Portal & Auth Extracted Component Contracts', () => {
     it('consolidates placement result restoration in applyPlacementResult and updates timer urgency states', async () => {
       clearPendingPlacementResult();
       await TestBed.configureTestingModule({
-        imports: [
-          PlacementExamRunnerComponent,
-          TranslocoTestingModule.forRoot({
-            langs: { en: {}, ar: {} },
-            translocoConfig: { availableLangs: ['en', 'ar'], defaultLang: 'en' }
-          })
-        ],
+        imports: [PlacementExamRunnerComponent],
         providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])]
       }).compileComponents();
 

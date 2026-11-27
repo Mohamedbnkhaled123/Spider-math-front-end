@@ -35,6 +35,40 @@ function collectCriticalModulePreloads(includeLandingRoute = true) {
 const criticalPreloads = collectCriticalModulePreloads(true);
 const coreOnlyPreloads = collectCriticalModulePreloads(false);
 
+function buildProgressiveBootstrapScript({ stylesHref, fontHref, manifestHref, polyfillsHref, mainHref }) {
+  // Progressive post-LCP bootstrapper for prerendered SSG '/' only.
+  // Injects styles, Google Fonts, manifest, polyfills, and main immediately when ANY fires:
+  //  1. 0ms bypass for returning authenticated (spider_math_jwt) or English (spider_math_lang==='en') users
+  //  2. Instant user interaction (pointerdown, touchstart, keydown, scroll — replayed via withEventReplay)
+  //  3. Post-LCP hero img decode() + double rAF (with complete/onload fallback)
+  //  4. 1000ms failsafe timer
+  // Polyfills executes before main (with modulepreload on main for parallel download).
+  const actions = [];
+  if (stylesHref) {
+    actions.push(`l('stylesheet',${JSON.stringify(stylesHref)})`);
+  }
+  if (fontHref) {
+    actions.push(`l('preconnect','https://fonts.gstatic.com',1)`);
+    actions.push(`l('stylesheet',${JSON.stringify(fontHref)})`);
+  }
+  if (manifestHref) {
+    actions.push(`l('manifest',${JSON.stringify(manifestHref)})`);
+  }
+  if (polyfillsHref && mainHref) {
+    actions.push(`l('modulepreload',m)`);
+    actions.push(`s(${JSON.stringify(polyfillsHref)},()=>s(m))`);
+  } else if (mainHref) {
+    actions.push(`s(m)`);
+  } else if (polyfillsHref) {
+    actions.push(`s(${JSON.stringify(polyfillsHref)})`);
+  }
+
+  const mDecl = mainHref ? `,m=${JSON.stringify(mainHref)}` : '';
+  const body = `(()=>{const d=document${mDecl},e=['pointerdown','touchstart','keydown','scroll'],l=(r,u,a)=>{const x=d.createElement('link');x.rel=r;x.href=u;if(a)x.crossOrigin='';d.head.appendChild(x)},s=(u,f)=>{const x=d.createElement('script');x.type='module';x.src=u;if(f)x.onload=x.onerror=f;d.body.appendChild(x)};let b,t;const g=()=>{if(b)return;b=1;clearTimeout(t);e.forEach(k=>removeEventListener(k,g,!0));${actions.join(';')}};try{if(localStorage.getItem('spider_math_jwt')||localStorage.getItem('spider_math_lang')==='en')return g()}catch{}e.forEach(k=>addEventListener(k,g,{capture:!0,once:!0,passive:!0}));t=setTimeout(g,1e3);const i=d.querySelector('img[fetchpriority=high]'),f=()=>requestAnimationFrame(()=>requestAnimationFrame(g));!i||i.complete&&i.naturalWidth?f():i.decode?i.decode().then(f,()=>i.complete?f():i.onload=i.onerror=f):i.onload=i.onerror=f})()`;
+
+  return `  <script>${body}</script>`;
+}
+
 function injectBundles(html, preloads = criticalPreloads, options = {}) {
   const {
     blockingStyles = false,
@@ -42,6 +76,7 @@ function injectBundles(html, preloads = criticalPreloads, options = {}) {
     stripModulePreloads = false,
     lowPriorityScripts = false,
     stripSkeletonCss = false,
+    progressiveBootstrap = false,
   } = options;
   let updated = html;
 
@@ -64,6 +99,83 @@ function injectBundles(html, preloads = criticalPreloads, options = {}) {
       /\s*\/\*spider-skel:start\*\/[\s\S]*?\/\*spider-skel:end\*\//g,
       ''
     );
+  }
+
+  if (progressiveBootstrap) {
+    // Extract Google Fonts URL & manifest href before stripping eager links
+    // Decode HTML entities (&amp; -> &) because Angular SSR serializes attribute ampersands as &amp;
+    const fontMatch = updated.match(
+      /<link\b[^>]*href=["'](https:\/\/fonts\.googleapis\.com\/css2[^"']+)["'][^>]*>/i
+    );
+    const fontHref = fontMatch ? fontMatch[1].replace(/&amp;/g, '&') : null;
+
+    const manifestMatch = updated.match(
+      /<link\b[^>]*rel=["']manifest["'][^>]*href=["']([^"']+)["'][^>]*>|<link\b[^>]*href=["']([^"']+)["'][^>]*rel=["']manifest["'][^>]*>/i
+    );
+    const manifestHref = manifestMatch ? (manifestMatch[1] || manifestMatch[2]).replace(/&amp;/g, '&') : null;
+
+    // Strip eager Google Fonts preconnects & eager stylesheet link (preserve <noscript> fallback)
+    updated = updated.replace(
+      /\s*<link\b[^>]*rel=["']preconnect["'][^>]*fonts\.(?:googleapis|gstatic)\.com[^>]*>/gi,
+      ''
+    );
+    updated = updated.replace(
+      /\s*<link\b(?![^>]*<\/noscript)[^>]*href=["']https:\/\/fonts\.googleapis\.com\/css2[^"']*["'][^>]*onload=[^>]*>/gi,
+      ''
+    );
+
+    // Strip eager manifest link
+    updated = updated.replace(
+      /\s*<link\b[^>]*rel=["']manifest["'][^>]*>/gi,
+      ''
+    );
+
+    // Strip eager styles-*.css links and ensure <noscript> fallback
+    if (stylesFile) {
+      const escapedStyles = stylesFile.replace('.', '\\.');
+      updated = updated.replace(
+        new RegExp(`\\s*<link[^>]*rel=["']preload["'][^>]*href=["']\\/?${escapedStyles}["'][^>]*>`, 'gi'),
+        ''
+      );
+      updated = updated.replace(
+        new RegExp(`\\s*<noscript>\\s*<link[^>]*href=["']\\/?${escapedStyles}["'][^>]*>\\s*<\\/noscript>`, 'gi'),
+        ''
+      );
+      updated = updated.replace(
+        new RegExp(`\\s*<link(?:[^>]*rel=["']stylesheet["'][^>]*href=["']\\/?${escapedStyles}["']|[^>]*href=["']\\/?${escapedStyles}["'][^>]*rel=["']stylesheet["'])[^>]*>`, 'gi'),
+        ''
+      );
+      updated = updated.replace(
+        '</head>',
+        `  <noscript><link rel="stylesheet" href="/${stylesFile}"></noscript>\n</head>`
+      );
+    }
+
+    // Strip eager polyfills & main scripts
+    if (polyfillsFile) {
+      updated = updated.replace(
+        new RegExp(`\\s*<script[^>]*src=["']\\/?${polyfillsFile.replace('.', '\\.')}["'][^>]*><\\/script>`, 'gi'),
+        ''
+      );
+    }
+    if (mainFile) {
+      updated = updated.replace(
+        new RegExp(`\\s*<script[^>]*src=["']\\/?${mainFile.replace('.', '\\.')}["'][^>]*><\\/script>`, 'gi'),
+        ''
+      );
+    }
+
+    // Inject tiny progressive post-LCP bootstrapper
+    const bootstrapScript = buildProgressiveBootstrapScript({
+      stylesHref: stylesFile ? `/${stylesFile}` : null,
+      fontHref,
+      manifestHref,
+      polyfillsHref: polyfillsFile ? `/${polyfillsFile}` : null,
+      mainHref: mainFile ? `/${mainFile}` : null,
+    });
+    updated = updated.replace('</body>', `\n${bootstrapScript}\n</body>`);
+
+    return updated;
   }
 
   if (stylesFile) {
@@ -171,10 +283,11 @@ if (fs.existsSync(indexPath)) {
     stripModulePreloads: isPrerendered,
     lowPriorityScripts: isPrerendered,
     stripSkeletonCss: isPrerendered,
+    progressiveBootstrap: isPrerendered,
   });
   fs.writeFileSync(indexPath, finalHtml, 'utf8');
   console.log(
-    `[prepare-browser-index] Processed ${isPrerendered ? 'PRERENDERED SSG' : 'CSR'} index.html & index.csr.html with bundles: ${[
+    `[prepare-browser-index] Processed ${isPrerendered ? 'PRERENDERED SSG (progressive post-LCP bootstrap)' : 'CSR'} index.html & index.csr.html with bundles: ${[
       stylesFile,
       polyfillsFile,
       mainFile,
@@ -239,5 +352,3 @@ function updateServerChunk(chunkPath, assetKey, preloads = criticalPreloads, opt
 syncPrerenderedHtmlChunk();
 updateServerChunk(csrChunkPath, 'index.csr.html', coreOnlyPreloads, { blockingStyles: true, stripLandingHeroPreload: true });
 updateServerChunk(serverChunkPath, 'index.server.html', criticalPreloads, { blockingStyles: true });
-
-

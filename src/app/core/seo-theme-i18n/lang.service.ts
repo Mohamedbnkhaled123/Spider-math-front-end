@@ -1,8 +1,10 @@
 import { Injectable, signal, computed, inject, PLATFORM_ID, DOCUMENT } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
-import { TranslocoService } from '@jsverse/transloco';
 
 export type SupportedLanguage = 'en' | 'ar';
+
+const INTER_FONT_LINK_ID = 'spider-font-inter';
+const INTER_FONT_HREF = 'https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap';
 
 @Injectable({
   providedIn: 'root'
@@ -10,7 +12,6 @@ export type SupportedLanguage = 'en' | 'ar';
 export class LangService {
   private readonly platformId = inject(PLATFORM_ID);
   private readonly document = inject(DOCUMENT);
-  private readonly translocoService = inject(TranslocoService, { optional: true });
 
   private readonly LANG_STORAGE_KEY = 'spider_math_lang';
 
@@ -25,14 +26,11 @@ export class LangService {
   }
 
   /**
-   * Sets the active language, updates Transloco and changes document direction.
+   * Sets the active language and changes document direction.
    */
   setLanguage(lang: SupportedLanguage): void {
     if (this.currentLang() !== lang) {
       this.currentLang.set(lang);
-    }
-    if (this.translocoService && this.translocoService.getActiveLang() !== lang) {
-      this.translocoService.setActiveLang(lang);
     }
     this.applyDocumentDirection(lang);
 
@@ -81,5 +79,19 @@ export class LangService {
     if (root.getAttribute('lang') !== lang) {
       root.setAttribute('lang', lang);
     }
+    if (dir === 'ltr' && isPlatformBrowser(this.platformId)) {
+      this.ensureInterFontLoaded();
+    }
+  }
+
+  private ensureInterFontLoaded(): void {
+    if (this.document.getElementById(INTER_FONT_LINK_ID)) return;
+    const head = this.document.head;
+    if (!head) return;
+    const link = this.document.createElement('link');
+    link.id = INTER_FONT_LINK_ID;
+    link.rel = 'stylesheet';
+    link.href = INTER_FONT_HREF;
+    head.appendChild(link);
   }
 }

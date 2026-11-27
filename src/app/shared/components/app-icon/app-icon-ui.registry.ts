@@ -1,29 +1,6 @@
-import type { AppIconDefinition } from './app-icon.registry';
+import type { AppIconDefinition } from './app-icon-core.registry';
 
 export const APP_ICON_UI_REGISTRY = {
-  'globe': {
-    circles: [{ cx: 12, cy: 12, r: 10 }],
-    paths: [
-      { d: 'M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20' },
-      { d: 'M2 12h20' }
-    ]
-  },
-  'sun': {
-    circles: [{ cx: 12, cy: 12, r: 4 }],
-    paths: [
-      { d: 'M12 2v2' },
-      { d: 'M12 20v2' },
-      { d: 'm4.93 4.93 1.41 1.41' },
-      { d: 'm17.66 17.66 1.41 1.41' },
-      { d: 'M2 12h2' },
-      { d: 'M20 12h2' },
-      { d: 'm6.34 17.66-1.41 1.41' },
-      { d: 'm19.07 4.93-1.41 1.41' }
-    ]
-  },
-  'moon': {
-    paths: [{ d: 'M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z' }]
-  },
   'lock': {
     rects: [{ width: 18, height: 11, x: 3, y: 11, rx: 2, ry: 2 }],
     paths: [{ d: 'M7 11V7a5 5 0 0 1 10 0v4' }]
@@ -43,9 +20,6 @@ export const APP_ICON_UI_REGISTRY = {
   'home': {
     paths: [{ d: 'm3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z' }],
     polylines: ['9 22 9 12 15 12 15 22']
-  },
-  'check': {
-    polylines: ['20 6 9 17 4 12']
   },
   'log-out': {
     paths: [{ d: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4' }],
@@ -81,12 +55,6 @@ export const APP_ICON_UI_REGISTRY = {
   'check-circle': {
     circles: [{ cx: 12, cy: 12, r: 10 }],
     paths: [{ d: 'm9 12 2 2 4-4' }]
-  },
-  'x': {
-    paths: [
-      { d: 'M18 6 6 18' },
-      { d: 'm6 6 12 12' }
-    ]
   },
   'chevron-right': {
     paths: [{ d: 'm9 18 6-6-6-6' }]
@@ -205,19 +173,6 @@ export const APP_ICON_UI_REGISTRY = {
       { d: 'M15 3h6v6' },
       { d: 'M10 14 21 3' },
       { d: 'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6' }
-    ]
-  },
-  'bell': {
-    paths: [
-      { d: 'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9' },
-      { d: 'M10.3 21a1.94 1.94 0 0 0 3.4 0' }
-    ]
-  },
-  'menu': {
-    lines: [
-      { x1: 4, x2: 20, y1: 12, y2: 12 },
-      { x1: 4, x2: 20, y1: 6, y2: 6 },
-      { x1: 4, x2: 20, y1: 18, y2: 18 }
     ]
   },
   'log-in': {

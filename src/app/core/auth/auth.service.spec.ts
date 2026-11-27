@@ -142,8 +142,7 @@ describe('AuthService Avatar Normalization & Persistence', () => {
     expect(localStorage.getItem('spider_math_device_uuid')).toBe('SM-DEV-123');
     expect(localStorage.getItem('spider_math_dev_trust_token')).toBe('trust_token_abc');
 
-    await Promise.resolve();
-    await Promise.resolve();
+    await new Promise((resolve) => setTimeout(resolve, 20));
     expect(navSpy).toHaveBeenCalledWith('/', { replaceUrl: true });
     expect(service.isLoggingOut()).toBeFalse();
   });

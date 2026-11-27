@@ -2,7 +2,6 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { provideRouter, Router, ActivatedRoute, convertToParamMap } from '@angular/router';
-import { TranslocoTestingModule } from '@jsverse/transloco';
 import { of } from 'rxjs';
 
 import { PlacementExamRunnerComponent } from './placement-exam-runner.component';
@@ -24,13 +23,7 @@ describe('PlacementExamRunnerComponent', () => {
     localStorage.clear();
     sessionStorage.clear();
     await TestBed.configureTestingModule({
-      imports: [
-        PlacementExamRunnerComponent,
-        TranslocoTestingModule.forRoot({
-          langs: { en: {}, ar: {} },
-          translocoConfig: { availableLangs: ['en', 'ar'], defaultLang: 'en' }
-        })
-      ],
+      imports: [PlacementExamRunnerComponent],
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),

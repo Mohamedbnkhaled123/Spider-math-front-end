@@ -2,7 +2,6 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
-import { TranslocoTestingModule } from '@jsverse/transloco';
 
 import { InactiveDashboardComponent } from './inactive-dashboard.component';
 
@@ -12,13 +11,7 @@ describe('InactiveDashboardComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [
-        InactiveDashboardComponent,
-        TranslocoTestingModule.forRoot({
-          langs: { en: {}, ar: {} },
-          translocoConfig: { availableLangs: ['en', 'ar'], defaultLang: 'en' }
-        })
-      ],
+      imports: [InactiveDashboardComponent],
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),

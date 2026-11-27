@@ -15,7 +15,7 @@
 .cropper-image-container,
 :host ::ng-deep .cropper-container {
   direction: ltr !important;
-  unicode-bidi: isolate;
+  unicode-bidi: isolate !important;
   text-align: left;
 }
 

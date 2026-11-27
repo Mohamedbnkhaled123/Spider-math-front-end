@@ -9,7 +9,7 @@ import {
   RouteConfigLoadStart,
   RouteConfigLoadEnd
 } from '@angular/router';
-import { CommonModule, isPlatformBrowser } from '@angular/common';
+import { isPlatformBrowser } from '@angular/common';
 import type { injectSpeedInsights } from '@vercel/speed-insights';
 
 import { BrandHeaderComponent } from './shared/components/brand-header/brand-header.component';
@@ -29,7 +29,6 @@ import { SeoMetaService } from './core/seo-theme-i18n/seo-meta.service';
   selector: 'app-root',
   standalone: true,
   imports: [
-    CommonModule,
     RouterOutlet,
     BrandHeaderComponent,
     BrandFooterComponent,

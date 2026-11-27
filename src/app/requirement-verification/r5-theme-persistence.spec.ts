@@ -2,8 +2,6 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
-import { provideTransloco } from '@jsverse/transloco';
-import { TranslocoHttpLoader } from '../core/seo-theme-i18n/transloco-loader';
 import { ThemeService } from '../core/seo-theme-i18n/theme.service';
 import { AppComponent } from '../app.component';
 import { DOCUMENT } from '@angular/common';
@@ -97,14 +95,6 @@ describe('Requirement R5: Theme Persistence Across Refreshes (F5 Dark Flash Prev
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter([]),
-        provideTransloco({
-          config: {
-            availableLangs: ['en', 'ar'],
-            defaultLang: 'en',
-            fallbackLang: 'en'
-          },
-          loader: TranslocoHttpLoader
-        }),
         ThemeService
       ]
     }).compileComponents();

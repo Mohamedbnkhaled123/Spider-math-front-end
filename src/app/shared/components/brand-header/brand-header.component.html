@@ -1,7 +1,7 @@
 <header class="header-glass-bar sticky top-0 z-layer-header w-full">
 
   <div class="max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between gap-1.5 sm:gap-4 w-full min-w-0">
-    
+
     <!-- 1. Brand Logo & Luxury Academic Wordmark (Developer Secret Entry - 12 Rapid Taps; Single Tap Navigates) -->
     <a
       href="/"
@@ -9,7 +9,7 @@
       class="flex items-center gap-1.5 sm:gap-2.5 group focus:outline-none rounded-xl p-0.5 sm:p-1 transition-transform duration-200 hover:scale-[1.02] shrink-0 min-w-0 select-none cursor-pointer"
       aria-label="Spider Math"
     >
-      <!-- Official Hero Book Mascot Icon (Responsive 96w navbar thumbnail for minimal bandwidth) -->
+      <!-- Official Hero Book Mascot Icon (Responsive 96w navbar thumbnail, fetchpriority="low" so hero LCP gets priority) -->
       <img
         src="/assets/branding/spider-mascot-hero-book-v3.webp?v=12"
         srcset="/assets/branding/spider-mascot-nav-v3.webp?v=12 96w, /assets/branding/spider-mascot-hero-book-v3.webp?v=12 640w"
@@ -17,6 +17,7 @@
         alt="Spider Math Logo"
         width="44"
         height="44"
+        fetchpriority="low"
         decoding="async"
         class="w-8 h-8 sm:w-11 sm:h-11 object-contain drop-shadow-md group-hover:scale-105 transition-transform duration-200 shrink-0"
       />
@@ -55,34 +56,15 @@
         </button>
       </nav>
     } @else {
-      <!-- 2. Authenticated Navigation Links (Desktop) -->
-      <nav class="hidden xl:flex items-center gap-2 text-xs font-semibold text-text-secondary" aria-label="Portal Navigation">
-        <a
-          [routerLink]="['/']"
-          [queryParams]="{ view: 'public' }"
-          class="px-3 py-1.5 rounded-lg border border-surface-border bg-surface-card/60 hover:border-brand-gold/40 text-text-secondary hover:text-brand-gold transition-all flex items-center gap-1.5 shadow-sm"
-          [title]="langService.isArabic() ? 'الرئيسية' : 'Home'"
-        >
-          <app-icon name="home" [size]="14" />
-          <span>{{ langService.isArabic() ? 'الرئيسية' : 'Home' }}</span>
-        </a>
-
-        @if (authService.isStudent()) {
-          <a
-            routerLink="/student"
-            class="px-3 py-1.5 rounded-lg border border-surface-border bg-surface-card/60 hover:border-brand-gold/40 text-text-secondary hover:text-brand-gold transition-all flex items-center gap-1.5 shadow-sm"
-            [title]="langService.isArabic() ? 'المذاكرة' : 'Dashboard'"
-          >
-            <app-icon name="book-open" [size]="14" />
-            <span>{{ langService.isArabic() ? 'المذاكرة' : 'Dashboard' }}</span>
-          </a>
-        }
-      </nav>
+      <!-- 2. Authenticated Navigation Links (Deferred until authenticated) -->
+      @defer (when authService.isAuthenticated()) {
+        <app-header-auth-nav />
+      }
     }
 
     <!-- 3. Global Action Bar Controls -->
     <div class="flex items-center gap-2 sm:gap-3">
-      
+
       <!-- Visitor CTA Get Started (Metallic Gold Button) -->
       @if (!authService.isAuthenticated()) {
         <a
@@ -131,7 +113,7 @@
           [title]="langService.isArabic() ? 'الإشعارات' : 'Notifications'"
         >
           <app-icon name="bell" [size]="16" [className]="headerUnreadCount() > 0 ? 'text-brand-gold animate-spark-twinkle' : 'text-text-secondary'" />
-          
+
           <!-- Glowing Unread Badge -->
           @if (headerUnreadCount() > 0) {
             <span class="absolute -top-1 -right-1 rtl:-right-auto rtl:-left-1 min-w-[16px] h-[16px] px-1 rounded-full bg-feedback-danger text-white text-[9px] font-black flex items-center justify-center shadow-sm font-numeric">
@@ -141,52 +123,16 @@
         </button>
       </div>
 
-      <!-- User Auth State Controls -->
+      <!-- User Auth State Controls (Deferred until authenticated) -->
       @if (authService.isAuthenticated()) {
-        <div class="flex items-center gap-2 pl-1 rtl:pr-1 rtl:pl-0">
-          
-          <!-- Permanent Monospace Student HAxxxx Code with Copy Action -->
-          @if (authService.currentUser()?.student_ha_code; as haCode) {
-            <button
-              type="button"
-              (click)="copyHaCode(haCode, $event)"
-              class="ha-code-badge hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-card border border-brand-gold/40 text-xs font-bold text-brand-gold font-numeric shadow-sm hover:border-brand-gold transition-all cursor-pointer group"
-              [title]="langService.isArabic() ? 'نسخ الكود' : 'Copy Code'"
-            >
-              <span>{{ haCode }}</span>
-              <app-icon name="copy" [size]="12" className="text-brand-gold group-hover:scale-110 transition-transform" />
-            </button>
-          }
-
-          <!-- Glowing XP Pill (Students only) -->
-          @if (authService.isStudent()) {
-            <span class="hidden md:inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-surface-card border border-brand-gold/30 text-xs font-bold text-brand-gold font-numeric shadow-sm whitespace-nowrap shrink-0">
-              <span>{{ authService.currentUser()?.total_xp ?? 0 }} {{ langService.isArabic() ? 'نقطة' : 'XP' }}</span>
-            </span>
-          }
-
-          <!-- Direct Role-Based "لوحة التحكم" Dashboard CTA Button -->
-          @if (activePortal(); as portal) {
-            <a
-              [routerLink]="portal.route"
-              class="btn-gold-metallic px-2.5 sm:px-3.5 py-1 sm:py-1.5 text-[11px] sm:text-xs font-bold text-slate-950 rounded-lg shadow-sm hover:scale-[1.02] transition-transform flex items-center gap-1 shrink-0 whitespace-nowrap"
-            >
-              <span class="hidden sm:inline">{{ portal.label }}</span>
-              <span class="sm:hidden">{{ langService.isArabic() ? 'اللوحة' : 'Admin' }}</span>
-            </a>
-          }
-
-          <!-- Desktop Sign Out Button (Visible on xl+ where there is no collapsed menu drawer) -->
-          <button
-            type="button"
-            (click)="logout()"
-            class="hidden xl:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-feedback-danger/30 bg-surface-card/60 hover:bg-feedback-danger/10 hover:border-feedback-danger/50 text-xs font-bold text-feedback-danger transition-all cursor-pointer shadow-sm active:scale-95 shrink-0"
-            [title]="langService.isArabic() ? 'خروج' : 'Logout'"
-          >
-            <app-icon name="log-out" [size]="14" />
-            <span>{{ langService.isArabic() ? 'خروج' : 'Logout' }}</span>
-          </button>
-        </div>
+        @defer (when authService.isAuthenticated()) {
+          <app-header-auth-controls
+            [activePortal]="activePortal()"
+            [isCopiedToastVisible]="isCopiedToastVisible()"
+            (copyHaCodeRequested)="copyHaCode($event.code, $event.event)"
+            (logoutRequested)="logout()"
+          />
+        }
       }
 
       <!-- Mobile Hamburger Menu Button -->
@@ -202,130 +148,21 @@
     </div>
   </div>
 
-  <!-- 4. Mobile Navigation Drawer / Dropdown -->
+  <!-- 4. Mobile Navigation Drawer / Dropdown (Deferred until opened) -->
   @if (isMobileMenuOpen()) {
-    <div
-      class="xl:hidden border-t border-surface-border/60 bg-surface-card/95 backdrop-blur-xl px-4 py-5 drawer-smooth-05 space-y-4 relative z-layer-header-dropdown shadow-2xl"
-      [appClickOutside]
-      [clickOutsideEnabled]="isMobileMenuOpen()"
-      (appClickOutside)="closeMobileMenu()"
-    >
-      <!-- Mobile Controls Row: Language, Theme & Notifications -->
-      <div class="flex items-center justify-between pb-3 border-b border-surface-border/60">
-        <div class="flex items-center gap-2">
-          <!-- Mobile Language Toggle -->
-          <button
-            type="button"
-            (click)="toggleLanguage()"
-            class="px-3 py-1.5 rounded-lg border border-surface-border bg-surface-bg text-xs font-semibold text-text-primary flex items-center gap-1.5 cursor-pointer shadow-sm active:scale-95 transition-all"
-          >
-            <app-icon name="globe" [size]="14" className="text-brand-gold" />
-            <span>{{ langService.isArabic() ? 'English' : 'العربية' }}</span>
-          </button>
-
-          <!-- Mobile Theme Toggle -->
-          <button
-            type="button"
-            (click)="toggleTheme()"
-            class="p-2 rounded-lg border border-surface-border bg-surface-bg text-xs text-text-primary flex items-center justify-center w-8 h-8 cursor-pointer shadow-sm active:scale-95 transition-all"
-            [title]="themeService.isDark() ? 'Light Mode' : 'Dark Mode'"
-          >
-            @if (themeService.isDark()) {
-              <app-icon name="sun" [size]="15" className="text-brand-gold" />
-            } @else {
-              <app-icon name="moon" [size]="15" className="text-brand-gold" />
-            }
-          </button>
-        </div>
-
-        <div class="flex items-center gap-2">
-          @if (authService.isAuthenticated() && authService.isStudent()) {
-            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-surface-bg border border-brand-gold/30 text-xs font-bold text-brand-gold font-numeric shadow-sm whitespace-nowrap shrink-0">
-              <span>{{ authService.currentUser()?.total_xp ?? 0 }} {{ langService.isArabic() ? 'نقطة' : 'XP' }}</span>
-            </span>
-          }
-
-          <!-- Mobile Notification Bell Toggle -->
-          <button
-            type="button"
-            (click)="toggleNotifications()"
-            class="px-3 py-1.5 rounded-lg border border-surface-border bg-surface-bg text-xs font-semibold text-text-primary flex items-center gap-1.5 cursor-pointer shadow-sm relative active:scale-95 transition-all"
-          >
-            <app-icon name="bell" [size]="14" [className]="headerUnreadCount() > 0 ? 'text-brand-gold' : 'text-text-secondary'" />
-            <span>{{ langService.isArabic() ? 'الإشعارات' : 'Alerts' }}</span>
-            @if (headerUnreadCount() > 0) {
-              <span class="w-2 h-2 rounded-full bg-feedback-danger animate-pulse"></span>
-            }
-          </button>
-        </div>
-      </div>
-      @if (!authService.isAuthenticated()) {
-        <div class="grid grid-cols-2 gap-2 text-xs font-bold">
-          <button
-            type="button"
-            (click)="navigateToSection('curriculum-section')"
-            class="p-2.5 rounded-xl border border-surface-border bg-surface-bg text-text-primary text-center"
-          >
-            {{ langService.isArabic() ? 'المناهج' : 'Curricula' }}
-          </button>
-
-          <button
-            type="button"
-            (click)="navigateToSection('hall-of-fame-section')"
-            class="p-2.5 rounded-xl border border-surface-border bg-surface-bg text-text-primary text-center"
-          >
-            {{ langService.isArabic() ? 'لوحة الشرف' : 'Leaderboard' }}
-          </button>
-
-          <button
-            type="button"
-            (click)="navigateToSection('about-section')"
-            class="p-2.5 rounded-xl border border-surface-border bg-surface-bg text-text-primary text-center"
-          >
-            {{ langService.isArabic() ? 'عن المنصة' : 'About' }}
-          </button>
-        </div>
-
-        <div class="pt-2">
-          <a
-            routerLink="/login"
-            (click)="closeMobileMenu()"
-            class="btn-gold-metallic w-full py-2.5 text-xs font-bold text-slate-950 rounded-xl shadow-md text-center block"
-          >
-            {{ langService.isArabic() ? 'ابدأ الآن' : 'Get Started' }}
-          </a>
-        </div>
-      } @else {
-        <div class="flex flex-col gap-2 text-xs font-bold">
-          @if (activePortal(); as portal) {
-            <a
-              [routerLink]="portal.route"
-              (click)="closeMobileMenu()"
-              class="btn-gold-metallic p-2.5 rounded-xl text-center block"
-            >
-              {{ portal.label }}
-            </a>
-          }
-          <a
-            [routerLink]="['/']"
-            [queryParams]="{ view: 'public' }"
-            (click)="closeMobileMenu()"
-            class="p-2.5 rounded-xl border border-surface-border bg-surface-bg hover:border-brand-gold/40 text-text-secondary hover:text-brand-gold transition-all flex items-center justify-center gap-2 text-xs font-bold cursor-pointer"
-          >
-            <app-icon name="home" [size]="14" />
-            <span>{{ langService.isArabic() ? 'الرئيسية' : 'Home' }}</span>
-          </a>
-          <button
-            type="button"
-            (click)="logout()"
-            class="p-2.5 rounded-xl border border-feedback-danger/30 text-feedback-danger text-center flex items-center justify-center gap-1.5 cursor-pointer hover:bg-feedback-danger/10 transition-colors"
-          >
-            <app-icon name="log-out" [size]="14" />
-            <span>{{ langService.isArabic() ? 'خروج' : 'Logout' }}</span>
-          </button>
-        </div>
-      }
-    </div>
+    @defer (when isMobileMenuOpen()) {
+      <app-header-mobile-drawer
+        [isOpen]="isMobileMenuOpen()"
+        [headerUnreadCount]="headerUnreadCount()"
+        [activePortal]="activePortal()"
+        (closed)="closeMobileMenu()"
+        (toggleLanguageRequested)="toggleLanguage()"
+        (toggleThemeRequested)="toggleTheme()"
+        (toggleNotificationsRequested)="toggleNotifications()"
+        (navigateSectionRequested)="navigateToSection($event)"
+        (logoutRequested)="logout()"
+      />
+    }
   }
 
   <!-- Responsive Notifications Dropdown & Live Toast (Deferred until authenticated or bell clicked) -->
@@ -338,14 +175,6 @@
         (unreadCountChange)="headerUnreadCount.set($event)"
       />
     }
-  }
-
-  <!-- Copied HA Code Toast Notification -->
-  @if (isCopiedToastVisible()) {
-    <div class="fixed bottom-6 left-1/2 -translate-x-1/2 z-layer-modal px-4 py-2 rounded-xl bg-slate-950/95 text-white border border-brand-gold/40 shadow-2xl text-xs font-bold flex items-center gap-2 animate-bounce-subtle">
-      <app-icon name="check" [size]="14" className="text-brand-gold" />
-      <span>{{ langService.isArabic() ? 'تم نسخ الكود' : 'Code copied!' }}</span>
-    </div>
   }
 
   <!-- Auth & Role Simulator Modal (Deferred until triggered) -->

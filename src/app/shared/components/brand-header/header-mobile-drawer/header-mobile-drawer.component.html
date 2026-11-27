@@ -1,0 +1,123 @@
+<div
+  class="xl:hidden border-t border-surface-border/60 bg-surface-card/95 backdrop-blur-xl px-4 py-5 drawer-smooth-05 space-y-4 relative z-layer-header-dropdown shadow-2xl"
+  [appClickOutside]
+  [clickOutsideEnabled]="isOpen()"
+  (appClickOutside)="closed.emit()"
+>
+  <!-- Mobile Controls Row: Language, Theme & Notifications -->
+  <div class="flex items-center justify-between pb-3 border-b border-surface-border/60">
+    <div class="flex items-center gap-2">
+      <!-- Mobile Language Toggle -->
+      <button
+        type="button"
+        (click)="toggleLanguageRequested.emit()"
+        class="px-3 py-1.5 rounded-lg border border-surface-border bg-surface-bg text-xs font-semibold text-text-primary flex items-center gap-1.5 cursor-pointer shadow-sm active:scale-95 transition-all"
+      >
+        <app-icon name="globe" [size]="14" className="text-brand-gold" />
+        <span>{{ langService.isArabic() ? 'English' : 'العربية' }}</span>
+      </button>
+
+      <!-- Mobile Theme Toggle -->
+      <button
+        type="button"
+        (click)="toggleThemeRequested.emit()"
+        class="p-2 rounded-lg border border-surface-border bg-surface-bg text-xs text-text-primary flex items-center justify-center w-8 h-8 cursor-pointer shadow-sm active:scale-95 transition-all"
+        [title]="themeService.isDark() ? 'Light Mode' : 'Dark Mode'"
+      >
+        @if (themeService.isDark()) {
+          <app-icon name="sun" [size]="15" className="text-brand-gold" />
+        } @else {
+          <app-icon name="moon" [size]="15" className="text-brand-gold" />
+        }
+      </button>
+    </div>
+
+    <div class="flex items-center gap-2">
+      @if (authService.isAuthenticated() && authService.isStudent()) {
+        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-surface-bg border border-brand-gold/30 text-xs font-bold text-brand-gold font-numeric shadow-sm whitespace-nowrap shrink-0">
+          <span>{{ authService.currentUser()?.total_xp ?? 0 }} {{ langService.isArabic() ? 'نقطة' : 'XP' }}</span>
+        </span>
+      }
+
+      <!-- Mobile Notification Bell Toggle -->
+      <button
+        type="button"
+        (click)="toggleNotificationsRequested.emit()"
+        class="px-3 py-1.5 rounded-lg border border-surface-border bg-surface-bg text-xs font-semibold text-text-primary flex items-center gap-1.5 cursor-pointer shadow-sm relative active:scale-95 transition-all"
+      >
+        <app-icon name="bell" [size]="14" [className]="headerUnreadCount() > 0 ? 'text-brand-gold' : 'text-text-secondary'" />
+        <span>{{ langService.isArabic() ? 'الإشعارات' : 'Alerts' }}</span>
+        @if (headerUnreadCount() > 0) {
+          <span class="w-2 h-2 rounded-full bg-feedback-danger animate-pulse"></span>
+        }
+      </button>
+    </div>
+  </div>
+
+  @if (!authService.isAuthenticated()) {
+    <div class="grid grid-cols-2 gap-2 text-xs font-bold">
+      <button
+        type="button"
+        (click)="navigateSectionRequested.emit('curriculum-section')"
+        class="p-2.5 rounded-xl border border-surface-border bg-surface-bg text-text-primary text-center"
+      >
+        {{ langService.isArabic() ? 'المناهج' : 'Curricula' }}
+      </button>
+
+      <button
+        type="button"
+        (click)="navigateSectionRequested.emit('hall-of-fame-section')"
+        class="p-2.5 rounded-xl border border-surface-border bg-surface-bg text-text-primary text-center"
+      >
+        {{ langService.isArabic() ? 'لوحة الشرف' : 'Leaderboard' }}
+      </button>
+
+      <button
+        type="button"
+        (click)="navigateSectionRequested.emit('about-section')"
+        class="p-2.5 rounded-xl border border-surface-border bg-surface-bg text-text-primary text-center"
+      >
+        {{ langService.isArabic() ? 'عن المنصة' : 'About' }}
+      </button>
+    </div>
+
+    <div class="pt-2">
+      <a
+        routerLink="/login"
+        (click)="closed.emit()"
+        class="btn-gold-metallic w-full py-2.5 text-xs font-bold text-slate-950 rounded-xl shadow-md text-center block"
+      >
+        {{ langService.isArabic() ? 'ابدأ الآن' : 'Get Started' }}
+      </a>
+    </div>
+  } @else {
+    <div class="flex flex-col gap-2 text-xs font-bold">
+      @if (activePortal(); as portal) {
+        <a
+          [routerLink]="portal.route"
+          (click)="closed.emit()"
+          class="btn-gold-metallic p-2.5 rounded-xl text-center block"
+        >
+          {{ portal.label }}
+        </a>
+      }
+      <a
+        [routerLink]="['/']"
+        [queryParams]="{ view: 'public' }"
+        (click)="closed.emit()"
+        class="p-2.5 rounded-xl border border-surface-border bg-surface-bg hover:border-brand-gold/40 text-text-secondary hover:text-brand-gold transition-all flex items-center justify-center gap-2 text-xs font-bold cursor-pointer"
+      >
+        <app-icon name="home" [size]="14" />
+        <span>{{ langService.isArabic() ? 'الرئيسية' : 'Home' }}</span>
+      </a>
+      <button
+        type="button"
+        (click)="logoutRequested.emit()"
+        class="p-2.5 rounded-xl border border-feedback-danger/30 text-feedback-danger text-center flex items-center justify-center gap-1.5 cursor-pointer hover:bg-feedback-danger/10 transition-colors"
+      >
+        <app-icon name="log-out" [size]="14" />
+        <span>{{ langService.isArabic() ? 'خروج' : 'Logout' }}</span>
+      </button>
+    </div>
+  }
+</div>

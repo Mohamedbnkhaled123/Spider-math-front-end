@@ -1,5 +1,23 @@
-import { Component, ChangeDetectionStrategy, computed, input } from '@angular/core';
-import { APP_ICON_REGISTRY } from './app-icon.registry';
+import { Component, ChangeDetectionStrategy, computed, input, signal } from '@angular/core';
+import { APP_ICON_CORE_REGISTRY, type AppIconDefinition } from './app-icon-core.registry';
+
+const EMPTY_ICON_DEF: AppIconDefinition = {};
+const loadedExtendedIcons = signal<Partial<Record<AppIconName, AppIconDefinition>> | null>(null);
+let extendedIconsPromise: Promise<Partial<Record<AppIconName, AppIconDefinition>>> | null = null;
+
+export function loadExtendedIcons(): Promise<Partial<Record<AppIconName, AppIconDefinition>>> {
+  const cached = loadedExtendedIcons();
+  if (cached) {
+    return Promise.resolve(cached);
+  }
+  if (!extendedIconsPromise) {
+    extendedIconsPromise = import('./app-icon-extended.registry').then((m) => {
+      loadedExtendedIcons.set(m.APP_ICON_EXTENDED_REGISTRY);
+      return m.APP_ICON_EXTENDED_REGISTRY;
+    });
+  }
+  return extendedIconsPromise;
+}
 
 export type AppIconName =
   | 'globe'
@@ -95,5 +113,17 @@ export class AppIconComponent {
   readonly className = input<string>('');
   readonly strokeWidth = input<number>(2);
   readonly fill = input<string>('none');
-  readonly iconDef = computed(() => APP_ICON_REGISTRY[this.name()]);
+  readonly iconDef = computed<AppIconDefinition>(() => {
+    const iconName = this.name();
+    const core = APP_ICON_CORE_REGISTRY[iconName as keyof typeof APP_ICON_CORE_REGISTRY];
+    if (core) {
+      return core;
+    }
+    const extended = loadedExtendedIcons();
+    if (extended) {
+      return extended[iconName] ?? EMPTY_ICON_DEF;
+    }
+    void loadExtendedIcons();
+    return EMPTY_ICON_DEF;
+  });
 }

@@ -1,0 +1,68 @@
+<section id="placement-test-section" class="landing-below-fold-section w-full min-w-0 max-w-full py-20 sm:py-28 border-b border-surface-border relative overflow-hidden scroll-mt-20 sm:scroll-mt-24">
+  <div class="absolute top-1/2 left-1/2 sm:left-1/4 -translate-x-1/2 -translate-y-1/2 w-64 sm:w-[550px] max-w-full h-64 sm:h-[380px] bg-amber-400/20 dark:bg-brand-secondary/30 rounded-full blur-[60px] sm:blur-[90px] pointer-events-none"></div>
+  <div class="hidden sm:block absolute top-1/2 right-1/4 translate-x-1/2 -translate-y-1/2 w-[550px] max-w-full h-[380px] bg-brand-gold/25 dark:bg-brand-gold/30 rounded-full blur-[90px] pointer-events-none"></div>
+
+  <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+    <div class="relative w-full">
+      <div class="placement-card-aura absolute -inset-3 sm:-inset-6 lg:-inset-8 rounded-[2.5rem] sm:rounded-[3rem] pointer-events-none -z-10 blur-2xl sm:blur-3xl transition-all duration-500"></div>
+
+      <div class="spider-rim-glass-card placement-test-card rounded-[2rem] sm:rounded-[2.5rem] p-6 sm:p-10 lg:p-12 relative overflow-hidden">
+        <div class="hidden sm:block absolute -top-10 -left-10 w-36 sm:w-72 h-36 sm:h-72 bg-amber-400/20 dark:bg-brand-secondary/20 rounded-full blur-[40px] sm:blur-[80px] pointer-events-none"></div>
+        <div class="hidden sm:block absolute -bottom-10 -right-10 w-36 sm:w-72 h-36 sm:h-72 bg-brand-gold/20 rounded-full blur-[40px] sm:blur-[80px] pointer-events-none"></div>
+
+        @if (sectionCopy().ribbon) {
+          <div class="placement-corner-ribbon-wrapper" [class.is-rtl]="langService.isArabic()" aria-hidden="true">
+            <div class="placement-corner-ribbon" [class.is-rtl]="langService.isArabic()" data-testid="placement-section-ribbon">
+              <span class="ribbon-sparkle">✦</span>
+              <span>{{ sectionCopy().ribbon }}</span>
+            </div>
+          </div>
+        }
+
+        <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6 sm:gap-8 lg:gap-12">
+          <div class="w-full lg:max-w-2xl space-y-3 sm:space-y-4 text-start pe-12 sm:pe-14 lg:pe-0">
+            @if (sectionCopy().badge) {
+              <div data-testid="placement-section-badge" class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand-gold/15 border border-brand-gold/30 text-brand-gold text-[11px] font-bold">
+                <app-icon name="target" [size]="13" className="shrink-0" />
+                <span>{{ sectionCopy().badge }}</span>
+              </div>
+            }
+
+            <h2 data-testid="placement-section-headline" class="font-academic-serif text-xl sm:text-3xl lg:text-4xl font-black text-text-primary tracking-tight leading-snug sm:leading-tight lg:leading-[1.2]">
+              {{ sectionCopy().headline }}
+            </h2>
+
+            <p data-testid="placement-section-subtitle" class="text-xs sm:text-sm lg:text-base text-text-secondary leading-relaxed font-normal max-w-xl">
+              {{ sectionCopy().subtitle }}
+            </p>
+
+            @if (features().length > 0) {
+              <div data-testid="placement-section-features" class="flex flex-wrap items-center gap-2 pt-1">
+                @for (feat of features(); track $index) {
+                  <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-bg/70 border border-surface-border text-[11px] font-bold text-text-secondary">
+                    <app-icon name="check" [size]="12" className="text-brand-gold shrink-0" />
+                    <span>{{ feat }}</span>
+                  </span>
+                }
+              </div>
+            }
+          </div>
+
+          <div class="flex-shrink-0 flex items-center justify-start lg:justify-end pt-2 lg:pt-0">
+            <div class="relative group w-fit">
+              <div class="absolute inset-0 rounded-xl bg-brand-gold/30 blur-lg opacity-70 group-hover:opacity-100 transition-opacity pointer-events-none"></div>
+              <button
+                type="button"
+                (click)="openPlacement.emit()"
+                class="btn-gold-metallic relative w-auto inline-flex items-center justify-center px-5 sm:px-7 py-2.5 sm:py-3 rounded-xl font-bold text-sm sm:text-base gap-2 sm:gap-2.5 shadow-lg hover:scale-[1.02] active:scale-95 transition-all cursor-pointer"
+              >
+                <span data-testid="placement-section-cta-text">{{ sectionCopy().cta }}</span>
+                <app-icon [name]="langService.isArabic() ? 'arrow-left' : 'arrow-right'" [size]="16" />
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>

@@ -10,9 +10,11 @@
 
 .viewer-canvas-viewport,
 .canvas-wrapper,
-canvas {
+canvas,
+canvas.pdf-canvas,
+[data-pdf-canvas] {
   direction: ltr !important;
-  unicode-bidi: isolate;
+  unicode-bidi: isolate !important;
   text-align: left;
 }
 

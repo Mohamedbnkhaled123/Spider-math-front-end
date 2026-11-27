@@ -11,6 +11,37 @@
   max-width: 100%;
 }
 
+// Admin Studio Compositor & Firefox WebRender Performance Guard
+:host ::ng-deep .super-admin-studio-root {
+  .spider-rim-glass-card,
+  .glass-panel,
+  .backdrop-blur-sm,
+  .backdrop-blur-md,
+  .backdrop-blur-xl {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  .z-layer-modal.fixed.inset-0,
+  .z-layer-submodal.fixed.inset-0,
+  .z-layer-dialog.fixed.inset-0,
+  .fixed.inset-0[class*="backdrop-blur"] {
+    background-color: rgba(15, 10, 24, 0.56) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+}
+
+:host-context(.light) ::ng-deep .super-admin-studio-root,
+:host-context([data-theme='light']) ::ng-deep .super-admin-studio-root {
+  .z-layer-modal.fixed.inset-0,
+  .z-layer-submodal.fixed.inset-0,
+  .z-layer-dialog.fixed.inset-0,
+  .fixed.inset-0[class*="backdrop-blur"] {
+    background-color: rgba(17, 22, 41, 0.42) !important;
+  }
+}
+
 table {
   border-collapse: separate;
   border-spacing: 0;

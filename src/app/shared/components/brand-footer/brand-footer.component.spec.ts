@@ -2,7 +2,6 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { TranslocoTestingModule } from '@jsverse/transloco';
 import { BrandFooterComponent } from './brand-footer.component';
 import { AdminAccessPortalService } from '../../../core/auth/admin-access-portal.service';
 
@@ -12,13 +11,7 @@ describe('BrandFooterComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [
-        BrandFooterComponent,
-        TranslocoTestingModule.forRoot({
-          langs: { en: {}, ar: {} },
-          translocoConfig: { availableLangs: ['en', 'ar'], defaultLang: 'en' }
-        })
-      ],
+      imports: [BrandFooterComponent],
       providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()]
     }).compileComponents();
 

@@ -11,10 +11,10 @@
 
     <!-- Title & Subtitle -->
     <h2 class="text-2xl font-black tracking-tight text-text-primary mb-2 font-academic-serif">
-      {{ 'DEVICE_LOCK.TITLE' | transloco }}
+      {{ langService.isArabic() ? 'بانتظار الاعتماد' : 'Pending Approval' }}
     </h2>
     <p class="text-sm text-text-secondary leading-relaxed mb-6">
-      {{ 'DEVICE_LOCK.DESCRIPTION' | transloco }}
+      {{ langService.isArabic() ? 'جهاز جديد، بانتظار الاعتماد.' : 'New device. Awaiting approval.' }}
     </p>
 
     <!-- Status Card -->
@@ -33,14 +33,14 @@
         </span>
         <span class="inline-flex items-center gap-1.5 font-bold text-amber-600 dark:text-amber-400">
           <span class="w-2 h-2 rounded-full bg-amber-500 animate-ping"></span>
-          {{ 'DEVICE_LOCK.STATUS' | transloco }}
+          {{ langService.isArabic() ? 'بانتظار الاعتماد' : 'Pending Approval' }}
         </span>
       </div>
     </div>
 
     <!-- Non-destructive notice -->
     <p class="text-xs text-text-muted mb-6 italic">
-      {{ 'DEVICE_LOCK.NOTICE' | transloco }}
+      {{ langService.isArabic() ? 'الأجهزة المصرحة تظل نشطة.' : 'Authorized devices remain active.' }}
     </p>
 
     <!-- Feedback Message Banner -->
@@ -61,10 +61,10 @@
       >
         @if (isCheckingStatus()) {
           <app-icon name="refresh" [size]="18" className="animate-spin" />
-          <span>{{ 'COMMON.LOADING' | transloco }}</span>
+          <span>{{ langService.isArabic() ? 'جاري التحميل...' : 'Loading...' }}</span>
         } @else {
           <app-icon name="refresh" [size]="18" />
-          <span>{{ 'DEVICE_LOCK.REFRESH' | transloco }}</span>
+          <span>{{ langService.isArabic() ? 'تحديث' : 'Refresh' }}</span>
         }
       </button>
 
@@ -73,7 +73,7 @@
         (click)="logout()"
         class="w-full py-2.5 px-4 rounded-xl text-xs font-bold text-brand-accent hover:bg-brand-accent/5 transition-colors"
       >
-        {{ 'NAV.LOGOUT' | transloco }}
+        {{ langService.isArabic() ? 'خروج' : 'Sign Out' }}
       </button>
     </div>
   </div>

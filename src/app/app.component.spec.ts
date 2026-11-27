@@ -2,10 +2,8 @@ import { DeferBlockBehavior, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideTransloco } from '@jsverse/transloco';
 
 import { AppComponent } from './app.component';
-import { TranslocoHttpLoader } from './core/seo-theme-i18n/transloco-loader';
 
 describe('AppComponent', () => {
   beforeEach(async () => {
@@ -15,15 +13,7 @@ describe('AppComponent', () => {
       providers: [
         provideRouter([]),
         provideHttpClient(),
-        provideHttpClientTesting(),
-        provideTransloco({
-          config: {
-            availableLangs: ['en', 'ar'],
-            defaultLang: 'en',
-            fallbackLang: 'en'
-          },
-          loader: TranslocoHttpLoader
-        })
+        provideHttpClientTesting()
       ]
     }).compileComponents();
   });

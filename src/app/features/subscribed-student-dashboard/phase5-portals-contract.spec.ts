@@ -4,7 +4,6 @@ import { provideHttpClientTesting, HttpTestingController } from '@angular/common
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { PLATFORM_ID } from '@angular/core';
 import { of, throwError } from 'rxjs';
-import { TranslocoTestingModule } from '@jsverse/transloco';
 
 import { SwrCacheService } from '../../core/services/swr-cache.service';
 import { AuthService } from '../../core/auth/auth.service';
@@ -823,13 +822,7 @@ describe('Phase 5 Portals Deliverable & Behavioral Contract Verification', () =>
     beforeEach(async () => {
       localStorage.clear();
       await TestBed.configureTestingModule({
-        imports: [
-          InactiveDashboardComponent,
-          TranslocoTestingModule.forRoot({
-            langs: { en: {}, ar: {} },
-            translocoConfig: { availableLangs: ['en', 'ar'], defaultLang: 'en' }
-          })
-        ],
+        imports: [InactiveDashboardComponent],
         providers: [
           provideHttpClient(),
           provideHttpClientTesting(),
