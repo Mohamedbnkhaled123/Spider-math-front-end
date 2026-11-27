@@ -11,9 +11,9 @@ import {
   IStageGroupedGrades
 } from '../../../../core/constants/curriculum-tree.constant';
 import { IGradeItemData } from '../../../../core/services/public-discovery.models';
+import type { PlacementGulfCode, PlacementIntlDivisionCode } from './landing-placement-modal.models';
 
-export type PlacementGulfCode = 'SA' | 'QA' | 'AE' | 'KW';
-export type PlacementIntlDivisionCode = 'AMERICAN_CURRICULUM' | 'BRITISH_CURRICULUM';
+export type { PlacementGulfCode, PlacementIntlDivisionCode } from './landing-placement-modal.models';
 
 @Component({
   selector: 'app-landing-placement-modal',

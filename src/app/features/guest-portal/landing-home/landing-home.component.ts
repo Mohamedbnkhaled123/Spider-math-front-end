@@ -29,9 +29,8 @@ import {
   resolveCurriculumSectionCopy, resolvePlacementSectionCopy, resolveScheduleSectionCopy,
   resolvePricingSectionCopy, resolveHallOfFameCopy, resolveTestimonialsSectionCopy
 } from './landing-cms-copy.util';
-import {
-  LandingPlacementModalComponent, PlacementGulfCode, PlacementIntlDivisionCode
-} from './landing-placement-modal/landing-placement-modal.component';
+import { LandingPlacementModalComponent } from './landing-placement-modal/landing-placement-modal.component';
+import type { PlacementGulfCode, PlacementIntlDivisionCode } from './landing-placement-modal/landing-placement-modal.models';
 import { LandingHallOfFameComponent } from './landing-hall-of-fame/landing-hall-of-fame.component';
 import { LandingTestimonialsComponent } from './landing-testimonials/landing-testimonials.component';
 import { LandingStudentUnitsComponent } from './landing-student-units/landing-student-units.component';
