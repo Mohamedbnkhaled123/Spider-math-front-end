@@ -1,0 +1,57 @@
+@if (draft(); as d) {
+  <div
+    class="p-4 sm:p-5 rounded-3xl bg-gradient-to-r from-amber-500/15 via-surface-card to-surface-card border border-amber-500/30 shadow-lg flex flex-col md:flex-row items-start md:items-center justify-between gap-4 animate-fade-in"
+    data-testid="draft-restore-banner"
+  >
+    <div class="flex items-center gap-3.5">
+      <div class="w-11 h-11 rounded-2xl bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 border border-amber-500/30 shadow-inner">
+        <app-icon name="clock" [size]="22" />
+      </div>
+      <div class="space-y-1">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+            {{ langService.isArabic() ? 'مسودة غير منشورة محفوظة تلقائياً' : 'Auto-Saved Unpublished Draft' }}
+          </span>
+          @if (displayTime()) {
+            <span class="text-xs text-text-muted flex items-center gap-1 font-mono">
+              {{ displayTime() }}
+            </span>
+          }
+        </div>
+        <h4 class="text-xs sm:text-sm font-black text-text-primary">
+          {{ d.titleAr || (langService.isArabic() ? 'امتحان بدون عنوان' : 'Untitled Assessment') }}
+        </h4>
+        <p class="text-[11px] text-text-secondary">
+          {{
+            langService.isArabic()
+              ? ('محفوظ محلياً. ' + (d.curriculum || '') + ' | ' + (d.gradeLevel || '') + ' | أسئلة: ' + (d.questionsCount ?? 0))
+              : ('Saved locally. ' + (d.curriculum || '') + ' | ' + (d.gradeLevel || '') + ' | ' + (d.questionsCount ?? 0) + ' questions')
+          }}
+        </p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2 w-full md:w-auto justify-end shrink-0">
+      <button
+        type="button"
+        (click)="restoreRequested.emit(d.draftId)"
+        class="px-4 py-2.5 rounded-2xl text-xs font-black text-white bg-gradient-spider shadow-md hover:opacity-95 transition-all flex items-center gap-1.5 cursor-pointer"
+        data-testid="restore-draft-btn"
+      >
+        <app-icon name="rotate-ccw" [size]="14" />
+        <span>{{ langService.isArabic() ? 'استعادة المسودة بنقرة واحدة' : 'Restore Draft in 1-Click' }}</span>
+      </button>
+
+      <button
+        type="button"
+        (click)="discardRequested.emit(d.draftId)"
+        class="px-3.5 py-2.5 rounded-2xl text-xs font-bold border border-surface-border bg-surface-card text-text-muted hover:text-rose-500 hover:border-rose-500/30 transition-all flex items-center gap-1.5 cursor-pointer"
+        [title]="langService.isArabic() ? 'تجاهل المسودة' : 'Discard Draft'"
+        data-testid="discard-draft-btn"
+      >
+        <app-icon name="trash" [size]="14" />
+        <span>{{ langService.isArabic() ? 'تجاهل المسودة' : 'Discard' }}</span>
+      </button>
+    </div>
+  </div>
+}

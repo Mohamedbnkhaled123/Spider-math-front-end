@@ -1,0 +1,384 @@
+// ==============================================================================
+// Cartesian Coordinate Grid & Glassmorphism Utilities
+// ==============================================================================
+.bg-spider-coordinate-grid {
+  background-color: var(--surface-bg-primary);
+  background-image: none;
+}
+
+.glass-panel {
+  background: var(--surface-glass);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 2.5px solid var(--surface-border);
+}
+
+.glass-card {
+  background: var(--surface-bg-card);
+  border: 2.5px solid var(--surface-border);
+  box-shadow: var(--shadow-card);
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.35s ease, border-color 0.35s ease;
+  &:hover {
+    border-color: var(--surface-border-glow);
+    box-shadow: var(--shadow-brand-glow);
+    transform: translateY(-4px) scale(1.01);
+  }
+}
+
+.text-gradient-spider {
+  background: var(--gradient-spider-text);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.bg-gradient-spider {
+  background: var(--gradient-spider-math);
+}
+
+// ==============================================================================
+// Luxury Academic Editorial Classes (Phase 0 Foundations)
+// ==============================================================================
+.font-academic-serif {
+  font-family: var(--font-display-serif);
+  letter-spacing: -0.015em;
+}
+
+[dir="rtl"] .font-academic-serif {
+  font-family: var(--font-arabic-heading) !important;
+}
+
+[dir="ltr"] .font-academic-serif {
+  font-family: var(--font-english) !important;
+}
+
+.text-gold-accent {
+  background: var(--gradient-gold-text);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.btn-gold-metallic {
+  background: var(--gradient-gold-btn);
+  color: #111629 !important;
+  font-weight: 700;
+  border-radius: 0.75rem;
+  box-shadow: 0 4px 15px -3px rgba(196, 154, 69, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  cursor: pointer;
+  &:hover {
+    transform: translateY(-2px) scale(1.02);
+    box-shadow: 0 8px 25px -4px rgba(196, 154, 69, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.65);
+    filter: brightness(1.06);
+  }
+
+  &:active {
+    transform: translateY(0) scale(0.98);
+  }
+}
+
+.btn-ghost-academic {
+  background: var(--surface-bg-card);
+  color: var(--text-primary);
+  border: 2px solid var(--surface-border);
+  border-radius: 0.75rem;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  &:hover {
+    border-color: var(--surface-border-glow);
+    background: var(--surface-bg-secondary);
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-brand-glow);
+  }
+}
+
+.spider-rim-glass-card {
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  background: var(--surface-bg-card);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border: 2.5px solid var(--surface-border);
+  border-radius: 1.5rem;
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.35s ease, border-color 0.35s ease;
+
+  &.overflow-visible,
+  &.\!overflow-visible {
+    overflow: visible !important;
+  }
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1.5px;
+    background: linear-gradient(135deg, rgba(124, 77, 255, 0.5) 0%, transparent 40%, rgba(212, 175, 106, 0.4) 100%);
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+  }
+
+  @media (max-width: 639px) {
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+
+  @media (hover: hover) {
+    &:hover {
+      border-color: var(--surface-border-glow);
+      box-shadow: 0 16px 40px -12px rgba(0, 0, 0, 0.4), 0 0 24px -2px rgba(212, 175, 106, 0.3);
+    }
+  }
+}
+
+.bg-chalkboard-math-layer {
+  position: relative;
+  background-color: var(--surface-bg-primary);
+  background-image: var(--surface-gradient-bg);
+}
+
+// =============================================================================
+// Signature Feathered Atmospheric Mascot Lighting Aura (Exact Match to Mockup Image 2)
+// Pure Continuous Easing via Radial Gradients (Zero heavy Gaussian blur filter rasterization)
+// =============================================================================
+.mascot-lighting-glow {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 620px;
+  height: 620px;
+  pointer-events: none;
+  z-index: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: visible; // NEVER clip, ensuring 100% natural diffusion into background
+  contain: layout style;
+
+  // Layer 1: Core Soft Radiance (Clean Purple Glow Behind Spider Mascot matching #342745 / #A855F7)
+  .glow-core {
+    position: absolute;
+    width: 440px;
+    height: 440px;
+    background: radial-gradient(
+      circle at 50% 50%,
+      rgba(168, 85, 247, 0.30) 0%,
+      rgba(107, 33, 168, 0.18) 38%,
+      rgba(52, 39, 69, 0.08) 65%,
+      transparent 88%
+    );
+  }
+
+  // Layer 2: Broad Ambient Purple Cloud (Rich Medium-Dark Purple Diffusion matching #342745 -> #2A1D37)
+  .glow-ambient {
+    position: absolute;
+    width: 620px;
+    height: 620px;
+    background: radial-gradient(
+      ellipse 65% 60% at 50% 48%,
+      rgba(88, 28, 135, 0.22) 0%,
+      rgba(52, 39, 69, 0.14) 42%,
+      rgba(42, 29, 55, 0.06) 72%,
+      transparent 92%
+    );
+  }
+
+  // Layer 3: Subtle Warm Gold Rim Shimmer (Highlighting the Gold Legs & Open Book)
+  .glow-rim {
+    position: absolute;
+    width: 480px;
+    height: 480px;
+    background: radial-gradient(
+      circle at 62% 38%,
+      rgba(212, 175, 106, 0.20) 0%,
+      rgba(180, 140, 60, 0.11) 36%,
+      rgba(168, 85, 247, 0.06) 58%,
+      transparent 78%
+    );
+  }
+
+  @media (max-width: 640px) {
+    width: 340px;
+    height: 340px;
+
+    .glow-core {
+      width: 260px;
+      height: 260px;
+    }
+    .glow-ambient {
+      width: 340px;
+      height: 340px;
+    }
+    .glow-rim {
+      width: 280px;
+      height: 280px;
+    }
+  }
+}
+
+.light .mascot-lighting-glow,
+[data-theme='light'] .mascot-lighting-glow {
+  .glow-core {
+    background: radial-gradient(
+      circle at 50% 50%,
+      rgba(192, 132, 252, 0.30) 0%,
+      rgba(168, 85, 247, 0.15) 36%,
+      rgba(124, 58, 237, 0.05) 58%,
+      transparent 78%
+    );
+  }
+
+  .glow-ambient {
+    background: radial-gradient(
+      ellipse 60% 55% at 50% 48%,
+      rgba(216, 180, 254, 0.20) 0%,
+      rgba(192, 132, 252, 0.10) 32%,
+      rgba(168, 85, 247, 0.04) 58%,
+      transparent 78%
+    );
+  }
+
+  .glow-rim {
+    background: radial-gradient(
+      circle at 65% 35%,
+      rgba(245, 208, 115, 0.18) 0%,
+      rgba(212, 175, 106, 0.07) 34%,
+      transparent 68%
+    );
+  }
+}
+
+// Global utility for scrollable containers without visual scrollbars
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+// Global Ambient Math Atmosphere Layer
+.global-floating-math-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  user-select: none;
+  z-index: 0;
+  contain: strict;
+}
+
+.floating-math-symbol {
+  top: 0;
+  display: inline-block;
+  pointer-events: none;
+  user-select: none;
+  font-family: 'Cambria Math', 'Times New Roman', Georgia, serif !important;
+  text-shadow: 0 0 20px rgba(168, 85, 247, 0.25);
+}
+
+// ==============================================================================
+// Luxury Dark-Violet & Metallic Gold Skeleton Shimmer System (100% GPU-Composited)
+// Eliminates blank canvas and zeroes flash without non-composited background-position repaints
+// ==============================================================================
+@keyframes skeletonPulseShimmer {
+  0%, 100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    rgba(52, 39, 69, 0.55) 0%,
+    rgba(80, 58, 107, 0.78) 50%,
+    rgba(52, 39, 69, 0.55) 100%
+  );
+  animation: skeletonPulseShimmer 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: opacity;
+  border-radius: 0.75rem;
+}
+
+.skeleton-gold {
+  background: linear-gradient(
+    90deg,
+    rgba(212, 175, 106, 0.16) 0%,
+    rgba(212, 175, 106, 0.34) 50%,
+    rgba(212, 175, 106, 0.16) 100%
+  );
+  animation: skeletonPulseShimmer 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: opacity;
+  border-radius: 0.75rem;
+}
+
+.skeleton-box {
+  background: linear-gradient(
+    90deg,
+    rgba(42, 29, 55, 0.65) 0%,
+    rgba(62, 43, 83, 0.88) 50%,
+    rgba(42, 29, 55, 0.65) 100%
+  );
+  animation: skeletonPulseShimmer 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: opacity;
+}
+
+// ==============================================================================
+// Unit Discount Luxury Badge (Light Mode & Dark Mode High Contrast)
+// ==============================================================================
+.unit-discount-luxury-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.65rem;
+  border-radius: 9999px;
+  font-size: 0.6875rem;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  user-select: none;
+  white-space: nowrap;
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  box-sizing: border-box;
+
+  // Light Mode: High-contrast rich ruby-amber gradient with pure white text
+  background: linear-gradient(135deg, #B91C1C 0%, #C2410C 100%);
+  color: #FFFFFF !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  box-shadow: 0 2px 8px -1px rgba(185, 28, 28, 0.4), 0 1px 3px rgba(0, 0, 0, 0.15);
+
+  // Dark Mode: Royal ruby-purple shimmer + luminous champagne gold border
+  .dark &,
+  [data-theme='dark'] & {
+    background: linear-gradient(135deg, #B91C1C 0%, #6B21A8 55%, #2A1D37 100%);
+    color: #FFFBEB !important;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+    border: 1px solid #D4AF6A;
+    box-shadow: 0 0 12px rgba(212, 175, 106, 0.4), 0 0 8px rgba(185, 28, 28, 0.35);
+  }
+
+  &:hover {
+    transform: translateY(-1px) scale(1.04);
+  }
+}

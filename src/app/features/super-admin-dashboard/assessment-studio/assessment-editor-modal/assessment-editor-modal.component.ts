@@ -1,0 +1,215 @@
+import { ChangeDetectionStrategy, Component, computed, inject, input, viewChild, viewChildren } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { AcademicTermCode, CurriculumCode, IAdminAssessmentQuestion } from '@core/models';
+import { curriculumHasTerms } from '../../../../core/constants/curriculum-tree.constant';
+import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
+import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
+import { MathFormulaComponent } from '../../../../shared/components/math-formula/math-formula.component';
+import { MathVirtualKeyboardComponent } from '../../../../shared/components/math-virtual-keyboard/math-virtual-keyboard.component';
+import { IVisualMathEditorTarget } from '../../../../shared/components/math-virtual-keyboard/math-virtual-keyboard.models';
+import {
+  IVisualAtomEditRequest,
+  VisualMathEditorComponent
+} from '../../../../shared/components/visual-math-editor/visual-math-editor.component';
+import { ManualImageSlicerModalComponent } from '../../../../shared/components/manual-image-slicer-modal/manual-image-slicer-modal.component';
+import { cleanOptionText } from '../../../../shared/utils/option-formatter.util';
+import {
+  AdminCurriculumCatalogService,
+  AdminGulfCountryCode,
+  AdminIntlDivisionCode
+} from '../../shared/admin-curriculum-catalog.service';
+import { AdminQuestionComposerComponent } from '../../shared/admin-question-composer/admin-question-composer.component';
+import { AssessmentLectureOption } from '../assessment-studio.models';
+import { AssessmentEditorStore } from '../services/assessment-editor.store';
+import { AssessmentSettingsFormComponent } from '../assessment-settings-form/assessment-settings-form.component';
+import { AiQuestionExtractionModalComponent } from '../ai-question-extraction-modal/ai-question-extraction-modal.component';
+
+@Component({
+  selector: 'app-assessment-editor-modal',
+  standalone: true,
+  imports: [
+    CommonModule,
+    AppIconComponent,
+    MathFormulaComponent,
+    MathVirtualKeyboardComponent,
+    ManualImageSlicerModalComponent,
+    AdminQuestionComposerComponent,
+    AssessmentSettingsFormComponent,
+    AiQuestionExtractionModalComponent
+  ],
+  templateUrl: './assessment-editor-modal.component.html',
+  changeDetection: ChangeDetectionStrategy.OnPush
+})
+export class AssessmentEditorModalComponent {
+  readonly langService = inject(LangService);
+  readonly store = inject(AssessmentEditorStore);
+  private readonly catalog = inject(AdminCurriculumCatalogService);
+
+  readonly showScopeSelectors = input<boolean>(true);
+  readonly showPlacementToggle = input<boolean>(true);
+  readonly showXpReward = input<boolean>(false);
+  readonly availableLectures = input<AssessmentLectureOption[]>([]);
+  readonly testIdVariant = input<'assessment' | 'curriculum'>('assessment');
+
+  readonly mathKeyboardRef = viewChild(MathVirtualKeyboardComponent);
+  readonly questionComposers = viewChildren(AdminQuestionComposerComponent);
+  readonly visualEditors = computed<readonly VisualMathEditorComponent[]>(() =>
+    this.questionComposers().flatMap((composer) => [...composer.visualEditors()])
+  );
+
+  readonly cleanOptionText = cleanOptionText;
+  readonly optionPrefixes = ['a:', 'b:', 'c:', 'd:'];
+
+  get cardIdPrefix(): string {
+    return this.testIdVariant() === 'curriculum' ? 'curriculum-question-' : 'question-card-';
+  }
+
+  get inlineEditorTestId(): string {
+    return this.testIdVariant() === 'curriculum'
+      ? 'curriculum-inline-question-editor'
+      : 'inline-question-editor';
+  }
+
+  get topEditingBannerTestId(): string {
+    return this.testIdVariant() === 'curriculum'
+      ? 'curriculum-editing-in-place-banner'
+      : 'editing-in-place-top-banner';
+  }
+
+  hasTerms(curr: CurriculumCode): boolean {
+    return curriculumHasTerms(curr);
+  }
+
+  onCurriculumChange(curr: CurriculumCode): void {
+    const asm = this.store.activeAssessment();
+    if (!asm || asm.submissionsCount > 0) return;
+    const opts = this.catalog.resolveGradesForCurriculum(
+      curr,
+      this.store.editorGulfCountry(),
+      this.store.editorIntlDivision()
+    );
+    const active = this.catalog.activeGrades();
+    const firstGrade = opts.find((g) => active.includes(g.code))?.code || opts[0]?.code || '';
+    this.store.activeAssessment.set({
+      ...asm,
+      curriculum: curr,
+      gradeLevel: firstGrade,
+      unitId: null,
+      lectureId: null,
+      unitTitle: null,
+      lectureTitle: null
+    });
+    this.store.triggerDraftAutoSave(true);
+  }
+
+  onGulfCountryChange(code: AdminGulfCountryCode): void {
+    const asm = this.store.activeAssessment();
+    if (!asm || asm.submissionsCount > 0) return;
+    this.store.editorGulfCountry.set(code);
+    const opts = this.catalog.resolveGradesForCurriculum('GULF', code, this.store.editorIntlDivision());
+    if (!opts.some((g) => g.code === asm.gradeLevel)) {
+      const active = this.catalog.activeGrades();
+      this.onGradeChange(opts.find((g) => active.includes(g.code))?.code || opts[0]?.code || '');
+    }
+  }
+
+  onIntlDivisionChange(code: AdminIntlDivisionCode): void {
+    const asm = this.store.activeAssessment();
+    if (!asm || asm.submissionsCount > 0) return;
+    this.store.editorIntlDivision.set(code);
+    const opts = this.catalog.resolveGradesForCurriculum('INTERNATIONAL', this.store.editorGulfCountry(), code);
+    const active = this.catalog.activeGrades();
+    this.onGradeChange(opts.find((g) => active.includes(g.code))?.code || opts[0]?.code || '');
+  }
+
+  onGradeChange(grade: string): void {
+    const asm = this.store.activeAssessment();
+    if (!asm || asm.submissionsCount > 0) return;
+    this.store.activeAssessment.set({
+      ...asm,
+      gradeLevel: grade,
+      unitId: null,
+      lectureId: null,
+      unitTitle: null,
+      lectureTitle: null
+    });
+    this.store.triggerDraftAutoSave(true);
+  }
+
+  onTermChange(term: AcademicTermCode): void {
+    const asm = this.store.activeAssessment();
+    if (!asm) return;
+    this.store.activeAssessment.set({
+      ...asm,
+      term,
+      unitId: null,
+      lectureId: null,
+      unitTitle: null,
+      lectureTitle: null
+    });
+    this.store.triggerDraftAutoSave(true);
+  }
+
+  toggleMathKeyboard(fallbackTarget?: HTMLInputElement | HTMLTextAreaElement | IVisualMathEditorTarget): void {
+    if (this.store.isMathKeyboardOpen()) {
+      this.store.isMathKeyboardOpen.set(false);
+      return;
+    }
+    if (!this.store.mathKeyboardTarget()) {
+      if (fallbackTarget) {
+        this.store.mathKeyboardTarget.set(fallbackTarget);
+      } else {
+        const firstVisual = this.visualEditors()?.[0];
+        if (firstVisual) {
+          this.store.mathKeyboardTarget.set(firstVisual);
+        } else if (typeof document !== 'undefined') {
+          const firstField = document.querySelector<HTMLTextAreaElement | HTMLInputElement>(
+            '.question-input-wrapper textarea, .question-input-wrapper input'
+          );
+          if (firstField) this.store.mathKeyboardTarget.set(firstField);
+        }
+      }
+    }
+    this.store.isMathKeyboardOpen.set(true);
+  }
+
+  openMathKeyboard(target: HTMLInputElement | HTMLTextAreaElement | IVisualMathEditorTarget): void {
+    this.store.mathKeyboardTarget.set(target);
+    this.store.isMathKeyboardOpen.set(true);
+  }
+
+  onVisualAtomEditRequest(req: IVisualAtomEditRequest): void {
+    this.store.mathKeyboardTarget.set(req.editor);
+    this.store.isMathKeyboardOpen.set(true);
+    this.mathKeyboardRef()?.openVisualAtomEditor(req.editor, req.atomId, req.latex);
+  }
+
+  editQuestion(q: IAdminAssessmentQuestion): void {
+    this.store.editQuestion(q, this.cardIdPrefix);
+  }
+
+  cancelQuestionEdit(): void {
+    this.store.cancelQuestionEdit(this.cardIdPrefix);
+  }
+
+  saveQuestion(): void {
+    this.store.saveQuestion(true, this.cardIdPrefix);
+  }
+
+  scrollToQuestion(index: number): void {
+    this.store.isQuestionDrawerOpen.set(false);
+    const questions = this.store.activeAssessment()?.questions || [];
+    if (index >= 0 && index < questions.length) {
+      const q = questions[index];
+      this.store.scrollElementIntoView(`${this.cardIdPrefix}${q.id || index}`, 'center');
+    }
+  }
+
+  scrollToComposer(): void {
+    const targetId =
+      this.testIdVariant() === 'curriculum' && !this.store.editingQuestionId()
+        ? 'curriculumQuestionComposer'
+        : 'questionComposerSection';
+    this.store.scrollElementIntoView(targetId, 'start');
+  }
+}

@@ -1,0 +1,84 @@
+import {
+  Component,
+  ChangeDetectionStrategy,
+  computed,
+  inject,
+  input,
+  output
+} from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { RouterLink } from '@angular/router';
+import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
+import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
+import { pickLocalizedLabel } from '../../../../core/utils/bilingual-display.util';
+import { UnitAssessmentItem } from '../unit-study-workspace.models';
+
+export interface IAssessmentStartRequest {
+  readonly assessmentId: string;
+  readonly title?: string;
+  readonly returnHome?: boolean;
+}
+
+@Component({
+  selector: 'app-assessment-action-cta',
+  standalone: true,
+  imports: [CommonModule, RouterLink, AppIconComponent],
+  templateUrl: './assessment-action-cta.component.html',
+  changeDetection: ChangeDetectionStrategy.OnPush
+})
+export class AssessmentActionCtaComponent {
+  readonly langService = inject(LangService);
+
+  readonly assessment = input<UnitAssessmentItem | undefined>(undefined);
+  readonly assessmentId = input<string>('');
+  readonly variant = input<'compact' | 'full'>('full');
+  readonly inline = input<boolean>(false);
+  readonly respectTimeWindow = input<boolean>(false);
+  readonly returnToHome = input<boolean>(false);
+  readonly stopClickPropagation = input<boolean>(false);
+
+  readonly startRequested = output<IAssessmentStartRequest>();
+
+  readonly resolvedAssessmentId = computed(() => this.assessment()?._id || this.assessmentId());
+  readonly attemptStatus = computed(() => this.assessment()?.studentAttemptStatus);
+  readonly completedAttempts = computed(() => this.attemptStatus()?.completedAttemptsCount ?? 0);
+  readonly maxAttempts = computed(() => this.assessment()?.maxAttempts ?? 1);
+  readonly isExhausted = computed(() => {
+    const asm = this.assessment();
+    const status = this.attemptStatus();
+    if (!asm || !status) return false;
+    return status.completedAttemptsCount >= asm.maxAttempts;
+  });
+  readonly hasPartialAttempts = computed(() => {
+    const asm = this.assessment();
+    const status = this.attemptStatus();
+    if (!asm || !status) return false;
+    const withinWindow = !this.respectTimeWindow() || status.timeWindowState === 'OPEN';
+    return status.completedAttemptsCount > 0 && status.completedAttemptsCount < asm.maxAttempts && withinWindow;
+  });
+  readonly isPublished = computed(() => this.attemptStatus()?.resultVisibility === 'PUBLISHED_TO_STUDENT_AND_PARENT');
+  readonly feedbackSubmissionId = computed(() => this.attemptStatus()?.latestSubmissionId || this.resolvedAssessmentId());
+  readonly queryParams = computed(() => (this.returnToHome() ? { returnToHome: 'true' } : null));
+
+  readonly displayTitle = computed(() => {
+    const asm = this.assessment();
+    return pickLocalizedLabel(this.langService.isArabic(), asm?.titleAr, asm?.titleEn, '');
+  });
+
+  onLinkClick(event: MouseEvent): void {
+    if (this.stopClickPropagation()) {
+      event.stopPropagation();
+    }
+  }
+
+  onStartClick(event: MouseEvent): void {
+    if (this.stopClickPropagation()) {
+      event.stopPropagation();
+    }
+    this.startRequested.emit({
+      assessmentId: this.resolvedAssessmentId(),
+      title: this.displayTitle(),
+      returnHome: this.returnToHome() || undefined
+    });
+  }
+}

@@ -87,7 +87,7 @@ describe('Requirement R1: INPUT_TEXT Question Type Support', () => {
       expect(q.acceptedAnswers).toEqual(['']);
     });
 
-    it('should strip LaTeX delimiters when inputting accepted answers', () => {
+    it('should update accepted answers via visual math editor and strip LaTeX delimiters', () => {
       const q: IStagedQuestion = {
         id: 'staged_4',
         checked: true,
@@ -100,13 +100,11 @@ describe('Requirement R1: INPUT_TEXT Question Type Support', () => {
         has_geometry_diagram: false
       };
 
-      const inputEl = document.createElement('input');
-      inputEl.value = '$$x^2 + 1$$';
-
-      component.onAcceptedAnswerInput(q, 0, { target: inputEl } as unknown as Event);
+      const cleaned = stripLatexDelimiters('$$x^2 + 1$$');
+      component.onVisualAcceptedAnswerChange(q, 0, cleaned);
 
       expect(q.acceptedAnswers?.[0]).toBe('x² + 1');
-      expect(stripLatexDelimiters('$$x^2 + 1$$')).toBe('x² + 1');
+      expect(cleaned).toBe('x² + 1');
     });
 
     it('should emit acceptedAnswers when insertSelectedQuestions is executed', async () => {

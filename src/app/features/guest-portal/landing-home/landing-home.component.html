@@ -4,36 +4,25 @@
   [class.dark]="themeService.isDark()"
   [class.light]="!themeService.isDark()"
 >
-  <!-- ========================================================================= -->
-
-  <!-- 0. Dynamic Urgent Announcement Banner (Pure CMS)                           -->
-
-  <!-- ========================================================================= -->
-
+  <!-- 0. Dynamic Urgent Announcement Banner (Pure CMS) -->
   @if (announcement().isActive && announcement().text) {
     <div class="spider-announcement-ribbon w-full py-2.5 px-4 text-center text-xs sm:text-sm font-black text-white relative z-layer-header flex items-center justify-center gap-2">
       <span class="spark-star">✦</span>
       <span class="tracking-wide">{{ announcement().text }}</span>
       <span class="spark-star">✦</span>
     </div>
-
   }
 
   <!-- Logged-in Student Announcement & Return Navigation Bar -->
-
   @if (isStudentLoggedIn()) {
     <div class="w-full bg-gradient-to-r from-cyan-600/20 via-blue-600/20 to-cyan-600/20 border-b border-cyan-500/30 py-2.5 px-4 backdrop-blur-md relative z-30">
       <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
         <div class="flex items-center gap-2 text-text-primary">
           <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
-          <span class="font-bold">
-            {{ studentBannerNotice() }}
-
-          </span>
+          <span class="font-bold">{{ studentBannerNotice() }}</span>
           @if (currentStudent()?.full_name; as name) {
             <span class="text-text-secondary hidden sm:inline font-semibold">({{ name }})</span>
           }
-
         </div>
 
         <a
@@ -45,28 +34,14 @@
           <app-icon name="arrow-right" [size]="13" className="rtl:rotate-180" />
         </a>
       </div>
-
     </div>
-
   }
 
-  <!-- ========================================================================= -->
-
-  <!-- 1. Hero Section (Luxury Academic Architecture)                                -->
-
-  <!-- ========================================================================= -->
-
+  <!-- 1. Hero Section (Inline Above-the-Fold for Optimal LCP / CLS) -->
   <section class="hero-container relative overflow-hidden pt-8 pb-16 lg:pt-16 lg:pb-24 border-b border-surface-border">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-layer-content">
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center lg:min-h-[500px]">
-        <!-- =================================================================== -->
-
-        <!-- Left Column: Typography, CMS Headlines & Primary CTAs (7 Cols)      -->
-
-        <!-- =================================================================== -->
-
         <div class="lg:col-span-7 text-center lg:text-start min-h-[212px] sm:min-h-[232px] lg:min-h-0 flex flex-col justify-center">
-          <!-- Luxury Academic Headline (Dynamic CMS; supports line breaks with gold emphasis on line 2) -->
           <h1 data-testid="hero-cms-headline" class="font-academic-serif text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight leading-[1.15] mb-6">
             @for (line of heroHeadlineLines(); track $index; let idx = $index) {
               <span
@@ -77,12 +52,10 @@
             }
           </h1>
 
-          <!-- Dynamic Subheadline -->
           <p data-testid="hero-cms-subheadline" class="text-base sm:text-lg lg:text-xl font-normal text-text-secondary max-w-2xl mx-auto lg:mx-0 mb-8 leading-relaxed whitespace-pre-line">
             {{ heroSubheadline() }}
           </p>
 
-          <!-- Primary & Secondary CTAs -->
           <div class="flex flex-wrap items-center justify-center lg:justify-start gap-4 mb-4">
             @if (!isStudentLoggedIn()) {
               <button
@@ -97,15 +70,8 @@
           </div>
         </div>
 
-        <!-- =================================================================== -->
-
-                <!-- Right Column: 3D Mascot with Open Math Book & Speech Bubble (5 Cols) -->
-
-        <!-- =================================================================== -->
-
         <div class="lg:col-span-5 flex justify-center items-center w-full relative">
           <div class="relative w-full max-w-md lg:max-w-lg flex flex-col items-center">
-            <!-- 3D Mascot Image with Book (Responsive AVIF + WebP with Deferred Float) -->
             <div class="relative z-10 w-full flex items-center justify-center pt-6">
               <picture class="w-full flex items-center justify-center">
                 <source
@@ -133,24 +99,11 @@
     </div>
   </section>
 
-  <!-- ========================================================================= -->
-
-  <!-- 2. Interactive Video Showcase & Concept-First Learning (Phase 2.2)       -->
-
-  <!-- ========================================================================= -->
-
+  <!-- 2. Interactive Video Showcase & Concept-First Learning -->
   <section id="about-section" class="landing-below-fold-section w-full min-w-0 max-w-full py-16 sm:py-24 border-b border-surface-border relative overflow-hidden">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-layer-content">
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-14 items-center">
-        <!-- =================================================================== -->
-
-        <!-- Left Column: Typography, CMS Bios & Teacher Credentials (6 Cols)    -->
-
-        <!-- =================================================================== -->
-
         <div class="lg:col-span-6 text-center lg:text-start">
-          <!-- Luxury Academic Headline (Dynamic CMS; supports line breaks with gold emphasis on line 2) -->
-
           <h2 data-testid="about-cms-headline" class="font-academic-serif text-3xl sm:text-5xl lg:text-6xl font-bold tracking-tight leading-[1.1] mb-6">
             @for (line of aboutHeadlineLines(); track $index; let idx = $index) {
               <span
@@ -160,13 +113,10 @@
               >{{ line }}</span>
             }
           </h2>
-          <!-- Descriptive Subtitle -->
 
           <p class="text-base sm:text-lg text-text-secondary leading-relaxed mb-8 max-w-xl mx-auto lg:mx-0">
             {{ aboutSectionSubtitle() }}
-
           </p>
-          <!-- Eng. Heba Abdel-Wahab Credentials Card Capsule -->
 
           @if (teacherProfile()) {
             <div class="rounded-2xl p-5 sm:p-6 bg-surface-card/85 dark:bg-surface-card/80 backdrop-blur-xl border border-surface-border shadow-lg text-start mb-6">
@@ -174,21 +124,15 @@
                 <div>
                   <h3 class="text-lg sm:text-xl font-bold text-text-primary font-academic-serif">
                     {{ teacherProfile().name }}
-
                   </h3>
                   <p class="text-xs sm:text-sm font-semibold text-brand-gold mt-0.5">
                     {{ teacherProfile().title }}
-
                   </p>
                 </div>
-
                 <div class="w-12 h-12 rounded-2xl bg-brand-gold/10 border border-brand-gold/30 flex items-center justify-center text-brand-gold shrink-0 shadow-inner">
                   <app-icon name="award" [size]="22" />
                 </div>
-
               </div>
-
-              <!-- Qualifications Checklist -->
 
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-5">
                 @for (qual of teacherProfile().qualifications; track qual) {
@@ -196,12 +140,8 @@
                     <app-icon name="check" [size]="14" className="text-brand-gold shrink-0 mt-0.5" />
                     <span>{{ qual }}</span>
                   </div>
-
                 }
-
               </div>
-
-              <!-- Direct WhatsApp Consultation Action -->
 
               <button
                 type="button"
@@ -212,23 +152,12 @@
                 <span>{{ teacherProfile().whatsappCta }}</span>
               </button>
             </div>
-
           }
-
         </div>
-
-        <!-- =================================================================== -->
-
-        <!-- Right Column: Frosted Glass Video Showcase & Chapter Scrubber (6 Cols) -->
-
-        <!-- =================================================================== -->
 
         <div class="lg:col-span-6 flex justify-center w-full">
           <div class="relative w-full max-w-xl lg:max-w-none">
-            <!-- Ambient Luminous Glow behind Video (Warm Gold/Amber Sunburst in Light Mode, Violet & Gold in Dark Mode) -->
             <div class="video-ambient-glow absolute -inset-4 sm:-inset-6 rounded-[2.5rem] blur-3xl pointer-events-none transition-all duration-300"></div>
-
-            <!-- Double-Rimmed Frosted Glass Card Container with Custom Video Player (Exact Match to Lecture Videos) -->
             <div class="relative rounded-3xl spider-rim-glass-card p-2 sm:p-3 shadow-2xl overflow-hidden border border-white/20 dark:border-white/10 bg-surface-card/90 dark:bg-surface-card/85 backdrop-blur-2xl">
               @defer (on viewport) {
                 <app-protected-youtube-player
@@ -241,35 +170,23 @@
             </div>
           </div>
         </div>
-
       </div>
-</div>
-
+    </div>
   </section>
 
-  <!-- ========================================================================= -->
-
-  <!-- 3. Dedicated Placement Test Section (اختبار تحديد المستوى وتشخيص المهارات) -->
-
-  <!-- ========================================================================= -->
-
+  <!-- 3. Dedicated Placement Test Section -->
   <section id="placement-test-section" class="landing-below-fold-section w-full min-w-0 max-w-full py-20 sm:py-28 border-b border-surface-border relative overflow-hidden scroll-mt-20 sm:scroll-mt-24">
-    <!-- Ambient Specular Spotlights (Warm Gold/Amber Sunburst in Light Mode, Violet & Gold in Dark Mode) -->
     <div class="absolute top-1/2 left-1/2 sm:left-1/4 -translate-x-1/2 -translate-y-1/2 w-64 sm:w-[550px] max-w-full h-64 sm:h-[380px] bg-amber-400/20 dark:bg-brand-secondary/30 rounded-full blur-[60px] sm:blur-[90px] pointer-events-none"></div>
     <div class="hidden sm:block absolute top-1/2 right-1/4 translate-x-1/2 -translate-y-1/2 w-[550px] max-w-full h-[380px] bg-brand-gold/25 dark:bg-brand-gold/30 rounded-full blur-[90px] pointer-events-none"></div>
 
     <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
       <div class="relative w-full">
-        <!-- Enhanced Ambient Aura Backdrop for Placement Test Card -->
         <div class="placement-card-aura absolute -inset-3 sm:-inset-6 lg:-inset-8 rounded-[2.5rem] sm:rounded-[3rem] pointer-events-none -z-10 blur-2xl sm:blur-3xl transition-all duration-500"></div>
 
-        <!-- Luxury Floating Glass Card -->
         <div class="spider-rim-glass-card placement-test-card rounded-[2rem] sm:rounded-[2.5rem] p-6 sm:p-10 lg:p-12 relative overflow-hidden">
-          <!-- Specular Edge Glows -->
           <div class="hidden sm:block absolute -top-10 -left-10 w-36 sm:w-72 h-36 sm:h-72 bg-amber-400/20 dark:bg-brand-secondary/20 rounded-full blur-[40px] sm:blur-[80px] pointer-events-none"></div>
           <div class="hidden sm:block absolute -bottom-10 -right-10 w-36 sm:w-72 h-36 sm:h-72 bg-brand-gold/20 rounded-full blur-[40px] sm:blur-[80px] pointer-events-none"></div>
 
-          <!-- Free / Custom Corner Ribbon -->
           @if (placementSection().ribbon) {
             <div class="placement-corner-ribbon-wrapper" [class.is-rtl]="langService.isArabic()" aria-hidden="true">
               <div class="placement-corner-ribbon" [class.is-rtl]="langService.isArabic()" data-testid="placement-section-ribbon">
@@ -280,7 +197,6 @@
           }
 
           <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6 sm:gap-8 lg:gap-12">
-            <!-- Left Column: Content -->
             <div class="w-full lg:max-w-2xl space-y-3 sm:space-y-4 text-start pe-12 sm:pe-14 lg:pe-0">
               @if (placementSection().badge) {
                 <div data-testid="placement-section-badge" class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand-gold/15 border border-brand-gold/30 text-brand-gold text-[11px] font-bold">
@@ -289,12 +205,10 @@
                 </div>
               }
 
-              <!-- Headline (Dynamic CMS) -->
               <h2 data-testid="placement-section-headline" class="font-academic-serif text-xl sm:text-3xl lg:text-4xl font-black text-text-primary tracking-tight leading-snug sm:leading-tight lg:leading-[1.2]">
                 {{ placementSection().headline }}
               </h2>
 
-              <!-- Subtitle (Dynamic CMS) -->
               <p data-testid="placement-section-subtitle" class="text-xs sm:text-sm lg:text-base text-text-secondary leading-relaxed font-normal max-w-xl">
                 {{ placementSection().subtitle }}
               </p>
@@ -311,12 +225,9 @@
               }
             </div>
 
-            <!-- Right Column: Glowing Gold Metallic Button -->
             <div class="flex-shrink-0 flex items-center justify-start lg:justify-end pt-2 lg:pt-0">
               <div class="relative group w-fit">
-                <!-- Warm Golden Aura behind button -->
                 <div class="absolute inset-0 rounded-xl bg-brand-gold/30 blur-lg opacity-70 group-hover:opacity-100 transition-opacity pointer-events-none"></div>
-
                 <button
                   type="button"
                   (click)="openPlacementModal()"
@@ -333,360 +244,37 @@
     </div>
   </section>
 
-  <!-- Interactive Curriculum & Grade Selector Modal for Placement Test -->
-  @if (isPlacementModalOpen()) {
-    <div class="fixed inset-0 z-layer-modal flex items-center justify-center p-4 pt-16 sm:pt-20 overflow-y-auto animate-fade-in">
-      <!-- Backdrop -->
-      <div
-        (click)="closePlacementModal()"
-        class="fixed inset-0 bg-black/70 backdrop-blur-md transition-opacity"
-      ></div>
+  <!-- Placement Track Selector Modal -->
+  <app-landing-placement-modal
+    [isOpen]="isPlacementModalOpen()"
+    [curriculum]="placementCurriculum()"
+    [gulfCountry]="placementGulfCountry()"
+    [intlDivision]="placementIntlDivision()"
+    [grade]="placementGrade()"
+    [gradeGroups]="placementGradeGroups()"
+    [hasTerms]="placementHasTerms()"
+    [activeAcademicTerm]="activeAcademicTerm()"
+    (closed)="closePlacementModal()"
+    (curriculumSelected)="setPlacementCurriculum($event)"
+    (gulfCountrySelected)="setPlacementGulfCountry($event)"
+    (intlDivisionSelected)="setPlacementIntlDivision($event)"
+    (gradeSelected)="setPlacementGrade($event)"
+    (startPlacement)="startPlacementExam()"
+  />
 
-      <!-- Modal Card -->
-      <div class="spider-rim-glass-card relative w-full max-w-lg rounded-3xl border border-surface-border bg-surface-modal/95 backdrop-blur-2xl p-6 sm:p-8 shadow-2xl z-10 max-h-[calc(100dvh-5.5rem)] overflow-y-auto">
-        <!-- Ambient Top Glow -->
-        <div class="absolute -top-16 left-1/2 -translate-x-1/2 w-52 h-52 bg-brand-gold/20 rounded-full blur-3xl pointer-events-none"></div>
-
-        <!-- Close Button -->
-        <button
-          type="button"
-          (click)="closePlacementModal()"
-          class="absolute top-5 right-5 rtl:right-auto rtl:left-5 text-text-muted hover:text-text-primary p-2 rounded-xl hover:bg-surface-bg transition-colors cursor-pointer"
-        >
-          <app-icon name="x" [size]="18" />
-        </button>
-
-        <div class="text-center mb-6">
-          <div class="w-14 h-14 rounded-2xl bg-brand-gold/15 border border-brand-gold/30 text-brand-gold mx-auto flex items-center justify-center mb-3">
-            <app-icon name="target" [size]="26" />
-          </div>
-
-          <h3 class="font-academic-serif text-xl sm:text-2xl font-black text-text-primary">
-            {{ langService.isArabic() ? 'مسار الاختبار' : 'Select Track' }}
-          </h3>
-          <p class="text-xs text-text-secondary mt-1">
-            {{ langService.isArabic() ? 'اختر المنهج والصف للبدء:' : 'Select curriculum and grade:' }}
-          </p>
-        </div>
-
-        <!-- Form Selectors -->
-        <div class="space-y-4 text-left rtl:text-right">
-          <!-- 1. Curriculum Dropdown List -->
-          <div>
-            <label class="block text-xs font-black text-text-secondary uppercase tracking-wider mb-1.5">
-              {{ langService.isArabic() ? 'المنهج:' : 'Curriculum:' }}
-            </label>
-            <div class="relative">
-              <select
-                [value]="placementCurriculum()"
-                (change)="setPlacementCurriculum($any($event.target).value)"
-                data-testid="placement-curriculum-select"
-                class="w-full ps-4 pe-10 py-3 rounded-xl border border-surface-border bg-surface-bg text-text-primary text-xs sm:text-sm font-bold focus:border-brand-primary focus:ring-1 focus:ring-brand-primary transition-all cursor-pointer appearance-none"
-              >
-                @for (curr of canonicalCurricula; track curr.code) {
-                  <option [value]="curr.code">
-                    {{ langService.isArabic() ? curr.titleAr : curr.titleEn }}
-                  </option>
-                }
-              </select>
-              <div
-                data-testid="placement-curriculum-chevron"
-                class="absolute end-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-text-muted flex items-center"
-              >
-                <app-icon name="chevron-down" [size]="16" />
-              </div>
-            </div>
-          </div>
-
-          <!-- 1.5 Gulf Country OR International Division Subdivision (matches Curricula & Units Studio) -->
-          @if (placementCurriculum() === 'GULF') {
-            <div data-testid="placement-gulf-countries">
-              <label class="block text-xs font-black text-text-secondary uppercase tracking-wider mb-1.5">
-                {{ langService.isArabic() ? 'الدولة الخليجية:' : 'Gulf Country:' }}
-              </label>
-              <div class="grid grid-cols-2 gap-2">
-                @for (country of gulfCountries; track country.code) {
-                  <button
-                    type="button"
-                    (click)="setPlacementGulfCountry(country.code)"
-                    [attr.data-country]="country.code"
-                    class="px-3 py-2.5 rounded-xl border text-xs font-bold transition-all cursor-pointer text-center truncate"
-                    [ngClass]="placementGulfCountry() === country.code
-                      ? 'bg-brand-gold text-slate-950 border-brand-gold shadow-sm font-black'
-                      : 'bg-surface-bg text-text-secondary border-surface-border hover:border-brand-primary/50 hover:text-text-primary'"
-                  >
-                    {{ langService.isArabic() ? country.nameAr : country.nameEn }}
-                  </button>
-                }
-              </div>
-            </div>
-          } @else if (placementCurriculum() === 'INTERNATIONAL') {
-            <div data-testid="placement-intl-divisions">
-              <label class="block text-xs font-black text-text-secondary uppercase tracking-wider mb-1.5">
-                {{ langService.isArabic() ? 'القسم الدولي:' : 'International Division:' }}
-              </label>
-              <div class="grid grid-cols-2 gap-2">
-                @for (div of intlDivisions; track div.code) {
-                  <button
-                    type="button"
-                    (click)="setPlacementIntlDivision(div.code)"
-                    [attr.data-division]="div.code"
-                    class="px-3 py-2.5 rounded-xl border text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 text-center truncate"
-                    [ngClass]="placementIntlDivision() === div.code
-                      ? 'bg-brand-gold text-slate-950 border-brand-gold shadow-sm font-black'
-                      : 'bg-surface-bg text-text-secondary border-surface-border hover:border-brand-primary/50 hover:text-text-primary'"
-                  >
-                    <app-icon [name]="div.code === 'AMERICAN_CURRICULUM' ? 'award' : 'graduation-cap'" [size]="14" />
-                    <span class="truncate">{{ langService.isArabic() ? div.nameAr : div.nameEn }}</span>
-                  </button>
-                }
-              </div>
-            </div>
-          }
-
-          <!-- 2. Grade Level Dropdown List (Grouped by Stage) -->
-          <div>
-            <label class="block text-xs font-black text-text-secondary uppercase tracking-wider mb-1.5">
-              {{ langService.isArabic() ? 'الصف:' : 'Grade:' }}
-            </label>
-            <div class="relative">
-              <select
-                [value]="placementGrade()"
-                (change)="setPlacementGrade($any($event.target).value)"
-                data-testid="placement-grade-select"
-                class="w-full ps-4 pe-10 py-3 rounded-xl border border-surface-border bg-surface-bg text-text-primary text-xs sm:text-sm font-bold focus:border-brand-primary focus:ring-1 focus:ring-brand-primary transition-all cursor-pointer appearance-none"
-              >
-                @for (grp of placementGradeGroups(); track grp.stageLabel) {
-                  <optgroup [label]="grp.stageLabel">
-                    @for (grade of grp.grades; track grade.code) {
-                      <option [value]="grade.code">
-                        {{ langService.isArabic() ? grade.titleAr : grade.titleEn }}
-                      </option>
-                    }
-                  </optgroup>
-                } @empty {
-                  <option value="" disabled>
-                    {{ langService.isArabic() ? 'لا توجد صفوف مفعلة في هذا المسار' : 'No active grades for this track' }}
-                  </option>
-                }
-              </select>
-              <div
-                data-testid="placement-grade-chevron"
-                class="absolute end-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-text-muted flex items-center"
-              >
-                <app-icon name="chevron-down" [size]="16" />
-              </div>
-            </div>
-          </div>
-
-          <!-- Active Term Notice (Only for Egyptian & Gulf Curricula) -->
-          @if (placementHasTerms()) {
-            <div class="p-3 rounded-xl bg-surface-bg border border-surface-border text-[11px] text-text-secondary flex items-center justify-between">
-              <span class="font-bold text-text-muted">{{ langService.isArabic() ? 'الترم:' : 'Term:' }}</span>
-              <span class="font-extrabold text-brand-primary dark:text-brand-accent">
-                {{ activeAcademicTerm() === 'TERM_1' ? (langService.isArabic() ? 'الترم الأول' : 'Term 1') : (langService.isArabic() ? 'الترم الثاني' : 'Term 2') }}
-              </span>
-            </div>
-          }
-
-          <!-- Action Button: Start Assessment -->
-          <div class="pt-2">
-            <button
-              type="button"
-              (click)="startPlacementExam()"
-              class="btn-gold-metallic w-full py-3.5 sm:py-4 rounded-xl font-black text-xs sm:text-sm text-center flex items-center justify-center gap-2 shadow-lg hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer"
-            >
-              <app-icon name="target" [size]="18" />
-              <span>{{ langService.isArabic() ? 'بدء الاختبار' : 'Start' }}</span>
-              <app-icon [name]="langService.isArabic() ? 'arrow-left' : 'arrow-right'" [size]="16" />
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-  }
-
-  <!-- ========================================================================= -->
-
-  <!-- 4. 4-Curriculum Interactive Section ("اختار منهجك" - Component Embedded)  -->
-
-  <!-- ========================================================================= -->
-
+  <!-- 4. Curricula & Enrolled Student Units Section -->
   <div id="curricula-section" class="scroll-mt-20 sm:scroll-mt-24 pointer-events-none"></div>
   <section id="curriculum-section" class="landing-below-fold-section w-full min-w-0 max-w-full pt-12 pb-24 sm:pt-20 sm:pb-32 border-b border-surface-border relative z-10 scroll-mt-20 sm:scroll-mt-24 overflow-hidden">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-      <!-- Scenario A: Logged-in Student View (Only shows their enrolled curriculum & units) -->
-
       @if (isStudentLoggedIn() && !showFullCurriculumExplorer()) {
-        <div class="rounded-3xl border border-brand-accent/30 bg-surface-card p-6 sm:p-10 shadow-glass relative overflow-hidden">
-          <div class="absolute -top-16 -right-16 rtl:-right-auto rtl:-left-16 w-56 h-56 bg-brand-primary/10 rounded-full blur-3xl pointer-events-none"></div>
-
-          <!-- Student Header Banner -->
-
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-surface-border">
-            <div>
-              <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand-primary/10 text-brand-primary dark:text-brand-accent text-xs font-bold mb-2">
-                <app-icon name="user" [size]="14" />
-                <span>{{ langService.isArabic() ? 'المسار المعتمد' : 'Enrolled Track' }}</span>
-              </div>
-
-              <h2 class="text-xl sm:text-3xl font-black text-text-primary">
-                {{ langService.isArabic() ? 'مرحباً بك يا ' + (currentStudent()?.full_name || 'طالبنا المتميز') : 'Welcome back, ' + (currentStudent()?.full_name || 'Student') }}
-              </h2>
-              <p class="text-xs sm:text-sm text-text-secondary mt-1">
-                {{ langService.isArabic() ? 'المسار:' : 'Track:' }}
-                <strong class="text-brand-primary dark:text-brand-accent">{{ currentStudent()?.curriculum }}</strong>
-                • {{ langService.isArabic() ? 'الصف:' : 'Grade:' }}
-                <strong class="text-brand-primary dark:text-brand-accent">{{ currentStudent()?.grade_level }}</strong>
-              </p>
-            </div>
-
-            <div class="flex items-center gap-3">
-              <a
-                routerLink="/student"
-                class="px-6 py-3 rounded-xl font-black text-xs sm:text-sm text-white bg-gradient-spider shadow-md hover:opacity-95 transition-all flex items-center gap-2"
-              >
-                <app-icon name="book-open" [size]="16" />
-                <span>{{ langService.isArabic() ? 'لوحة المذاكرة' : 'Workspace' }}</span>
-              </a>
-              <button
-                type="button"
-                (click)="toggleFullCurriculumExplorer()"
-                class="px-4 py-3 rounded-xl text-xs font-bold border border-surface-border bg-surface-bg hover:bg-surface-secondary text-text-secondary transition-all"
-                title="{{ langService.isArabic() ? 'استعراض باقي المناهج' : 'Explore Other Tracks' }}"
-              >
-                {{ langService.isArabic() ? 'باقي المناهج' : 'Other Tracks' }}
-              </button>
-            </div>
-          </div>
-
-          <!-- Student's Specific Units Catalog -->
-          <div class="mt-8">
-            <h3 class="text-sm sm:text-base font-extrabold text-text-primary mb-4 flex items-center gap-2">
-              <span class="w-2.5 h-2.5 rounded-full bg-cyan-400"></span>
-              <span>{{ langService.isArabic() ? 'وحدات مرحلتك:' : 'Units for your grade:' }}</span>
-            </h3>
-            @if (isLoadingStudentUnits()) {
-              <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 animate-pulse">
-                @for (i of [1, 2, 3]; track i) {
-                  <div class="p-5 rounded-2xl border border-surface-border bg-surface-bg space-y-3">
-                    <div class="flex items-center justify-between">
-                      <div class="skeleton-shimmer h-5 w-36 rounded-md"></div>
-                      <div class="skeleton-gold h-4 w-16 rounded-full"></div>
-                    </div>
-                    <div class="skeleton-shimmer h-4 w-48 rounded-md opacity-60"></div>
-                    <div class="pt-3 border-t border-surface-border flex items-center justify-between">
-                      <div class="skeleton-shimmer h-3 w-16 rounded"></div>
-                      <div class="skeleton-gold h-7 w-24 rounded-xl"></div>
-                    </div>
-                  </div>
-                }
-              </div>
-            } @else if (studentUnits().length > 0) {
-              <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                @for (unit of studentUnits(); track unit._id; let idx = $index) {
-                  @let mathTheme = getUnitMathArt(unit, idx);
-                  @let isEmpty = isUnitEmpty(unit);
-                  <div
-                    (click)="handleStudentUnitClick(unit, $event)"
-                    class="p-5 rounded-2xl border border-surface-border bg-surface-bg hover:border-brand-accent/50 transition-all flex flex-col justify-between shadow-sm relative overflow-hidden group cursor-pointer hover:-translate-y-1"
-                  >
-                    <!-- Atmospheric Mathematical Watermark -->
-                    <div class="absolute -bottom-3 -left-3 rtl:-left-auto rtl:-right-3 pointer-events-none select-none opacity-[0.06] group-hover:opacity-[0.14] font-serif text-6xl font-black text-brand-gold transition-opacity flex items-center gap-2" aria-hidden="true">
-                      <svg viewBox="0 0 48 48" class="w-14 h-14 stroke-current fill-none shrink-0" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                        <path [attr.d]="mathTheme.svgPath" />
-                      </svg>
-                      <span>{{ mathTheme.badge }}</span>
-                    </div>
-
-                    <div class="relative z-10">
-                      <div class="flex items-center gap-1.5 flex-wrap mb-2">
-                        <span class="px-2.5 py-1 rounded-lg bg-brand-primary/10 text-brand-primary dark:text-brand-accent text-[11px] font-black inline-block">
-                          {{ unit.package_type === 'FINAL_REVISION' ? (langService.isArabic() ? 'مراجعة نهائية' : 'Revision') : (langService.isArabic() ? 'وحدة دراسية' : 'Study Unit') }}
-                        </span>
-                        @if (hasUnitDiscount(unit)) {
-                          <span class="unit-discount-luxury-badge">
-                            <span>{{ langService.isArabic() ? ('خصم ' + getUnitDiscountPct(unit) + '%') : (getUnitDiscountPct(unit) + '% OFF') }}</span>
-                          </span>
-                        }
-                        @if (isEmpty) {
-                          <span class="px-2 py-0.5 rounded-lg bg-amber-500/15 text-amber-500 border border-amber-500/30 text-[10px] font-bold animate-pulse">
-                            {{ langService.isArabic() ? 'قريباً' : 'Soon' }}
-                          </span>
-                        }
-                      </div>
-
-                      <h4 class="text-base font-bold text-text-primary group-hover:text-brand-gold transition-colors mb-1">
-                        {{ unit.title_ar }}
-                      </h4>
-                      @if (unit.description_ar) {
-                        <p class="text-xs text-text-secondary leading-relaxed line-clamp-2 mb-3">
-                          {{ unit.description_ar }}
-                        </p>
-                      }
-                    </div>
-
-                    <div class="pt-3 border-t border-surface-border flex items-center justify-between gap-2 relative z-10">
-                      <div class="flex items-center gap-2">
-                        <span class="text-[11px] font-semibold text-slate-600 dark:text-slate-400 font-numeric">
-                          {{ unit.total_lectures_count || 0 }} {{ langService.isArabic() ? 'محاضرات' : 'Lectures' }}
-                        </span>
-                        @if (unit.price_egp) {
-                          <div class="flex items-baseline gap-1 font-numeric text-xs">
-                            @if (hasUnitDiscount(unit) && getUnitOriginalPrice(unit) > unit.price_egp) {
-                              <span class="text-[10px] text-text-muted line-through mr-0.5">{{ getUnitOriginalPrice(unit) }}</span>
-                            }
-                            <span class="font-bold text-brand-gold">{{ unit.price_egp }} EGP</span>
-                          </div>
-                        }
-                      </div>
-                      <button
-                        type="button"
-                        (click)="handleStudentUnitClick(unit, $event)"
-                        class="px-4 py-2 rounded-xl bg-brand-primary hover:bg-brand-primary-hover text-white text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-sm"
-                      >
-                        <app-icon [name]="isEmpty ? 'clock' : 'play'" [size]="12" />
-                        <span>{{ isEmpty ? (langService.isArabic() ? 'قريباً' : 'Soon') : (langService.isArabic() ? 'مذاكرة' : 'Study') }}</span>
-                      </button>
-                    </div>
-
-                  </div>
-                }
-              </div>
-
-            } @else {
-              <!-- Empty / Coming soon for student's grade -->
-
-              <div class="p-8 rounded-2xl border border-dashed border-surface-border text-center bg-surface-bg/50">
-                <div class="w-12 h-12 rounded-2xl bg-amber-400/15 border border-amber-400/30 text-amber-500 mx-auto flex items-center justify-center mb-3">
-                  <app-icon name="clock" [size]="24" />
-                </div>
-
-                <h4 class="text-sm font-black text-text-primary mb-1">
-                  {{ langService.isArabic() ? 'قريباً' : 'Coming Soon' }}
-                </h4>
-                <p class="text-xs text-text-secondary max-w-md mx-auto leading-relaxed mb-4">
-                  {{ langService.isArabic() ? 'الوحدات قيد التجهيز.' : 'Units coming soon.' }}
-                </p>
-                <a
-                  [routerLink]="['/placement-test']"
-                  class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-xs text-white bg-gradient-spider shadow-sm"
-                >
-                  <app-icon name="target" [size]="14" />
-                  <span>{{ langService.isArabic() ? 'تحديد المستوى' : 'Placement Test' }}</span>
-                </a>
-              </div>
-
-            }
-
-          </div>
-
-        </div>
-
-      }
-
-      <!-- Scenario B: Visitor / Guest Curriculum Selection (Exact Image 3 Architecture) -->
-      @else {
+        <app-landing-student-units
+          [currentStudent]="currentStudent()"
+          [units]="studentUnits()"
+          [isLoading]="isLoadingStudentUnits()"
+          (exploreOtherTracks)="toggleFullCurriculumExplorer()"
+          (unitClicked)="handleStudentUnitClick($event.unit, $event.event)"
+        />
+      } @else {
         @if (isStudentLoggedIn() && showFullCurriculumExplorer()) {
           <div class="text-center mb-6">
             <button
@@ -719,7 +307,6 @@
           </div>
         }
 
-        <!-- Shared Curriculum Selector Cards Component (Deferred on Viewport) -->
         @defer (on viewport) {
           <app-curriculum-selector-cards
             [initialCurriculum]="selectedCurriculum()"
@@ -735,817 +322,41 @@
           </div>
         }
       }
-</div>
-
-  </section>
-
-  <!-- ========================================================================= -->
-
-  <!-- 5. Class Timetables & Live Streaming Schedule (CMS Schedules Table)       -->
-
-  <!-- ========================================================================= -->
-
-  @if (schedulesList().length > 0) {
-    <section id="schedule-section" class="w-full min-w-0 max-w-full py-16 sm:py-24 border-b border-surface-border relative overflow-hidden">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="text-center max-w-3xl mx-auto mb-12">
-          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-cyan-500/15 text-cyan-800 dark:text-cyan-300 text-xs font-bold mb-3">
-            <app-icon name="clock" [size]="14" />
-            <span>{{ scheduleSection().badge }}</span>
-          </div>
-
-          <h2 class="text-2xl sm:text-4xl font-black tracking-tight text-text-primary">
-            {{ scheduleSection().title }}
-
-          </h2>
-          <p class="mt-3 text-sm sm:text-base text-text-secondary">
-            {{ scheduleSection().subtitle }}
-
-          </p>
-        </div>
-
-        <!-- Desktop Schedule Table -->
-        <div class="hidden sm:block max-w-4xl mx-auto overflow-hidden rounded-2xl border border-surface-border bg-surface-card shadow-sm">
-          <table class="w-full text-xs sm:text-sm text-start">
-            <thead class="bg-surface-bg border-b border-surface-border text-text-secondary uppercase text-[11px] font-bold">
-              <tr>
-                <th scope="col" class="py-3.5 px-4 text-start">{{ langService.isArabic() ? 'الصف' : 'Grade' }}</th>
-                <th scope="col" class="py-3.5 px-4 text-start">{{ langService.isArabic() ? 'اليوم' : 'Day' }}</th>
-                <th scope="col" class="py-3.5 px-4 text-start">{{ langService.isArabic() ? 'الموعد' : 'Time' }}</th>
-                <th scope="col" class="py-3.5 px-4 text-start">{{ langService.isArabic() ? 'الموضوع' : 'Subject' }}</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-surface-border font-medium">
-              @for (sched of schedulesList(); track $index) {
-                <tr class="hover:bg-surface-bg/50 transition-colors">
-                  <td class="py-3.5 px-4 font-bold text-text-primary">{{ sched.gradeLevel }}</td>
-                  <td class="py-3.5 px-4 text-text-secondary">{{ langService.isArabic() ? sched.dayOfWeekAr : sched.dayOfWeekEn }}</td>
-                  <td class="py-3.5 px-4 text-cyan-600 dark:text-cyan-400 font-numeric font-bold">{{ sched.timeSlot || '—' }}</td>
-                  <td class="py-3.5 px-4">
-                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-cyan-500/15 text-cyan-800 dark:text-cyan-300">
-                      {{ langService.isArabic() ? (sched.lectureTitleAr || sched.lectureSubject || 'محاضرة') : (sched.lectureTitleEn || sched.lectureSubject || 'Lecture') }}
-                    </span>
-                  </td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
-
-        <!-- Mobile Schedule Cards (Stacked, zero horizontal scrolling) -->
-        <div class="sm:hidden space-y-3 max-w-md mx-auto">
-          @for (sched of schedulesList(); track $index) {
-            <div class="p-4 rounded-2xl border border-surface-border bg-surface-card shadow-sm space-y-2">
-              <div class="flex items-center justify-between pb-2 border-b border-surface-border/60">
-                <span class="font-bold text-text-primary text-sm">{{ sched.gradeLevel }}</span>
-                <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-brand-primary/10 text-brand-primary font-numeric">
-                  {{ sched.timeSlot || '—' }}
-                </span>
-              </div>
-              <div class="flex items-center justify-between text-xs text-text-secondary">
-                <span>{{ langService.isArabic() ? sched.dayOfWeekAr : sched.dayOfWeekEn }}</span>
-                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-cyan-500/15 text-cyan-800 dark:text-cyan-300">
-                  {{ langService.isArabic() ? (sched.lectureTitleAr || sched.lectureSubject || 'محاضرة') : (sched.lectureTitleEn || sched.lectureSubject || 'Lecture') }}
-                </span>
-              </div>
-            </div>
-          }
-        </div>
-
-      </div>
-
-    </section>
-
-  }
-
-  <!-- ========================================================================= -->
-
-  <!-- TEMPORARILY HIDDEN SECTION: Study Units & Final Revisions Pricing Showcase -->
-
-  <!-- Reminder: Consult user before public launch whether to re-enable this.     -->
-
-  <!-- ========================================================================= -->
-
-  @if (showPricingPackagesSection()) {
-    <section id="pricing-packages" class="w-full min-w-0 max-w-full py-16 sm:py-24 border-b border-surface-border relative overflow-hidden">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="text-center max-w-2xl mx-auto mb-10">
-          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-cyan-500/15 text-cyan-800 dark:text-cyan-300 text-xs font-bold mb-3">
-            <app-icon name="award" [size]="14" />
-            <span>{{ pricingSection().badge }}</span>
-          </div>
-
-          <h2 class="text-2xl sm:text-4xl font-black text-text-primary">
-            {{ pricingSection().title }}
-
-          </h2>
-          <p class="mt-2 text-xs sm:text-sm text-text-secondary">
-            {{ pricingSection().subtitle }}
-
-          </p>
-        </div>
-
-        <!-- Pricing Content (Deferred on Viewport) -->
-
-        @defer (on viewport; prefetch on idle) {
-          <!-- 2 Clear Tabs: STUDY_UNIT vs FINAL_REVISION -->
-
-          <div class="flex items-center justify-center gap-4 mb-10">
-            <button
-              type="button"
-              (click)="setUnitTab('STUDY_UNIT')"
-              class="spider-tab-btn"
-              [class.active]="activeUnitTab() === 'STUDY_UNIT'"
-            >
-              <app-icon name="book-open" [size]="18" />
-              <span>{{ langService.isArabic() ? 'الوحدات الدراسية' : 'Study Units' }}</span>
-            </button>
-            <button
-              type="button"
-              (click)="setUnitTab('FINAL_REVISION')"
-              class="spider-tab-btn"
-              [class.active]="activeUnitTab() === 'FINAL_REVISION'"
-            >
-              <app-icon name="award" [size]="18" />
-              <span>{{ langService.isArabic() ? 'المراجعات النهائية' : 'Final Revisions' }}</span>
-            </button>
-          </div>
-
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl mx-auto">
-            @for (pkg of filteredPackages(); track pkg._id) {
-              <div class="p-8 spider-card flex flex-col justify-between relative overflow-hidden group">
-                @if (pkg.isPopular) {
-                  <div class="absolute top-0 right-0 rtl:right-auto rtl:left-0 px-4 py-1.5 bg-gradient-to-r from-purple-700 to-cyan-500 text-white text-[11px] font-black rounded-bl-2xl rtl:rounded-bl-none rtl:rounded-br-2xl shadow-sm">
-                    {{ langService.isArabic() ? 'الأعلى تقييماً' : 'Most Popular' }}
-
-                  </div>
-
-                }
-
-                <div>
-                  <div class="mb-4 flex items-center gap-2 flex-wrap">
-                    <span class="text-xs font-bold px-3 py-1 rounded-full bg-cyan-500/15 text-cyan-800 dark:text-cyan-300">
-                      {{ pkg.type === 'FINAL_REVISION' ? (langService.isArabic() ? 'مراجعة نهائية' : 'Final Revision') : (langService.isArabic() ? 'وحدة دراسية' : 'Study Unit') }}
-                    </span>
-                    @if (hasPackageDiscount(pkg)) {
-                      <span class="unit-discount-luxury-badge">
-                        <span>{{ langService.isArabic() ? ('خصم ' + getPackageDiscountPct(pkg) + '%') : (getPackageDiscountPct(pkg) + '% OFF') }}</span>
-                      </span>
-                    }
-                  </div>
-
-                  <h3 class="text-xl font-black text-text-primary mb-2">
-                    {{ langService.isArabic() ? pkg.titleAr : pkg.titleEn }}
-                  </h3>
-                  <p class="text-xs text-text-secondary leading-relaxed mb-6">
-                    {{ langService.isArabic() ? pkg.descriptionAr : pkg.descriptionEn }}
-                  </p>
-                  <!-- Price Box -->
-                  <div class="flex items-baseline gap-2 mb-6 font-numeric">
-                    @if (hasPackageDiscount(pkg) && pkg.originalPriceEgp) {
-                      <span class="text-sm text-slate-500 dark:text-slate-400 line-through mr-1">
-                        {{ pkg.originalPriceEgp }} EGP
-                      </span>
-                    }
-                    <span class="text-4xl font-black text-brand-primary dark:text-cyan-400">
-                      {{ pkg.priceEgp }}
-                    </span>
-                    <span class="text-sm font-bold text-slate-600 dark:text-slate-400">
-                      {{ langService.isArabic() ? 'جنيه / للباقة' : 'EGP / Package' }}
-                    </span>
-                  </div>
-
-                  <!-- Features Checklist -->
-
-                  <div class="space-y-2.5 mb-8">
-                    @for (feat of (langService.isArabic() ? pkg.featuresAr : pkg.featuresEn); track feat) {
-                      <div class="flex items-start gap-2 text-xs font-medium text-text-secondary">
-                        <app-icon name="check" [size]="14" className="text-cyan-700 dark:text-cyan-400 mt-0.5 shrink-0" />
-                        <span>{{ feat }}</span>
-                      </div>
-
-                    }
-
-                  </div>
-
-                </div>
-
-                <!-- CTA Button -->
-
-                <button
-                  type="button"
-                  (click)="openWhatsAppSupport()"
-                  class="btn-spider-primary w-full py-3.5 rounded-xl font-bold text-sm flex items-center justify-center gap-2 cursor-pointer"
-                >
-                  <app-icon name="message-circle" [size]="18" />
-                  <span>{{ langService.isArabic() ? 'طلب الاشتراك' : 'Subscribe' }}</span>
-                </button>
-              </div>
-
-            }
-
-          </div>
-
-          <!-- Direct Grade-Specific Placement Exam CTA Action Bar -->
-
-          <div class="mt-14 text-center">
-            <a
-              [routerLink]="['/placement-test']"
-              [queryParams]="{ curriculum: selectedCurriculum(), gradeLevel: selectedGradeLevel(), term: selectedTerm() }"
-              class="btn-spider-primary inline-flex items-center gap-3 px-8 py-4 rounded-2xl font-extrabold text-sm"
-            >
-              <app-icon name="target" [size]="18" className="text-white" />
-              <span>{{ langService.isArabic() ? 'تحديد المستوى (مجاني)' : 'Free Placement Test' }}</span>
-            </a>
-          </div>
-
-        } @placeholder {
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl mx-auto min-h-[360px]">
-            <div class="p-8 rounded-3xl border border-surface-border bg-surface-card/40 animate-pulse h-80"></div>
-
-            <div class="p-8 rounded-3xl border border-surface-border bg-surface-card/40 animate-pulse h-80"></div>
-
-          </div>
-
-        }
-
-      </div>
-
-    </section>
-
-  }
-
-  <!-- ========================================================================= -->
-
-  <!-- 5. Hardcoded Wall of Fame & Top Scorers Showcase (لوحة الشرف والتفوق الأكاديمي) -->
-
-  <!-- ========================================================================= -->
-
-  <section id="hall-of-fame-section" class="landing-deep-section w-full min-w-0 max-w-full py-20 sm:py-28 border-b border-surface-border relative overflow-hidden">
-    <!-- Ambient Mathematical Spotlights (Clamped to prevent horizontal scroll bleed) -->
-    <div class="absolute top-1/2 left-1/2 sm:left-1/4 -translate-x-1/2 -translate-y-1/2 w-64 sm:w-[550px] max-w-full h-64 sm:h-[380px] bg-brand-secondary/30 rounded-full blur-[60px] sm:blur-[90px] pointer-events-none" aria-hidden="true"></div>
-    <div class="hidden sm:block absolute top-1/2 right-1/4 translate-x-1/2 -translate-y-1/2 w-[550px] max-w-full h-[380px] bg-brand-gold/30 rounded-full blur-[90px] pointer-events-none" aria-hidden="true"></div>
-
-    <div class="w-full min-w-0 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-layer-content">
-      <!-- Section Header -->
-      <div class="text-center max-w-3xl mx-auto mb-12 sm:mb-16">
-        @if (hallOfFameSection().badge) {
-          <div data-testid="hall-of-fame-badge" class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-brand-gold/10 border border-brand-gold/25 text-brand-gold text-xs font-bold mb-4 shadow-sm">
-            <app-icon name="award" [size]="14" />
-            <span>{{ hallOfFameSection().badge }}</span>
-          </div>
-        }
-        <h2 class="font-academic-serif text-3xl sm:text-5xl font-black text-text-primary tracking-tight">
-          <span class="text-gold-accent">{{ hallOfFameSection().title }}</span>
-          <span class="inline-flex items-center text-brand-gold ml-2 align-middle">
-            <svg viewBox="0 0 24 24" class="w-7 h-7 sm:w-8 sm:h-8 stroke-current fill-none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/>
-              <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/>
-              <path d="M4 22h16"/>
-              <path d="M10 14.66V17c0 .55-.45 1-1 1H7c-.55 0-1 .45-1 1v1c0 .55.45 1 1 1h10c.55 0 1-.45 1-1v-1c0-.55-.45-1-1-1h-2c-.55 0-1-.45-1-1v-2.34"/>
-              <path d="M6 4h12v7a6 6 0 0 1-12 0V4z" fill="currentColor" fill-opacity="0.25"/>
-            </svg>
-          </span>
-        </h2>
-        <p class="mt-3 text-sm sm:text-base text-text-secondary leading-relaxed font-normal max-w-xl mx-auto">
-          {{ hallOfFameSection().subtitle }}
-        </p>
-      </div>
-
-      <!-- 3-Card Olympic Podium Grid (Ranks 2, 1, 3) -->
-      @if (topThree().length > 0) {
-        <div class="w-full min-w-0 max-w-5xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-6 sm:gap-8 items-end pt-10 pb-8">
-          
-          <!-- Rank 2: Silver (Left on Desktop, 2nd on Mobile) -->
-          @if (topThree().length > 1) {
-            <div class="spider-rim-glass-card w-full min-w-0 max-w-full rounded-[2rem] p-6 sm:p-7 relative overflow-hidden text-center flex flex-col justify-between shadow-xl order-2 md:order-1">
-              <!-- Top Specular Silver Flare -->
-              <div class="hidden sm:block absolute -top-16 -left-16 w-48 h-48 bg-slate-300/15 rounded-full blur-2xl pointer-events-none"></div>
-
-              <div>
-                <!-- Card Header: Rank Number & Pill Badge -->
-                <div class="flex items-center justify-between mb-4">
-                  <span class="text-2xl font-black font-numeric text-text-primary/90">#{{ topThree()[1].rank || 2 }}</span>
-                  <span class="px-3 pt-1.5 pb-1 rounded-full text-xs font-bold bg-white/10 dark:bg-white/10 text-text-secondary border border-white/20 shadow-sm inline-flex items-center justify-center leading-normal">
-                    {{ (langService.isArabic() ? topThree()[1].badgeAr : topThree()[1].badgeEn) || (langService.isArabic() ? 'المركز الثاني' : '2nd') }}
-                  </span>
-                </div>
-
-                <!-- Student Avatar -->
-                <div class="relative w-20 h-20 sm:w-24 sm:h-24 aspect-square shrink-0 mx-auto my-3 rounded-full p-1 bg-gradient-to-tr from-purple-500/40 via-slate-300/40 to-blue-400/40 shadow-lg flex items-center justify-center">
-                  <div class="w-full h-full rounded-full bg-surface-bg flex items-center justify-center overflow-hidden border border-white/30">
-                    @if (topThree()[1].avatarUrl) {
-                      <img [src]="topThree()[1].avatarUrl" [alt]="topThree()[1].nameAr" width="96" height="96" loading="lazy" decoding="async" class="w-full h-full object-cover">
-                    } @else {
-                      <app-icon name="user" [size]="36" className="text-purple-400 dark:text-purple-300" />
-                    }
-                  </div>
-                </div>
-
-                <!-- Student Name -->
-                <h3 class="font-academic-serif text-lg sm:text-xl font-bold text-text-primary mt-2">
-                  {{ langService.isArabic() ? topThree()[1].nameAr : (topThree()[1].nameEn || topThree()[1].nameAr) }}
-                </h3>
-
-                <!-- Track / System -->
-                <p class="text-xs text-text-muted mt-1 font-medium">
-                  {{ langService.isArabic() ? topThree()[1].systemAr : (topThree()[1].systemEn || topThree()[1].systemAr) }}
-                </p>
-                @if (topThree()[1].achievementAr) {
-                  <p class="text-[11px] text-brand-secondary font-semibold mt-1">
-                    {{ langService.isArabic() ? topThree()[1].achievementAr : (topThree()[1].achievementEn || topThree()[1].achievementAr) }}
-                  </p>
-                }
-              </div>
-
-              <!-- Dual Stat Box -->
-              <div class="mt-6 rounded-2xl bg-surface-bg/70 border border-surface-border p-3.5 grid grid-cols-2 divide-x rtl:divide-x-reverse divide-surface-border text-center">
-                <div>
-                  <span class="text-base sm:text-lg font-black font-numeric text-text-primary block">{{ (topThree()[1].xp || 0) | number }}</span>
-                  <span class="text-[10px] text-text-muted uppercase font-bold tracking-wider">XP</span>
-                </div>
-                <div>
-                  <span class="text-base sm:text-lg font-black font-numeric text-text-primary block">{{ topThree()[1].accuracy ?? 98.5 }}%</span>
-                  <span class="text-[10px] text-text-muted uppercase font-bold tracking-wider">{{ langService.isArabic() ? 'الدقة' : 'Accuracy' }}</span>
-                </div>
-              </div>
-            </div>
-          }
-
-          <!-- Rank 1: Gold Champion (Center & Elevated on Desktop, 1st on Mobile) -->
-          @if (topThree().length > 0) {
-            <div class="spider-rim-glass-card !overflow-visible w-full min-w-0 max-w-full rounded-[2rem] p-6 sm:p-8 pt-8 sm:pt-9 relative text-center md:-translate-y-6 border-brand-gold/60 shadow-2xl flex flex-col justify-between order-1 md:order-2 mt-6 md:mt-0">
-              <!-- Clipped Radiant Golden Glow Behind Card -->
-              <div class="absolute inset-0 rounded-[2rem] overflow-hidden pointer-events-none -z-10">
-                <div class="absolute -top-16 left-1/2 -translate-x-1/2 w-56 h-56 bg-brand-gold/25 rounded-full blur-3xl"></div>
-              </div>
-
-              <!-- Golden Crown Floating Emblem On Top (Crown Only) -->
-              <div class="absolute -top-5 sm:-top-6 left-1/2 -translate-x-1/2 z-30 flex items-center justify-center pointer-events-none">
-                <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-gradient-to-tr from-amber-600 via-brand-gold to-yellow-300 p-[2px] shadow-gold-glow flex items-center justify-center">
-                  <div class="w-full h-full rounded-full bg-[#1F142B] dark:bg-[#1A1124] border border-brand-gold/70 flex items-center justify-center shadow-inner text-brand-gold">
-                    <svg viewBox="0 0 24 24" class="w-5 h-5 sm:w-6 sm:h-6 stroke-current fill-brand-gold/30 drop-shadow-md" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="m2 4 3 12h14l3-12-6 7-4-7-4 7-6-7zm3 16h14"/>
-                    </svg>
-                  </div>
-                </div>
-              </div>
-
-              <div class="pt-2">
-                <!-- Card Header: Rank Number & Pill Badge -->
-                <div class="flex items-center justify-between mb-4">
-                  <span class="text-3xl font-black font-numeric text-brand-gold">#{{ topThree()[0].rank || 1 }}</span>
-                  <span class="px-3.5 pt-1.5 pb-1 rounded-full text-xs font-black bg-brand-gold/20 text-brand-gold border border-brand-gold/50 shadow-sm inline-flex items-center justify-center leading-normal">
-                    {{ (langService.isArabic() ? topThree()[0].badgeAr : topThree()[0].badgeEn) || (langService.isArabic() ? 'المركز الأول' : '1st') }}
-                  </span>
-                </div>
-
-                <!-- Student Avatar with Golden Ring & Glow (Fixed aspect-square) -->
-                <div class="relative w-24 h-24 sm:w-28 sm:h-28 aspect-square shrink-0 mx-auto my-3 rounded-full p-1 bg-gradient-to-tr from-amber-600 via-brand-gold to-yellow-200 shadow-gold-glow flex items-center justify-center">
-                  <div class="w-full h-full rounded-full bg-surface-bg flex items-center justify-center overflow-hidden border-2 border-brand-gold/60">
-                    @if (topThree()[0].avatarUrl) {
-                      <img [src]="topThree()[0].avatarUrl" [alt]="topThree()[0].nameAr" width="96" height="96" loading="lazy" decoding="async" class="w-full h-full object-cover">
-                    } @else {
-                      <app-icon name="user" [size]="44" className="text-brand-gold" />
-                    }
-                  </div>
-                </div>
-
-                <!-- Student Name -->
-                <h3 class="font-academic-serif text-xl sm:text-2xl font-black text-text-primary mt-2">
-                  {{ langService.isArabic() ? topThree()[0].nameAr : (topThree()[0].nameEn || topThree()[0].nameAr) }}
-                </h3>
-
-                <!-- Track / System -->
-                <p class="text-xs sm:text-sm text-brand-gold font-bold mt-1">
-                  {{ langService.isArabic() ? topThree()[0].systemAr : (topThree()[0].systemEn || topThree()[0].systemAr) }}
-                </p>
-                @if (topThree()[0].achievementAr) {
-                  <p class="text-xs text-text-secondary font-semibold mt-1">
-                    {{ langService.isArabic() ? topThree()[0].achievementAr : (topThree()[0].achievementEn || topThree()[0].achievementAr) }}
-                  </p>
-                }
-              </div>
-
-              <!-- Dual Stat Box: Luxurious Gold Theme -->
-              <div class="mt-6 rounded-2xl bg-brand-gold/15 border border-brand-gold/35 p-4 grid grid-cols-2 divide-x rtl:divide-x-reverse divide-brand-gold/35 text-center shadow-sm">
-                <div>
-                  <span class="text-lg sm:text-xl font-black font-numeric text-brand-gold block">{{ (topThree()[0].xp || 0) | number }}</span>
-                  <span class="text-[10px] text-brand-gold/90 uppercase font-black tracking-wider">XP</span>
-                </div>
-                <div>
-                  <span class="text-lg sm:text-xl font-black font-numeric text-brand-gold block">{{ topThree()[0].accuracy ?? 99.8 }}%</span>
-                  <span class="text-[10px] text-brand-gold/90 uppercase font-black tracking-wider">{{ langService.isArabic() ? 'الدقة' : 'Accuracy' }}</span>
-                </div>
-              </div>
-            </div>
-          }
-
-          <!-- Rank 3: Bronze (Right on Desktop, 3rd on Mobile) -->
-          @if (topThree().length > 2) {
-            <div class="spider-rim-glass-card w-full min-w-0 max-w-full rounded-[2rem] p-6 sm:p-7 relative overflow-hidden text-center flex flex-col justify-between shadow-xl order-3 md:order-3">
-              <!-- Top Specular Bronze Flare -->
-              <div class="hidden sm:block absolute -top-16 -right-16 w-48 h-48 bg-amber-700/15 rounded-full blur-2xl pointer-events-none"></div>
-
-              <div>
-                <!-- Card Header: Rank Number & Pill Badge -->
-                <div class="flex items-center justify-between mb-4">
-                  <span class="text-2xl font-black font-numeric text-amber-700 dark:text-amber-500">#{{ topThree()[2].rank || 3 }}</span>
-                  <span class="px-3 pt-1.5 pb-1 rounded-full text-xs font-bold bg-amber-600/15 text-amber-700 dark:text-amber-400 border border-amber-600/30 shadow-sm inline-flex items-center justify-center leading-normal">
-                    {{ (langService.isArabic() ? topThree()[2].badgeAr : topThree()[2].badgeEn) || (langService.isArabic() ? 'المركز الثالث' : '3rd') }}
-                  </span>
-                </div>
-
-                <!-- Student Avatar -->
-                <div class="relative w-20 h-20 sm:w-24 sm:h-24 aspect-square shrink-0 mx-auto my-3 rounded-full p-1 bg-gradient-to-tr from-amber-800 via-amber-600 to-amber-400 shadow-md flex items-center justify-center">
-                  <div class="w-full h-full rounded-full bg-surface-bg flex items-center justify-center overflow-hidden border border-amber-700/30">
-                    @if (topThree()[2].avatarUrl) {
-                      <img [src]="topThree()[2].avatarUrl" [alt]="topThree()[2].nameAr" width="96" height="96" loading="lazy" decoding="async" class="w-full h-full object-cover">
-                    } @else {
-                      <app-icon name="user" [size]="36" className="text-amber-600 dark:text-amber-400" />
-                    }
-                  </div>
-                </div>
-
-                <!-- Student Name -->
-                <h3 class="font-academic-serif text-lg sm:text-xl font-bold text-text-primary mt-2">
-                  {{ langService.isArabic() ? topThree()[2].nameAr : (topThree()[2].nameEn || topThree()[2].nameAr) }}
-                </h3>
-
-                <!-- Track / System -->
-                <p class="text-xs text-text-muted mt-1 font-medium">
-                  {{ langService.isArabic() ? topThree()[2].systemAr : (topThree()[2].systemEn || topThree()[2].systemAr) }}
-                </p>
-                @if (topThree()[2].achievementAr) {
-                  <p class="text-[11px] text-amber-600 dark:text-amber-400 font-semibold mt-1">
-                    {{ langService.isArabic() ? topThree()[2].achievementAr : (topThree()[2].achievementEn || topThree()[2].achievementAr) }}
-                  </p>
-                }
-              </div>
-
-              <!-- Dual Stat Box -->
-              <div class="mt-6 rounded-2xl bg-surface-bg/70 border border-surface-border p-3.5 grid grid-cols-2 divide-x rtl:divide-x-reverse divide-surface-border text-center">
-                <div>
-                  <span class="text-base sm:text-lg font-black font-numeric text-text-primary block">{{ (topThree()[2].xp || 0) | number }}</span>
-                  <span class="text-[10px] text-text-muted uppercase font-bold tracking-wider">XP</span>
-                </div>
-                <div>
-                  <span class="text-base sm:text-lg font-black font-numeric text-text-primary block">{{ topThree()[2].accuracy ?? 97.2 }}%</span>
-                  <span class="text-[10px] text-text-muted uppercase font-bold tracking-wider">{{ langService.isArabic() ? 'الدقة' : 'Accuracy' }}</span>
-                </div>
-              </div>
-            </div>
-          }
-
-        </div>
-      }
-
-      <!-- Honorable Top Scorers Grid (Ranks 4+) -->
-      @if (honorsList().length > 0) {
-        <div class="w-full min-w-0 max-w-full mt-12 pt-10 border-t border-surface-border/60">
-          <h3 class="font-academic-serif text-center text-sm font-extrabold text-text-secondary uppercase tracking-wider mb-6">
-            {{ langService.isArabic() ? 'قائمة الشرف الأكاديمي' : 'Distinguished Honor Roll' }}
-          </h3>
-          <div class="w-full min-w-0 max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
-            @for (honoree of honorsList(); track (honoree.id || honoree.rank)) {
-              <div class="spider-rim-glass-card w-full min-w-0 max-w-full p-4 rounded-2xl border border-surface-border bg-surface-card hover:border-brand-gold/40 transition-all duration-200 hover:-translate-y-1 shadow-sm flex items-center justify-between gap-3.5">
-                <div class="flex items-center gap-3 min-w-0 flex-1">
-                  <div class="relative shrink-0">
-                    @if (honoree.avatarUrl) {
-                      <div class="w-12 h-12 rounded-xl border border-brand-gold/40 overflow-hidden bg-surface-bg flex items-center justify-center shadow-sm">
-                        <img [src]="honoree.avatarUrl" [alt]="honoree.nameAr" width="48" height="48" loading="lazy" decoding="async" class="w-full h-full object-cover">
-                      </div>
-                      <span class="absolute -bottom-1 -right-1 px-1.5 py-0.5 rounded-md bg-brand-gold text-[9px] font-black text-black font-numeric shadow leading-none">
-                        #{{ honoree.rank }}
-                      </span>
-                    } @else {
-                      <div class="w-11 h-11 rounded-xl bg-brand-gold/15 border border-brand-gold/30 text-brand-gold font-numeric font-black flex items-center justify-center text-sm shadow-sm">
-                        #{{ honoree.rank }}
-                      </div>
-                    }
-                  </div>
-                  <div class="min-w-0 flex-1">
-                    <p class="text-sm font-black text-text-primary tracking-tight truncate drop-shadow-sm">
-                      {{ langService.isArabic() ? honoree.nameAr : (honoree.nameEn || honoree.nameAr) }}
-                    </p>
-                    <p class="text-xs text-text-secondary dark:text-[#D1C7E2] font-semibold truncate mt-0.5">
-                      {{ langService.isArabic() ? honoree.systemAr : (honoree.systemEn || honoree.systemAr) }}
-                    </p>
-                    <p class="text-[11px] text-amber-500 dark:text-brand-gold font-bold truncate mt-0.5">
-                      {{ langService.isArabic() ? honoree.achievementAr : (honoree.achievementEn || honoree.achievementAr) }}
-                    </p>
-                  </div>
-                </div>
-                <div class="text-end shrink-0 pl-2 rtl:pr-2">
-                  <span class="text-sm font-numeric font-black text-brand-gold block leading-tight">
-                    {{ (honoree.xp || 0) | number }}
-                  </span>
-                  <span class="text-[9px] text-text-muted uppercase font-bold tracking-wider">XP</span>
-                </div>
-              </div>
-            }
-          </div>
-        </div>
-      }
-
-      <!-- Placement Test Action Banner -->
-      <div class="w-full min-w-0 max-w-3xl mx-auto mt-14 text-center p-8 sm:p-10 rounded-[2rem] spider-rim-glass-card border border-surface-border relative overflow-hidden shadow-xl">
-        <div class="absolute -top-16 left-1/2 -translate-x-1/2 w-64 h-64 bg-brand-gold/15 rounded-full blur-3xl pointer-events-none"></div>
-        <div class="relative z-10 space-y-3">
-          <h4 data-testid="honor-cta-title" class="font-academic-serif text-xl sm:text-2xl font-black text-text-primary">
-            {{ hallOfFameSection().ctaTitle }}
-          </h4>
-          <p data-testid="honor-cta-subtitle" class="text-xs sm:text-sm text-text-secondary max-w-lg mx-auto leading-relaxed">
-            {{ hallOfFameSection().ctaSubtitle }}
-          </p>
-          <div class="pt-3">
-            <a
-              routerLink="/placement-test"
-              data-testid="honor-cta-button"
-              class="btn-gold-metallic inline-flex items-center gap-2.5 px-8 py-3.5 rounded-xl font-bold text-sm shadow-lg hover:scale-105 active:scale-95 transition-all"
-            >
-              <app-icon name="target" [size]="18" />
-              <span>{{ hallOfFameSection().ctaButton }}</span>
-              <app-icon [name]="langService.isArabic() ? 'arrow-left' : 'arrow-right'" [size]="16" />
-            </a>
-          </div>
-        </div>
-      </div>
     </div>
   </section>
 
-  <!-- ========================================================================= -->
-  <!-- 6. Wall of Excellence & Testimonials (آراء الطلاب وأولياء الأمور)           -->
-  <!-- ========================================================================= -->
-  <section id="testimonials" class="landing-deep-section w-full min-w-0 max-w-full py-16 sm:py-24 relative overflow-hidden bg-surface-bg/40 border-t border-surface-border">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+  <!-- 5. Class Schedules & Preserved Hidden Pricing Showcase -->
+  <app-landing-schedule-pricing
+    [schedules]="schedulesList()"
+    [scheduleCopy]="scheduleSection()"
+    [showPricingPackages]="showPricingPackagesSection()"
+    [pricingCopy]="pricingSection()"
+    [activeUnitTab]="activeUnitTab()"
+    [filteredPackages]="filteredPackages()"
+    [selectedCurriculum]="selectedCurriculum()"
+    [selectedGradeLevel]="selectedGradeLevel()"
+    [selectedTerm]="selectedTerm()"
+    (unitTabChanged)="setUnitTab($event)"
+    (whatsappRequested)="openWhatsAppSupport()"
+  />
 
-      <!-- Section Header -->
-      <div class="text-center max-w-3xl mx-auto mb-14 space-y-4">
-        @if (testimonialsSection().badge) {
-          <div data-testid="testimonials-section-badge" class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-brand-gold/10 border border-brand-gold/25 text-brand-gold text-xs font-bold tracking-wide uppercase">
-            <app-icon name="message-circle" [size]="14" />
-            <span>{{ testimonialsSection().badge }}</span>
-          </div>
-        }
+  <!-- 6. Hall of Fame & Top Scorers -->
+  <app-landing-hall-of-fame
+    [topThree]="topThree()"
+    [honorsList]="honorsList()"
+    [sectionCopy]="hallOfFameSection()"
+  />
 
-        <h2 data-testid="testimonials-section-title" class="text-2xl sm:text-4xl font-black font-academic-serif text-text-primary tracking-tight">
-          {{ testimonialsSection().title }}
-        </h2>
+  <!-- 7. Student & Parent Testimonials -->
+  <app-landing-testimonials
+    [testimonials]="testimonials()"
+    [isLoading]="isLoadingTestimonials()"
+    [canSubmit]="canSubmitTestimonial()"
+    [isAuthenticated]="authService.isAuthenticated()"
+    [sectionCopy]="testimonialsSection()"
+  />
 
-        @if (testimonialsSection().subtitle) {
-          <p data-testid="testimonials-section-subtitle" class="text-xs sm:text-sm text-text-secondary leading-relaxed">
-            {{ testimonialsSection().subtitle }}
-          </p>
-        }
-
-        <!-- Add Review Action Button -->
-        <div class="pt-2">
-          @if (canSubmitTestimonial()) {
-            <button
-              type="button"
-              (click)="openTestimonialModal()"
-              class="btn-gold-metallic inline-flex items-center gap-2 px-6 py-2.5 rounded-xl font-bold text-xs shadow-md hover:scale-105 active:scale-95 transition-all cursor-pointer"
-            >
-              <app-icon name="plus" [size]="14" />
-              <span>{{ langService.isArabic() ? 'شارك تجربتك' : 'Share Review' }}</span>
-            </button>
-          } @else if (!authService.isAuthenticated()) {
-            <a
-              routerLink="/login"
-              class="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl border border-brand-gold/40 bg-surface-card hover:bg-surface-secondary text-brand-gold text-xs font-bold transition-all shadow-sm cursor-pointer"
-            >
-              <app-icon name="user" [size]="14" />
-              <span>{{ langService.isArabic() ? 'سجل لمشاركة رأيك' : 'Sign in to review' }}</span>
-            </a>
-          }
-        </div>
-      </div>
-
-      <!-- Testimonials Grid -->
-      @if (isLoadingTestimonials()) {
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          @for (i of [1, 2, 3]; track i) {
-            <div class="p-6 rounded-3xl border border-surface-border bg-surface-card animate-pulse space-y-4">
-              <div class="h-4 bg-surface-border rounded w-1/3"></div>
-              <div class="h-3 bg-surface-border rounded w-2/3"></div>
-              <div class="h-16 bg-surface-border rounded"></div>
-            </div>
-          }
-        </div>
-      } @else if (testimonials().length === 0) {
-        <div class="max-w-md mx-auto text-center p-8 rounded-3xl border border-dashed border-surface-border bg-surface-card/60 space-y-3">
-          <div class="w-12 h-12 rounded-2xl bg-brand-gold/10 text-brand-gold flex items-center justify-center mx-auto">
-            <app-icon name="message-circle" [size]="24" />
-          </div>
-          <p class="text-xs font-bold text-text-primary">
-            {{ langService.isArabic() ? 'شارك تجربتك الأولى!' : 'Share your experience!' }}
-          </p>
-          @if (canSubmitTestimonial()) {
-            <button
-              type="button"
-              (click)="openTestimonialModal()"
-              class="text-xs text-brand-gold font-bold hover:underline cursor-pointer inline-flex items-center gap-1"
-            >
-              <span>{{ langService.isArabic() ? 'أضف رأيك' : 'Add Review' }}</span>
-              <app-icon [name]="langService.isArabic() ? 'arrow-left' : 'arrow-right'" [size]="12" />
-            </button>
-          }
-        </div>
-      } @else {
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          @for (item of testimonials(); track item.id) {
-            <div class="p-6 rounded-3xl border border-surface-border bg-surface-card hover:border-brand-gold/40 transition-all duration-300 shadow-sm flex flex-col justify-between space-y-4 group">
-              <!-- Top Row: Author Info, Role & Rating -->
-              <div class="space-y-3">
-                <div class="flex items-start justify-between gap-3">
-                  <div class="min-w-0">
-                    <h4 class="text-sm font-bold text-text-primary truncate">
-                      {{ item.authorName }}
-                    </h4>
-                    <span class="text-[11px] text-text-muted block truncate">
-                      {{ formatStudentStage(item.studentStage) }}
-                    </span>
-                  </div>
-
-                  <span class="shrink-0 px-2.5 py-0.5 rounded-full text-[10px] font-bold border"
-                    [class.bg-brand-primary/10]="item.authorRole === 'STUDENT'"
-                    [class.border-brand-primary/30]="item.authorRole === 'STUDENT'"
-                    [class.text-brand-primary]="item.authorRole === 'STUDENT'"
-                    [class.bg-purple-500/10]="item.authorRole === 'PARENT'"
-                    [class.border-purple-500/30]="item.authorRole === 'PARENT'"
-                    [class.text-purple-400]="item.authorRole === 'PARENT'"
-                  >
-                    {{ item.authorRole === 'PARENT' ? (langService.isArabic() ? 'ولي أمر' : 'Parent') : (langService.isArabic() ? 'طالب' : 'Student') }}
-                  </span>
-                </div>
-
-                <!-- Star Rating -->
-                <div class="flex items-center gap-1 text-brand-gold">
-                  @for (s of [1, 2, 3, 4, 5]; track s) {
-                    <app-icon
-                      name="star"
-                      [size]="14"
-                      [fill]="s <= item.rating ? 'currentColor' : 'none'"
-                      [className]="s <= item.rating ? 'text-brand-gold drop-shadow-[0_0_6px_rgba(212,175,106,0.35)]' : 'text-surface-border'"
-                    />
-                  }
-                </div>
-
-                <!-- Review Content -->
-                <p class="text-xs text-text-secondary leading-relaxed line-clamp-4">
-                  "{{ item.reviewText }}"
-                </p>
-              </div>
-
-              <!-- Bottom Row: Teacher-assigned Student Grade / Score -->
-              @if (item.studentGrade) {
-                <div class="pt-3 border-t border-surface-border/50 flex items-center justify-between">
-                  <span class="text-[10px] text-text-muted font-bold">{{ langService.isArabic() ? 'الدرجة:' : 'Grade:' }}</span>
-                  <span class="text-xs font-black text-brand-gold font-numeric bg-brand-gold/10 px-2 py-0.5 rounded-lg border border-brand-gold/20">
-                    {{ item.studentGrade }}
-                  </span>
-                </div>
-              }
-            </div>
-          }
-        </div>
-      }
-    </div>
-  </section>
-
-  <!-- Submit Testimonial Modal -->
-  @if (isTestimonialModalOpen()) {
-    <div class="fixed inset-0 z-layer-modal flex items-center justify-center p-4 pt-16 sm:pt-20 bg-black/35 backdrop-blur-sm animate-fade-in">
-      <div class="relative w-full max-w-lg max-h-[calc(100dvh-5.5rem)] overflow-y-auto p-6 sm:p-8 rounded-3xl bg-surface-card border border-surface-border shadow-2xl space-y-6">
-        
-        <button
-          type="button"
-          (click)="closeTestimonialModal()"
-          class="absolute top-4 end-4 p-2 rounded-xl text-text-muted hover:text-text-primary hover:bg-surface-secondary transition-colors cursor-pointer"
-          aria-label="Close"
-        >
-          <app-icon name="x" [size]="18" />
-        </button>
-
-        @if (testimonialSubmitted()) {
-          <div class="text-center py-6 space-y-4 animate-scale-up">
-            <div class="w-16 h-16 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 mx-auto flex items-center justify-center">
-              <app-icon name="check-circle" [size]="32" />
-            </div>
-            <h3 class="text-lg font-bold text-text-primary">
-              {{ langService.isArabic() ? 'شكراً! تم الاستلام' : 'Review Received' }}
-            </h3>
-            <p class="text-xs text-text-secondary leading-relaxed max-w-sm mx-auto">
-              {{ langService.isArabic()
-                ? 'شكراً لمشاركتك.'
-                : 'Thank you for your feedback!' }}
-            </p>
-            <div class="pt-2">
-              <button
-                type="button"
-                (click)="closeTestimonialModal()"
-                class="btn-gold-metallic px-6 py-2.5 rounded-xl font-bold text-xs cursor-pointer shadow-md"
-              >
-                {{ langService.isArabic() ? 'إغلاق' : 'Close' }}
-              </button>
-            </div>
-          </div>
-        } @else {
-          <div>
-            <div class="flex items-center gap-2 mb-1">
-              <app-icon name="message-circle" [size]="18" className="text-brand-gold" />
-              <h3 class="text-lg font-bold text-text-primary">
-                {{ langService.isArabic() ? 'رأيك في سبايدر ماث' : 'Your Feedback' }}
-              </h3>
-            </div>
-            <p class="text-xs text-text-muted">
-              {{ langService.isArabic()
-                ? 'رأيك يهمنا.'
-                : 'Your feedback matters.' }}
-            </p>
-          </div>
-
-          <!-- Star Rating Selector -->
-          <div class="space-y-1.5">
-            <label class="block text-xs font-bold text-text-secondary">
-              {{ langService.isArabic() ? 'التقييم:' : 'Rating:' }}
-            </label>
-            <div class="flex items-center gap-2">
-              @for (star of [1, 2, 3, 4, 5]; track star) {
-                <button
-                  type="button"
-                  (click)="setRating(star)"
-                  class="p-1.5 rounded-lg hover:bg-surface-secondary transition-colors cursor-pointer"
-                  [attr.aria-label]="star + ' stars'"
-                >
-                  <app-icon
-                    name="star"
-                    [size]="22"
-                    [fill]="star <= testimonialRating() ? 'currentColor' : 'none'"
-                    [className]="star <= testimonialRating() ? 'text-brand-gold drop-shadow-[0_0_8px_rgba(212,175,106,0.35)]' : 'text-surface-border'"
-                  />
-                </button>
-              }
-              <span class="text-xs font-bold text-brand-gold ms-2 font-numeric">
-                {{ testimonialRating() }} / 5
-              </span>
-            </div>
-          </div>
-
-          <!-- Textarea -->
-          <div class="space-y-1.5">
-            <label class="block text-xs font-bold text-text-secondary">
-              {{ langService.isArabic() ? 'رأيك:' : 'Review:' }}
-            </label>
-            <textarea
-              rows="4"
-              [value]="testimonialReviewText()"
-              (input)="testimonialReviewText.set($any($event.target).value)"
-              [placeholder]="langService.isArabic() ? 'اكتب تجربتك...' : 'Your experience...'"
-              class="w-full px-3.5 py-2.5 rounded-2xl border border-surface-border bg-surface-bg text-text-primary text-xs focus:border-brand-primary outline-none"
-            ></textarea>
-          </div>
-
-          @if (testimonialSubmitError()) {
-            <div class="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs flex items-center gap-2">
-              <app-icon name="alert-circle" [size]="14" className="shrink-0" />
-              <span>{{ testimonialSubmitError() }}</span>
-            </div>
-          }
-
-          <div class="flex items-center justify-end gap-3 pt-2">
-            <button
-              type="button"
-              (click)="closeTestimonialModal()"
-              class="px-4 py-2 rounded-xl text-xs font-bold text-text-secondary hover:bg-surface-secondary transition-colors cursor-pointer"
-            >
-              {{ langService.isArabic() ? 'إلغاء' : 'Cancel' }}
-            </button>
-            <button
-              type="button"
-              (click)="submitTestimonial()"
-              [disabled]="isSubmittingTestimonial()"
-              class="btn-gold-metallic px-6 py-2.5 rounded-xl font-bold text-xs shadow-md disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
-            >
-              @if (isSubmittingTestimonial()) {
-                <app-icon name="loader" [size]="14" className="animate-spin" />
-                <span>{{ langService.isArabic() ? 'إرسال...' : 'Submitting...' }}</span>
-              } @else {
-                <app-icon name="check-circle" [size]="14" />
-                <span>{{ langService.isArabic() ? 'إرسال' : 'Submit' }}</span>
-              }
-            </button>
-          </div>
-        }
-      </div>
-    </div>
-  }
-
-  <!-- ========================================================================= -->
-  <!-- 7. Small Compact Circular Floating WhatsApp Button                        -->
-  <!-- ========================================================================= -->
-
+  <!-- Floating WhatsApp Support Button -->
   <button
     type="button"
     (click)="openWhatsAppSupport()"
@@ -1556,67 +367,11 @@
     <app-icon name="whatsapp" [size]="26" className="text-white" />
   </button>
 
-  <!-- ========================================================================= -->
-  <!-- LUXURY COMING SOON MODAL (For Units without Published Content)             -->
-  <!-- ========================================================================= -->
-  @if (showComingSoonModal()) {
-    <div
-      class="fixed inset-0 z-layer-modal flex items-center justify-center p-4 pt-16 sm:pt-20 bg-black/35 backdrop-blur-sm animate-fade-in"
-      (click)="closeComingSoonModal()"
-    >
-      <div
-        class="relative w-full max-w-md max-h-[calc(100dvh-5.5rem)] overflow-y-auto p-6 sm:p-8 rounded-3xl bg-surface-card border border-brand-gold/30 shadow-2xl text-center space-y-5 cursor-default spider-rim-glass-card"
-        (click)="$event.stopPropagation()"
-      >
-        <button
-          type="button"
-          (click)="closeComingSoonModal()"
-          class="absolute top-4 end-4 p-2 rounded-xl text-text-muted hover:text-text-primary hover:bg-surface-secondary transition-colors cursor-pointer"
-          [attr.aria-label]="langService.isArabic() ? 'إغلاق' : 'Close'"
-        >
-          <app-icon name="x" [size]="18" />
-        </button>
-
-        <div class="relative w-20 h-20 mx-auto flex items-center justify-center">
-          <div class="absolute inset-0 rounded-full bg-brand-gold/20 blur-xl animate-pulse"></div>
-          <div class="relative w-16 h-16 rounded-2xl bg-gradient-to-br from-brand-gold/20 via-amber-500/15 to-purple-600/20 border border-brand-gold/40 text-brand-gold flex items-center justify-center shadow-lg">
-            <app-icon name="clock" [size]="32" />
-          </div>
-        </div>
-
-        <div class="space-y-2">
-          <span class="inline-block px-3 py-1 rounded-full text-xs font-bold bg-brand-gold/15 text-brand-gold border border-brand-gold/30">
-            {{ langService.isArabic() ? 'قيد الإعداد' : 'Coming Soon' }}
-          </span>
-          <h3 class="text-lg sm:text-xl font-black font-academic-serif text-text-primary">
-            {{ comingSoonUnitTitle() }}
-          </h3>
-          <p class="text-xs sm:text-sm text-text-secondary leading-relaxed max-w-sm mx-auto">
-            {{ langService.isArabic() ? 'المحتوى متاح قريباً.' : 'Available soon.' }}
-          </p>
-        </div>
-
-        <div class="pt-2">
-          <button
-            type="button"
-            (click)="closeComingSoonModal()"
-            class="w-full py-3 px-6 rounded-2xl btn-gold-metallic text-slate-950 font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg transition-all cursor-pointer"
-          >
-            <app-icon name="check-circle" [size]="16" />
-            <span>{{ langService.isArabic() ? 'حسناً' : 'Got it' }}</span>
-          </button>
-        </div>
-      </div>
-    </div>
-  }
-
-  <!-- Floating Toast Notification -->
-  @if (toastMessage(); as msg) {
-    <div class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[140] px-5 py-3 rounded-2xl bg-slate-950/95 text-white border border-brand-gold/50 shadow-2xl text-xs sm:text-sm font-bold flex items-center gap-2.5 animate-bounce-subtle backdrop-blur-xl max-w-[90vw]">
-      <app-icon name="clock" [size]="18" className="text-brand-gold shrink-0" />
-      <span>{{ msg }}</span>
-    </div>
-  }
-
+  <!-- Shared Coming Soon Modal & Toast -->
+  <app-coming-soon-modal
+    [isOpen]="showComingSoonModal()"
+    [title]="comingSoonUnitTitle()"
+    [toastMessage]="toastMessage()"
+    (closed)="closeComingSoonModal()"
+  />
 </div>
-

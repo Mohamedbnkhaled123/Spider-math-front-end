@@ -1,0 +1,288 @@
+<div class="space-y-10">
+  <!-- ========================================================================= -->
+  <!-- 2.5 Enrolled Units & Lecture Watch Percentages (Shared Card Component)    -->
+  <!-- ========================================================================= -->
+  @if (isLoadingUnits()) {
+    <section class="space-y-4">
+      <div class="skeleton-gold h-6 w-48 rounded-xl"></div>
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        @for (i of [1, 2, 3]; track i) {
+          <div class="rounded-3xl border border-surface-border bg-surface-card p-6 space-y-4 animate-pulse shadow-glass">
+            <div class="flex items-center justify-between">
+              <div class="skeleton-gold h-12 w-12 rounded-2xl"></div>
+              <div class="skeleton-shimmer h-6 w-20 rounded-full"></div>
+            </div>
+            <div class="space-y-2">
+              <div class="skeleton-shimmer h-6 w-3/4 rounded-lg"></div>
+              <div class="skeleton-shimmer h-4 w-full rounded-md opacity-60"></div>
+            </div>
+            <div class="pt-4 border-t border-surface-border flex items-center justify-between">
+              <div class="skeleton-shimmer h-4 w-20 rounded-md"></div>
+              <div class="skeleton-gold h-9 w-28 rounded-xl"></div>
+            </div>
+          </div>
+        }
+      </div>
+    </section>
+  } @else if (units().length > 0) {
+    <section class="space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-black text-text-primary flex items-center gap-2">
+          <app-icon name="book-open" [size]="20" className="text-brand-primary dark:text-brand-accent" />
+          <span>{{ langService.isArabic() ? 'الوحدات والاشتراكات' : 'Units & Subscriptions' }}</span>
+        </h3>
+        <span class="text-xs font-bold text-text-muted font-numeric">
+          {{ langService.isArabic() ? (units().length + ' وحدات مفعلة') : (units().length + ' Active Units') }}
+        </span>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        @for (item of enrolledUnitCards(); track item.card.id; let idx = $index) {
+          <app-enrolled-unit-card
+            [unit]="item.card"
+            [index]="idx"
+            [isExpanded]="expandedUnitId() === item.card.id"
+            [isInteractive]="true"
+            [showMathWatermark]="true"
+            [isEmpty]="isUnitEmpty(item.raw)"
+            [expiryLabel]="formatUnitExpiryLabel(item.raw)"
+            (cardClicked)="onUnitClick(item.raw, $event)"
+            (toggleLectures)="onToggleUnitLectures($event)"
+          />
+        }
+      </div>
+    </section>
+  }
+
+  <!-- ========================================================================= -->
+  <!-- 3. Lectures Progress Tracker                                              -->
+  <!-- ========================================================================= -->
+  <section class="p-6 sm:p-8 rounded-3xl spider-rim-glass-card shadow-sm space-y-6">
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div>
+        <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand-primary/10 text-brand-primary dark:text-brand-accent text-xs font-bold mb-2">
+          <app-icon name="play" [size]="14" />
+          <span>{{ langService.isArabic() ? 'سجل المحاضرات' : 'Lectures Log' }}</span>
+        </div>
+        <h2 class="text-xl sm:text-2xl font-black text-text-primary">
+          {{ langService.isArabic() ? 'المحاضرات' : 'Lectures' }}
+        </h2>
+        <p class="text-xs text-text-secondary mt-1">
+          {{ langService.isArabic() ? 'مشاهدة 85% تمنحك نقاط تميز وتفتح الكويز.' : 'Watching 85% unlocks quiz & XP.' }}
+        </p>
+      </div>
+
+      <div class="flex items-center gap-1 p-1 rounded-2xl bg-surface-bg border border-surface-border self-start md:self-center max-w-full overflow-x-auto no-scrollbar">
+        <button
+          type="button"
+          (click)="setLecturesFilter('ALL')"
+          class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0"
+          [class.bg-brand-primary]="lecturesFilter() === 'ALL'"
+          [class.text-white]="lecturesFilter() === 'ALL'"
+          [class.text-text-secondary]="lecturesFilter() !== 'ALL'"
+        >
+          {{ langService.isArabic() ? ('جميع المحاضرات (' + totalLecturesCount() + ')') : ('All Lectures (' + totalLecturesCount() + ')') }}
+        </button>
+
+        <button
+          type="button"
+          (click)="setLecturesFilter('WATCHED')"
+          class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 shrink-0"
+          [class.bg-emerald-600]="lecturesFilter() === 'WATCHED'"
+          [class.text-white]="lecturesFilter() === 'WATCHED'"
+          [class.text-text-secondary]="lecturesFilter() !== 'WATCHED'"
+        >
+          <app-icon name="check-circle" [size]="13" />
+          <span>{{ langService.isArabic() ? ('تمت المشاهدة (' + watchedLecturesCount() + ')') : ('Watched (' + watchedLecturesCount() + ')') }}</span>
+        </button>
+
+        <button
+          type="button"
+          (click)="setLecturesFilter('UNWATCHED')"
+          class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 shrink-0"
+          [class.bg-amber-500]="lecturesFilter() === 'UNWATCHED'"
+          [class.text-white]="lecturesFilter() === 'UNWATCHED'"
+          [class.text-text-secondary]="lecturesFilter() !== 'UNWATCHED'"
+        >
+          <app-icon name="clock" [size]="13" />
+          <span>{{ langService.isArabic() ? ('قيد الانتظار (' + unwatchedLecturesCount() + ')') : ('Pending (' + unwatchedLecturesCount() + ')') }}</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      @for (lec of filteredLectures(); track lec.id) {
+        <div class="p-4 rounded-2xl border transition-all duration-200 flex flex-col justify-between bg-surface-bg"
+          [class.border-emerald-500/30]="lec.isWatched"
+          [class.border-amber-500/30]="!lec.isWatched"
+        >
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-[11px] font-bold text-text-muted truncate max-w-[180px]">
+                {{ pickBilingual(lec.unitTitleAr, lec.unitTitleEn, 'Course Unit') }}
+              </span>
+
+              @if (lec.isWatched) {
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 flex items-center gap-1">
+                  <app-icon name="check-circle" [size]="11" />
+                  <span>{{ langService.isArabic() ? 'تمت المشاهدة' : 'Watched' }}</span>
+                </span>
+              } @else {
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-500/10 text-amber-500 border border-amber-500/20 flex items-center gap-1">
+                  <app-icon name="clock" [size]="11" />
+                  <span>{{ langService.isArabic() ? 'لم تُشاهد بعد' : 'Not Watched' }}</span>
+                </span>
+              }
+            </div>
+
+            <h4 class="text-xs sm:text-sm font-bold text-text-primary leading-snug mb-3">
+              {{ pickBilingual(lec.titleAr, lec.titleEn, 'Lecture') }}
+            </h4>
+
+            <div class="flex items-center gap-3 text-xs text-text-muted font-numeric mb-4">
+              <span class="flex items-center gap-1">
+                <app-icon name="clock" [size]="13" />
+                <span>{{ formatDuration(lec.videoDurationSec) }}</span>
+              </span>
+              <span class="flex items-center gap-1 text-brand-primary dark:text-brand-accent font-bold">
+                <app-icon name="award" [size]="13" />
+                <span>+{{ lec.xpReward }} {{ langService.isArabic() ? 'نقطة' : 'XP' }}</span>
+              </span>
+            </div>
+          </div>
+
+          <a
+            [routerLink]="['/student/units', lec.unitId]"
+            [queryParams]="lec.id ? { lectureId: lec.id } : null"
+            class="w-full py-2.5 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+            [class.bg-surface-card]="lec.isWatched"
+            [class.border]="lec.isWatched"
+            [class.border-surface-border]="lec.isWatched"
+            [class.hover:border-brand-primary]="lec.isWatched"
+            [class.text-text-primary]="lec.isWatched"
+            [class.bg-gradient-spider]="!lec.isWatched"
+            [class.text-white]="!lec.isWatched"
+            [class.shadow-brand-glow]="!lec.isWatched"
+          >
+            <app-icon name="play" [size]="14" />
+            <span>{{ lec.isWatched ? (langService.isArabic() ? 'إعادة المشاهدة' : 'Rewatch') : (langService.isArabic() ? 'مشاهدة المحاضرة' : 'Watch') }}</span>
+          </a>
+        </div>
+      } @empty {
+        <div class="col-span-full p-8 rounded-2xl border border-surface-border bg-surface-bg text-center">
+          <app-icon name="play" [size]="32" className="text-text-muted mx-auto mb-2" />
+          <h4 class="text-xs sm:text-sm font-bold text-text-primary mb-1">{{ langService.isArabic() ? 'لا توجد محاضرات متاحة حالياً' : 'No lectures available currently' }}</h4>
+          <p class="text-[11px] text-text-secondary">{{ langService.isArabic() ? 'ستتاح المحاضرات فور نشرها.' : 'Lectures appear once published.' }}</p>
+        </div>
+      }
+    </div>
+  </section>
+
+  <!-- Projected Section 4 (Quizzes & Grades) preserves exact vertical layout order -->
+  <ng-content />
+
+  <!-- ========================================================================= -->
+  <!-- 5. Active Units & Revisions Catalog                                       -->
+  <!-- ========================================================================= -->
+  <section class="space-y-6">
+    <div class="flex items-center justify-between">
+      <div>
+        <h2 class="text-xl sm:text-2xl font-black text-text-primary">
+          {{ hasAcademicTerms()
+            ? (langService.isArabic() ? ('الوحدات الدراسية المتاحة (' + (selectedTerm() === 'TERM_1' ? 'الفصل الأول' : 'الفصل الثاني') + ')') : ('Available Units (' + (selectedTerm() === 'TERM_1' ? 'Term 1' : 'Term 2') + ')'))
+            : (langService.isArabic() ? 'الوحدات الدراسية المتاحة' : 'Available Study Units') }}
+        </h2>
+        <p class="text-xs text-text-secondary mt-1">
+          {{ langService.isArabic() ? 'اختر الوحدة للمذاكرة.' : 'Select a unit.' }}
+        </p>
+      </div>
+
+      <span class="text-xs font-bold text-text-muted font-numeric">
+        @if (isLoadingUnits() && filteredUnits().length === 0) {
+          <span class="inline-block skeleton-gold h-3 w-16 rounded"></span>
+        } @else {
+          {{ langService.isArabic() ? (filteredUnits().length + ' وحدات مفعلة') : (filteredUnits().length + ' Active Units') }}
+        }
+      </span>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      @for (unit of filteredUnits(); track unit._id; let idx = $index) {
+        @let mathTheme = getUnitMathArt(unit, idx);
+        @let isEmpty = isUnitEmpty(unit);
+        <div
+          (click)="onUnitClick(unit, $event)"
+          class="unit-card rounded-3xl spider-rim-glass-card p-6 shadow-card hover:border-gold-accent transition-all duration-300 flex flex-col justify-between group relative overflow-hidden cursor-pointer hover:-translate-y-1"
+        >
+          <div class="absolute -bottom-4 -left-4 rtl:-left-auto rtl:-right-4 pointer-events-none select-none opacity-[0.06] group-hover:opacity-[0.14] transition-opacity duration-300 font-serif text-7xl font-black text-brand-gold flex items-center gap-2" aria-hidden="true">
+            <svg viewBox="0 0 48 48" class="w-16 h-16 stroke-current fill-none shrink-0" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path [attr.d]="mathTheme.svgPath" />
+            </svg>
+            <span>{{ mathTheme.badge }}</span>
+          </div>
+          <div class="absolute top-2 left-3 rtl:left-auto rtl:right-3 pointer-events-none select-none opacity-[0.04] group-hover:opacity-[0.08] font-mono text-[9px] text-brand-accent tracking-wider hidden sm:block" aria-hidden="true">
+            {{ mathTheme.formula }}
+          </div>
+
+          <div class="relative z-10">
+            <div class="flex items-center justify-between mb-3 flex-wrap gap-1.5">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="px-2.5 py-1 rounded-full text-[11px] font-bold"
+                  [class.bg-brand-primary/10]="unit.type === 'STUDY_UNIT'"
+                  [class.text-brand-primary]="unit.type === 'STUDY_UNIT'"
+                  [class.bg-brand-magenta/15]="unit.type === 'FINAL_REVISION'"
+                  [class.text-brand-magenta]="unit.type === 'FINAL_REVISION'"
+                >
+                  {{ unit.type === 'FINAL_REVISION' ? (langService.isArabic() ? 'مراجعة نهائية' : 'Final Revision') : (langService.isArabic() ? 'وحدة دراسية' : 'Study Unit') }}
+                </span>
+
+                @if (isEmpty) {
+                  <span class="px-2 py-0.5 rounded-lg bg-amber-500/15 text-amber-500 border border-amber-500/30 text-[10px] font-bold animate-pulse">
+                    {{ langService.isArabic() ? 'قريباً' : 'Coming Soon' }}
+                  </span>
+                }
+              </div>
+
+              <span class="text-xs font-numeric font-bold text-brand-secondary">
+                {{ unit.completionPercentage }}% {{ langService.isArabic() ? 'مكتمل' : 'Completed' }}
+              </span>
+            </div>
+
+            <h3 class="text-base font-bold text-text-primary group-hover:text-brand-gold transition-colors leading-snug mb-2">
+              {{ pickBilingual(unit.titleAr, unit.titleEn, 'Course Unit') }}
+            </h3>
+            <p class="text-xs text-text-secondary leading-relaxed mb-6">
+              {{ pickBilingual(unit.descriptionAr, unit.descriptionEn, '') }}
+            </p>
+
+            <div class="grid grid-cols-2 gap-3 p-3 rounded-2xl bg-surface-bg border border-surface-border mb-6 text-xs font-numeric">
+              <div class="flex items-center gap-2">
+                <app-icon name="play" [size]="14" className="text-brand-primary" />
+                <span>{{ langService.isArabic() ? (unit.completedLectures + ' / ' + unit.totalLectures + ' محاضرات') : (unit.completedLectures + ' / ' + unit.totalLectures + ' Lectures') }}</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <app-icon name="check-circle" [size]="14" className="text-emerald-500" />
+                <span>{{ langService.isArabic() ? (unit.completedQuizzes + ' / ' + unit.totalQuizzes + ' اختبارات') : (unit.completedQuizzes + ' / ' + unit.totalQuizzes + ' Tests') }}</span>
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            (click)="onUnitClick(unit, $event)"
+            class="w-full py-3 rounded-xl font-bold text-xs btn-gold-metallic shadow-gold-glow hover:opacity-95 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer relative z-10"
+          >
+            <app-icon [name]="isEmpty ? 'clock' : 'book-open'" [size]="16" />
+            <span>{{ isEmpty ? (langService.isArabic() ? 'قريباً' : 'Coming Soon') : (langService.isArabic() ? 'دخول الوحدة' : 'Enter Unit') }}</span>
+          </button>
+        </div>
+      } @empty {
+        <div class="col-span-full p-8 rounded-3xl border border-surface-border bg-surface-card text-center">
+          <app-icon name="book-open" [size]="36" className="text-text-muted mx-auto mb-2" />
+          <h4 class="text-sm font-bold text-text-primary mb-1">{{ hasAcademicTerms() ? (langService.isArabic() ? 'لا وحدات لهذا الترم' : 'No units this term') : (langService.isArabic() ? 'لا وحدات حالياً' : 'No units yet') }}</h4>
+          <p class="text-xs text-text-secondary">{{ langService.isArabic() ? 'ستُضاف قريباً.' : 'Added soon.' }}</p>
+        </div>
+      }
+    </div>
+  </section>
+</div>

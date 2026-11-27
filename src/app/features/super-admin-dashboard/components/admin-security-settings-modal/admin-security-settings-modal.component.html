@@ -1,0 +1,191 @@
+@if (isOpen()) {
+  <div
+    class="fixed inset-0 z-layer-modal flex items-center justify-center bg-black/35 backdrop-blur-sm p-3 sm:p-4 overflow-hidden"
+    (click)="closed.emit()"
+  >
+    <div
+      class="w-full max-w-lg max-h-full bg-surface-card border border-surface-border rounded-3xl shadow-2xl flex flex-col overflow-hidden text-xs"
+      [attr.dir]="langService.isArabic() ? 'rtl' : 'ltr'"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="p-3.5 sm:p-4 border-b border-surface-border flex items-center justify-between bg-surface-bg/50 shrink-0">
+        <div class="flex items-center gap-2.5">
+          <span class="w-9 h-9 rounded-xl bg-brand-amber/15 border border-brand-amber/30 text-brand-amber flex items-center justify-center shrink-0">
+            <app-icon name="shield" [size]="18" />
+          </span>
+          <div>
+            <h3 class="text-sm font-black text-text-main">
+              {{ langService.isArabic() ? 'إعدادات أمان الدخول السري' : 'Secret Portal Security Settings' }}
+            </h3>
+            <p class="text-[11px] text-text-muted">
+              {{
+                langService.isArabic()
+                  ? 'تحديث كود المعلمة وبريد جوجل وكود المطور'
+                  : 'Manage teacher code, Google email, and developer password'
+              }}
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          (click)="closed.emit()"
+          [attr.aria-label]="langService.isArabic() ? 'إغلاق نافذة إعدادات الأمان' : 'Close security settings modal'"
+          class="w-8 h-8 rounded-xl border border-surface-border bg-surface-bg text-text-muted hover:text-text-main flex items-center justify-center cursor-pointer shrink-0"
+        >
+          <app-icon name="x" [size]="15" />
+        </button>
+      </div>
+
+      <form (ngSubmit)="saveSettings()" class="flex flex-col flex-1 min-h-0 overflow-hidden">
+        <div class="p-4 sm:p-5 space-y-3.5 overflow-y-auto flex-1 min-h-0 overscroll-contain">
+          @if (isLoading()) {
+            <div class="py-8 flex flex-col items-center justify-center gap-2 text-text-muted">
+              <app-icon name="loader" [size]="20" className="animate-spin text-brand-amber" />
+              <span>{{ langService.isArabic() ? 'جاري تحميل الإعدادات...' : 'Loading security status...' }}</span>
+            </div>
+          } @else {
+            <div class="p-3 rounded-2xl bg-surface-bg border border-surface-border flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <span class="font-bold text-text-muted">
+                {{ langService.isArabic() ? 'حالة كود المعلمة:' : 'Teacher Code:' }}
+                <strong [class.text-emerald-500]="securitySettings().teacherCodeSet" [class.text-amber-500]="!securitySettings().teacherCodeSet">
+                  {{
+                    securitySettings().teacherCodeSet
+                      ? (langService.isArabic() ? 'مفعل' : 'Configured')
+                      : (langService.isArabic() ? 'غير معين' : 'Not set')
+                  }}
+                </strong>
+              </span>
+              <span class="font-bold text-text-muted">
+                {{ langService.isArabic() ? 'حالة كود المطور:' : 'Developer Password:' }}
+                <strong [class.text-emerald-500]="securitySettings().devCodeSet" [class.text-amber-500]="!securitySettings().devCodeSet">
+                  {{
+                    securitySettings().devCodeSet
+                      ? (langService.isArabic() ? 'مقفل ومفعل' : 'Locked & Configured')
+                      : (langService.isArabic() ? 'غير معين' : 'Not set')
+                  }}
+                </strong>
+              </span>
+              @if ((securitySettings().trustedDevDevicesCount || 0) > 0) {
+                <div class="w-full pt-2 border-t border-surface-border flex items-center justify-between gap-2">
+                  <span class="font-bold text-text-muted">
+                    {{
+                      langService.isArabic()
+                        ? ('أجهزة المطور الموثوقة: ' + securitySettings().trustedDevDevicesCount)
+                        : ('Trusted Dev Devices: ' + securitySettings().trustedDevDevicesCount)
+                    }}
+                  </span>
+                  <button
+                    type="button"
+                    (click)="revokeTrustedDevDevices()"
+                    [disabled]="isSaving()"
+                    class="px-2.5 py-1 rounded-lg border border-rose-500/30 bg-rose-500/10 text-rose-500 font-bold hover:bg-rose-500/20 cursor-pointer disabled:opacity-50"
+                  >
+                    {{ langService.isArabic() ? 'إلغاء ثقة جميع الأجهزة' : 'Revoke All Trusted Devices' }}
+                  </button>
+                </div>
+              }
+            </div>
+
+            <div class="space-y-1.5">
+              <label for="secTeacherGoogleEmail" class="block text-xs font-extrabold text-text-main">
+                {{ langService.isArabic() ? 'بريد جوجل المصرح للمعلمة (اختياري):' : 'Authorized Teacher Google Email:' }}
+              </label>
+              <input
+                id="secTeacherGoogleEmail"
+                type="email"
+                name="secTeacherGoogleEmail"
+                [ngModel]="teacherGoogleEmail()"
+                (ngModelChange)="teacherGoogleEmail.set($event)"
+                dir="ltr"
+                autocomplete="off"
+                placeholder="teacher@gmail.com"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-surface-bg border border-surface-border text-text-main font-semibold outline-none focus:border-brand-amber"
+              />
+            </div>
+
+            <div class="space-y-1.5">
+              <label for="secNewTeacherCode" class="block text-xs font-extrabold text-text-main">
+                {{ langService.isArabic() ? 'كود المعلمة الجديد (اتركه فارغاً للإبقاء على الحالي):' : 'New Teacher Secret Code (optional):' }}
+              </label>
+              <input
+                id="secNewTeacherCode"
+                type="password"
+                name="secNewTeacherCode"
+                [ngModel]="newTeacherCode()"
+                (ngModelChange)="newTeacherCode.set($event)"
+                dir="ltr"
+                autocomplete="new-password"
+                [placeholder]="langService.isArabic() ? '6 أحرف على الأقل' : 'At least 6 characters'"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-surface-bg border border-surface-border text-text-main font-semibold outline-none focus:border-brand-amber"
+              />
+            </div>
+
+            <div class="pt-2 border-t border-surface-border space-y-3">
+              @if (securitySettings().devCodeSet) {
+                <div class="space-y-1.5">
+                  <label for="secCurrentDevCode" class="block text-xs font-extrabold text-text-main">
+                    {{ langService.isArabic() ? 'كود المطور الحالي (مطلوب عند تغيير كود المطور):' : 'Current Developer Password (required to change dev code):' }}
+                  </label>
+                  <input
+                    id="secCurrentDevCode"
+                    type="password"
+                    name="secCurrentDevCode"
+                    [ngModel]="currentDevCode()"
+                    (ngModelChange)="currentDevCode.set($event)"
+                    dir="ltr"
+                    autocomplete="current-password"
+                    class="w-full px-3.5 py-2.5 rounded-xl bg-surface-bg border border-surface-border text-text-main font-semibold outline-none focus:border-brand-amber"
+                  />
+                </div>
+              }
+
+              <div class="space-y-1.5">
+                <label for="secNewDevCode" class="block text-xs font-extrabold text-text-main">
+                  {{ langService.isArabic() ? 'كود المطور الجديد (اتركه فارغاً للإبقاء على الحالي):' : 'New Developer Password (optional):' }}
+                </label>
+                <input
+                  id="secNewDevCode"
+                  type="password"
+                  name="secNewDevCode"
+                  [ngModel]="newDevCode()"
+                  (ngModelChange)="newDevCode.set($event)"
+                  dir="ltr"
+                  autocomplete="new-password"
+                  [placeholder]="langService.isArabic() ? '8 أحرف على الأقل' : 'At least 8 characters'"
+                  class="w-full px-3.5 py-2.5 rounded-xl bg-surface-bg border border-surface-border text-text-main font-semibold outline-none focus:border-brand-amber"
+                />
+              </div>
+            </div>
+          }
+        </div>
+
+        @if (!isLoading()) {
+          <div class="px-4 sm:px-5 py-3 border-t border-surface-border bg-surface-bg/50 flex items-center justify-end gap-2 shrink-0">
+            <button
+              type="button"
+              (click)="closed.emit()"
+              class="px-4 py-2 rounded-xl border border-surface-border bg-surface-bg font-bold text-text-muted hover:text-text-main cursor-pointer"
+            >
+              {{ langService.isArabic() ? 'إلغاء' : 'Cancel' }}
+            </button>
+            <button
+              type="submit"
+              [disabled]="isSaving()"
+              class="px-5 py-2 rounded-xl bg-brand-amber text-slate-950 font-black shadow-sm flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              <app-icon [name]="isSaving() ? 'loader' : 'check'" [size]="14" [className]="isSaving() ? 'animate-spin' : ''" />
+              <span>
+                {{
+                  isSaving()
+                    ? (langService.isArabic() ? 'جاري الحفظ...' : 'Saving...')
+                    : (langService.isArabic() ? 'حفظ الإعدادات' : 'Save Changes')
+                }}
+              </span>
+            </button>
+          </div>
+        }
+      </form>
+    </div>
+  </div>
+}

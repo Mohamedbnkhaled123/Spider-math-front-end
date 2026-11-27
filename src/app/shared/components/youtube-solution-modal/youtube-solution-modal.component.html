@@ -1,0 +1,100 @@
+@if (resolvedSolution(); as sol) {
+  <div
+    data-testid="youtube-solution-backdrop"
+    role="dialog"
+    aria-modal="true"
+    class="fixed inset-0 flex items-center justify-center p-3 sm:p-4 pt-16 sm:pt-20 bg-black/35 backdrop-blur-sm overflow-hidden animate-fade-in"
+    [ngClass]="zLayerClass()"
+    (click)="close()"
+  >
+    <div
+      class="spider-rim-glass-card rounded-3xl max-w-3xl w-full border border-brand-gold/40 shadow-2xl max-h-full flex flex-col overflow-hidden"
+      (click)="$event.stopPropagation()"
+    >
+      <!-- Modal Header -->
+      <div class="flex items-center justify-between px-4 sm:px-6 py-3.5 border-b border-surface-border shrink-0">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span
+            class="p-2 rounded-xl text-white shrink-0"
+            [class.bg-red-600]="sol.type === 'VIDEO'"
+            [class.bg-brand-primary]="sol.type === 'POST'"
+          >
+            <app-icon [name]="sol.type === 'VIDEO' ? 'video' : 'file-text'" [size]="18" />
+          </span>
+          <div class="min-w-0">
+            <h3 data-testid="youtube-solution-title" class="text-sm sm:text-base font-black text-text-primary font-academic-serif truncate">
+              <app-math-formula [text]="sol.title" />
+            </h3>
+            <p class="text-[11px] text-text-muted">
+              {{ sol.type === 'VIDEO'
+                ? (langService.isArabic() ? 'فيديو الحل النموذجي' : 'Solution Video')
+                : (langService.isArabic() ? 'منشور الحل التوضيحي' : 'Solution Post') }}
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          data-testid="youtube-solution-close-btn"
+          (click)="close()"
+          [attr.aria-label]="langService.isArabic() ? 'إغلاق' : 'Close'"
+          class="p-2 rounded-xl border border-surface-border hover:bg-surface-card text-text-muted hover:text-text-primary cursor-pointer transition-colors shrink-0"
+        >
+          <app-icon name="x" [size]="16" />
+        </button>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="p-4 sm:p-5 overflow-y-auto flex-1 min-h-0 overscroll-contain">
+        @if (sol.type === 'VIDEO' && sol.embedUrl) {
+          <div data-testid="youtube-video-container" class="relative w-full aspect-video rounded-2xl overflow-hidden bg-black border border-surface-border shadow-inner">
+            <iframe
+              [src]="sol.embedUrl"
+              class="w-full h-full border-0"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              allowfullscreen
+            ></iframe>
+          </div>
+        } @else {
+          <div data-testid="youtube-post-container" class="space-y-4">
+            <div class="relative w-full rounded-2xl overflow-hidden bg-surface-card/60 border border-surface-border shadow-inner flex flex-col p-4 sm:p-6 text-center space-y-4">
+              <div class="space-y-2">
+                <div class="w-14 h-14 rounded-2xl bg-brand-primary/15 border border-brand-primary/30 text-brand-primary mx-auto flex items-center justify-center">
+                  <app-icon name="file-text" [size]="28" />
+                </div>
+                <h4 class="text-sm sm:text-base font-black text-text-primary font-academic-serif">
+                  {{ langService.isArabic() ? 'منشور الحل' : 'Solution Post' }}
+                </h4>
+                <p class="text-xs text-text-secondary max-w-md mx-auto leading-relaxed">
+                  {{ langService.isArabic() ? 'شرح إضافي من المعلمة.' : 'Explanation by teacher.' }}
+                </p>
+              </div>
+
+              @if (sol.embedUrl) {
+                <div class="w-full h-72 sm:h-96 rounded-xl overflow-hidden border border-surface-border bg-white shadow-inner">
+                  <iframe [src]="sol.embedUrl" class="w-full h-full border-0"></iframe>
+                </div>
+              }
+            </div>
+          </div>
+        }
+      </div>
+
+      <!-- Modal Footer -->
+      <div class="px-4 sm:px-6 py-3 border-t border-surface-border bg-surface-bg/50 flex items-center justify-between shrink-0">
+        <span class="text-[10px] text-text-muted flex items-center gap-1.5">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+          <span>{{ langService.isArabic() ? 'عرض محمي' : 'Protected in-platform viewing' }}</span>
+        </span>
+
+        <button
+          type="button"
+          (click)="close()"
+          class="px-5 py-2 rounded-xl text-xs font-bold border border-surface-border hover:bg-surface-card text-text-secondary cursor-pointer"
+        >
+          {{ langService.isArabic() ? 'إغلاق' : 'Close' }}
+        </button>
+      </div>
+    </div>
+  </div>
+}

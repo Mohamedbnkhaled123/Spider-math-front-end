@@ -328,8 +328,9 @@ describe('PlacementExamRunnerComponent', () => {
 
       component.selectedAnswers.set({ q_1: 1 });
       await component.submitExam(false);
+      fixture.detectChanges();
 
-      expect(component.isLeadGateOpen()).toBeFalse();
+      expect(fixture.nativeElement.querySelector('app-lead-gate-modal')).toBeNull();
       const pending = getPendingPlacementResult();
       expect(pending).toBeTruthy();
       expect(pending?.attemptId).toBe('673000000000000000000111');

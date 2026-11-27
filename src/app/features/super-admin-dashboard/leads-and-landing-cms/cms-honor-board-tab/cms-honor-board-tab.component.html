@@ -1,0 +1,421 @@
+<div class="space-y-6">
+
+  <!-- Header Information Card -->
+  <div class="p-6 rounded-3xl spider-rim-glass-card shadow-sm border border-brand-gold/30 relative overflow-hidden">
+    <div class="absolute -top-12 -right-12 w-40 h-40 bg-brand-gold/15 rounded-full blur-2xl pointer-events-none"></div>
+
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div>
+        <div class="flex items-center gap-2 mb-1">
+          <span class="p-2 rounded-xl bg-brand-gold/20 text-brand-gold">
+            <app-icon name="award" [size]="18" />
+          </span>
+          <h3 class="text-base font-black text-text-primary font-academic-serif">
+            {{ langService.isArabic() ? 'إدارة لوحة الشرف' : 'Hall of Fame Manager' }}
+          </h3>
+        </div>
+        <p class="text-xs text-text-secondary max-w-2xl leading-relaxed">
+          {{
+            langService.isArabic()
+              ? 'إضافة وتعديل وترتيب طلاب لوحة الشرف في الرئيسية.'
+              : 'Manage landing page Hall of Fame students and ranks.'
+          }}
+        </p>
+      </div>
+
+      <div class="flex items-center gap-2.5 flex-wrap">
+        <button
+          type="button"
+          (click)="populateDefaultHonorees()"
+          class="px-3.5 py-2 rounded-xl border border-surface-border hover:border-brand-gold/40 text-xs font-bold text-text-secondary hover:text-text-primary bg-surface-card transition-all cursor-pointer flex items-center gap-1.5"
+          [title]="langService.isArabic() ? 'استعادة الافتراضي' : 'Load Defaults'"
+        >
+          <app-icon name="refresh" [size]="14" />
+          <span>{{ langService.isArabic() ? 'استعادة الافتراضي' : 'Load Defaults' }}</span>
+        </button>
+
+        <button
+          type="button"
+          (click)="openAddHonoreeModal()"
+          class="px-4 py-2 rounded-xl text-xs font-black text-white btn-gold-metallic shadow-gold-glow hover:opacity-95 transition-all cursor-pointer flex items-center gap-1.5"
+        >
+          <app-icon name="plus" [size]="14" />
+          <span>{{ langService.isArabic() ? 'إضافة طالب متميز' : 'Add Honoree' }}</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Section Title & Subtitle Settings -->
+  <div class="p-6 rounded-3xl spider-rim-glass-card shadow-sm space-y-4">
+    <div class="flex items-center justify-between pb-3 border-b border-surface-border">
+      <h4 class="text-sm font-black text-text-primary flex items-center gap-2">
+        <app-icon name="file-text" [size]="15" className="text-brand-gold" />
+        <span>{{ langService.isArabic() ? 'عناوين ونصوص قسم لوحة الشرف' : 'Hall of Fame Section Titles' }}</span>
+      </h4>
+      <span class="text-[11px] text-text-muted">
+        {{ langService.isArabic() ? 'تظهر في رأس القسم بالصفحة الرئيسية' : 'Displays in landing section header' }}
+      </span>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div class="space-y-1.5">
+        <label class="text-xs font-bold text-text-secondary">
+          {{ langService.isArabic() ? 'شارة القسم بالعربية (Badge AR)' : 'Badge Label (AR)' }}
+        </label>
+        <input
+          type="text"
+          [ngModel]="cms().hallOfFameBadgeAr"
+          (ngModelChange)="updateField('hallOfFameBadgeAr', $event)"
+          class="w-full px-3.5 py-2.5 rounded-xl border border-surface-border bg-surface-bg text-text-primary text-xs focus:outline-none focus:border-brand-primary"
+          placeholder="لوحة الشرف • أبطال الرياضيات"
+        />
+      </div>
+      <div class="space-y-1.5">
+        <label class="text-xs font-bold text-text-secondary">
+          {{ langService.isArabic() ? 'شارة القسم بالإنجليزية (Badge EN)' : 'Badge Label (EN)' }}
+        </label>
+        <input
+          type="text"
+          [ngModel]="cms().hallOfFameBadgeEn"
+          (ngModelChange)="updateField('hallOfFameBadgeEn', $event)"
+          class="w-full px-3.5 py-2.5 rounded-xl border border-surface-border bg-surface-bg text-text-primary text-xs focus:outline-none focus:border-brand-primary"
+          placeholder="Hall of Fame • Top Math Masters"
+        />
+      </div>
+
+      <div class="space-y-1.5">
+        <label class="text-xs font-bold text-text-secondary">
+          {{ langService.isArabic() ? 'عنوان القسم بالعربية (Title AR)' : 'Section Title (AR)' }}
+        </label>
+        <input
+          type="text"
+          [ngModel]="cms().hallOfFameTitleAr"
+          (ngModelChange)="updateField('hallOfFameTitleAr', $event)"
+          class="w-full px-3.5 py-2.5 rounded-xl border border-surface-border bg-surface-bg text-text-primary text-xs focus:outline-none focus:border-brand-primary"
+          placeholder="لوحة الشرف والتفوق الأكاديمي"
+        />
+      </div>
+      <div class="space-y-1.5">
+        <label class="text-xs font-bold text-text-secondary">
+          {{ langService.isArabic() ? 'عنوان القسم بالإنجليزية (Title EN)' : 'Section Title (EN)' }}
+        </label>
+        <input
+          type="text"
+          [ngModel]="cms().hallOfFameTitleEn"
+          (ngModelChange)="updateField('hallOfFameTitleEn', $event)"
+          class="w-full px-3.5 py-2.5 rounded-xl border border-surface-border bg-surface-bg text-text-primary text-xs focus:outline-none focus:border-brand-primary"
+          placeholder="Academic Hall of Fame & Honor Roll"
+        />
+      </div>
+
+      <div class="space-y-1.5 md:col-span-2">
+        <label class="text-xs font-bold text-text-secondary">
+          {{ langService.isArabic() ? 'الوصف التقديمي بالعربية (Subtitle AR)' : 'Subtitle (AR)' }}
+        </label>
+        <input
+          type="text"
+          [ngModel]="cms().hallOfFameSubtitleAr"
+          (ngModelChange)="updateField('hallOfFameSubtitleAr', $event)"
+          class="w-full px-3.5 py-2.5 rounded-xl border border-surface-border bg-surface-bg text-text-primary text-xs focus:outline-none focus:border-brand-primary"
+          placeholder="نخبة طلابنا الذين حققوا العلامات الكاملة وأعلى مراتب التميز والذكاء الرياضي."
+        />
+      </div>
+      <div class="space-y-1.5 md:col-span-2">
+        <label class="text-xs font-bold text-text-secondary">
+          {{ langService.isArabic() ? 'الوصف التقديمي بالإنجليزية (Subtitle EN)' : 'Subtitle (EN)' }}
+        </label>
+        <input
+          type="text"
+          [ngModel]="cms().hallOfFameSubtitleEn"
+          (ngModelChange)="updateField('hallOfFameSubtitleEn', $event)"
+          class="w-full px-3.5 py-2.5 rounded-xl border border-surface-border bg-surface-bg text-text-primary text-xs focus:outline-none focus:border-brand-primary"
+          placeholder="Elite students who achieved perfect scores and mathematical excellence across all academic curricula."
+        />
+      </div>
+    </div>
+
+    <!-- Honor Roll Join Banner CTA Subsection -->
+    <div class="pt-4 mt-2 border-t border-surface-border space-y-3">
+      <h5 class="text-xs font-black text-text-primary">
+        {{ langService.isArabic() ? 'بنر الانضمام لقائمة الشرف (أسفل القسم)' : 'Join the Honor Roll CTA Banner' }}
+      </h5>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="space-y-1.5">
+          <label class="text-xs font-bold text-text-secondary">
+            {{ langService.isArabic() ? 'عنوان بنر الانضمام (عربي):' : 'Banner Title (AR):' }}
+          </label>
+          <input
+            type="text"
+            data-testid="cms-honor-cta-title-ar"
+            [ngModel]="cms().honorCtaTitleAr"
+            (ngModelChange)="updateField('honorCtaTitleAr', $event)"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-surface-border bg-surface-bg text-text-primary text-xs focus:outline-none focus:border-brand-primary"
+            placeholder="انضم لقائمة الشرف"
+          />
+        </div>
+        <div class="space-y-1.5">
+          <label class="text-xs font-bold text-text-secondary">
+            {{ langService.isArabic() ? 'عنوان بنر الانضمام (إنجليزي):' : 'Banner Title (EN):' }}
+          </label>
+          <input
+            type="text"
+            [ngModel]="cms().honorCtaTitleEn"
+            (ngModelChange)="updateField('honorCtaTitleEn', $event)"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-surface-border bg-surface-bg text-text-primary text-xs focus:outline-none focus:border-brand-primary"
+            placeholder="Join the Honor Roll"
+          />
+        </div>
+        <div class="space-y-1.5">
+          <label class="text-xs font-bold text-text-secondary">
+            {{ langService.isArabic() ? 'وصف بنر الانضمام (عربي):' : 'Banner Subtitle (AR):' }}
+          </label>
+          <input
+            type="text"
+            [ngModel]="cms().honorCtaSubtitleAr"
+            (ngModelChange)="updateField('honorCtaSubtitleAr', $event)"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-surface-border bg-surface-bg text-text-primary text-xs focus:outline-none focus:border-brand-primary"
+            placeholder="ابدأ تحديد المستوى لتقييم مستواك."
+          />
+        </div>
+        <div class="space-y-1.5">
+          <label class="text-xs font-bold text-text-secondary">
+            {{ langService.isArabic() ? 'وصف بنر الانضمام (إنجليزي):' : 'Banner Subtitle (EN):' }}
+          </label>
+          <input
+            type="text"
+            [ngModel]="cms().honorCtaSubtitleEn"
+            (ngModelChange)="updateField('honorCtaSubtitleEn', $event)"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-surface-border bg-surface-bg text-text-primary text-xs focus:outline-none focus:border-brand-primary"
+            placeholder="Start placement test to evaluate your level."
+          />
+        </div>
+        <div class="space-y-1.5">
+          <label class="text-xs font-bold text-text-secondary">
+            {{ langService.isArabic() ? 'نص زر بنر الانضمام (عربي):' : 'Banner Button (AR):' }}
+          </label>
+          <input
+            type="text"
+            [ngModel]="cms().honorCtaButtonAr"
+            (ngModelChange)="updateField('honorCtaButtonAr', $event)"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-surface-border bg-surface-bg text-text-primary text-xs focus:outline-none focus:border-brand-primary"
+            placeholder="تحديد المستوى"
+          />
+        </div>
+        <div class="space-y-1.5">
+          <label class="text-xs font-bold text-text-secondary">
+            {{ langService.isArabic() ? 'نص زر بنر الانضمام (إنجليزي):' : 'Banner Button (EN):' }}
+          </label>
+          <input
+            type="text"
+            [ngModel]="cms().honorCtaButtonEn"
+            (ngModelChange)="updateField('honorCtaButtonEn', $event)"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-surface-border bg-surface-bg text-text-primary text-xs focus:outline-none focus:border-brand-primary"
+            placeholder="Start Placement"
+          />
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Honorees List Cards -->
+  <div class="p-6 rounded-3xl spider-rim-glass-card shadow-sm space-y-4">
+    <div class="flex items-center justify-between pb-3 border-b border-surface-border">
+      <div class="flex items-center gap-2">
+        <h4 class="text-sm font-black text-text-primary font-academic-serif">
+          {{ langService.isArabic() ? 'قائمة الطلاب المتميزين المكرمين' : 'Honored Students List' }}
+        </h4>
+        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-brand-gold/20 text-brand-gold">
+          {{ (cms().honorBoardList || []).length }} {{ langService.isArabic() ? 'طلاب' : 'students' }}
+        </span>
+      </div>
+      <p class="text-[11px] text-text-muted hidden sm:block">
+        {{
+          langService.isArabic()
+            ? 'المراكز 1 و 2 و 3 تظهر على المنصة؛ والمراكز التالية في القائمة.'
+            : 'Ranks 1-3 appear on podium; remaining in the list.'
+        }}
+      </p>
+    </div>
+
+    @if (!cms().honorBoardList || cms().honorBoardList?.length === 0) {
+      <div class="p-10 text-center rounded-2xl border border-dashed border-surface-border text-text-muted space-y-3">
+        <app-icon name="award" [size]="36" className="mx-auto text-brand-gold/60" />
+        <p class="text-xs">
+          {{ langService.isArabic() ? 'لا يوجد طلاب في لوحة الشرف.' : 'No students on honor board.' }}
+        </p>
+        <div class="flex items-center justify-center gap-2 pt-2">
+          <button
+            type="button"
+            (click)="populateDefaultHonorees()"
+            class="px-3.5 py-1.5 rounded-xl border border-surface-border text-xs font-bold text-text-primary hover:bg-surface-card"
+          >
+            {{ langService.isArabic() ? 'تحميل الافتراضي' : 'Load Defaults' }}
+          </button>
+          <button
+            type="button"
+            (click)="openAddHonoreeModal()"
+            class="px-3.5 py-1.5 rounded-xl bg-brand-primary text-xs font-bold text-white hover:bg-brand-primary/90"
+          >
+            {{ langService.isArabic() ? '+ إضافة طالب الآن' : '+ Add Student Now' }}
+          </button>
+        </div>
+      </div>
+    } @else {
+      <div class="space-y-3">
+        @for (honoree of cms().honorBoardList || []; track honoree.id || $index) {
+          <div
+            class="p-4 rounded-2xl border transition-all duration-200 flex flex-col md:flex-row md:items-center justify-between gap-4"
+            [class.bg-brand-gold/5]="honoree.rank === 1"
+            [class.border-brand-gold/40]="honoree.rank === 1"
+            [class.bg-surface-card]="honoree.rank !== 1"
+            [class.border-surface-border]="honoree.rank !== 1"
+            [class.opacity-60]="honoree.is_active === false"
+          >
+            <div class="flex items-center gap-3.5 min-w-0">
+              <div
+                class="w-10 h-10 rounded-2xl flex items-center justify-center font-numeric font-black text-sm shrink-0 border shadow-sm"
+                [class.bg-brand-gold/25]="honoree.rank === 1"
+                [class.border-brand-gold]="honoree.rank === 1"
+                [class.text-brand-gold]="honoree.rank === 1"
+                [class.bg-slate-300/20]="honoree.rank === 2"
+                [class.border-slate-300/50]="honoree.rank === 2"
+                [class.text-text-primary]="honoree.rank === 2"
+                [class.bg-amber-700/20]="honoree.rank === 3"
+                [class.border-amber-700/50]="honoree.rank === 3"
+                [class.text-amber-600]="honoree.rank === 3"
+                [class.bg-surface-bg]="honoree.rank > 3"
+                [class.border-surface-border]="honoree.rank > 3"
+                [class.text-text-muted]="honoree.rank > 3"
+              >
+                #{{ honoree.rank }}
+              </div>
+
+              <div class="w-10 h-10 rounded-full border border-surface-border overflow-hidden bg-surface-bg flex items-center justify-center shrink-0">
+                @if (honoree.avatarUrl) {
+                  <img [src]="honoree.avatarUrl" [alt]="honoree.nameAr" class="w-full h-full object-cover" />
+                } @else {
+                  <app-icon name="user" [size]="18" className="text-text-muted" />
+                }
+              </div>
+
+              <div class="min-w-0 space-y-0.5">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="text-xs sm:text-sm font-bold text-text-primary">{{ honoree.nameAr }}</span>
+                  @if (honoree.nameEn) {
+                    <span class="text-[11px] text-text-muted">({{ honoree.nameEn }})</span>
+                  }
+                  @if (honoree.is_active === false) {
+                    <span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-rose-500/15 text-rose-500 border border-rose-500/30">
+                      {{ langService.isArabic() ? 'غير مفعّل (مخفي)' : 'Hidden' }}
+                    </span>
+                  }
+                  @if (honoree.badgeAr) {
+                    <span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-brand-gold/15 text-brand-gold border border-brand-gold/30">
+                      {{ honoree.badgeAr }}
+                    </span>
+                  }
+                </div>
+
+                <div class="text-[11px] text-text-secondary flex items-center gap-2 flex-wrap">
+                  <span class="font-medium text-text-muted">{{ honoree.systemAr }}</span>
+                  @if (honoree.achievementAr) {
+                    <span class="text-brand-secondary font-semibold">• {{ honoree.achievementAr }}</span>
+                  }
+                </div>
+
+                <div class="text-[10px] text-text-muted flex items-center gap-3">
+                  @if (honoree.locationAr) {
+                    <span class="inline-flex items-center gap-1">
+                      <app-icon name="map-pin" [size]="10" />
+                      <span>{{ honoree.locationAr }}</span>
+                    </span>
+                  }
+                  <span class="inline-flex items-center gap-1 font-numeric font-bold text-brand-gold">
+                    <app-icon name="activity" [size]="10" className="text-brand-gold" />
+                    <span>{{ honoree.xp || 0 }} XP</span>
+                  </span>
+                  <span class="inline-flex items-center gap-1 font-numeric font-bold text-emerald-500">
+                    <app-icon name="target" [size]="10" className="text-emerald-500" />
+                    <span>{{ honoree.accuracy || 100 }}%</span>
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-1.5 shrink-0 self-end md:self-center">
+              <button
+                type="button"
+                (click)="moveHonoree($index, -1)"
+                [disabled]="$index === 0"
+                class="p-1.5 rounded-lg border border-surface-border hover:bg-surface-bg disabled:opacity-30 disabled:pointer-events-none text-text-muted hover:text-text-primary transition-colors cursor-pointer"
+                [title]="langService.isArabic() ? 'رفع الترتيب للأعلى' : 'Move Up'"
+              >
+                <app-icon name="arrow-up" [size]="13" />
+              </button>
+              <button
+                type="button"
+                (click)="moveHonoree($index, 1)"
+                [disabled]="$index === (cms().honorBoardList?.length || 0) - 1"
+                class="p-1.5 rounded-lg border border-surface-border hover:bg-surface-bg disabled:opacity-30 disabled:pointer-events-none text-text-muted hover:text-text-primary transition-colors cursor-pointer"
+                [title]="langService.isArabic() ? 'خفض الترتيب للأسفل' : 'Move Down'"
+              >
+                <app-icon name="arrow-down" [size]="13" />
+              </button>
+
+              <button
+                type="button"
+                (click)="toggleHonoreeStatus($index)"
+                class="px-2.5 py-1 rounded-lg border text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1"
+                [class.border-emerald-500/40]="honoree.is_active !== false"
+                [class.text-emerald-500]="honoree.is_active !== false"
+                [class.bg-emerald-500/10]="honoree.is_active !== false"
+                [class.border-surface-border]="honoree.is_active === false"
+                [class.text-text-muted]="honoree.is_active === false"
+                [title]="honoree.is_active !== false ? (langService.isArabic() ? 'إخفاء من لوحة الشرف' : 'Hide') : (langService.isArabic() ? 'إظهار في لوحة الشرف' : 'Show')"
+              >
+                <app-icon [name]="honoree.is_active !== false ? 'check' : 'eye-off'" [size]="12" />
+                <span>
+                  {{
+                    honoree.is_active !== false
+                      ? (langService.isArabic() ? 'نشط' : 'Active')
+                      : (langService.isArabic() ? 'مخفي' : 'Hidden')
+                  }}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                (click)="openEditHonoreeModal($index)"
+                class="p-1.5 rounded-lg border border-surface-border hover:border-brand-primary text-text-muted hover:text-brand-primary transition-colors cursor-pointer"
+                [title]="langService.isArabic() ? 'تعديل بيانات الطالب' : 'Edit Honoree'"
+              >
+                <app-icon name="edit" [size]="13" />
+              </button>
+
+              <button
+                type="button"
+                (click)="deleteHonoree($index)"
+                class="p-1.5 rounded-lg border border-surface-border hover:border-rose-500 text-text-muted hover:text-rose-500 transition-colors cursor-pointer"
+                [title]="langService.isArabic() ? 'حذف الطالب' : 'Delete Honoree'"
+              >
+                <app-icon name="trash" [size]="13" />
+              </button>
+            </div>
+          </div>
+        }
+      </div>
+    }
+  </div>
+
+</div>
+
+<!-- Add / Edit Honoree Modal placed outside space-y-6 container -->
+<app-cms-honoree-modal
+  [isOpen]="isHonoreeModalOpen()"
+  [isEditing]="editingHonoreeIndex() !== null"
+  [initialHonoree]="modalInitialHonoree()"
+  (saved)="onHonoreeSaved($event)"
+  (closed)="closeHonoreeModal()"
+  (toastTriggered)="toastTriggered.emit($event)"
+/>

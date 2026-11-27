@@ -1,0 +1,68 @@
+@if (isOpen()) {
+  <div
+    data-testid="coming-soon-backdrop"
+    role="dialog"
+    aria-modal="true"
+    class="fixed inset-0 z-layer-modal flex items-center justify-center p-4 pt-16 sm:pt-20 bg-black/35 backdrop-blur-sm animate-fade-in"
+    (click)="close()"
+  >
+    <div
+      class="relative w-full max-w-md max-h-[calc(100dvh-5.5rem)] overflow-y-auto p-6 sm:p-8 rounded-3xl bg-surface-card border border-brand-gold/30 shadow-2xl text-center space-y-5 cursor-default spider-rim-glass-card"
+      (click)="$event.stopPropagation()"
+    >
+      <button
+        type="button"
+        data-testid="coming-soon-close-btn"
+        (click)="close()"
+        class="absolute top-4 end-4 p-2 rounded-xl text-text-muted hover:text-text-primary hover:bg-surface-secondary transition-colors cursor-pointer"
+        [attr.aria-label]="langService.isArabic() ? 'إغلاق' : 'Close'"
+      >
+        <app-icon name="x" [size]="18" />
+      </button>
+
+      <div class="relative w-20 h-20 mx-auto flex items-center justify-center">
+        <div class="absolute inset-0 rounded-full bg-brand-gold/20 blur-xl animate-pulse"></div>
+        <div class="relative w-16 h-16 rounded-2xl bg-gradient-to-br from-brand-gold/20 via-amber-500/15 to-purple-600/20 border border-brand-gold/40 text-brand-gold flex items-center justify-center shadow-lg">
+          <app-icon name="clock" [size]="32" />
+        </div>
+      </div>
+
+      <div class="space-y-2">
+        <span class="inline-block px-3 py-1 rounded-full text-xs font-bold bg-brand-gold/15 text-brand-gold border border-brand-gold/30">
+          {{ langService.isArabic() ? badgeTextAr() : badgeTextEn() }}
+        </span>
+        @if (title()) {
+          <h3 data-testid="coming-soon-title" class="text-lg sm:text-xl font-black font-academic-serif text-text-primary">
+            {{ title() }}
+          </h3>
+        }
+        <p class="text-xs sm:text-sm text-text-secondary leading-relaxed max-w-sm mx-auto">
+          {{ langService.isArabic() ? descriptionAr() : descriptionEn() }}
+        </p>
+      </div>
+
+      <div class="pt-2">
+        <button
+          type="button"
+          data-testid="coming-soon-confirm-btn"
+          (click)="close()"
+          class="w-full py-3 px-6 rounded-2xl btn-gold-metallic text-slate-950 font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg transition-all cursor-pointer"
+        >
+          <app-icon name="check-circle" [size]="16" />
+          <span>{{ langService.isArabic() ? confirmTextAr() : confirmTextEn() }}</span>
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (toastMessage(); as msg) {
+  <div
+    data-testid="coming-soon-toast"
+    role="status"
+    class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[140] px-5 py-3 rounded-2xl bg-slate-950/95 text-white border border-brand-gold/50 shadow-2xl text-xs sm:text-sm font-bold flex items-center gap-2.5 animate-bounce-subtle backdrop-blur-xl max-w-[90vw]"
+  >
+    <app-icon name="clock" [size]="18" className="text-brand-gold shrink-0" />
+    <span>{{ msg }}</span>
+  </div>
+}

@@ -1,12 +1,8 @@
 <div class="super-admin-studio-root min-h-screen bg-surface-bg flex flex-col">
 
-  <!-- ========================================================================= -->
-  <!-- Top Feedback Toast Notification                                           -->
-  <!-- ========================================================================= -->
+  <!-- Top Feedback Toast Notification -->
   @if (toastMessage(); as toast) {
-    <div
-      class="fixed top-20 sm:top-24 left-1/2 -translate-x-1/2 z-layer-toast max-w-md w-full px-4 animate-fade-in pointer-events-none"
-    >
+    <div class="fixed top-20 sm:top-24 left-1/2 -translate-x-1/2 z-layer-toast max-w-md w-full px-4 animate-fade-in pointer-events-none">
       <div class="rounded-2xl bg-surface-card/95 backdrop-blur-xl shadow-2xl overflow-hidden">
         <div
           class="px-5 py-3 rounded-2xl border text-xs sm:text-sm font-bold flex items-center justify-between gap-3"
@@ -32,9 +28,7 @@
     </div>
   }
 
-  <!-- ========================================================================= -->
-  <!-- Studio Main Layout: Full Width Desktop Workspace with Sticky Top Nav      -->
-  <!-- ========================================================================= -->
+  <!-- Studio Main Layout -->
   <div class="max-w-7xl 2xl:max-w-screen-2xl mx-auto w-full px-4 sm:px-6 lg:px-6 py-4 sm:py-6 flex-1 flex flex-col gap-4 lg:gap-6 items-start">
 
     <!-- 1. Mobile/Tablet Command Bar (< 1024px) -->
@@ -58,456 +52,45 @@
       (toolbarCollapsedChange)="isSidebarCollapsed.set($event)"
     />
 
-    <!-- 2. Dynamic Content Area Switched by Tabs (100% Full Width on Desktop) -->
+    <!-- 2. Dynamic Content Area Switched by Tabs -->
     <main class="flex-1 w-full min-w-0">
 
       <!-- Desktop Permanent Top Workspace Navigation Bar (>= 1024px) -->
-      <div
-        class="hidden lg:flex flex-col p-3.5 mb-6 lg:mb-8 rounded-2xl spider-rim-glass-card shadow-glass bg-surface-card border border-surface-border animate-fade-in relative z-20 overflow-visible"
-        [appClickOutside]
-        [clickOutsideEnabled]="isDesktopToolsOpen()"
-        (appClickOutside)="isDesktopToolsOpen.set(false)"
-      >
-        <div class="w-full flex items-center justify-between flex-wrap xl:flex-nowrap gap-3">
-          <div class="flex items-center gap-2.5 min-w-0 shrink-0">
-          <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0"></span>
-          <h1 class="text-sm font-bold text-text-primary font-academic-serif truncate">
-            @if (langService.isArabic()) {
-              <span class="text-gold-accent">لوحة تحكم الإدارة</span>
-            } @else {
-              <span class="text-gold-accent">Admin Dashboard</span>
-            }
-          </h1>
-        </div>
-
-        <div class="flex items-center gap-2 xl:gap-3 shrink-0 flex-wrap">
-          <!-- Quick Tab Navigation Pills -->
-          <div class="flex items-center gap-1 xl:gap-1.5 text-[11px] xl:text-xs font-bold">
-            <button
-              type="button"
-              (click)="setTab('assessments')"
-              class="px-2.5 xl:px-3.5 py-1.5 xl:py-2 rounded-xl transition-all cursor-pointer flex items-center gap-1.5 shrink-0"
-              [class.btn-gold-metallic]="activeTab() === 'assessments'"
-              [class.text-slate-950]="activeTab() === 'assessments'"
-              [class.text-text-secondary]="activeTab() !== 'assessments'"
-              [class.hover:text-text-primary]="activeTab() !== 'assessments'"
-            >
-              <app-icon name="award" [size]="14" />
-              <span>{{ langService.isArabic() ? 'الامتحانات' : 'Exams' }}</span>
-            </button>
-            <button
-              type="button"
-              (click)="setTab('analytics')"
-              class="px-2.5 xl:px-3.5 py-1.5 xl:py-2 rounded-xl transition-all cursor-pointer flex items-center gap-1.5 shrink-0"
-              [class.btn-gold-metallic]="activeTab() === 'analytics'"
-              [class.text-slate-950]="activeTab() === 'analytics'"
-              [class.text-text-secondary]="activeTab() !== 'analytics'"
-              [class.hover:text-text-primary]="activeTab() !== 'analytics'"
-            >
-              <app-icon name="activity" [size]="14" />
-              <span>{{ langService.isArabic() ? 'الإحصائيات' : 'Analytics' }}</span>
-            </button>
-            <button
-              type="button"
-              (click)="setTab('curriculum')"
-              class="px-2.5 xl:px-3.5 py-1.5 xl:py-2 rounded-xl transition-all cursor-pointer flex items-center gap-1.5 shrink-0"
-              [class.btn-gold-metallic]="activeTab() === 'curriculum'"
-              [class.text-slate-950]="activeTab() === 'curriculum'"
-              [class.text-text-secondary]="activeTab() !== 'curriculum'"
-              [class.hover:text-text-primary]="activeTab() !== 'curriculum'"
-            >
-              <app-icon name="book-open" [size]="14" />
-              <span>{{ langService.isArabic() ? 'المناهج والوحدات' : 'Curricula' }}</span>
-            </button>
-            <button
-              type="button"
-              (click)="setTab('grading')"
-              class="px-2.5 xl:px-3.5 py-1.5 xl:py-2 rounded-xl transition-all cursor-pointer flex items-center gap-1.5 relative shrink-0"
-              [class.btn-gold-metallic]="activeTab() === 'grading'"
-              [class.text-slate-950]="activeTab() === 'grading'"
-              [class.text-text-secondary]="activeTab() !== 'grading'"
-              [class.hover:text-text-primary]="activeTab() !== 'grading'"
-            >
-              <app-icon name="file-text" [size]="14" />
-              <span>{{ langService.isArabic() ? 'التصحيح' : 'Grading' }}</span>
-              @if (analyticsSnapshot().pendingGradingCount > 0) {
-                <span class="px-1.5 py-0.2 rounded-full text-[9px] font-mono font-bold bg-rose-500 text-white shrink-0">
-                  {{ analyticsSnapshot().pendingGradingCount }}
-                </span>
-              }
-            </button>
-            <button
-              type="button"
-              (click)="setTab('students')"
-              class="px-2.5 xl:px-3.5 py-1.5 xl:py-2 rounded-xl transition-all cursor-pointer flex items-center gap-1.5 shrink-0"
-              [class.btn-gold-metallic]="activeTab() === 'students'"
-              [class.text-slate-950]="activeTab() === 'students'"
-              [class.text-text-secondary]="activeTab() !== 'students'"
-              [class.hover:text-text-primary]="activeTab() !== 'students'"
-            >
-              <app-icon name="user" [size]="14" />
-              <span>{{ langService.isArabic() ? 'الطلاب والأجهزة' : 'Students' }}</span>
-            </button>
-            <button
-              type="button"
-              (click)="setTab('leads_cms')"
-              class="px-2.5 xl:px-3.5 py-1.5 xl:py-2 rounded-xl transition-all cursor-pointer flex items-center gap-1.5 shrink-0"
-              [class.btn-gold-metallic]="activeTab() === 'leads_cms'"
-              [class.text-slate-950]="activeTab() === 'leads_cms'"
-              [class.text-text-secondary]="activeTab() !== 'leads_cms'"
-              [class.hover:text-text-primary]="activeTab() !== 'leads_cms'"
-            >
-              <app-icon name="grid" [size]="14" />
-              <span>{{ langService.isArabic() ? 'إدارة المحتوى' : 'CMS' }}</span>
-            </button>
-          </div>
-
-          <!-- Divider -->
-          <div class="h-6 w-px bg-surface-border shrink-0"></div>
-
-          <!-- Desktop Tools & Notifications Section (>= 1024px) -->
-          <div class="flex items-center gap-2 relative shrink-0">
-            <!-- Notifications Bell -->
-            <div
-              class="relative shrink-0"
-              [appClickOutside]
-              [clickOutsideEnabled]="isDesktopNotificationsOpen()"
-              (appClickOutside)="isDesktopNotificationsOpen.set(false)"
-            >
-              <button
-                type="button"
-                (click)="toggleDesktopNotifications()"
-                class="relative w-9 h-9 rounded-xl border border-surface-border bg-surface-bg text-text-muted hover:text-text-primary hover:border-brand-primary transition-all cursor-pointer flex items-center justify-center shrink-0"
-                [title]="langService.isArabic() ? 'الإشعارات' : 'Notifications'"
-              >
-                <app-icon name="bell" [size]="15" />
-                @if (notificationsService.unreadCount() > 0) {
-                  <span class="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-rose-500 text-white font-mono text-[8px] font-bold flex items-center justify-center">
-                    {{ notificationsService.unreadCount() }}
-                  </span>
-                }
-              </button>
-
-              <!-- Desktop Notifications Dropdown -->
-              @if (isDesktopNotificationsOpen()) {
-                <div
-                  class="absolute start-0 sm:start-auto end-0 rtl:left-0 rtl:right-auto ltr:right-0 ltr:left-auto top-full mt-2 w-80 rounded-2xl border border-surface-border bg-surface-card shadow-2xl p-3 z-50 animate-scale-up space-y-2"
-                >
-                  <div class="flex items-center justify-between pb-1.5 border-b border-surface-border/60">
-                    <span class="text-xs font-bold text-text-primary">{{ langService.isArabic() ? 'إشعارات النظام' : 'System Alerts' }}</span>
-                    <div class="flex items-center gap-2">
-                      @if (batchedNotifications().length > 0) {
-                        <button
-                          type="button"
-                          (click)="markAllNotificationsAsRead()"
-                          class="text-[10px] text-brand-primary hover:underline font-bold cursor-pointer"
-                        >
-                          {{ langService.isArabic() ? 'تحديد الكل كمقروء' : 'Mark all read' }}
-                        </button>
-                      }
-                      <span class="text-[10px] text-text-muted">{{ langService.isArabic() ? 'تنبيهات فورية' : 'Live alerts' }}</span>
-                    </div>
-                  </div>
-
-                  <div class="max-h-60 overflow-y-auto space-y-1.5 text-xs">
-                    @for (item of batchedNotifications(); track item.id) {
-                      <div
-                        (click)="handleNotificationClick(item)"
-                        class="p-2.5 rounded-xl border border-surface-border bg-surface-bg space-y-1 cursor-pointer hover:border-brand-primary/50 transition-colors relative"
-                        [class.border-brand-primary/30]="!item.isRead"
-                      >
-                        <div class="flex items-center justify-between text-[11px] font-bold text-brand-primary">
-                          <span class="flex items-center gap-1.5">
-                            @if (!item.isRead) {
-                              <span class="w-1.5 h-1.5 rounded-full bg-brand-primary inline-block"></span>
-                            }
-                            {{ item.curriculum }} • {{ item.gradeLevel }}
-                          </span>
-                          <div class="flex items-center gap-1">
-                            <span class="text-[9px] text-text-muted">{{ item.timestamp }}</span>
-                            @if (!item.isRead) {
-                              <button
-                                type="button"
-                                (click)="$event.stopPropagation(); markNotificationAsRead(item.id)"
-                                class="p-0.5 rounded text-text-muted hover:text-brand-primary hover:bg-surface-border/40 transition-colors cursor-pointer"
-                                [title]="langService.isArabic() ? 'تحديد كمقروء' : 'Mark as read'"
-                              >
-                                <app-icon name="check" [size]="12" />
-                              </button>
-                            }
-                          </div>
-                        </div>
-                        <p class="text-[11px] text-text-primary leading-snug">
-                          @if (item.body) {
-                            {{ item.body }}
-                          } @else if (langService.isArabic()) {
-                            دفعة جديدة تضم <strong class="text-rose-500">{{ item.batchCount }} تسليمات</strong> في {{ item.assessmentTitle }}.
-                          } @else {
-                            New batch of <strong class="text-rose-500">{{ item.batchCount }} submissions</strong> in {{ item.assessmentTitle }}.
-                          }
-                        </p>
-                      </div>
-                    } @empty {
-                      <div class="py-6 text-center text-xs text-text-muted">
-                        {{ langService.isArabic() ? 'لا توجد إشعارات حالياً.' : 'No alerts right now.' }}
-                      </div>
-                    }
-                  </div>
-                </div>
-              }
-            </div>
-
-            <!-- Tools Button ("الأدوات") -->
-            <div class="relative shrink-0">
-              <button
-                type="button"
-                (click)="toggleDesktopTools()"
-                class="p-2 rounded-xl border border-surface-border bg-surface-bg text-text-muted hover:text-text-primary hover:border-brand-primary transition-all cursor-pointer flex items-center gap-1.5 text-xs font-bold shrink-0"
-                [class.border-brand-primary]="isDesktopToolsOpen()"
-                [class.text-text-primary]="isDesktopToolsOpen()"
-                [title]="langService.isArabic() ? 'أدوات الصيانة والنظام' : 'Maintenance & System Tools'"
-              >
-                <app-icon name="settings" [size]="15" />
-                <span>{{ langService.isArabic() ? 'الأدوات' : 'Tools' }}</span>
-                <app-icon [name]="isDesktopToolsOpen() ? 'chevron-up' : 'chevron-down'" [size]="12" />
-              </button>
-            </div>
-          </div>
-        </div>
-        </div>
-
-        <!-- Desktop Inline Tools Tray (>= 1024px) -->
-        @if (isDesktopToolsOpen()) {
-          <div
-            data-testid="desktop-tools-tray"
-            class="w-full mt-3 pt-3 border-t border-surface-border grid grid-cols-2 gap-2.5 animate-fade-in text-xs"
-          >
-            <button
-              type="button"
-              (click)="exportPlatformBackup(); isDesktopToolsOpen.set(false)"
-              [disabled]="isExportingBackup()"
-              class="py-2.5 px-3 rounded-xl border border-surface-border bg-surface-bg hover:border-brand-primary/50 text-text-primary flex items-center justify-center gap-2 font-bold transition-colors cursor-pointer disabled:opacity-50"
-            >
-              <app-icon [name]="isExportingBackup() ? 'loader' : 'upload-cloud'" [size]="14" [className]="isExportingBackup() ? 'animate-spin' : 'text-brand-primary'" />
-              <span>{{ langService.isArabic() ? 'نسخة احتياطية' : 'Backup' }}</span>
-            </button>
-
-            <button
-              type="button"
-              (click)="showPurgeConfirmModal.set(true); isDesktopToolsOpen.set(false)"
-              [disabled]="isPurgingHomework()"
-              class="py-2.5 px-3 rounded-xl border border-rose-500/20 bg-rose-500/5 hover:bg-rose-500/10 text-rose-500 flex items-center justify-center gap-2 font-bold transition-colors cursor-pointer disabled:opacity-50"
-            >
-              <app-icon name="trash" [size]="14" />
-              <span>{{ langService.isArabic() ? 'تفريغ الواجبات' : 'Purge Homework' }}</span>
-            </button>
-
-            <button
-              type="button"
-              (click)="openSecuritySettingsModal()"
-              class="col-span-2 py-2.5 px-3 rounded-xl border border-brand-primary/30 bg-brand-primary/10 hover:bg-brand-primary/15 text-brand-primary flex items-center justify-center gap-2 font-bold transition-colors cursor-pointer"
-            >
-              <app-icon name="shield" [size]="14" />
-              <span>{{ langService.isArabic() ? 'أمان الدخول (كود المعلمة / Google / المطور)' : 'Portal Access Security' }}</span>
-            </button>
-          </div>
-        }
-      </div>
-
-      <!-- Backdrop overlay to close desktop flyouts when clicking outside -->
-      @if (isDesktopToolsOpen() || isDesktopNotificationsOpen()) {
-        <div class="fixed inset-0 z-10" (click)="closeDesktopFlyouts()"></div>
-      }
+      <app-admin-desktop-header
+        [activeTab]="activeTab()"
+        [pendingGradingCount]="analyticsSnapshot().pendingGradingCount"
+        [notifications]="batchedNotifications()"
+        [unreadCount]="notificationsService.unreadCount()"
+        [isExportingBackup]="isExportingBackup()"
+        [isPurgingHomework]="isPurgingHomework()"
+        [isToolsOpen]="isDesktopToolsOpen()"
+        [isNotificationsOpen]="isDesktopNotificationsOpen()"
+        (tabSelected)="setTab($event)"
+        (toggleToolsRequested)="toggleDesktopTools()"
+        (closeToolsRequested)="isDesktopToolsOpen.set(false)"
+        (toggleNotificationsRequested)="toggleDesktopNotifications()"
+        (closeNotificationsRequested)="isDesktopNotificationsOpen.set(false)"
+        (closeFlyoutsRequested)="closeDesktopFlyouts()"
+        (notificationClicked)="handleNotificationClick($event)"
+        (markReadRequested)="markNotificationAsRead($event)"
+        (markAllReadRequested)="markAllNotificationsAsRead()"
+        (backupRequested)="exportPlatformBackup()"
+        (purgeRequested)="showPurgeConfirmModal.set(true)"
+        (securityRequested)="openSecuritySettingsModal()"
+      />
 
       @switch (activeTab()) {
 
         <!-- TAB 1: Analytics & Urgent Operations -->
         @case ('analytics') {
-          <section class="space-y-6">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div>
-                <h2 class="text-lg sm:text-xl font-black text-text-primary tracking-tight flex items-center gap-2 font-academic-serif">
-                  <app-icon name="activity" [size]="20" className="text-brand-primary" />
-                  <span>@if (langService.isArabic()) { لوحة الإحصائيات المركزية } @else { Central Analytics }</span>
-                </h2>
-                <p class="text-xs text-text-secondary mt-0.5">
-                  {{ langService.isArabic() ? 'متابعة الطلاب، طلبات الأجهزة، والتصحيح المعلق.' : 'Student activity, pending devices, and grading.' }}
-                </p>
-              </div>
-
-              <!-- Quick Links -->
-              <div class="flex flex-wrap items-center gap-2">
-                <a
-                  routerLink="/parent"
-                  class="px-3 py-1.5 rounded-xl border border-surface-border bg-surface-card hover:border-brand-primary text-text-secondary text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-sm"
-                >
-                  <app-icon name="shield" [size]="14" className="text-brand-secondary" />
-                  <span>{{ langService.isArabic() ? 'بوابة ولي الأمر' : 'Parent Portal' }}</span>
-                </a>
-
-                <a
-                  routerLink="/student"
-                  class="px-3 py-1.5 rounded-xl border border-surface-border bg-surface-card hover:border-brand-primary text-text-secondary text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-sm"
-                >
-                  <app-icon name="graduation-cap" [size]="14" className="text-brand-primary" />
-                  <span>{{ langService.isArabic() ? 'بوابة الطالب' : 'Student Portal' }}</span>
-                </a>
-              </div>
-            </div>
-
-            <!-- Analytics Metric Cards -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-              <!-- Pending Devices -->
-              <div
-                role="button"
-                tabindex="0"
-                (click)="setTab('students')"
-                (keydown.enter)="setTab('students')"
-                class="p-5 rounded-3xl spider-rim-glass-card shadow-glass flex items-center justify-between hover:-translate-y-1 hover:border-amber-500/50 hover:shadow-lg active:scale-[0.99] transition-all duration-300 cursor-pointer group"
-                [title]="langService.isArabic() ? 'عرض الأجهزة بانتظار الاعتماد' : 'View Pending Device Approvals'"
-              >
-                <div>
-                  <span class="text-xs font-bold text-text-muted group-hover:text-amber-500 transition-colors block">{{ langService.isArabic() ? 'أجهزة معلقة' : 'Pending Devices' }}</span>
-                  @if (isLoading() && analyticsSnapshot().pendingDevicesCount === 0) {
-                    <span class="inline-block skeleton-gold h-7 w-12 rounded-lg mt-1"></span>
-                  } @else {
-                    <span class="text-2xl font-black text-amber-500 font-mono mt-1 block">
-                      {{ analyticsSnapshot().pendingDevicesCount }}
-                    </span>
-                  }
-                </div>
-                <div class="w-12 h-12 rounded-2xl bg-amber-500/10 text-amber-500 flex items-center justify-center group-hover:scale-110 transition-transform">
-                  <app-icon name="lock" [size]="20" />
-                </div>
-              </div>
-
-              <!-- Pending Grading -->
-              <div
-                role="button"
-                tabindex="0"
-                (click)="setTab('grading')"
-                (keydown.enter)="setTab('grading')"
-                class="p-5 rounded-3xl spider-rim-glass-card shadow-glass flex items-center justify-between hover:-translate-y-1 hover:border-brand-primary/50 hover:shadow-lg active:scale-[0.99] transition-all duration-300 cursor-pointer group"
-                [title]="langService.isArabic() ? 'عرض الامتحانات بانتظار التصحيح' : 'View Assessments Awaiting Grading'"
-              >
-                <div>
-                  <span class="text-xs font-bold text-text-muted group-hover:text-brand-primary transition-colors block">{{ langService.isArabic() ? 'امتحانات بانتظار التصحيح' : 'Assessments Awaiting Grading' }}</span>
-                  @if (isLoading() && analyticsSnapshot().pendingGradingCount === 0) {
-                    <span class="inline-block skeleton-gold h-7 w-12 rounded-lg mt-1"></span>
-                  } @else {
-                    <span class="text-2xl font-black text-gold-accent font-mono mt-1 block">
-                      {{ analyticsSnapshot().pendingGradingCount }}
-                    </span>
-                  }
-                </div>
-                <div class="w-12 h-12 rounded-2xl bg-brand-primary/10 text-brand-primary flex items-center justify-center group-hover:scale-110 transition-transform">
-                  <app-icon name="file-text" [size]="20" />
-                </div>
-              </div>
-
-              <!-- Registered Students -->
-              <div
-                role="button"
-                tabindex="0"
-                (click)="setTab('students')"
-                (keydown.enter)="setTab('students')"
-                class="p-5 rounded-3xl spider-rim-glass-card shadow-glass flex items-center justify-between hover:-translate-y-1 hover:border-emerald-500/50 hover:shadow-lg active:scale-[0.99] transition-all duration-300 cursor-pointer group"
-                [title]="langService.isArabic() ? 'عرض قائمة الطلاب المسجلين' : 'View Registered Students'"
-              >
-                <div>
-                  <span class="text-xs font-bold text-text-muted group-hover:text-emerald-500 transition-colors block">{{ langService.isArabic() ? 'الطلاب المسجلون' : 'Registered Students' }}</span>
-                  @if (isLoading() && analyticsSnapshot().registeredStudents === 0) {
-                    <span class="inline-block skeleton-gold h-7 w-12 rounded-lg mt-1"></span>
-                  } @else {
-                    <span class="text-2xl font-black text-emerald-500 font-mono mt-1 block">
-                      {{ analyticsSnapshot().registeredStudents }}
-                    </span>
-                  }
-                </div>
-                <div class="w-12 h-12 rounded-2xl bg-emerald-500/10 text-emerald-500 flex items-center justify-center group-hover:scale-110 transition-transform">
-                  <app-icon name="user" [size]="20" />
-                </div>
-              </div>
-
-              <!-- Leads CRM -->
-              <div
-                role="button"
-                tabindex="0"
-                (click)="setTab('leads_cms')"
-                (keydown.enter)="setTab('leads_cms')"
-                class="p-5 rounded-3xl spider-rim-glass-card shadow-glass flex items-center justify-between hover:-translate-y-1 hover:border-brand-secondary/50 hover:shadow-lg active:scale-[0.99] transition-all duration-300 cursor-pointer group"
-                [title]="langService.isArabic() ? 'عرض العملاء والزوار الجدد' : 'View Leads'"
-              >
-                <div>
-                  <span class="text-xs font-bold text-text-muted group-hover:text-brand-secondary transition-colors block">{{ langService.isArabic() ? 'العملاء الجدد' : 'New Leads' }}</span>
-                  @if (isLoading() && analyticsSnapshot().newLeadsCount === 0) {
-                    <span class="inline-block skeleton-gold h-7 w-12 rounded-lg mt-1"></span>
-                  } @else {
-                    <span class="text-2xl font-black text-brand-secondary font-mono mt-1 block">
-                      {{ analyticsSnapshot().newLeadsCount }}
-                    </span>
-                  }
-                </div>
-                <div class="w-12 h-12 rounded-2xl bg-brand-secondary/10 text-brand-secondary flex items-center justify-center group-hover:scale-110 transition-transform">
-                  <app-icon name="target" [size]="20" />
-                </div>
-              </div>
-            </div>
-
-            <!-- Urgent Action Center: Pending Device Queue -->
-            <div class="p-6 rounded-3xl spider-rim-glass-card shadow-sm space-y-4">
-              <div class="flex items-center justify-between">
-                <div class="flex items-center gap-2">
-                  <app-icon name="bell" [size]="16" className="text-brand-accent" />
-                  <h3 class="text-sm font-black text-text-primary">
-                    {{ langService.isArabic() ? 'الإجراءات العاجلة المعلقة' : 'Urgent Pending Actions' }}
-                  </h3>
-                </div>
-              </div>
-
-              <div class="space-y-3">
-                @for (dev of pendingDevices(); track dev.id) {
-                  <div class="p-4 rounded-2xl border border-surface-border bg-surface-bg flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs min-w-0">
-                    <div class="flex items-center gap-3 min-w-0">
-                      <div class="w-8 h-8 rounded-xl bg-amber-500/10 text-amber-500 flex items-center justify-center shrink-0">
-                        <app-icon name="lock" [size]="14" />
-                      </div>
-                      <div class="min-w-0">
-                        <div class="flex items-center gap-2">
-                          <span class="font-bold text-text-primary">{{ dev.studentName }}</span>
-                          <span class="font-mono text-[10px] text-brand-primary shrink-0">({{ dev.haCode }})</span>
-                        </div>
-                        <span class="text-text-muted text-[11px] font-mono break-all line-clamp-2 mt-0.5 block">
-                          {{ dev.deviceInfo }} • {{ langService.isArabic() ? 'جهاز جديد' : 'New device' }}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div class="flex items-center gap-2">
-                      <button
-                        type="button"
-                        (click)="onDeviceApproved(dev)"
-                        class="px-4 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-all shadow-sm cursor-pointer"
-                      >
-                        {{ langService.isArabic() ? 'اعتماد الجهاز' : 'Approve Device' }}
-                      </button>
-                      <button
-                        type="button"
-                        (click)="onDeviceRejected(dev)"
-                        class="px-3 py-1.5 rounded-xl text-rose-500 hover:bg-rose-500/10 font-bold text-xs transition-all cursor-pointer"
-                      >
-                        {{ langService.isArabic() ? 'رفض' : 'Reject' }}
-                      </button>
-                    </div>
-                  </div>
-                } @empty {
-                  <div class="p-4 rounded-2xl bg-surface-bg border border-surface-border text-center text-xs text-text-muted">
-                    {{ langService.isArabic() ? 'لا توجد طلبات أجهزة معلقة.' : 'No pending device requests.' }}
-                  </div>
-                }
-              </div>
-            </div>
-          </section>
+          <app-admin-analytics-overview
+            [snapshot]="analyticsSnapshot()"
+            [pendingDevices]="pendingDevices()"
+            [isLoading]="isLoading()"
+            (tabRequested)="setTab($event)"
+            (deviceApproved)="onDeviceApproved($event)"
+            (deviceRejected)="onDeviceRejected($event)"
+          />
         }
 
         <!-- TAB 2: 5-Level Curriculum Studio -->
@@ -527,7 +110,7 @@
               (unitDeleted)="onUnitDeleted($event)"
               (unitCreated)="onUnitCreated($event)"
               (assessmentSaved)="onAssessmentSaved($event)"
-              (toastTriggered)="showToast($event.text, $event.type)"
+              (toastTriggered)="triggerToast($event.text, $event.type)"
             />
           } @placeholder {
             <div class="p-6 rounded-3xl border border-surface-border bg-surface-card min-h-[420px] flex items-center justify-center">
@@ -540,7 +123,7 @@
         @case ('assessments') {
           @defer (on immediate) {
             <app-assessment-studio
-              (toastTriggered)="showToast($event.text, $event.type)"
+              (toastTriggered)="triggerToast($event.text, $event.type)"
             />
           } @placeholder {
             <div class="p-6 rounded-3xl border border-surface-border bg-surface-card min-h-[420px] flex items-center justify-center">
@@ -557,7 +140,7 @@
               [isLoading]="isLoading()"
               (gradingSubmitted)="onGradingSubmitted($event)"
               (pendingQueueRefreshRequested)="refreshPendingGradingQueue()"
-              (toastTriggered)="showToast($event.text, $event.type)"
+              (toastTriggered)="triggerToast($event.text, $event.type)"
             />
           } @placeholder {
             <div class="p-6 rounded-3xl border border-surface-border bg-surface-card min-h-[420px] flex items-center justify-center">
@@ -579,7 +162,7 @@
               (studentsReloadRequested)="onStudentsReloadRequested()"
               (deviceApproved)="onDeviceApproved($event, true)"
               (deviceRejected)="onDeviceRejected($event, true)"
-              (toastTriggered)="showToast($event.text, $event.type)"
+              (toastTriggered)="triggerToast($event.text, $event.type)"
             />
           } @placeholder {
             <div class="p-6 rounded-3xl border border-surface-border bg-surface-card min-h-[420px] flex items-center justify-center">
@@ -597,7 +180,7 @@
               [isLoading]="isLoading()"
               (leadStatusUpdated)="onLeadStatusUpdated($event)"
               (cmsConfigSaved)="onCmsConfigSaved($event)"
-              (toastTriggered)="showToast($event.text, $event.type)"
+              (toastTriggered)="triggerToast($event.text, $event.type)"
             />
           } @placeholder {
             <div class="p-6 rounded-3xl border border-surface-border bg-surface-card min-h-[420px] flex items-center justify-center">
@@ -612,221 +195,26 @@
 
   </div>
 
-  <!-- ========================================================================= -->
-  <!-- MODAL: Confirm Purge Old Term Homework Photos                              -->
-  <!-- ========================================================================= -->
-  @if (showPurgeConfirmModal()) {
-    <div class="fixed inset-0 z-layer-modal bg-black/35 backdrop-blur-sm flex items-center justify-center p-4 pt-16 sm:pt-20">
-      <div class="w-full max-w-md max-h-[calc(100dvh-5.5rem)] overflow-y-auto rounded-3xl border border-surface-border bg-surface-card p-6 shadow-2xl space-y-4 animate-fade-in text-xs text-right rtl:text-right">
-        <div class="w-12 h-12 rounded-2xl bg-rose-500/10 text-rose-500 flex items-center justify-center mx-auto">
-          <app-icon name="trash" [size]="28" />
-        </div>
+  <!-- Shared Confirm Dialog: Purge Old Term Homework Photos -->
+  <app-admin-confirm-dialog
+    [isOpen]="showPurgeConfirmModal()"
+    [tone]="'danger'"
+    [icon]="'trash'"
+    [title]="langService.isArabic() ? 'تفريغ صور واجبات الترم' : 'Purge Homework Images'"
+    [message]="langService.isArabic() ? 'حذف الصور المؤقتة فقط (الدرجات محفوظة).' : 'Purge temp images only (scores remain saved).'"
+    [warningText]="langService.isArabic() ? 'حذف الصور نهائياً؟' : 'Purge images permanently?'"
+    [confirmLabel]="langService.isArabic() ? 'تفريغ الآن' : 'Purge Now'"
+    [busyLabel]="langService.isArabic() ? 'جاري التفريغ...' : 'Purging...'"
+    [isBusy]="isPurgingHomework()"
+    (confirmed)="purgeFinishedTermHomework()"
+    (cancelled)="showPurgeConfirmModal.set(false)"
+  />
 
-        <div class="text-center space-y-1">
-          <h3 class="text-base font-black text-text-primary">
-            {{ langService.isArabic() ? 'تفريغ صور واجبات الترم' : 'Purge Homework Images' }}
-          </h3>
-          <p class="text-text-muted leading-relaxed">
-            {{ langService.isArabic() ? 'حذف الصور المؤقتة فقط (الدرجات محفوظة).' : 'Purge temp images only (scores remain saved).' }}
-          </p>
-        </div>
-
-        <div class="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-600 font-bold flex items-center gap-2">
-          <app-icon name="alert-triangle" [size]="16" />
-          <span>{{ langService.isArabic() ? 'حذف الصور نهائياً؟' : 'Purge images permanently?' }}</span>
-        </div>
-
-        <div class="pt-3 border-t border-surface-border flex items-center justify-end gap-2">
-          <button
-            type="button"
-            (click)="showPurgeConfirmModal.set(false)"
-            class="px-4 py-2 rounded-xl border border-surface-border bg-surface-bg font-bold text-text-muted cursor-pointer"
-          >
-            {{ langService.isArabic() ? 'إلغاء' : 'Cancel' }}
-          </button>
-          
-          <button
-            type="button"
-            (click)="purgeFinishedTermHomework()"
-            [disabled]="isPurgingHomework()"
-            class="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-black shadow-sm flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-          >
-            <app-icon [name]="isPurgingHomework() ? 'loader' : 'trash'" [size]="14" [className]="isPurgingHomework() ? 'animate-spin' : ''" />
-            <span>{{ isPurgingHomework() ? (langService.isArabic() ? 'جاري التفريغ...' : 'Purging...') : (langService.isArabic() ? 'تفريغ الآن' : 'Purge Now') }}</span>
-          </button>
-        </div>
-      </div>
-    </div>
-  }
-
-  @if (isSecuritySettingsModalOpen()) {
-    <div
-      class="fixed inset-0 z-layer-modal flex items-center justify-center bg-black/35 backdrop-blur-sm p-3 sm:p-4 overflow-hidden"
-      (click)="isSecuritySettingsModalOpen.set(false)"
-    >
-      <div
-        class="w-full max-w-lg max-h-full bg-surface-card border border-surface-border rounded-3xl shadow-2xl flex flex-col overflow-hidden text-xs"
-        [attr.dir]="langService.isArabic() ? 'rtl' : 'ltr'"
-        (click)="$event.stopPropagation()"
-      >
-        <div class="p-3.5 sm:p-4 border-b border-surface-border flex items-center justify-between bg-surface-bg/50 shrink-0">
-          <div class="flex items-center gap-2.5">
-            <span class="w-9 h-9 rounded-xl bg-brand-amber/15 border border-brand-amber/30 text-brand-amber flex items-center justify-center shrink-0">
-              <app-icon name="shield" [size]="18" />
-            </span>
-            <div>
-              <h3 class="text-sm font-black text-text-main">
-                {{ langService.isArabic() ? 'إعدادات أمان الدخول السري' : 'Secret Portal Security Settings' }}
-              </h3>
-              <p class="text-[11px] text-text-muted">
-                {{ langService.isArabic() ? 'تحديث كود المعلمة وبريد جوجل وكود المطور' : 'Manage teacher code, Google email, and developer password' }}
-              </p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            (click)="isSecuritySettingsModalOpen.set(false)"
-            [attr.aria-label]="langService.isArabic() ? 'إغلاق نافذة إعدادات الأمان' : 'Close security settings modal'"
-            class="w-8 h-8 rounded-xl border border-surface-border bg-surface-bg text-text-muted hover:text-text-main flex items-center justify-center cursor-pointer shrink-0"
-          >
-            <app-icon name="x" [size]="15" />
-          </button>
-        </div>
-
-        <form (ngSubmit)="saveSecuritySettings()" class="flex flex-col flex-1 min-h-0 overflow-hidden">
-          <div class="p-4 sm:p-5 space-y-3.5 overflow-y-auto flex-1 min-h-0 overscroll-contain">
-          @if (isLoadingSecuritySettings()) {
-            <div class="py-8 flex flex-col items-center justify-center gap-2 text-text-muted">
-              <app-icon name="loader" [size]="20" className="animate-spin text-brand-amber" />
-              <span>{{ langService.isArabic() ? 'جاري تحميل الإعدادات...' : 'Loading security status...' }}</span>
-            </div>
-          } @else {
-            <div class="p-3 rounded-2xl bg-surface-bg border border-surface-border flex flex-wrap items-center justify-between gap-2 text-[11px]">
-              <span class="font-bold text-text-muted">
-                {{ langService.isArabic() ? 'حالة كود المعلمة:' : 'Teacher Code:' }}
-                <strong [class.text-emerald-500]="securitySettings().teacherCodeSet" [class.text-amber-500]="!securitySettings().teacherCodeSet">
-                  {{ securitySettings().teacherCodeSet ? (langService.isArabic() ? 'مفعل' : 'Configured') : (langService.isArabic() ? 'غير معين' : 'Not set') }}
-                </strong>
-              </span>
-              <span class="font-bold text-text-muted">
-                {{ langService.isArabic() ? 'حالة كود المطور:' : 'Developer Password:' }}
-                <strong [class.text-emerald-500]="securitySettings().devCodeSet" [class.text-amber-500]="!securitySettings().devCodeSet">
-                  {{ securitySettings().devCodeSet ? (langService.isArabic() ? 'مقفل ومفعل' : 'Locked & Configured') : (langService.isArabic() ? 'غير معين' : 'Not set') }}
-                </strong>
-              </span>
-              @if ((securitySettings().trustedDevDevicesCount || 0) > 0) {
-                <div class="w-full pt-2 border-t border-surface-border flex items-center justify-between gap-2">
-                  <span class="font-bold text-text-muted">
-                    {{ langService.isArabic() ? ('أجهزة المطور الموثوقة: ' + securitySettings().trustedDevDevicesCount) : ('Trusted Dev Devices: ' + securitySettings().trustedDevDevicesCount) }}
-                  </span>
-                  <button
-                    type="button"
-                    (click)="revokeTrustedDevDevices()"
-                    [disabled]="isSavingSecuritySettings()"
-                    class="px-2.5 py-1 rounded-lg border border-rose-500/30 bg-rose-500/10 text-rose-500 font-bold hover:bg-rose-500/20 cursor-pointer disabled:opacity-50"
-                  >
-                    {{ langService.isArabic() ? 'إلغاء ثقة جميع الأجهزة' : 'Revoke All Trusted Devices' }}
-                  </button>
-                </div>
-              }
-            </div>
-
-            <div class="space-y-1.5">
-              <label for="secTeacherGoogleEmail" class="block text-xs font-extrabold text-text-main">
-                {{ langService.isArabic() ? 'بريد جوجل المصرح للمعلمة (اختياري):' : 'Authorized Teacher Google Email:' }}
-              </label>
-              <input
-                id="secTeacherGoogleEmail"
-                type="email"
-                name="secTeacherGoogleEmail"
-                [ngModel]="secTeacherGoogleEmail()"
-                (ngModelChange)="secTeacherGoogleEmail.set($event)"
-                dir="ltr"
-                autocomplete="off"
-                placeholder="teacher@gmail.com"
-                class="w-full px-3.5 py-2.5 rounded-xl bg-surface-bg border border-surface-border text-text-main font-semibold outline-none focus:border-brand-amber"
-              />
-            </div>
-
-            <div class="space-y-1.5">
-              <label for="secNewTeacherCode" class="block text-xs font-extrabold text-text-main">
-                {{ langService.isArabic() ? 'كود المعلمة الجديد (اتركه فارغاً للإبقاء على الحالي):' : 'New Teacher Secret Code (optional):' }}
-              </label>
-              <input
-                id="secNewTeacherCode"
-                type="password"
-                name="secNewTeacherCode"
-                [ngModel]="secNewTeacherCode()"
-                (ngModelChange)="secNewTeacherCode.set($event)"
-                dir="ltr"
-                autocomplete="new-password"
-                [placeholder]="langService.isArabic() ? '6 أحرف على الأقل' : 'At least 6 characters'"
-                class="w-full px-3.5 py-2.5 rounded-xl bg-surface-bg border border-surface-border text-text-main font-semibold outline-none focus:border-brand-amber"
-              />
-            </div>
-
-            <div class="pt-2 border-t border-surface-border space-y-3">
-              @if (securitySettings().devCodeSet) {
-                <div class="space-y-1.5">
-                  <label for="secCurrentDevCode" class="block text-xs font-extrabold text-text-main">
-                    {{ langService.isArabic() ? 'كود المطور الحالي (مطلوب عند تغيير كود المطور):' : 'Current Developer Password (required to change dev code):' }}
-                  </label>
-                  <input
-                    id="secCurrentDevCode"
-                    type="password"
-                    name="secCurrentDevCode"
-                    [ngModel]="secCurrentDevCode()"
-                    (ngModelChange)="secCurrentDevCode.set($event)"
-                    dir="ltr"
-                    autocomplete="current-password"
-                    class="w-full px-3.5 py-2.5 rounded-xl bg-surface-bg border border-surface-border text-text-main font-semibold outline-none focus:border-brand-amber"
-                  />
-                </div>
-              }
-
-              <div class="space-y-1.5">
-                <label for="secNewDevCode" class="block text-xs font-extrabold text-text-main">
-                  {{ langService.isArabic() ? 'كود المطور الجديد (اتركه فارغاً للإبقاء على الحالي):' : 'New Developer Password (optional):' }}
-                </label>
-                <input
-                  id="secNewDevCode"
-                  type="password"
-                  name="secNewDevCode"
-                  [ngModel]="secNewDevCode()"
-                  (ngModelChange)="secNewDevCode.set($event)"
-                  dir="ltr"
-                  autocomplete="new-password"
-                  [placeholder]="langService.isArabic() ? '8 أحرف على الأقل' : 'At least 8 characters'"
-                  class="w-full px-3.5 py-2.5 rounded-xl bg-surface-bg border border-surface-border text-text-main font-semibold outline-none focus:border-brand-amber"
-                />
-              </div>
-            </div>
-          }
-          </div>
-
-          @if (!isLoadingSecuritySettings()) {
-            <div class="px-4 sm:px-5 py-3 border-t border-surface-border bg-surface-bg/50 flex items-center justify-end gap-2 shrink-0">
-              <button
-                type="button"
-                (click)="isSecuritySettingsModalOpen.set(false)"
-                class="px-4 py-2 rounded-xl border border-surface-border bg-surface-bg font-bold text-text-muted hover:text-text-main cursor-pointer"
-              >
-                {{ langService.isArabic() ? 'إلغاء' : 'Cancel' }}
-              </button>
-              <button
-                type="submit"
-                [disabled]="isSavingSecuritySettings()"
-                class="px-5 py-2 rounded-xl bg-brand-amber text-slate-950 font-black shadow-sm flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-              >
-                <app-icon [name]="isSavingSecuritySettings() ? 'loader' : 'check'" [size]="14" [className]="isSavingSecuritySettings() ? 'animate-spin' : ''" />
-                <span>{{ isSavingSecuritySettings() ? (langService.isArabic() ? 'جاري الحفظ...' : 'Saving...') : (langService.isArabic() ? 'حفظ الإعدادات' : 'Save Changes') }}</span>
-              </button>
-            </div>
-          }
-        </form>
-      </div>
-    </div>
-  }
+  <!-- Portal Access Security Settings Modal -->
+  <app-admin-security-settings-modal
+    [isOpen]="isSecuritySettingsModalOpen()"
+    (closed)="isSecuritySettingsModalOpen.set(false)"
+    (toastTriggered)="triggerToast($event.text, $event.type)"
+  />
 
 </div>

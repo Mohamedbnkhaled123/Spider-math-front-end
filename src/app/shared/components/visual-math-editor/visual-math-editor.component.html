@@ -24,6 +24,8 @@
     (keydown)="onSurfaceKeyDown($event)"
     (keyup)="saveCursorSelection()"
     (mouseup)="saveCursorSelection()"
+    (copy)="onSurfaceCopy($event)"
+    (cut)="onSurfaceCut($event)"
     (paste)="onSurfacePaste($event)"
   ></div>
 

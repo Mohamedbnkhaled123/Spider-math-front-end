@@ -1,4 +1,16 @@
-import { CurriculumCode, AcademicTermCode, ICurriculumNode, IGradeLevelMeta } from '../../../core/constants/curriculum-tree.constant';
+import {
+  CANONICAL_CURRICULUM_TREE,
+  CurriculumCode,
+  AcademicTermCode,
+  ICurriculumNode,
+  IGradeLevelMeta,
+  IGulfCountryData,
+  IInternationalDivisionData,
+  IInternationalStageDefinition,
+  IGulfStageDefinition
+} from '../../../core/constants/curriculum-tree.constant';
+import { IGradeQuizzesResponse, IGradeQuizItem } from '../../../core/services/public-discovery.models';
+import { StageFilterType, resolveCustomStageLabel } from './curriculum-grade-resolver.util';
 
 export interface ICurriculumSelection {
   curriculum: CurriculumCode;
@@ -22,3 +34,151 @@ export interface ICurriculumUiCard extends ICurriculumNode {
   isAvailable: boolean;
   publishedUnitsCount: number;
 }
+
+export interface IStageGradesGroup {
+  readonly code: string;
+  readonly label: string;
+  readonly badgeClass: string;
+  readonly grades: readonly IGradeLevelAvailability[];
+}
+
+export function buildInitialExpandedAccordions(res: IGradeQuizzesResponse | null | undefined): Set<string> {
+  const initialExpanded = new Set<string>();
+  (res?.units || []).forEach((u) => {
+    if (u.quizzes && u.quizzes.length > 0) initialExpanded.add(u.unitId);
+  });
+  if (initialExpanded.size === 0 && res?.units?.length) {
+    initialExpanded.add(res.units[0].unitId);
+  }
+  if (res?.generalQuizzes?.length) {
+    initialExpanded.add('general');
+  }
+  return initialExpanded;
+}
+
+export function buildPlacementQueryParams(
+  curriculum: CurriculumCode,
+  gradeLevel: string,
+  hasTerms: boolean,
+  term: AcademicTermCode,
+  gulfCountry: string,
+  intlDivision: string
+): Record<string, string> {
+  const queryParams: Record<string, string> = { curriculum, gradeLevel };
+  if (hasTerms) queryParams['term'] = term;
+  if (curriculum === 'GULF') queryParams['countryCode'] = gulfCountry;
+  else if (curriculum === 'INTERNATIONAL') queryParams['divisionCode'] = intlDivision;
+  return queryParams;
+}
+
+export function buildQuizStartConfirmConfig(quiz: IGradeQuizItem, isAr: boolean) {
+  return {
+    title: isAr ? 'بدء الاختبار' : 'Start Exam',
+    message: isAr ? `بدء "${quiz.titleAr || quiz.titleEn}"؟` : `Start "${quiz.titleEn || quiz.titleAr}"?`,
+    confirmLabel: isAr ? 'ابدأ الاختبار' : 'Start Exam',
+    cancelLabel: isAr ? 'إلغاء' : 'Cancel',
+    icon: 'play-circle' as const,
+    isDestructive: false
+  };
+}
+
+export function getCustomEgyptianGrades(
+  curr: ICurriculumUiCard | undefined,
+  isGradeActiveFn: (code: string) => boolean
+): IGradeLevelAvailability[] {
+  if (!curr || curr.code === 'GULF' || curr.code === 'INTERNATIONAL') return [];
+  const standardCodes = new Set(
+    CANONICAL_CURRICULUM_TREE.find((c) => c.code === curr.code)?.grades.map((g) => g.code) || []
+  );
+  return curr.availableGrades.filter(
+    (g) => (g.isActive ?? isGradeActiveFn(g.code)) && (!standardCodes.has(g.code) || g.isCustom === true)
+  );
+}
+
+export function buildStagedGradeGroups(params: {
+  curriculumCode: CurriculumCode;
+  isAr: boolean;
+  activeIntlDivision: IInternationalDivisionData;
+  activeGulfCountry: IGulfCountryData;
+  getIntlStageGrades: (stage: IInternationalStageDefinition) => IGradeLevelAvailability[];
+  getOtherIntlGrades: () => IGradeLevelAvailability[];
+  getOtherIntlStageLabel: (isAr: boolean) => string;
+  getGulfStageGrades: (stage: IGulfStageDefinition) => IGradeLevelAvailability[];
+  getOtherGulfGrades: () => IGradeLevelAvailability[];
+  getOtherGulfStageLabel: (isAr: boolean) => string;
+}): IStageGradesGroup[] {
+  const groups: IStageGradesGroup[] = [];
+  if (params.curriculumCode === 'INTERNATIONAL') {
+    for (const stage of params.activeIntlDivision.stages) {
+      const grades = params.getIntlStageGrades(stage);
+      if (grades.length > 0) {
+        groups.push({
+          code: stage.code,
+          label: params.isAr ? stage.nameAr : stage.nameEn,
+          badgeClass: stage.badgeColorClass || 'text-cyan-400 bg-cyan-500/10 border-cyan-500/20',
+          grades
+        });
+      }
+    }
+    const other = params.getOtherIntlGrades();
+    if (other.length > 0) {
+      groups.push({
+        code: 'OTHER_INTL',
+        label: params.getOtherIntlStageLabel(params.isAr),
+        badgeClass: 'text-amber-400 bg-amber-500/10 border-amber-500/20',
+        grades: other
+      });
+    }
+  } else if (params.curriculumCode === 'GULF') {
+    for (const stage of params.activeGulfCountry.stages) {
+      const grades = params.getGulfStageGrades(stage);
+      if (grades.length > 0) {
+        groups.push({
+          code: stage.code,
+          label: params.isAr ? stage.nameAr : stage.nameEn,
+          badgeClass: 'text-cyan-400 bg-cyan-500/10 border-cyan-500/20',
+          grades
+        });
+      }
+    }
+    const other = params.getOtherGulfGrades();
+    if (other.length > 0) {
+      groups.push({
+        code: 'OTHER_GULF',
+        label: params.getOtherGulfStageLabel(params.isAr),
+        badgeClass: 'text-amber-400 bg-amber-500/10 border-amber-500/20',
+        grades: other
+      });
+    }
+  }
+  return groups;
+}
+
+export function resolveOtherEgyptianStageLabelFromCard(
+  curr: ICurriculumUiCard | undefined,
+  isGradeActiveFn: (code: string) => boolean,
+  isAr: boolean
+): string {
+  const custom = getCustomEgyptianGrades(curr, isGradeActiveFn);
+  return resolveCustomStageLabel(custom, isAr, 'صفوف دراسية أخرى');
+}
+
+export function buildGuestQuizReturnUrl(
+  quiz: IGradeQuizItem,
+  curriculum: CurriculumCode,
+  gradeLevel: string,
+  term: AcademicTermCode
+): string {
+  return quiz.isPlacementTest
+    ? `/placement-test?curriculum=${curriculum}&gradeLevel=${gradeLevel}&term=${term}&testId=${quiz.id}`
+    : `/student/assessments/${quiz.id}?returnToHome=true`;
+}
+
+export function isFreeLectureItem(lec: any): boolean {
+  return !!(lec?.is_free || lec?.is_free_trial || lec?.isFree || lec?.isFreeTrial);
+}
+
+export function resolveLockedLectureTitle(lec: any, isAr: boolean): string {
+  return lec?.lecture_title_ar || lec?.titleAr || lec?.title || (isAr ? 'محاضرة خاصة' : 'Private Lecture');
+}
+

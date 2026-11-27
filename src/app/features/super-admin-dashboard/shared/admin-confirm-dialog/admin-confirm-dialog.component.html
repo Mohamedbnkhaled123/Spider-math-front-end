@@ -1,0 +1,73 @@
+@if (isOpen()) {
+  <div
+    class="fixed inset-0 z-layer-dialog bg-black/40 backdrop-blur-sm flex items-center justify-center p-4 pt-16 sm:pt-20"
+    role="dialog"
+    aria-modal="true"
+    (click)="onBackdropClick()"
+    [attr.data-testid]="dialogTestId()"
+  >
+    <div
+      class="w-full max-w-md max-h-[calc(100dvh-5.5rem)] overflow-y-auto rounded-3xl border border-surface-border bg-surface-card p-6 shadow-2xl space-y-4 animate-fade-in text-xs text-start"
+      (click)="$event.stopPropagation()"
+    >
+      <div
+        class="w-12 h-12 rounded-2xl flex items-center justify-center mx-auto"
+        [class]="iconBadgeClasses()"
+      >
+        <app-icon [name]="resolvedIcon()" [size]="28" />
+      </div>
+
+      <div class="text-center space-y-1.5">
+        @if (title()) {
+          <h3 class="text-base font-black text-text-primary">{{ title() }}</h3>
+        }
+        @if (message()) {
+          <p class="text-text-muted leading-relaxed">{{ message() }}</p>
+        }
+      </div>
+
+      <ng-content />
+
+      @if (warningText()) {
+        <div class="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400 font-bold flex items-center gap-2">
+          <app-icon name="alert-triangle" [size]="16" className="shrink-0" />
+          <span>{{ warningText() }}</span>
+        </div>
+      }
+
+      <div class="pt-3 border-t border-surface-border flex items-center justify-end gap-2">
+        <button
+          type="button"
+          (click)="onCancel()"
+          [disabled]="isBusy()"
+          class="px-4 py-2 rounded-xl border border-surface-border bg-surface-bg font-bold text-text-muted hover:text-text-primary transition-colors cursor-pointer disabled:opacity-50"
+          [attr.data-testid]="cancelTestId()"
+        >
+          {{ cancelLabel() || (langService.isArabic() ? 'إلغاء' : 'Cancel') }}
+        </button>
+
+        <button
+          type="button"
+          (click)="onConfirm()"
+          [disabled]="isBusy()"
+          class="px-5 py-2 rounded-xl font-black shadow-sm flex items-center gap-1.5 cursor-pointer transition-all disabled:opacity-50"
+          [class]="confirmButtonClasses()"
+          [attr.data-testid]="confirmTestId()"
+        >
+          <app-icon
+            [name]="isBusy() ? 'loader' : resolvedConfirmIcon()"
+            [size]="14"
+            [className]="isBusy() ? 'animate-spin' : ''"
+          />
+          <span>
+            {{
+              isBusy()
+                ? (busyLabel() || (langService.isArabic() ? 'جاري التنفيذ...' : 'Processing...'))
+                : (confirmLabel() || (langService.isArabic() ? 'تأكيد' : 'Confirm'))
+            }}
+          </span>
+        </button>
+      </div>
+    </div>
+  </div>
+}

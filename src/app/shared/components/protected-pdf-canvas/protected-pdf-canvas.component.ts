@@ -18,6 +18,7 @@ import { HttpClient } from '@angular/common/http';
 import { AppIconComponent } from '../app-icon/app-icon.component';
 import { PreventContextCopyDirective } from '../../directives/prevent-context-copy.directive';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
+import { loadPdfJsLib } from '../../../core/utils/pdfjs-loader.util';
 import { IPdfPrintEvent } from './protected-pdf-canvas.models';
 
 @Component({
@@ -57,6 +58,7 @@ export class ProtectedPdfCanvasComponent implements OnInit, OnDestroy {
 
   private pdfDoc: any = null;
   private currentRenderingTask: any = null;
+  private isDestroyed = false;
 
   constructor() {
     effect(() => {
@@ -74,6 +76,7 @@ export class ProtectedPdfCanvasComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.isDestroyed = true;
     if (this.currentRenderingTask) {
       try {
         this.currentRenderingTask.cancel?.();
@@ -270,51 +273,19 @@ export class ProtectedPdfCanvasComponent implements OnInit, OnDestroy {
     this.isLoading.set(true);
     this.errorMessage.set(null);
 
-    const onPdfJsReady = () => {
-      this.fetchBinaryPdfStream();
-    };
-
-    if (window.pdfjsLib) {
-      onPdfJsReady();
-    } else {
-      // 1. Primary: Load self-hosted local bundle (Fastest & 100% immune to external CDN/CSP blocks)
-      const script = document.createElement('script');
-      script.src = '/assets/libs/pdfjs/pdf.min.js';
-      script.onload = () => {
-        window.pdfjsLib.GlobalWorkerOptions.workerSrc = '/assets/libs/pdfjs/pdf.worker.min.js';
-        onPdfJsReady();
-      };
-      script.onerror = () => {
-        // 2. Secondary fallback: Cloudflare CDN
-        const cdnScript = document.createElement('script');
-        cdnScript.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
-        cdnScript.onload = () => {
-          window.pdfjsLib.GlobalWorkerOptions.workerSrc =
-            'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-          onPdfJsReady();
-        };
-        cdnScript.onerror = () => {
-          // 3. Tertiary fallback: jsDelivr CDN
-          const jsdelivrScript = document.createElement('script');
-          jsdelivrScript.src = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js';
-          jsdelivrScript.onload = () => {
-            window.pdfjsLib.GlobalWorkerOptions.workerSrc =
-              'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
-            onPdfJsReady();
-          };
-          jsdelivrScript.onerror = () => {
-            this.isLoading.set(false);
-            this.errorMessage.set('تعذر تحميل PDF. تحقق من الإنترنت.');
-          };
-          document.head.appendChild(jsdelivrScript);
-        };
-        document.head.appendChild(cdnScript);
-      };
-      document.head.appendChild(script);
-    }
+    loadPdfJsLib()
+      .then((pdfjsLib) => {
+        if (this.isDestroyed) return;
+        this.fetchBinaryPdfStream(pdfjsLib);
+      })
+      .catch(() => {
+        if (this.isDestroyed) return;
+        this.isLoading.set(false);
+        this.errorMessage.set('تعذر تحميل PDF. تحقق من الإنترنت.');
+      });
   }
 
-  private fetchBinaryPdfStream(): void {
+  private fetchBinaryPdfStream(pdfjsLib: any): void {
     const rawFileId = this.fileId() ? this.fileId().trim() : '';
     const url = rawFileId
       ? (rawFileId.includes('/') || rawFileId.includes(':')
@@ -324,7 +295,13 @@ export class ProtectedPdfCanvasComponent implements OnInit, OnDestroy {
 
     this.http.get(url, { responseType: 'arraybuffer' }).subscribe({
       next: buffer => {
-        const loadingTask = window.pdfjsLib.getDocument({ data: buffer });
+        const lib = pdfjsLib || window.pdfjsLib;
+        if (!lib?.getDocument) {
+          this.isLoading.set(false);
+          this.errorMessage.set('تعذر تحميل PDF. تحقق من الإنترنت.');
+          return;
+        }
+        const loadingTask = lib.getDocument({ data: buffer });
         loadingTask.promise.then(
           (doc: any) => {
             this.pdfDoc = doc;

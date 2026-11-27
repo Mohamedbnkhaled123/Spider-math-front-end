@@ -1,0 +1,265 @@
+<div class="question-container rounded-3xl spider-rim-glass-card p-6 sm:p-10 shadow-2xl relative min-h-[420px] sm:min-h-[500px] flex flex-col justify-between">
+  <div class="flex-1 flex flex-col">
+    <!-- Question Meta Header -->
+    <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-surface-border mb-6">
+      <div class="flex flex-wrap items-center gap-2">
+        <span data-testid="exam-question-counter" class="px-3 py-1 rounded-full text-xs font-black bg-brand-primary/10 text-brand-primary flex items-center gap-1.5">
+          @if (moduleLabel(); as modLabel) {
+            <span>
+              {{ modLabel }}:
+              {{ langService.isArabic()
+                ? ('السؤال ' + (questionIndex() + 1) + ' من ' + totalQuestions())
+                : ('Question ' + (questionIndex() + 1) + ' of ' + totalQuestions()) }}
+            </span>
+          } @else {
+            <span>
+              {{ langService.isArabic()
+                ? ('السؤال ' + (questionIndex() + 1) + ' من ' + totalQuestions())
+                : ('Question ' + (questionIndex() + 1) + ' of ' + totalQuestions()) }}
+            </span>
+          }
+        </span>
+
+        <span data-testid="exam-question-type-badge" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-surface-bg border border-surface-border text-text-secondary">
+          {{ normalizedType() === 'MCQ'
+            ? (langService.isArabic() ? 'اختيار من متعدد' : 'Multiple Choice')
+            : (normalizedType() === 'INPUT_TEXT'
+              ? (langService.isArabic() ? 'إدخال نصي' : 'Short Answer')
+              : (langService.isArabic() ? 'مقالي' : 'Essay')) }}
+        </span>
+
+        @if (answeredCount() !== null) {
+          <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+            {{ langService.isArabic()
+              ? ('تم حل ' + answeredCount() + ' من ' + totalQuestions())
+              : (answeredCount() + ' of ' + totalQuestions() + ' answered') }}
+          </span>
+        }
+
+        @if (requiresDesmos()) {
+          <span data-testid="exam-question-desmos-badge" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-500/10 text-amber-500 border border-amber-500/25 flex items-center gap-1">
+            <app-icon name="calculator" [size]="12" />
+            <span>{{ langService.isArabic() ? 'يدعم ديسموس' : 'Desmos Enabled' }}</span>
+          </span>
+        }
+      </div>
+
+      <span data-testid="exam-question-points" class="text-xs font-bold text-text-muted font-numeric">
+        {{ langService.isArabic() ? (points() + ' درجات') : (points() + ' Pts') }}
+      </span>
+    </div>
+
+    <!-- Question Prompt Text -->
+    <h3 data-testid="exam-question-text" class="text-base sm:text-xl font-bold text-text-primary leading-relaxed mb-6">
+      <app-math-formula [text]="questionText()" />
+    </h3>
+
+    <!-- Optional Question Illustration -->
+    @if (questionImageUrl(); as imgUrl) {
+      <div class="my-6 max-w-lg rounded-2xl overflow-hidden border border-surface-border bg-surface-bg p-2">
+        <img
+          [src]="imgUrl"
+          [alt]="langService.isArabic() ? 'شكل توضيحي للسؤال' : 'Question illustration'"
+          loading="lazy"
+          decoding="async"
+          class="w-full h-auto rounded-xl object-contain"
+        />
+      </div>
+    }
+
+    <!-- Branch 1: Multiple Choice -->
+    @if (normalizedType() === 'MCQ') {
+      <div data-testid="exam-mcq-section" class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-6">
+        @for (opt of options(); track opt.optionIndex) {
+          <div
+            data-testid="exam-mcq-option"
+            (click)="onSelectOption(opt.optionIndex)"
+            class="mcq-option-card p-4 rounded-2xl border-[3px] transition-all duration-200 cursor-pointer flex items-center gap-3 select-none"
+            [class.border-brand-gold]="isOptionSelected(opt.optionIndex)"
+            [class.bg-brand-gold/10]="isOptionSelected(opt.optionIndex)"
+            [class.shadow-gold-glow]="isOptionSelected(opt.optionIndex)"
+            [class.ring-2]="isOptionSelected(opt.optionIndex)"
+            [class.ring-brand-gold/30]="isOptionSelected(opt.optionIndex)"
+            [class.border-surface-border]="!isOptionSelected(opt.optionIndex)"
+            [class.hover:border-brand-accent/60]="!isOptionSelected(opt.optionIndex)"
+          >
+            <div
+              class="w-7 h-7 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors font-mono text-xs font-black lowercase"
+              [class.border-brand-gold]="isOptionSelected(opt.optionIndex)"
+              [class.bg-brand-gold]="isOptionSelected(opt.optionIndex)"
+              [class.text-slate-950]="isOptionSelected(opt.optionIndex)"
+              [class.border-surface-border]="!isOptionSelected(opt.optionIndex)"
+              [class.text-text-muted]="!isOptionSelected(opt.optionIndex)"
+            >
+              {{ getOptionBadgeLabel(opt.optionIndex) }}
+            </div>
+
+            <span class="text-xs sm:text-sm font-bold text-text-primary">
+              <app-math-formula [text]="opt.text" />
+            </span>
+          </div>
+        }
+      </div>
+
+      @if (allowSupplementaryMcqPhoto()) {
+        <div class="mt-6 pt-5 border-t border-surface-border">
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-xs font-bold text-text-secondary flex items-center gap-1.5">
+              <app-icon name="camera" [size]="15" className="text-brand-primary" />
+              <span>{{ langService.isArabic() ? 'أو رفع صورة للحل:' : 'Or upload solution photo:' }}</span>
+            </span>
+
+            @if (selectedOptionIndex() !== undefined && selectedOptionIndex() !== null) {
+              <button
+                type="button"
+                data-testid="exam-clear-option-btn"
+                (click)="onClearOption()"
+                class="text-[11px] font-bold text-text-muted hover:text-feedback-danger transition-colors cursor-pointer"
+              >
+                {{ langService.isArabic() ? 'إلغاء التحديد' : 'Deselect' }}
+              </button>
+            }
+          </div>
+
+          @if (uploadedImageUrls().length > 0) {
+            <div class="mb-4 p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-center gap-3 flex-wrap">
+                @for (imgUrl of uploadedImageUrls(); track imgUrl) {
+                  <div class="relative group">
+                    <img [src]="imgUrl" [alt]="langService.isArabic() ? 'صورة إجابة الطالب' : 'Student answer photo'" loading="lazy" decoding="async" class="w-16 h-16 object-cover rounded-xl border border-emerald-500/30" />
+                    <button
+                      type="button"
+                      (click)="onRemovePhoto(imgUrl)"
+                      class="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-feedback-danger text-white flex items-center justify-center text-[10px] shadow cursor-pointer hover:scale-110 transition-transform"
+                      [title]="langService.isArabic() ? 'حذف' : 'Delete'"
+                    >
+                      <app-icon name="x" [size]="16" />
+                    </button>
+                  </div>
+                }
+              </div>
+            </div>
+          }
+
+          <app-image-compressor-uploader
+            uploadTarget="homework"
+            [signatureUrl]="uploadSignatureUrl()"
+            [clearOnSuccess]="true"
+            [showItemList]="false"
+            [buttonLabel]="langService.isArabic() ? 'صورة خطوات الحل' : 'Solution steps photo'"
+            (homeworkUploaded)="onPhotosUploaded($event)"
+          />
+        </div>
+      }
+    }
+
+    <!-- Branch 2: Short Answer / Text Input -->
+    @if (normalizedType() === 'INPUT_TEXT') {
+      <div [attr.data-testid]="testIdPrefix() + '-input-section'" class="mt-6 p-6 sm:p-8 rounded-2xl border border-surface-border bg-surface-card shadow-sm space-y-4">
+        <div class="flex items-center justify-between">
+          <label [for]="'exam-text-' + questionId()" class="block font-bold text-xs sm:text-sm text-text-primary">
+            {{ langService.isArabic() ? 'إجابتك:' : 'Your answer:' }}
+          </label>
+          @if (textAnswer().trim()) {
+            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+              <app-icon name="check" [size]="12" />
+              <span>{{ langService.isArabic() ? 'تم حفظ الإجابة' : 'Answer Saved' }}</span>
+            </span>
+          }
+        </div>
+
+        <input
+          [id]="'exam-text-' + questionId()"
+          type="text"
+          [attr.data-testid]="testIdPrefix() + '-input-text'"
+          [value]="textAnswer()"
+          (input)="onTextInput($event)"
+          [placeholder]="langService.isArabic() ? 'أدخل الإجابة...' : 'Enter answer...'"
+          class="w-full px-4 py-3.5 rounded-xl border-2 border-surface-border bg-surface-bg text-text-primary text-base font-bold focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/20 outline-none transition-all shadow-sm"
+          autocomplete="off"
+          spellcheck="false"
+        />
+
+        <p class="text-[11px] text-text-muted leading-relaxed">
+          {{ langService.isArabic() ? 'اكتب الإجابة النهائية فقط.' : 'Final answer only.' }}
+        </p>
+      </div>
+    }
+
+    <!-- Branch 3: Essay / Handwritten Photo Upload -->
+    @if (normalizedType() === 'ESSAY') {
+      <div [attr.data-testid]="testIdPrefix() + '-essay-section'" class="mt-6 p-6 rounded-2xl border border-surface-border bg-surface-bg/50 space-y-4">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-bold text-text-primary flex items-center gap-2">
+            <app-icon name="edit" [size]="16" className="text-brand-primary" />
+            <span>{{ langService.isArabic() ? 'ارفع صورة الحل:' : 'Upload solution photo:' }}</span>
+          </span>
+          @if (uploadedImageUrls().length > 0) {
+            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 font-numeric">
+              <app-icon name="check" [size]="12" />
+              <span>{{ uploadedImageUrls().length }} / {{ maxEssayPhotos() }}</span>
+            </span>
+          }
+        </div>
+
+        @if (uploadedImageUrls().length > 0) {
+          <div class="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3 flex-wrap">
+              @for (imgUrl of uploadedImageUrls(); track imgUrl) {
+                <div class="relative group">
+                  <img [src]="imgUrl" [alt]="langService.isArabic() ? 'صورة إجابة الطالب' : 'Student answer photo'" loading="lazy" decoding="async" class="w-16 h-16 object-cover rounded-xl border border-emerald-500/30" />
+                  <button
+                    type="button"
+                    data-testid="exam-remove-photo-btn"
+                    (click)="onRemovePhoto(imgUrl)"
+                    class="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-feedback-danger text-white flex items-center justify-center text-[10px] shadow cursor-pointer hover:scale-110 transition-transform"
+                    [title]="langService.isArabic() ? 'حذف' : 'Delete'"
+                  >
+                    <app-icon name="x" [size]="16" />
+                  </button>
+                </div>
+              }
+            </div>
+          </div>
+        }
+
+        <app-image-compressor-uploader
+          uploadTarget="homework"
+          [signatureUrl]="uploadSignatureUrl()"
+          [clearOnSuccess]="true"
+          [showItemList]="false"
+          [buttonLabel]="langService.isArabic() ? 'صورة الحل اليدوي' : 'Handwritten solution photo'"
+          (homeworkUploaded)="onPhotosUploaded($event)"
+        />
+
+        @if (allowEssayTextNote()) {
+          <div class="pt-3 border-t border-surface-border/60 space-y-2">
+            <label [for]="'exam-essay-note-' + questionId()" class="block text-xs font-bold text-text-secondary">
+              {{ langService.isArabic() ? 'أو اكتب الإجابة النهائية / ملاحظة اختيارية:' : 'Or type your final answer / optional note:' }}
+            </label>
+            <input
+              [id]="'exam-essay-note-' + questionId()"
+              type="text"
+              [attr.data-testid]="testIdPrefix() + '-essay-text'"
+              [value]="textAnswer()"
+              (input)="onTextInput($event)"
+              [placeholder]="langService.isArabic() ? 'أدخل ملاحظة أو إجابة نهائية...' : 'Enter note or final answer...'"
+              class="w-full px-4 py-3 rounded-xl border border-surface-border bg-surface-card text-text-primary text-sm font-bold focus:border-brand-gold outline-none transition-all"
+              autocomplete="off"
+            />
+          </div>
+        }
+      </div>
+    }
+
+    @if (warningMessage(); as warning) {
+      <div data-testid="exam-warning-banner" class="mt-6 p-4 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-600 text-xs font-bold flex items-center gap-2.5 animate-pulse">
+        <app-icon name="alert-circle" [size]="18" className="shrink-0 text-rose-500" />
+        <span>{{ warning }}</span>
+      </div>
+    }
+  </div>
+
+  <!-- Projected Navigation / Submit Footer -->
+  <ng-content select="[cardFooter]" />
+</div>

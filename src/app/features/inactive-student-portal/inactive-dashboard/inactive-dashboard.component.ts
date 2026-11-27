@@ -5,6 +5,7 @@ import {
   computed,
   inject,
   OnInit,
+  OnDestroy,
   PLATFORM_ID
 } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
@@ -12,9 +13,12 @@ import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { HttpClient } from '@angular/common/http';
 import { Router, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { EMPTY, Subscription, finalize, map, of, switchMap } from 'rxjs';
 import { TranslocoPipe } from '@jsverse/transloco';
 
 import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.component';
+import { ComingSoonModalComponent } from '../../../shared/components/coming-soon-modal/coming-soon-modal.component';
+import { YoutubeSolutionModalComponent } from '../../../shared/components/youtube-solution-modal/youtube-solution-modal.component';
 import { AuthService } from '../../../core/auth/auth.service';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
 import { ConfirmDialogService } from '../../../core/services/confirm-dialog.service';
@@ -27,17 +31,34 @@ import {
   getUnitMathTheme,
   isUnitContentEmpty
 } from '../../../core/utils/unit-math-art.util';
+import {
+  hasItemDiscount,
+  getItemDiscountPercentage,
+  getItemOriginalPriceEgp
+} from '../../../core/utils/unit-pricing.util';
+import { buildWhatsAppLink } from '../../../core/utils/whatsapp-link.util';
+import {
+  buildYoutubeEmbedUrl,
+  extractYoutubeVideoId
+} from '../../../core/utils/youtube-url.util';
 import { SwrCacheService } from '../../../core/services/swr-cache.service';
 
 @Component({
   selector: 'app-inactive-dashboard',
   standalone: true,
-  imports: [CommonModule, RouterLink, TranslocoPipe, AppIconComponent],
+  imports: [
+    CommonModule,
+    RouterLink,
+    TranslocoPipe,
+    AppIconComponent,
+    ComingSoonModalComponent,
+    YoutubeSolutionModalComponent
+  ],
   templateUrl: './inactive-dashboard.component.html',
   styleUrl: './inactive-dashboard.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class InactiveDashboardComponent implements OnInit {
+export class InactiveDashboardComponent implements OnInit, OnDestroy {
   readonly authService = inject(AuthService);
   private readonly sanitizer = inject(DomSanitizer);
   readonly langService = inject(LangService);
@@ -47,6 +68,7 @@ export class InactiveDashboardComponent implements OnInit {
   private readonly platformId = inject(PLATFORM_ID);
   private readonly router = inject(Router);
   private readonly swrCache = inject(SwrCacheService);
+  private readonly subs = new Subscription();
 
   // Dynamic Contact Channels from CMS
   readonly landingData = toSignal(this.discoveryService.getLandingData(), { initialValue: null });
@@ -63,15 +85,11 @@ export class InactiveDashboardComponent implements OnInit {
   }
 
   openPlacementDiscussionWhatsApp(): void {
-    const phone = this.teacherWhatsAppNumber().replace(/[^0-9]/g, '');
     const rep = this.placementReport();
     const scoreText = rep ? `بنسبة (${rep.percentage}%)` : '';
-    const msg = encodeURIComponent(
-      `مرحباً م/ هبة عبدالوهاب، أنا الطالب (${this.studentName()}) كود: (${this.haCode()})، سلمت امتحان تحديد المستوى ${scoreText} وأرغب في معرفة تقييمك لمستواي وتحديد ما أحتاجه والوحدة المناسبة لي.`
-    );
+    const msg = `مرحباً م/ هبة عبدالوهاب، أنا الطالب (${this.studentName()}) كود: (${this.haCode()})، سلمت امتحان تحديد المستوى ${scoreText} وأرغب في معرفة تقييمك لمستواي وتحديد ما أحتاجه والوحدة المناسبة لي.`;
     if (isPlatformBrowser(this.platformId)) {
-      const targetPhone = phone || '201000000001';
-      window.open(`https://wa.me/${targetPhone}?text=${msg}`, '_blank');
+      window.open(buildWhatsAppLink(this.teacherWhatsAppNumber(), msg), '_blank');
     }
   }
 
@@ -105,40 +123,15 @@ export class InactiveDashboardComponent implements OnInit {
   }
 
   hasDiscount(unit: any): boolean {
-    if (!unit) return false;
-    const orig = unit.original_price_egp ?? unit.originalPriceEgp;
-    const price = unit.price_egp ?? unit.priceEgp ?? 0;
-    return !!(
-      unit.is_discounted ||
-      unit.isDiscounted ||
-      (orig && orig > price) ||
-      (unit.discount_percentage && unit.discount_percentage > 0) ||
-      (unit.discountPercentage && unit.discountPercentage > 0)
-    );
+    return hasItemDiscount(unit);
   }
 
   getDiscountPct(unit: any): number {
-    if (!unit) return 0;
-    if (unit.discount_percentage && unit.discount_percentage > 0) return unit.discount_percentage;
-    if (unit.discountPercentage && unit.discountPercentage > 0) return unit.discountPercentage;
-    const orig = unit.original_price_egp ?? unit.originalPriceEgp;
-    const price = unit.price_egp ?? unit.priceEgp ?? 0;
-    if (orig && orig > price) {
-      return Math.round(((orig - price) / orig) * 100);
-    }
-    return 0;
+    return getItemDiscountPercentage(unit);
   }
 
   getOriginalPrice(unit: any): number {
-    if (!unit) return 0;
-    const orig = unit.original_price_egp ?? unit.originalPriceEgp;
-    if (orig) return orig;
-    const price = unit.price_egp ?? unit.priceEgp ?? 0;
-    const pct = unit.discount_percentage ?? unit.discountPercentage;
-    if (price && pct && pct < 100) {
-      return Math.round(price / (1 - pct / 100));
-    }
-    return 0;
+    return getItemOriginalPriceEgp(unit);
   }
 
   handleUnitCardClick(unit: any): void {
@@ -210,121 +203,134 @@ export class InactiveDashboardComponent implements OnInit {
     this.loadMyPlacementAttempt();
   }
 
+  ngOnDestroy(): void {
+    this.subs.unsubscribe();
+  }
+
   loadMyPlacementAttempt(): void {
-    const cachedAttempt = this.swrCache.get<IPlacementReportSummary>('inactive_my_placement');
-    if (cachedAttempt) {
-      this.placementReport.set(cachedAttempt);
-      this.isLoadingPlacement.set(false);
-    } else {
-      this.isLoadingPlacement.set(true);
-    }
+    const cacheKey = 'inactive_my_placement';
+    this.isLoadingPlacement.set(true);
 
-    this.http.get<{ success: boolean; data: any }>('/api/v1/public/placement-test/my-attempt').subscribe({
-      next: (res) => {
-        this.isLoadingPlacement.set(false);
-        const attempt = res?.data;
-        if (!attempt) {
-          if (!this.swrCache.has('inactive_my_placement')) {
-            this.placementReport.set(null);
+    const fetcher$ = this.http
+      .get<{ success: boolean; data: any }>('/api/v1/public/placement-test/my-attempt')
+      .pipe(
+        switchMap((res) => {
+          const attempt = res?.data;
+          if (!attempt) {
+            if (!this.swrCache.has(cacheKey)) {
+              this.placementReport.set(null);
+            }
+            return EMPTY;
           }
-          return;
-        }
 
-        const scorePct = attempt.scorePercentage ?? attempt.score_percentage ?? 0;
-        const correct = attempt.correctCount ?? attempt.correct_count ?? Math.round(scorePct);
+          const scorePct = attempt.scorePercentage ?? attempt.score_percentage ?? 0;
+          const correct = attempt.correctCount ?? attempt.correct_count ?? Math.round(scorePct);
+          return of<IPlacementReportSummary>({
+            score: correct,
+            percentage: scorePct,
+            academicLevelBadgeAr: `${scorePct}%`,
+            academicLevelBadgeEn: `${scorePct}%`,
+            strengths: [],
+            weaknesses: [],
+            teacherRecommendationAr: '',
+            teacherRecommendationEn: ''
+          });
+        }),
+        finalize(() => this.isLoadingPlacement.set(false))
+      );
 
-        const summary: IPlacementReportSummary = {
-          score: correct,
-          percentage: scorePct,
-          academicLevelBadgeAr: `${scorePct}%`,
-          academicLevelBadgeEn: `${scorePct}%`,
-          strengths: [],
-          weaknesses: [],
-          teacherRecommendationAr: '',
-          teacherRecommendationEn: ''
-        };
-        this.placementReport.set(summary);
-        this.swrCache.set('inactive_my_placement', summary);
-      },
-      error: () => {
-        this.isLoadingPlacement.set(false);
-        if (!this.swrCache.has('inactive_my_placement')) {
+    this.subs.add(
+      this.swrCache.execute<IPlacementReportSummary>(cacheKey, fetcher$, {
+        onData: (summary) => {
+          this.placementReport.set(summary);
+          this.isLoadingPlacement.set(false);
+        },
+        onError: () => {
           this.placementReport.set(null);
         }
-      }
-    });
+      })
+    );
   }
 
   loadActiveGrades(): void {
-    this.http.get<{ success: boolean; data: { activeGrades: string[] } }>('/api/v1/public/active-grades').subscribe({
-      next: (res) => {
-        if (res?.data?.activeGrades && Array.isArray(res.data.activeGrades)) {
-          this.activeGrades.set(res.data.activeGrades);
+    this.subs.add(
+      this.http.get<{ success: boolean; data: { activeGrades: string[] } }>('/api/v1/public/active-grades').subscribe({
+        next: (res) => {
+          if (res?.data?.activeGrades && Array.isArray(res.data.activeGrades)) {
+            this.activeGrades.set(res.data.activeGrades);
+          }
         }
-      }
-    });
+      })
+    );
   }
 
   loadUnitPackages(): void {
     const unitsKey = `inactive_units_${this.curriculum()}_${this.gradeLevel()}_${this.term()}`;
-    const cachedUnits = this.swrCache.get<IUnitPackageItem[]>(unitsKey);
-    if (cachedUnits && cachedUnits.length > 0) {
-      this.unitPackages.set(cachedUnits);
-      this.isLoadingUnits.set(false);
-    } else {
-      this.isLoadingUnits.set(true);
-    }
+    this.isLoadingUnits.set(true);
 
-    this.unitsService.getUnitsCatalog({
+    const fetcher$ = this.unitsService.getUnitsCatalog({
       curriculum: this.curriculum(),
       gradeLevel: this.gradeLevel(),
       ...(this.hasAcademicTerms() ? { term: this.term() } : {})
-    }).subscribe({
-      next: units => {
-        const list = units || [];
-        this.unitPackages.set(list);
-        this.swrCache.set(unitsKey, list);
-        this.isLoadingUnits.set(false);
+    }).pipe(map((units) => units || []));
 
-        // Hydrate real free trial lectures from curriculum units
-        if (list.length > 0) {
-          list.forEach(unit => {
-            const uId = (unit as any).id || (unit as any)._id;
-            this.http.get<{ success: boolean; data: any }>(`/api/v1/units/${uId}/curriculum-contents`).subscribe({
-              next: cRes => {
-                const lecs = cRes?.data?.lectures || [];
-                const freeLecs = lecs.filter((l: any) => l.is_free || l.is_free_trial || l.isFree || l.isFreeTrial);
-                if (freeLecs.length > 0) {
-                  const mapped: ITrialLecture[] = freeLecs.map((fl: any) => ({
-                    _id: fl._id || fl.id,
-                    titleAr: fl.lecture_title_ar || fl.title_ar,
-                    titleEn: fl.lecture_title_en || fl.title_en || '',
-                    durationMinutes: fl.video_duration_sec ? Math.round(fl.video_duration_sec / 60) : (fl.duration_minutes || 45),
-                    curriculum: unit.curriculum,
-                    gradeLevel: (unit as any).grade_level || (unit as any).gradeLevel,
-                    academicTerm: (unit as any).academic_term || (unit as any).term,
-                    descriptionAr: fl.description_ar || 'حصة تجريبية مجانية.',
-                    descriptionEn: fl.description_en || 'Free trial lesson.',
-                    is_free_trial: true,
-                    videoEmbedId: fl.youtube_video_id || fl.youtube_url || fl.encrypted_video_id || fl.videoEmbedId || ''
-                  }));
-                  this.trialLectures.update(existing => {
-                    const existingIds = new Set(existing.map(e => e._id));
-                    const news = mapped.filter(m => !existingIds.has(m._id));
-                    return [...news, ...existing];
-                  });
-                }
-              }
-            });
-          });
-        }
-      },
-      error: () => {
-        if (!this.swrCache.has(unitsKey)) {
+    this.subs.add(
+      this.swrCache.execute<IUnitPackageItem[]>(unitsKey, fetcher$, {
+        onData: (list, fromCache) => {
+          if (fromCache) {
+            if (list.length > 0) {
+              this.unitPackages.set(list);
+              this.isLoadingUnits.set(false);
+            }
+            return;
+          }
+          this.unitPackages.set(list);
+          this.isLoadingUnits.set(false);
+          this.hydrateFreeTrialLectures(list);
+        },
+        onError: () => {
           this.unitPackages.set([]);
+        },
+        onFinally: () => {
+          this.isLoadingUnits.set(false);
         }
-        this.isLoadingUnits.set(false);
-      }
+      })
+    );
+  }
+
+  private hydrateFreeTrialLectures(list: IUnitPackageItem[]): void {
+    if (list.length === 0) return;
+
+    list.forEach(unit => {
+      const uId = (unit as any).id || (unit as any)._id;
+      this.subs.add(
+        this.http.get<{ success: boolean; data: any }>(`/api/v1/units/${uId}/curriculum-contents`).subscribe({
+          next: cRes => {
+            const lecs = cRes?.data?.lectures || [];
+            const freeLecs = lecs.filter((l: any) => l.is_free || l.is_free_trial || l.isFree || l.isFreeTrial);
+            if (freeLecs.length > 0) {
+              const mapped: ITrialLecture[] = freeLecs.map((fl: any) => ({
+                _id: fl._id || fl.id,
+                titleAr: fl.lecture_title_ar || fl.title_ar,
+                titleEn: fl.lecture_title_en || fl.title_en || '',
+                durationMinutes: fl.video_duration_sec ? Math.round(fl.video_duration_sec / 60) : (fl.duration_minutes || 45),
+                curriculum: unit.curriculum,
+                gradeLevel: (unit as any).grade_level || (unit as any).gradeLevel,
+                academicTerm: (unit as any).academic_term || (unit as any).term,
+                descriptionAr: fl.description_ar || 'حصة تجريبية مجانية.',
+                descriptionEn: fl.description_en || 'Free trial lesson.',
+                is_free_trial: true,
+                videoEmbedId: fl.youtube_video_id || fl.youtube_url || fl.encrypted_video_id || fl.videoEmbedId || ''
+              }));
+              this.trialLectures.update(existing => {
+                const existingIds = new Set(existing.map(e => e._id));
+                const news = mapped.filter(m => !existingIds.has(m._id));
+                return [...news, ...existing];
+              });
+            }
+          }
+        })
+      );
     });
   }
 
@@ -347,18 +353,14 @@ export class InactiveDashboardComponent implements OnInit {
   }
 
   getSafeVideoUrl(videoEmbedId: string): SafeResourceUrl {
-    const cleanId = this.extractYoutubeId(videoEmbedId);
-    return this.sanitizer.bypassSecurityTrustResourceUrl(
-      `https://www.youtube-nocookie.com/embed/${cleanId}?autoplay=1&rel=0&modestbranding=1`
-    );
+    const embedUrl = buildYoutubeEmbedUrl(videoEmbedId, { autoplay: true });
+    const fallbackUrl = `https://www.youtube-nocookie.com/embed/${this.extractYoutubeId(videoEmbedId)}?autoplay=1&rel=0&modestbranding=1`;
+    return this.sanitizer.bypassSecurityTrustResourceUrl(embedUrl || fallbackUrl);
   }
 
   extractYoutubeId(input: string): string {
     if (!input) return '';
-    const clean = input.trim();
-    if (/^[a-zA-Z0-9_-]{11}$/.test(clean)) return clean;
-    const match = clean.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([\w-]{11})/);
-    return match ? match[1] : clean;
+    return extractYoutubeVideoId(input) ?? input.trim();
   }
 
   subscribeViaWhatsApp(unit: IUnitPackageItem): void {
@@ -373,23 +375,18 @@ export class InactiveDashboardComponent implements OnInit {
       },
       error: () => {
         this.subscribingUnitId.set(null);
-        // Resilient fallback direct link
-        const msg = encodeURIComponent(
-          `مرحباً م/ هبة عبدالوهاب، أرغب في تفعيل اشتراكي في ${unit.title_ar}.\nكود الطالب: ${this.haCode()}\nالاسم: ${this.studentName()}`
-        );
+        const msg = `مرحباً م/ هبة عبدالوهاب، أرغب في تفعيل اشتراكي في ${unit.title_ar}.\nكود الطالب: ${this.haCode()}\nالاسم: ${this.studentName()}`;
         if (isPlatformBrowser(this.platformId)) {
-          window.open(`https://wa.me/201000000001?text=${msg}`, '_blank');
+          window.open(buildWhatsAppLink(null, msg), '_blank');
         }
       }
     });
   }
 
   openGeneralWhatsAppSupport(): void {
-    const msg = encodeURIComponent(
-      `مرحباً م/ هبة عبدالوهاب، أرغب بالاستفسار عن تفعيل باقات منصة سبايدر ماث.\nكود الطالب: ${this.haCode()}\nالاسم: ${this.studentName()}`
-    );
+    const msg = `مرحباً م/ هبة عبدالوهاب، أرغب بالاستفسار عن تفعيل باقات منصة سبايدر ماث.\nكود الطالب: ${this.haCode()}\nالاسم: ${this.studentName()}`;
     if (isPlatformBrowser(this.platformId)) {
-      window.open(`https://wa.me/201000000001?text=${msg}`, '_blank');
+      window.open(buildWhatsAppLink(null, msg), '_blank');
     }
   }
 

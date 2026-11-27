@@ -46,14 +46,16 @@
 
       <!-- Action Buttons -->
       <div class="flex items-center justify-center gap-3 pt-2">
-        <button
-          type="button"
-          id="confirm-modal-cancel-btn"
-          (click)="cancel()"
-          class="px-5 py-2.5 rounded-xl text-xs font-bold border border-surface-border bg-surface-bg text-text-secondary hover:text-text-primary hover:border-text-muted transition-all cursor-pointer"
-        >
-          {{ dialogState().config.cancelLabel || 'إلغاء' }}
-        </button>
+        @if (!dialogState().config.hideCancel) {
+          <button
+            type="button"
+            id="confirm-modal-cancel-btn"
+            (click)="cancel()"
+            class="px-5 py-2.5 rounded-xl text-xs font-bold border border-surface-border bg-surface-bg text-text-secondary hover:text-text-primary hover:border-text-muted transition-all cursor-pointer"
+          >
+            {{ dialogState().config.cancelLabel || 'إلغاء' }}
+          </button>
+        }
 
         <button
           type="button"

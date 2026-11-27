@@ -1,7 +1,8 @@
-import { Component, ChangeDetectionStrategy, signal, computed, inject, OnInit, PLATFORM_ID } from '@angular/core';
+import { Component, ChangeDetectionStrategy, signal, computed, inject, OnInit, OnDestroy, PLATFORM_ID } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
+import { EMPTY, Subscription, finalize, of, switchMap } from 'rxjs';
 import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.component';
 import { AuthService } from '../../../core/auth/auth.service';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
@@ -23,12 +24,13 @@ import { formatLastSeen } from '../../../core/utils/last-seen.util';
   styleUrl: './parent-shell.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class ParentShellComponent implements OnInit {
+export class ParentShellComponent implements OnInit, OnDestroy {
   private readonly platformId = inject(PLATFORM_ID);
   private readonly http = inject(HttpClient);
   private readonly swrCache = inject(SwrCacheService);
   readonly authService = inject(AuthService);
   readonly langService = inject(LangService);
+  private childrenSub?: Subscription;
 
   readonly linkedChildren = signal<LinkedChildSummary[]>([]);
   readonly selectedChildId = signal<string>('');
@@ -50,25 +52,21 @@ export class ParentShellComponent implements OnInit {
     if (!isPlatformBrowser(this.platformId)) {
       return;
     }
-    const parentId = this.authService.currentUser()?._id || 'parent_me';
-    const cacheKey = `parent_children_${parentId}`;
-    const cached = this.swrCache.get<LinkedChildSummary[]>(cacheKey);
-    if (cached && cached.length > 0) {
-      this.linkedChildren.set(cached);
-      this.selectedChildId.set(cached[0].studentId);
-      this.isLoadingChildren.set(false);
-    } else {
-      this.isLoadingChildren.set(true);
-    }
     this.fetchLinkedChildren();
+  }
+
+  ngOnDestroy(): void {
+    this.childrenSub?.unsubscribe();
   }
 
   fetchLinkedChildren(): void {
     const parentId = this.authService.currentUser()?._id || 'parent_me';
     const cacheKey = `parent_children_${parentId}`;
+    this.childrenSub?.unsubscribe();
+    this.isLoadingChildren.set(true);
 
-    this.http.get<any>('/api/v1/parent/children-list').subscribe({
-      next: (res) => {
+    const fetcher$ = this.http.get<any>('/api/v1/parent/children-list').pipe(
+      switchMap((res) => {
         const rawChildren = res?.data?.children || res?.children || (Array.isArray(res?.data) ? res.data : []);
         if (Array.isArray(rawChildren) && rawChildren.length > 0) {
           const children: LinkedChildSummary[] = rawChildren.map((c: any) => ({
@@ -77,26 +75,35 @@ export class ParentShellComponent implements OnInit {
             isOnline: !!(c.isOnline ?? c.presence?.isOnline),
             lastSeenAt: c.lastSeenAt || c.presence?.lastSeenAt || c.presence?.lastHeartbeatAt || null
           }));
-          this.linkedChildren.set(children);
-          this.swrCache.set(cacheKey, children);
-          if (!this.selectedChildId() || !children.some(c => c.studentId === this.selectedChildId())) {
-            this.selectedChildId.set(children[0].studentId);
-          }
-          this.isLoadingChildren.set(false);
-        } else {
-          if (!this.swrCache.has(cacheKey)) {
-            this.linkedChildren.set([]);
-            this.selectedChildId.set('');
-          }
-          this.isLoadingChildren.set(false);
+          return of(children);
         }
-      },
-      error: () => {
         if (!this.swrCache.has(cacheKey)) {
           this.linkedChildren.set([]);
           this.selectedChildId.set('');
         }
+        return EMPTY;
+      }),
+      finalize(() => this.isLoadingChildren.set(false))
+    );
+
+    this.childrenSub = this.swrCache.execute<LinkedChildSummary[]>(cacheKey, fetcher$, {
+      onData: (children, fromCache) => {
+        if (fromCache && children.length === 0) {
+          return;
+        }
+        this.linkedChildren.set(children);
+        if (fromCache) {
+          if (children.length > 0 && !this.selectedChildId()) {
+            this.selectedChildId.set(children[0].studentId);
+          }
+        } else if (!this.selectedChildId() || !children.some(c => c.studentId === this.selectedChildId())) {
+          this.selectedChildId.set(children[0]?.studentId || '');
+        }
         this.isLoadingChildren.set(false);
+      },
+      onError: () => {
+        this.linkedChildren.set([]);
+        this.selectedChildId.set('');
       }
     });
   }

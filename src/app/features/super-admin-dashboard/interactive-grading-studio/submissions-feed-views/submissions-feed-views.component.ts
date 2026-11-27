@@ -1,0 +1,87 @@
+import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
+import { MathFormulaComponent } from '../../../../shared/components/math-formula/math-formula.component';
+import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
+import { AdminCurriculumCatalogService } from '../../shared/admin-curriculum-catalog.service';
+import {
+  AllQuizSubmissionItem,
+  PendingEssayGrading,
+  StudentQuizGroup
+} from '../interactive-grading-studio.models';
+
+export interface StudentQuizSummaryEntry {
+  total: number;
+  published: number;
+  pending: number;
+  inProgress: number;
+  studentName: string;
+  haCode: string;
+}
+
+@Component({
+  selector: 'app-submissions-feed-views',
+  standalone: true,
+  imports: [CommonModule, AppIconComponent, MathFormulaComponent],
+  templateUrl: './submissions-feed-views.component.html',
+  changeDetection: ChangeDetectionStrategy.OnPush
+})
+export class SubmissionsFeedViewsComponent {
+  readonly langService = inject(LangService);
+  readonly catalog = inject(AdminCurriculumCatalogService);
+
+  readonly activeStudioTab = input.required<'SUBMISSIONS' | 'CANVAS'>();
+  readonly viewGroupingMode = input.required<'BY_STUDENT' | 'BY_SUBMISSION'>();
+  readonly isLoadingSubmissions = input<boolean>(false);
+  readonly isLoading = input<boolean>(false);
+
+  readonly studentGroups = input.required<StudentQuizGroup[]>();
+  readonly paginatedSubmissions = input.required<AllQuizSubmissionItem[]>();
+  readonly filteredPendingSubmissions = input.required<PendingEssayGrading[]>();
+
+  readonly expandedStudentKeys = input.required<Set<string>>();
+  readonly searchQuery = input<string>('');
+  readonly selectedSubmissionIds = input.required<Set<string>>();
+  readonly studentQuizSummaryMap = input.required<Map<string, StudentQuizSummaryEntry>>();
+
+  readonly isApprovingId = input<string | null>(null);
+  readonly isRestoringSubmissions = input<boolean>(false);
+
+  readonly toggleStudentGroupSelectionRequested = output<StudentQuizGroup>();
+  readonly toggleStudentExpandedRequested = output<string>();
+  readonly toggleSubmissionSelectionRequested = output<string>();
+  readonly viewStudentGroupRequested = output<string>();
+  readonly approveSubmissionRequested = output<AllQuizSubmissionItem>();
+  readonly openAnswersInspectorRequested = output<AllQuizSubmissionItem>();
+  readonly restoreSubmissionRequested = output<string[]>();
+  readonly deleteSubmissionRequested = output<string[]>();
+  readonly openCanvasGradingRequested = output<PendingEssayGrading>();
+
+  isStudentExpanded(key: string): boolean {
+    if (this.searchQuery().trim()) {
+      return true;
+    }
+    return this.expandedStudentKeys().has(key);
+  }
+
+  isStudentGroupSelected(group: StudentQuizGroup): boolean {
+    if (!group.quizzes || group.quizzes.length === 0) return false;
+    const selected = this.selectedSubmissionIds();
+    return group.quizzes.every((q) => selected.has(q.id));
+  }
+
+  getStudentPendingQuizCount(studentId?: string, haCode?: string, studentName?: string): number {
+    const key = studentId || haCode || studentName || '';
+    return this.studentQuizSummaryMap().get(key)?.pending ?? 0;
+  }
+
+  getStudentInProgressQuizCount(studentId?: string, haCode?: string, studentName?: string): number {
+    const key = studentId || haCode || studentName || '';
+    return this.studentQuizSummaryMap().get(key)?.inProgress ?? 0;
+  }
+
+  getStudentPublishedQuizCount(studentId?: string, haCode?: string, studentName?: string): number {
+    const key = studentId || haCode || studentName || '';
+    return this.studentQuizSummaryMap().get(key)?.published ?? 0;
+  }
+}

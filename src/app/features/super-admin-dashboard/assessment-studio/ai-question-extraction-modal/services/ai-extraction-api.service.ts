@@ -1,0 +1,235 @@
+import { Injectable, PLATFORM_ID, inject } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
+import { HttpClient } from '@angular/common/http';
+import { firstValueFrom } from 'rxjs';
+import {
+  AiExtractionMode,
+  IAdminAssessmentQuestion,
+  IStagedQuestion
+} from '@core/models';
+import {
+  applyBoundingBoxPadding,
+  cropBoundingBoxToBlob,
+  uploadBlobToCloudinary
+} from '../../../../../shared/utils/box2d-cropper.util';
+import { sanitizeMcqOptionsForSave } from '../../../shared/admin-math-answer.util';
+import { IAiExtractionBackendResponse } from '../ai-question-extraction-modal.models';
+
+export interface ExtractPageRequestContext {
+  pageNumber: number;
+  pageCanvas: HTMLCanvasElement | null;
+  pageDataUrl: string | null;
+  extractionMode: AiExtractionMode;
+  curriculum: string;
+  gradeLevel: string;
+  customApiKey: string;
+  isMultiModule: boolean;
+  targetModuleIndex: 1 | 2;
+}
+
+@Injectable({ providedIn: 'root' })
+export class AiExtractionApiService {
+  private readonly platformId = inject(PLATFORM_ID);
+  private readonly http = inject(HttpClient);
+
+  /**
+   * Scales oversized canvases down to <=1400px for fast AI inference (~1.3s),
+   * while preserving smaller canvases verbatim and keeping the 2.0x original for local crops.
+   */
+  getOptimizedAiBase64(
+    canvas: HTMLCanvasElement | null,
+    fallbackDataUrl: string | null,
+    maxDim = 1400,
+    quality = 0.8
+  ): string {
+    if (
+      !canvas ||
+      !isPlatformBrowser(this.platformId) ||
+      canvas.width === 0 ||
+      canvas.height === 0 ||
+      (canvas.width <= maxDim && canvas.height <= maxDim)
+    ) {
+      return fallbackDataUrl || '';
+    }
+
+    try {
+      const scale = Math.min(maxDim / canvas.width, maxDim / canvas.height);
+      const scaled = document.createElement('canvas');
+      scaled.width = Math.max(1, Math.round(canvas.width * scale));
+      scaled.height = Math.max(1, Math.round(canvas.height * scale));
+      const ctx = scaled.getContext('2d');
+      if (!ctx) return fallbackDataUrl || '';
+      ctx.drawImage(canvas, 0, 0, scaled.width, scaled.height);
+      const compressed = scaled.toDataURL('image/webp', quality);
+      return compressed && compressed.length > 30 ? compressed : fallbackDataUrl || '';
+    } catch {
+      return fallbackDataUrl || '';
+    }
+  }
+
+  formatExtractionError(err: any, isArabic: boolean): string {
+    const status = err?.status;
+    let raw = 'Server error';
+    if (typeof err?.error === 'object' && err?.error !== null) {
+      raw = err.error?.error?.message || err.error?.message || err?.message || raw;
+    } else if (typeof err?.error === 'string' && err.error.trim().length > 0) {
+      raw = err.error.trim();
+    } else if (err?.message) {
+      raw = err.message;
+    }
+
+    if (status === 504 || /504|timeout|error occurred with your deployment/i.test(raw)) {
+      return isArabic
+        ? 'انتهت مهلة الاستجابة من الخادم (504). يرجى المحاولة مرة أخرى أو تقليل عدد الصفحات المحددة.'
+        : 'Server gateway timeout (504). Please try again or reduce the number of selected pages.';
+    }
+    return raw;
+  }
+
+  async extractQuestionsFromPage(ctx: ExtractPageRequestContext): Promise<IStagedQuestion[]> {
+    const isTextOnlyMode = ctx.extractionMode === 'TEXT_LATEX_ONLY';
+    const customKey = ctx.customApiKey.trim();
+    const headers: Record<string, string> = {};
+    if (customKey) {
+      headers['x-gemini-api-key'] = customKey;
+    }
+
+    const payload: Record<string, any> = {
+      imageBase64: this.getOptimizedAiBase64(ctx.pageCanvas, ctx.pageDataUrl),
+      mimeType: 'image/webp',
+      mode: ctx.extractionMode,
+      curriculum: ctx.curriculum,
+      gradeLevel: ctx.gradeLevel
+    };
+    if (customKey) {
+      payload['apiKey'] = customKey;
+    }
+
+    const res = await firstValueFrom(
+      this.http.post<IAiExtractionBackendResponse>(
+        '/api/v1/assessments/ai-extract-questions',
+        payload,
+        { headers }
+      )
+    );
+
+    const rawQuestions = res?.data?.questions || [];
+    const staged: IStagedQuestion[] = [];
+
+    for (let i = 0; i < rawQuestions.length; i++) {
+      const rawQ = rawQuestions[i];
+      let localCropBlob: Blob | null = null;
+      let localCropPreviewUrl: string | null = null;
+      let effectiveBox = isTextOnlyMode ? undefined : rawQ.box_2d;
+
+      if (
+        effectiveBox &&
+        ctx.pageCanvas &&
+        isPlatformBrowser(this.platformId) &&
+        !isTextOnlyMode
+      ) {
+        try {
+          effectiveBox = applyBoundingBoxPadding(effectiveBox, 0.08, 16);
+          const cropRes = await cropBoundingBoxToBlob(ctx.pageCanvas, effectiveBox);
+          localCropBlob = cropRes.blob;
+          localCropPreviewUrl = cropRes.dataUrl;
+        } catch (cropErr) {
+          console.warn('Auto-crop bounding box skipped:', cropErr);
+        }
+      }
+
+      const validRawOptions = Array.isArray(rawQ.options)
+        ? rawQ.options.map((o) => (o || '').trim()).filter((o) => o.length > 0)
+        : [];
+      const isActuallyMcq = validRawOptions.length >= 2;
+
+      staged.push({
+        id: `staged_${Date.now()}_${ctx.pageNumber}_${i}_${Math.random().toString(36).substring(2, 7)}`,
+        checked: true,
+        pageNumber: ctx.pageNumber,
+        pageDataUrl: ctx.pageDataUrl,
+        question_text: rawQ.question_text || '',
+        type: isActuallyMcq ? 'MCQ' : 'ESSAY',
+        options: isActuallyMcq ? [...rawQ.options] : ['', '', '', ''],
+        correct_option_index: rawQ.correct_option_index ?? 0,
+        points: rawQ.points > 0 ? rawQ.points : 1,
+        has_geometry_diagram:
+          !isTextOnlyMode && (Boolean(rawQ.has_geometry_diagram) || Boolean(effectiveBox)),
+        box_2d: isTextOnlyMode ? undefined : effectiveBox,
+        localCropBlob: isTextOnlyMode ? null : localCropBlob,
+        localCropPreviewUrl: isTextOnlyMode ? null : localCropPreviewUrl,
+        question_image_url: null,
+        moduleIndex: ctx.isMultiModule && ctx.targetModuleIndex === 2 ? 2 : 1
+      });
+    }
+
+    return staged;
+  }
+
+  buildFinalQuestionsSync(
+    checked: IStagedQuestion[],
+    isMultiModule: boolean,
+    targetModuleIndex: 1 | 2,
+    isArabic: boolean
+  ): IAdminAssessmentQuestion[] {
+    return checked.map((q) => {
+      const finalImageUrl = q.question_image_url || null;
+      const isMcq = q.type === 'MCQ';
+      const isInputText = q.type === 'INPUT_TEXT';
+      const sanitizedMcq = isMcq
+        ? sanitizeMcqOptionsForSave(q.options, q.correct_option_index, isArabic)
+        : { options: [] as string[], correctIndex: 0 };
+
+      const validAccepted = isInputText
+        ? (q.acceptedAnswers || q.accepted_answers || [])
+            .map((a) => (a || '').trim())
+            .filter(Boolean)
+        : undefined;
+
+      return {
+        id: `q_ai_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
+        order: 0,
+        type: q.type,
+        textAr: q.question_text.trim() || (finalImageUrl ? 'سؤال مصور من الملف' : ''),
+        questionImageUrl: finalImageUrl,
+        options: sanitizedMcq.options,
+        correctOptionIndex: sanitizedMcq.correctIndex,
+        acceptedAnswers: isInputText
+          ? validAccepted && validAccepted.length > 0
+            ? validAccepted
+            : [q.question_text.trim() || 'إجابة']
+          : undefined,
+        points: q.points > 0 ? q.points : 1,
+        explanationAr: '',
+        moduleIndex: isMultiModule
+          ? q.moduleIndex === 2
+            ? 2
+            : q.moduleIndex === 1
+              ? 1
+              : targetModuleIndex === 2
+                ? 2
+                : 1
+          : 1
+      };
+    });
+  }
+
+  async prepareQuestionsForInsertion(
+    checked: IStagedQuestion[],
+    isMultiModule: boolean,
+    targetModuleIndex: 1 | 2,
+    isArabic: boolean
+  ): Promise<IAdminAssessmentQuestion[]> {
+    for (const q of checked) {
+      if (q.localCropBlob && !q.question_image_url) {
+        try {
+          q.question_image_url = await uploadBlobToCloudinary(q.localCropBlob, 'question', this.http);
+        } catch {
+          q.question_image_url = q.localCropPreviewUrl || null;
+        }
+      }
+    }
+
+    return this.buildFinalQuestionsSync(checked, isMultiModule, targetModuleIndex, isArabic);
+  }
+}

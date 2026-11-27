@@ -7,41 +7,13 @@ import {
   computed,
   inject,
   viewChild,
-  viewChildren,
   OnInit,
   OnDestroy,
-  PLATFORM_ID,
-  HostListener
+  HostListener,
+  WritableSignal
 } from '@angular/core';
-import { CommonModule, isPlatformBrowser } from '@angular/common';
-import { FormsModule } from '@angular/forms';
+import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { Subscription } from 'rxjs';
-import { LangService } from '../../../core/seo-theme-i18n/lang.service';
-import { ModalNavigationService } from '../../../core/services/modal-navigation.service';
-import { AssessmentDraftService } from '../../../core/offline-db/assessment-draft.service';
-import { AssessmentDraft } from '../../../core/offline-db/assessment-draft.models';
-import { AiExtractionSessionService } from '../../../core/offline-db/ai-extraction-session.service';
-import { AppIconComponent, AppIconName } from '../../../shared/components/app-icon/app-icon.component';
-import { MathFormulaComponent } from '../../../shared/components/math-formula/math-formula.component';
-import {
-  CANONICAL_CURRICULUM_TREE,
-  curriculumHasTerms,
-  findGulfCountry,
-  getGulfCountryGrades,
-  GULF_COUNTRIES_DATA,
-  IGradeLevelMeta,
-  IGulfCountryData,
-  IGulfStageDefinition,
-  INTERNATIONAL_DIVISIONS_DATA,
-  IInternationalDivisionData,
-  IInternationalStageDefinition,
-  findInternationalDivision,
-  sortGradesDescending,
-  normalizeDynamicTrackGrades
-} from '../../../core/constants/curriculum-tree.constant';
-import { ImageCompressorUploaderComponent } from '../../../shared/components/image-compressor-uploader/image-compressor-uploader.component';
-import { PublicDiscoveryService } from '../../../core/services/public-discovery.service';
 import {
   AcademicTermCode,
   CurriculumCode,
@@ -51,62 +23,88 @@ import {
   ICurriculumDivision,
   ICurriculumStage,
   ICurriculumTrack,
-  IGradeOption,
-  toBackendExtractionSourcePayload
+  IGradeOption
 } from '@core/models';
-import { AiQuestionExtractionModalComponent } from '../assessment-studio/ai-question-extraction-modal/ai-question-extraction-modal.component';
-import { ManualImageSlicerModalComponent } from '../../../shared/components/manual-image-slicer-modal/manual-image-slicer-modal.component';
+import {
+  curriculumHasTerms,
+  findGulfCountry,
+  IGradeLevelMeta,
+  IGulfStageDefinition,
+  sortGradesDescending
+} from '../../../core/constants/curriculum-tree.constant';
+import { LangService } from '../../../core/seo-theme-i18n/lang.service';
+import { AssessmentDraftService } from '../../../core/offline-db/assessment-draft.service';
+import { AssessmentDraft } from '../../../core/offline-db/assessment-draft.models';
+import { AiExtractionSessionService } from '../../../core/offline-db/ai-extraction-session.service';
+import { AppIconComponent, AppIconName } from '../../../shared/components/app-icon/app-icon.component';
+import { IVisualMathEditorTarget } from '../../../shared/components/math-virtual-keyboard/math-virtual-keyboard.models';
+import { VisualMathEditorComponent } from '../../../shared/components/visual-math-editor/visual-math-editor.component';
 import { ISliceResult } from '../../../shared/components/manual-image-slicer-modal/manual-image-slicer-modal.models';
-import { MathVirtualKeyboardComponent } from '../../../shared/components/math-virtual-keyboard/math-virtual-keyboard.component';
 import {
-  stripLatexDelimiters,
-  toVisualMath,
-  IVisualMathEditorTarget
-} from '../../../shared/components/math-virtual-keyboard/math-virtual-keyboard.models';
+  AdminGulfCountryCode,
+  AdminIntlDivisionCode
+} from '../shared/admin-curriculum-catalog.service';
+import { AdminCurriculumFilterBarComponent } from '../shared/admin-curriculum-filter-bar/admin-curriculum-filter-bar.component';
 import {
-  VisualMathEditorComponent,
-  IVisualAtomEditRequest
-} from '../../../shared/components/visual-math-editor/visual-math-editor.component';
-import { cleanOptionText, getMcqOptionLabel } from '../../../shared/utils/option-formatter.util';
+  AdminDraftBannerComponent,
+  AdminDraftBannerSummary
+} from '../shared/admin-draft-banner/admin-draft-banner.component';
+import { AdminConfirmDialogComponent } from '../shared/admin-confirm-dialog/admin-confirm-dialog.component';
+import {
+  AssessmentItem,
+  AssessmentLectureOption,
+  AssessmentSettingsFormValue
+} from '../assessment-studio/assessment-studio.models';
+import { AssessmentEditorStore } from '../assessment-studio/services/assessment-editor.store';
+import { AssessmentStudioService } from '../assessment-studio/services/assessment-studio.service';
+import { AssessmentCreateModalComponent } from '../assessment-studio/assessment-create-modal/assessment-create-modal.component';
+import { AssessmentEditorModalComponent } from '../assessment-studio/assessment-editor-modal/assessment-editor-modal.component';
+import { AssessmentPreviewModalComponent } from '../assessment-studio/assessment-preview-modal/assessment-preview-modal.component';
 import {
   AssessmentAdminItem,
   LectureAdminItem,
   UnitPackageAdminItem
 } from './curriculum-studio.models';
+import { CurriculumGradesStore } from './services/curriculum-grades.store';
+import { ActiveGradesManagerComponent } from './active-grades-manager/active-grades-manager.component';
+import {
+  LectureFormValue,
+  UnitAndLectureModalsComponent,
+  UnitFormValue
+} from './unit-and-lecture-modals/unit-and-lecture-modals.component';
 
 export { sortGradesDescending };
 
-/**
- * Spider Math Educational Platform (v2.2)
- * Phase 14: Curriculum Studio Component
- * 
- * 5-Level Hierarchy Manager, Dynamic Grade Visibility, UnitPackage CRUD,
- * LectureMaterial Manager (Google Drive PDF File IDs + YouTube AES Encryption),
- * and Assessment Safe Editor with Direct Question Image Upload & Auto-Regrade Protection.
- */
 @Component({
   selector: 'app-curriculum-studio',
   standalone: true,
   imports: [
     CommonModule,
-    FormsModule,
     AppIconComponent,
-    MathFormulaComponent,
-    ImageCompressorUploaderComponent,
-    AiQuestionExtractionModalComponent,
-    ManualImageSlicerModalComponent,
-    MathVirtualKeyboardComponent,
-    VisualMathEditorComponent
+    AdminCurriculumFilterBarComponent,
+    AdminDraftBannerComponent,
+    AdminConfirmDialogComponent,
+    ActiveGradesManagerComponent,
+    UnitAndLectureModalsComponent,
+    AssessmentCreateModalComponent,
+    AssessmentEditorModalComponent,
+    AssessmentPreviewModalComponent
   ],
+  providers: [CurriculumGradesStore, AssessmentEditorStore],
   templateUrl: './curriculum-studio.component.html',
   styleUrl: './curriculum-studio.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class CurriculumStudioComponent implements OnInit, OnDestroy {
   readonly langService = inject(LangService);
-  readonly toVisualMath = toVisualMath;
   private readonly http = inject(HttpClient);
-  private readonly discoveryService = inject(PublicDiscoveryService);
+  readonly draftService = inject(AssessmentDraftService);
+  private readonly aiExtractionSessionService = inject(AiExtractionSessionService);
+  private readonly assessmentStudioService = inject(AssessmentStudioService);
+  readonly gradesStore = inject(CurriculumGradesStore);
+  readonly editorStore = inject(AssessmentEditorStore);
+
+  readonly editorModalRef = viewChild(AssessmentEditorModalComponent);
 
   // Inputs
   readonly units = input.required<UnitPackageAdminItem[]>();
@@ -126,17 +124,30 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
   readonly assessmentSaved = output<AssessmentAdminItem>();
   readonly toastTriggered = output<{ text: string; type: 'success' | 'warning' | 'error' }>();
 
-  // Reordering In-Progress States
+  // Reordering States
   readonly isReorderingUnit = signal<boolean>(false);
   readonly isReorderingLecture = signal<boolean>(false);
 
-  // Active Grades Management
-  readonly activeGrades = signal<string[]>(['SEC_3']);
-  readonly isGradesModalOpen = signal<boolean>(false);
-  readonly isSavingActiveGrades = signal<boolean>(false);
-  readonly isGradesOverviewExpanded = signal<boolean>(false);
+  // Preview Modal State (Section 7 #1 unified preview in curriculum-studio)
+  readonly previewAssessment = signal<AssessmentItem | null>(null);
+  readonly isPreviewModalOpen = signal<boolean>(false);
 
-  // In-App Decision Confirmation Dialog State (Zero JavaScript window.confirm)
+  // Draft Banner State
+  readonly pendingDraft = signal<AssessmentDraft | null>(null);
+  readonly pendingDraftSummary = computed<AdminDraftBannerSummary | null>(() => {
+    const d = this.pendingDraft();
+    if (!d) return null;
+    return {
+      draftId: d.draftId,
+      titleAr: d.titleAr,
+      curriculum: d.curriculum,
+      gradeLevel: d.gradeLevel,
+      questionsCount: d.questions?.length ?? 0,
+      updatedAt: d.updatedAt
+    };
+  });
+
+  // Confirm Dialog State
   readonly confirmDialog = signal<{
     isOpen: boolean;
     title: string;
@@ -155,706 +166,32 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
     action: () => {}
   });
 
-  // Full Canonical Tree reference for dropdown selections (from 1st Primary to 3rd Secondary)
-  readonly canonicalCurriculumTree = CANONICAL_CURRICULUM_TREE;
-
-  // Gulf Countries List
-  readonly GULF_COUNTRIES = [
-    { code: 'SA' as const, nameAr: 'المملكة العربية السعودية', shortNameAr: 'السعودية', nameEn: 'Saudi Arabia', shortNameEn: 'Saudi', flag: '' },
-    { code: 'QA' as const, nameAr: 'دولة قطر', shortNameAr: 'قطر', nameEn: 'Qatar', shortNameEn: 'Qatar', flag: '' },
-    { code: 'AE' as const, nameAr: 'الإمارات العربية المتحدة', shortNameAr: 'الإمارات', nameEn: 'United Arab Emirates', shortNameEn: 'UAE', flag: '' },
-    { code: 'KW' as const, nameAr: 'دولة الكويت', shortNameAr: 'الكويت', nameEn: 'Kuwait', shortNameEn: 'Kuwait', flag: '' }
-  ];
-
-  readonly selectedGulfCountry = signal<'SA' | 'QA' | 'AE' | 'KW'>('SA');
-  readonly modalGulfCountry = signal<'SA' | 'QA' | 'AE' | 'KW'>('SA');
-  readonly modalAddGradeCountry = signal<'SA' | 'QA' | 'AE' | 'KW'>('SA');
-  readonly modalAddGradeIntlDivision = signal<'AMERICAN_CURRICULUM' | 'BRITISH_CURRICULUM'>('AMERICAN_CURRICULUM');
-  readonly overviewGulfCountry = signal<'SA' | 'QA' | 'AE' | 'KW'>('SA');
-  readonly overviewIntlDivision = signal<'AMERICAN_CURRICULUM' | 'BRITISH_CURRICULUM'>('AMERICAN_CURRICULUM');
-  readonly expandedOverviewTracks = signal<Record<string, boolean>>({});
-
-  toggleOverviewTrack(trackCode: string): void {
-    this.expandedOverviewTracks.update((prev) => ({
-      ...prev,
-      [trackCode]: !prev[trackCode]
-    }));
-  }
-
-  isOverviewTrackExpanded(trackCode: string): boolean {
-    return !!this.expandedOverviewTracks()[trackCode];
-  }
-
-  getActiveGradesCountForList(grades: IGradeOption[]): number {
-    const activeSet = new Set(this.activeGrades());
-    return grades.filter((g) => activeSet.has(g.code)).length;
-  }
-
-  selectGulfCountry(code: 'SA' | 'QA' | 'AE' | 'KW'): void {
-    this.selectedGulfCountry.set(code);
-    const countryData = findGulfCountry(code);
-    if (countryData && countryData.grades.length > 0) {
-      const exists = countryData.grades.some(g => g.code === this.selectedGrade());
-      if (!exists) {
-        this.gradeChange.emit(countryData.grades[0].code);
-      }
-    }
-  }
-
-  selectModalGulfCountry(code: 'SA' | 'QA' | 'AE' | 'KW'): void {
-    this.modalGulfCountry.set(code);
-  }
-
-  onModalAddGradeCountryChange(countryCode: 'SA' | 'QA' | 'AE' | 'KW'): void {
-    this.modalAddGradeCountry.set(countryCode);
-    const country = findGulfCountry(countryCode);
-    const firstGrade = country?.grades[0];
-    if (firstGrade) {
-      this.gradeModal.update((s) => ({
-        ...s,
-        selectedCanonicalCode: firstGrade.code,
-        code: firstGrade.code,
-        titleAr: firstGrade.titleAr,
-        titleEn: firstGrade.titleEn || ''
-      }));
-    }
-  }
-
-  getDisplayedGradesForTrack(track: ICurriculumTrack): IGradeOption[] {
-    if (track.code === 'GULF') {
-      const countryData = findGulfCountry(this.modalGulfCountry());
-      if (countryData) {
-        return track.grades
-          .filter((g) => !g.isCustom || !g.countryCode || g.countryCode === countryData.code)
-          .map((g) => {
-            if (g.isCustom) {
-              return g;
-            }
-            const countryGrade = countryData.grades.find((cg) => cg.code === g.code);
-            return {
-              ...g,
-              code: g.code,
-              titleAr: countryGrade ? countryGrade.titleAr : g.titleAr,
-              titleEn: countryGrade ? (countryGrade.titleEn || countryGrade.titleAr) : (g.titleEn || g.titleAr),
-              order: g.order,
-              isCustom: false
-            };
-          });
-      }
-    }
-    return track.grades;
-  }
-
-  getGulfStagesForModal(track?: ICurriculumTrack): ICurriculumStage[] {
-    const t = track || this.allCurriculaTracks().find((x) => x.code === 'GULF');
-    const countryCode = this.modalGulfCountry();
-    const configuredDiv = t?.divisions?.find((d) => d.code === countryCode);
-    if (configuredDiv?.stages && configuredDiv.stages.length > 0) {
-      return configuredDiv.stages;
-    }
-    const country = findGulfCountry(countryCode);
-    return (country?.stages || []).map((s, idx) => ({
-      code: s.code,
-      nameAr: s.nameAr,
-      nameEn: s.nameEn,
-      gradeCodes: [...s.gradeCodes],
-      order: idx + 1
-    }));
-  }
-
-  getGradesForGulfStage(stage: { gradeCodes?: readonly string[] }, track: ICurriculumTrack): IGradeOption[] {
-    const displayed = this.getDisplayedGradesForTrack(track);
-    const codes = stage.gradeCodes || [];
-    return displayed.filter((g) => codes.includes(g.code));
-  }
-
-  getOtherGulfGrades(track: ICurriculumTrack): IGradeOption[] {
-    const country = findGulfCountry(this.modalGulfCountry());
-    if (!country) return [];
-    const allStageGradeCodes = new Set(country.stages.flatMap((s) => s.gradeCodes));
-    return this.getDisplayedGradesForTrack(track).filter((g) => {
-      if (allStageGradeCodes.has(g.code)) return false;
-      if (g.countryCode && g.countryCode !== country.code) return false;
-      return true;
-    });
-  }
-
-  getGulfStagesForFilter(): readonly IGulfStageDefinition[] {
-    const country = findGulfCountry(this.selectedGulfCountry());
-    return country?.stages || [];
-  }
-
-  getGradesForStageInFilter(stage: IGulfStageDefinition): IGradeOption[] {
-    const options = this.gradeOptions();
-    return options.filter((g) => stage.gradeCodes.includes(g.code));
-  }
-
-  getGulfStagesForAddModal(): readonly IGulfStageDefinition[] {
-    const country = findGulfCountry(this.modalAddGradeCountry());
-    return country?.stages || [];
-  }
-
-  getGradesForStageInAddModal(stage: IGulfStageDefinition): readonly IGradeLevelMeta[] {
-    const country = findGulfCountry(this.modalAddGradeCountry());
-    if (!country) return [];
-    return country.grades.filter((g) => stage.gradeCodes.includes(g.code));
-  }
-
-  // International Curriculum 2-Division Management
-  readonly modalIntlDivision = signal<'AMERICAN_CURRICULUM' | 'BRITISH_CURRICULUM'>('AMERICAN_CURRICULUM');
-
-  selectModalIntlDivision(code: string): void {
-    if (code === 'AMERICAN_CURRICULUM' || code === 'BRITISH_CURRICULUM') {
-      this.modalIntlDivision.set(code);
-    }
-  }
-
-  getDivisionIcon(name?: string, code?: string): AppIconName {
-    if (name === 'award' || name === 'graduation-cap' || name === 'book-open' || name === 'globe') {
-      return name;
-    }
-    if (code === 'AMERICAN_CURRICULUM') return 'award';
-    if (code === 'BRITISH_CURRICULUM') return 'graduation-cap';
-    return 'book-open';
-  }
-
-  getCurriculumTrackName(code: CurriculumCode): string {
-    const track = this.allCurriculaTracks().find((t) => t.code === code);
-    if (code === 'INTERNATIONAL') {
-      const isLegacy = !track?.nameAr || track.nameAr.includes('البريطانية');
-      if (this.langService.isArabic()) {
-        return !isLegacy ? track!.nameAr : 'المناهج الدولية';
-      }
-      return (!isLegacy && track?.nameEn) ? track.nameEn : 'International Curriculum';
-    }
-    if (this.langService.isArabic()) {
-      return track?.nameAr || code;
-    }
-    return track?.nameEn || track?.nameAr || code;
-  }
-
-  readonly selectedIntlDivision = signal<'AMERICAN_CURRICULUM' | 'BRITISH_CURRICULUM'>('AMERICAN_CURRICULUM');
-
-  selectIntlDivision(code: 'AMERICAN_CURRICULUM' | 'BRITISH_CURRICULUM'): void {
-    this.selectedIntlDivision.set(code);
-    const stages = this.getIntlStagesForSelectedDivision();
-    if (stages.length > 0) {
-      const grades = this.getGradesForIntlStageInDivision(stages[0]);
-      if (grades.length > 0) {
-        this.gradeChange.emit(grades[0].code);
-      }
-    }
-  }
-
-  getIntlDivisions(): { code: 'AMERICAN_CURRICULUM' | 'BRITISH_CURRICULUM'; nameAr: string; nameEn: string; iconName?: string; flag: string }[] {
-    const track = this.allCurriculaTracks().find((t) => t.code === 'INTERNATIONAL');
-    const configuredDivs = track?.divisions || [];
-    return [
-      {
-        code: 'AMERICAN_CURRICULUM',
-        nameAr: configuredDivs.find((d) => d.code === 'AMERICAN_CURRICULUM')?.nameAr || 'المنهج الأمريكي',
-        nameEn: configuredDivs.find((d) => d.code === 'AMERICAN_CURRICULUM')?.nameEn || 'American Curriculum',
-        iconName: 'award',
-        flag: ''
-      },
-      {
-        code: 'BRITISH_CURRICULUM',
-        nameAr: configuredDivs.find((d) => d.code === 'BRITISH_CURRICULUM')?.nameAr || 'المنهج البريطاني',
-        nameEn: configuredDivs.find((d) => d.code === 'BRITISH_CURRICULUM')?.nameEn || 'British Curriculum',
-        iconName: 'graduation-cap',
-        flag: ''
-      }
-    ];
-  }
-
-  getIntlStagesForSelectedDivision(): { code: string; nameAr: string; nameEn: string; gradeCodes: readonly string[] }[] {
-    const selectedDivCode = this.selectedIntlDivision();
-    const track = this.allCurriculaTracks().find((t) => t.code === 'INTERNATIONAL');
-    const configuredDiv = track?.divisions?.find((d) => d.code === selectedDivCode);
-    const canonDiv = INTERNATIONAL_DIVISIONS_DATA.find((d) => d.code === selectedDivCode);
-
-    if (canonDiv) {
-      return canonDiv.stages.map((s) => {
-        const configuredStage = configuredDiv?.stages?.find((cs) => cs.code === s.code);
-        return {
-          code: s.code,
-          nameAr: configuredStage?.nameAr || s.nameAr,
-          nameEn: configuredStage?.nameEn || s.nameEn,
-          gradeCodes: s.gradeCodes
-        };
-      });
-    }
-    return [];
-  }
-
-  getGradesForIntlStageInDivision(stage: { gradeCodes: readonly string[] }): IGradeOption[] {
-    const track = this.allCurriculaTracks().find((t) => t.code === 'INTERNATIONAL');
-    if (!track) return [];
-    return stage.gradeCodes
-      .map((code) => track.grades.find((g) => g.code === code))
-      .filter((g): g is IGradeOption => Boolean(g));
-  }
-
-  getIntlDivisionsForFilter(): ICurriculumDivision[] {
-    const track = this.allCurriculaTracks().find((t) => t.code === 'INTERNATIONAL');
-    return track ? this.getIntlDivisionsForModal(track) : [];
-  }
-
-  getGradesForIntlStageInFilter(divCode: string, stageCode: string): IGradeOption[] {
-    const track = this.allCurriculaTracks().find((t) => t.code === 'INTERNATIONAL');
-    if (!track) return [];
-    const canonDiv = INTERNATIONAL_DIVISIONS_DATA.find((d) => d.code === divCode);
-    const canonStage = canonDiv?.stages.find((s) => s.code === stageCode);
-    const targetCodes = canonStage ? canonStage.gradeCodes : [];
-    return targetCodes
-      .map((code) => track.grades.find((g) => g.code === code))
-      .filter((g): g is IGradeOption => Boolean(g));
-  }
-
-  getOtherIntlGradesForFilter(): IGradeOption[] {
-    const track = this.allCurriculaTracks().find((t) => t.code === 'INTERNATIONAL');
-    if (!track) return [];
-    const activeDivCode = this.selectedIntlDivision();
-    const allStageCodes = new Set(
-      INTERNATIONAL_DIVISIONS_DATA.flatMap((d) => d.stages.flatMap((s) => s.gradeCodes))
-    );
-    return track.grades.filter((g) => {
-      if (allStageCodes.has(g.code)) return false;
-      if (g.divisionCode && g.divisionCode !== activeDivCode) return false;
-      return true;
-    });
-  }
-
-  getIntlDivisionsForAddModal(): ICurriculumDivision[] {
-    const track = this.allCurriculaTracks().find((t) => t.code === 'INTERNATIONAL');
-    return track ? this.getIntlDivisionsForModal(track) : [];
-  }
-
-  getGradeCodesForIntlStage(divCode: string, stageCode: string): readonly string[] {
-    const canonDiv = INTERNATIONAL_DIVISIONS_DATA.find((d) => d.code === divCode);
-    const canonStage = canonDiv?.stages.find((s) => s.code === stageCode);
-    return canonStage ? canonStage.gradeCodes : [];
-  }
-
-  getIntlDivisionsForModal(track: ICurriculumTrack): ICurriculumDivision[] {
-    if (track.divisions && track.divisions.length > 0) {
-      return track.divisions;
-    }
-    return INTERNATIONAL_DIVISIONS_DATA.map((d) => ({
-      code: d.code,
-      nameAr: d.nameAr,
-      nameEn: d.nameEn,
-      iconName: d.iconName,
-      stages: d.stages.map((s, idx) => ({
-        code: s.code,
-        nameAr: s.nameAr,
-        nameEn: s.nameEn,
-        gradeCodes: [...s.gradeCodes],
-        order: idx + 1
-      }))
-    }));
-  }
-
-  getStagesForModalIntlDivision(track: ICurriculumTrack): ICurriculumStage[] {
-    const divs = this.getIntlDivisionsForModal(track);
-    const div = divs.find((d) => d.code === this.modalIntlDivision()) || divs[0];
-    return div?.stages || [];
-  }
-
-  getGradesForIntlStage(stage: ICurriculumStage, track: ICurriculumTrack): IGradeOption[] {
-    if (!stage) return [];
-    const canonicalDiv = INTERNATIONAL_DIVISIONS_DATA.find((d) => d.code === this.modalIntlDivision());
-    const canonicalStage = canonicalDiv?.stages.find((s) => s.code === stage.code);
-    const targetCodes = stage.gradeCodes && stage.gradeCodes.length > 0 ? stage.gradeCodes : (canonicalStage ? canonicalStage.gradeCodes : []);
-    return targetCodes
-      .map((code) => track.grades.find((g) => g.code === code))
-      .filter((g): g is IGradeOption => Boolean(g));
-  }
-
-  getOtherIntlGrades(track: ICurriculumTrack): IGradeOption[] {
-    const activeDivCode = this.modalIntlDivision();
-    const allStageCodes = new Set(
-      INTERNATIONAL_DIVISIONS_DATA.flatMap((d) => d.stages.flatMap((s) => s.gradeCodes))
-    );
-    return track.grades.filter((g) => {
-      if (allStageCodes.has(g.code)) return false;
-      if (g.divisionCode && g.divisionCode !== activeDivCode) return false;
-      return true;
-    });
-  }
-
-  readonly intlDivisionsData = INTERNATIONAL_DIVISIONS_DATA;
-
-  getCanonicalGradeMeta(code: string): IGradeLevelMeta | undefined {
-    return CANONICAL_CURRICULUM_TREE.find((c) => c.code === 'INTERNATIONAL')?.grades.find((g) => g.code === code);
-  }
-
-  // Dynamic Title Editing for Tracks, Divisions, and Stages
-  readonly titleEditModal = signal<{
-    isOpen: boolean;
-    type: 'track' | 'division' | 'stage';
-    trackCode: CurriculumCode;
-    divisionCode?: string;
-    stageCode?: string;
-    titleAr: string;
-    titleEn: string;
-    labelAr: string;
-    labelEn: string;
-  }>({
-    isOpen: false,
-    type: 'division',
-    trackCode: 'INTERNATIONAL',
-    divisionCode: '',
-    stageCode: '',
-    titleAr: '',
-    titleEn: '',
-    labelAr: '',
-    labelEn: ''
-  });
-
-  openEditTrackName(trackCode: CurriculumCode): void {
-    const track = this.allCurriculaTracks().find((t) => t.code === trackCode);
-    this.titleEditModal.set({
-      isOpen: true,
-      type: 'track',
-      trackCode,
-      titleAr: track?.nameAr || '',
-      titleEn: track?.nameEn || '',
-      labelAr: 'تعديل اسم القسم الدراسي',
-      labelEn: 'Edit Curriculum Track Title'
-    });
-  }
-
-  openEditDivisionName(trackCode: CurriculumCode, divisionCode: string): void {
-    const track = this.allCurriculaTracks().find((t) => t.code === trackCode);
-    const divs = this.getIntlDivisionsForModal(track!);
-    const div = divs.find((d) => d.code === divisionCode);
-    this.titleEditModal.set({
-      isOpen: true,
-      type: 'division',
-      trackCode,
-      divisionCode,
-      titleAr: div?.nameAr || '',
-      titleEn: div?.nameEn || '',
-      labelAr: 'تعديل اسم المسار الدولي',
-      labelEn: 'Edit International Division Title'
-    });
-  }
-
-  openEditStageName(trackCode: CurriculumCode, divisionCode: string, stageCode: string): void {
-    const track = this.allCurriculaTracks().find((t) => t.code === trackCode);
-    const divs = this.getIntlDivisionsForModal(track!);
-    const div = divs.find((d) => d.code === divisionCode);
-    const stage = div?.stages?.find((s) => s.code === stageCode);
-    this.titleEditModal.set({
-      isOpen: true,
-      type: 'stage',
-      trackCode,
-      divisionCode,
-      stageCode,
-      titleAr: stage?.nameAr || '',
-      titleEn: stage?.nameEn || '',
-      labelAr: 'تعديل اسم المرحلة الدراسية',
-      labelEn: 'Edit Academic Stage Title'
-    });
-  }
-
-  saveTitleEditModal(): void {
-    const modal = this.titleEditModal();
-    const cleanAr = modal.titleAr.trim();
-    const cleanEn = modal.titleEn.trim();
-    if (!cleanAr) {
-      this.toastTriggered.emit({ text: 'يرجى إدخال الاسم بالعربية', type: 'error' });
-      return;
-    }
-
-    this.allCurriculaTracks.update((tracks) =>
-      tracks.map((track) => {
-        if (track.code !== modal.trackCode) return track;
-
-        if (modal.type === 'track') {
-          return { ...track, nameAr: cleanAr, nameEn: cleanEn || cleanAr };
-        }
-
-        const currentDivs = this.getIntlDivisionsForModal(track);
-        const updatedDivs = currentDivs.map((div) => {
-          if (div.code !== modal.divisionCode) return div;
-
-          if (modal.type === 'division') {
-            return { ...div, nameAr: cleanAr, nameEn: cleanEn || cleanAr };
-          }
-
-          const updatedStages = (div.stages || []).map((st) => {
-            if (st.code !== modal.stageCode) return st;
-            return { ...st, nameAr: cleanAr, nameEn: cleanEn || cleanAr };
-          });
-          return { ...div, stages: updatedStages };
-        });
-
-        return { ...track, divisions: updatedDivs };
-      })
-    );
-
-    this.closeTitleEditModal();
-    this.executeSaveActiveGrades('تم حفظ الاسم بنجاح', false);
-  }
-
-  closeTitleEditModal(): void {
-    this.titleEditModal.update((s) => ({ ...s, isOpen: false }));
-  }
-
-  isGradeInCurrentTrack(gradeCode: string): boolean {
-    const trackCode = this.gradeModal().trackCode;
-    const track = this.allCurriculaTracks().find(t => t.code === trackCode);
-    return Boolean(track?.grades.some(g => g.code === gradeCode));
-  }
-
-  // Grade Add / Edit Modal State
-  readonly gradeModal = signal<{
-    isOpen: boolean;
-    mode: 'add' | 'edit';
-    trackCode: CurriculumCode;
-    selectedCanonicalCode: string;
-    originalCode: string;
-    code: string;
-    titleAr: string;
-    titleEn: string;
-  }>({
-    isOpen: false,
-    mode: 'add',
-    trackCode: 'EGYPTIAN',
-    selectedCanonicalCode: '',
-    originalCode: '',
-    code: '',
-    titleAr: '',
-    titleEn: ''
-  });
-
-  readonly canonicalGradesForModal = computed(() => {
-    const trackCode = this.gradeModal().trackCode;
-    if (trackCode === 'GULF') {
-      const country = findGulfCountry(this.modalAddGradeCountry());
-      return country ? country.grades : [];
-    }
-    if (trackCode === 'INTERNATIONAL') {
-      const divData = findInternationalDivision(this.modalAddGradeIntlDivision());
-      return divData ? divData.grades : [];
-    }
-    const treeNode = this.canonicalCurriculumTree.find((c) => c.code === trackCode);
-    return treeNode ? treeNode.grades : [];
-  });
-
-  getOverviewGradesForTrack(track: ICurriculumTrack): IGradeOption[] {
-    if (track.code === 'GULF') {
-      const countryData = findGulfCountry(this.overviewGulfCountry());
-      if (countryData) {
-        const countryGradeCodes = new Set(countryData.grades.map((cg) => cg.code));
-        return track.grades
-          .filter((g) => countryGradeCodes.has(g.code) || (g.isCustom && (!g.countryCode || g.countryCode === countryData.code)))
-          .map((g) => {
-            const countryGrade = countryData.grades.find((cg) => cg.code === g.code);
-            return {
-              ...g,
-              code: g.code,
-              titleAr: countryGrade ? countryGrade.titleAr : g.titleAr,
-              titleEn: countryGrade ? (countryGrade.titleEn || countryGrade.titleAr) : (g.titleEn || g.titleAr),
-              order: g.order,
-              isCustom: g.isCustom
-            };
-          });
-      }
-    }
-    if (track.code === 'INTERNATIONAL') {
-      const divData = findInternationalDivision(this.overviewIntlDivision());
-      if (divData) {
-        const divGradeCodes = new Set(divData.stages.flatMap(s => s.gradeCodes));
-        return track.grades.filter(g => divGradeCodes.has(g.code) || (g.isCustom && (!g.divisionCode || g.divisionCode === this.overviewIntlDivision())));
-      }
-    }
-    return track.grades;
-  }
-
-  getSelectedGulfCountryName(): string {
-    const c = findGulfCountry(this.selectedGulfCountry());
-    if (!c) return '';
-    return this.langService.isArabic() ? c.nameAr : c.nameEn;
-  }
-
-  getSelectedIntlDivisionName(): string {
-    const d = findInternationalDivision(this.selectedIntlDivision());
-    if (!d) return '';
-    return this.langService.isArabic() ? d.nameAr : (d.nameEn || d.nameAr);
-  }
-
-  getSelectedGradeTitle(): string {
-    const code = this.selectedGrade();
-    const opt = this.gradeOptions().find(g => g.code === code);
-    if (opt) {
-      return this.langService.isArabic() ? opt.titleAr : (opt.titleEn || opt.titleAr);
-    }
-    return code;
-  }
-
-  readonly currentCurriculumHasTerms = computed<boolean>(() => curriculumHasTerms(this.selectedCurriculum()));
-
-  readonly allCurriculaTracks = signal<ICurriculumTrack[]>(
-    CANONICAL_CURRICULUM_TREE.map(c => ({
-      code: c.code as CurriculumCode,
-      nameAr: c.titleAr,
-      nameEn: c.titleEn,
-      divisions: c.code === 'INTERNATIONAL'
-        ? INTERNATIONAL_DIVISIONS_DATA.map(d => ({
-            code: d.code,
-            nameAr: d.nameAr,
-            nameEn: d.nameEn,
-            iconName: d.iconName,
-            stages: d.stages.map(s => ({
-              code: s.code,
-              nameAr: s.nameAr,
-              nameEn: s.nameEn,
-              gradeCodes: [...s.gradeCodes]
-            }))
-          }))
-        : undefined,
-      grades: sortGradesDescending(c.grades.map(g => ({
-        code: g.code,
-        titleAr: g.titleAr,
-        titleEn: g.titleEn
-      })))
-    }))
-  );
-
-  // Grade Options Scoped by Selected Curriculum
-  readonly gradeOptions = computed<IGradeOption[]>(() => {
-    const curr = this.selectedCurriculum();
-    if (curr === 'GULF') {
-      const countryData = findGulfCountry(this.selectedGulfCountry());
-      if (countryData) {
-        const canonical = countryData.grades.map(g => ({
-          code: g.code,
-          titleAr: g.titleAr,
-          titleEn: g.titleEn,
-          isCustom: false
-        }));
-        const track = this.allCurriculaTracks().find((t) => t.code === curr);
-        const customForCountry = (track?.grades || []).filter(
-          g => g.isCustom && (!g.countryCode || g.countryCode === countryData.code)
-        );
-        return [...canonical, ...customForCountry];
-      }
-    }
-    if (curr === 'INTERNATIONAL') {
-      const divData = findInternationalDivision(this.selectedIntlDivision());
-      if (divData) {
-        const divGradeCodes = new Set(divData.stages.flatMap(s => s.gradeCodes));
-        const track = this.allCurriculaTracks().find((t) => t.code === curr);
-        const customForDiv = (track?.grades || []).filter(
-          g => g.isCustom && (!g.divisionCode || g.divisionCode === this.selectedIntlDivision())
-        );
-        if (track) {
-          const filtered = track.grades.filter(g => divGradeCodes.has(g.code));
-          if (filtered.length > 0) return [...filtered, ...customForDiv];
-        }
-        return [...divData.grades.map(g => ({
-          code: g.code,
-          titleAr: g.titleAr,
-          titleEn: g.titleEn,
-          isCustom: false
-        })), ...customForDiv];
-      }
-    }
-    const track = this.allCurriculaTracks().find((t) => t.code === curr);
-    return track ? track.grades : [];
-  });
-
-  // Modals State
+  // Unit & Lecture Modal State
   readonly isUnitModalOpen = signal<boolean>(false);
   readonly isEditUnitModalOpen = signal<boolean>(false);
   readonly editingUnitId = signal<string>('');
-  readonly unitForm = signal<{
-    titleAr: string;
-    titleEn: string;
-    priceEgp: number;
-    originalPriceEgp: number | null;
-    discountPercentage: number | null;
-    isDiscounted: boolean;
-    type: 'STUDY_UNIT' | 'REVISION_PACKAGE';
-  }>({
-    titleAr: '',
-    titleEn: '',
-    priceEgp: 300,
-    originalPriceEgp: null,
-    discountPercentage: null,
-    isDiscounted: false,
-    type: 'STUDY_UNIT'
-  });
+  readonly unitForm = signal<UnitFormValue>(this.emptyUnitForm(300));
+  readonly editUnitForm = signal<UnitFormValue>(this.emptyUnitForm(300));
 
-  readonly editUnitForm = signal<{
-    titleAr: string;
-    titleEn: string;
-    priceEgp: number;
-    originalPriceEgp: number | null;
-    discountPercentage: number | null;
-    isDiscounted: boolean;
-    type: 'STUDY_UNIT' | 'REVISION_PACKAGE';
-  }>({
-    titleAr: '',
-    titleEn: '',
-    priceEgp: 300,
-    originalPriceEgp: null,
-    discountPercentage: null,
-    isDiscounted: false,
-    type: 'STUDY_UNIT'
-  });
-
-  // Lecture Modal State
   readonly isLectureModalOpen = signal<boolean>(false);
   readonly isEditLectureModalOpen = signal<boolean>(false);
   readonly editingLectureId = signal<string>('');
   readonly activeUnitForLecture = signal<UnitPackageAdminItem | null>(null);
-  readonly lectureForm = signal<{
-    titleAr: string;
-    youtubeUrl: string;
-    googleDrivePdfFileId: string;
-    isPrintAllowed: boolean;
-    durationMinutes: number;
-    isFreeTrial: boolean;
-    xpReward: number | null;
-  }>({
-    titleAr: '',
-    youtubeUrl: '',
-    googleDrivePdfFileId: '',
-    isPrintAllowed: true,
-    durationMinutes: 0,
-    isFreeTrial: false,
-    xpReward: null
-  });
+  readonly lectureForm = signal<LectureFormValue>(this.emptyLectureForm());
+  readonly editLectureForm = signal<LectureFormValue>(this.emptyLectureForm());
 
-  readonly editLectureForm = signal<{
-    titleAr: string;
-    youtubeUrl: string;
-    googleDrivePdfFileId: string;
-    isPrintAllowed: boolean;
-    durationMinutes: number;
-    isFreeTrial: boolean;
-    xpReward: number | null;
-  }>({
-    titleAr: '',
-    youtubeUrl: '',
-    googleDrivePdfFileId: '',
-    isPrintAllowed: true,
-    durationMinutes: 0,
-    isFreeTrial: false,
-    xpReward: null
-  });
-
-  // Create Assessment Modal State
+  // Unified Create Assessment Modal State
   readonly isCreateAssessmentModalOpen = signal<boolean>(false);
   readonly activeUnitForAssessment = signal<UnitPackageAdminItem | null>(null);
+  readonly createErrorMessage = signal<string | null>(null);
+  readonly isSavingCreateAssessment = signal<boolean>(false);
+  readonly isRefSheetActiveInCreateAssessment = signal<boolean>(false);
   readonly newAssessmentForm = signal<{
     titleAr: string;
     type: 'QUIZ' | 'HOMEWORK' | 'COMPREHENSIVE_EXAM';
     durationMinutes: number;
+    passPercentage?: number;
+    maxAttempts?: number;
     calculatorType: 'NONE' | 'DESMOS';
     xpReward: number | null;
     referenceSheetUrl: string | null;
@@ -863,10 +200,15 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
     isMultiModule: boolean;
     module1TimeMinutes: number;
     module2TimeMinutes: number;
+    isScheduled?: boolean;
+    availableFrom?: string | null;
+    availableUntil?: string | null;
   }>({
     titleAr: '',
     type: 'QUIZ',
     durationMinutes: 20,
+    passPercentage: 60,
+    maxAttempts: 3,
     calculatorType: 'NONE',
     xpReward: null,
     referenceSheetUrl: null,
@@ -874,121 +216,167 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
     lectureId: null,
     isMultiModule: false,
     module1TimeMinutes: 35,
-    module2TimeMinutes: 35
+    module2TimeMinutes: 35,
+    isScheduled: false,
+    availableFrom: null,
+    availableUntil: null
   });
 
-  // Reference Sheet Toggles
-  readonly isRefSheetActiveInCurriculum = signal<boolean>(false);
-  readonly isRefSheetActiveInCreateAssessment = signal<boolean>(false);
-
-  // Assessment Draft & Navigation Services
-  readonly draftService = inject(AssessmentDraftService);
-  private readonly aiExtractionSessionService = inject(AiExtractionSessionService);
-  readonly modalNav = inject(ModalNavigationService);
-  private readonly platformId = inject(PLATFORM_ID);
-  readonly pendingDraft = signal<AssessmentDraft | null>(null);
-
-  // Assessment Safe Editor State
-  readonly isAssessmentEditorOpen = signal<boolean>(false);
-  readonly activeAssessment = signal<AssessmentAdminItem | null>(null);
-  readonly autoRegradeWarning = signal<boolean>(false);
-  private curriculumAutoPersistSub: Subscription | null = null;
-  private closingFromExplicitSave = false;
-  private openedAssessmentSnapshotJson = '';
-  private isDestroyed = false;
-
-  readonly stripLatexDelimiters = stripLatexDelimiters;
-
-  // Question Extraction & Slicing Signals (Scoped per assessment - R3)
-  readonly isAiExtractionModalOpen = signal<boolean>(false);
-  readonly isManualSlicerOpen = signal<boolean>(false);
-  private readonly assessmentFileSessions = signal<Record<string, ICachedFileSession>>({});
-  readonly cachedFileSession = computed<ICachedFileSession | null>(() => {
-    const asm = this.activeAssessment();
-    if (!asm || !asm.id) return null;
-    return this.assessmentFileSessions()[asm.id] || null;
-  });
-  readonly activeQuestionForSlicing = signal<IAdminAssessmentQuestion | null>(null);
-
-  // Math Keyboard Signals
-  readonly mathKeyboardRef = viewChild(MathVirtualKeyboardComponent);
-  readonly visualEditors = viewChildren(VisualMathEditorComponent);
-  readonly isMathKeyboardOpen = signal<boolean>(false);
-  readonly mathKeyboardTarget = signal<HTMLInputElement | HTMLTextAreaElement | IVisualMathEditorTarget | null>(null);
-
-  // Active Question Editing (R2) & New Question Form within Assessment Builder
-  readonly editingQuestionId = signal<string | null>(null);
-  readonly cleanOptionText = cleanOptionText;
-  readonly getMcqOptionLabel = getMcqOptionLabel;
-  readonly newQuestionType = signal<'MCQ' | 'INPUT_TEXT' | 'ESSAY'>('MCQ');
-  readonly newQuestionTextAr = signal<string>('');
-  readonly newQuestionImageUrl = signal<string | null>(null);
-  readonly newQuestionOptions = signal<string[]>(['', '', '', '']);
-  readonly newQuestionCorrectIndex = signal<number>(0);
-  readonly newQuestionAcceptedAnswers = signal<string[]>(['']);
-  readonly newQuestionPoints = signal<number>(5);
-  readonly newQuestionModuleIndex = signal<1 | 2>(1);
-
-  // Two-Module Question Filter
-  readonly moduleFilterTab = signal<'ALL' | 1 | 2>('ALL');
-
-  readonly module1QuestionsCount = computed(() => {
-    return (this.activeAssessment()?.questions || []).filter((q) => q.moduleIndex !== 2).length;
-  });
-
-  readonly module2QuestionsCount = computed(() => {
-    return (this.activeAssessment()?.questions || []).filter((q) => q.moduleIndex === 2).length;
-  });
-
-  readonly filteredQuestions = computed(() => {
-    const questions = this.activeAssessment()?.questions || [];
-    const filter = this.moduleFilterTab();
-    if (filter === 'ALL' || !this.activeAssessment()?.isMultiModule) {
-      return questions;
-    }
-    return questions.filter((q) => (q.moduleIndex === 2 ? 2 : 1) === filter);
-  });
-
-  toggleCreateAssessmentMultiModule(): void {
-    this.newAssessmentForm.update((f) => ({
-      ...f,
-      isMultiModule: !f.isMultiModule,
-      module1TimeMinutes: f.module1TimeMinutes || 35,
-      module2TimeMinutes: f.module2TimeMinutes || 35
-    }));
-  }
-
-  toggleEditorMultiModule(): void {
-    const asm = this.activeAssessment();
-    if (!asm) return;
-    const nextMulti = !asm.isMultiModule;
-    const updatedAsm: AssessmentAdminItem = {
-      ...asm,
-      isMultiModule: nextMulti,
-      module1TimeMinutes: asm.module1TimeMinutes || 35,
-      module2TimeMinutes: asm.module2TimeMinutes || 35
+  readonly createModalFormValue = computed<AssessmentSettingsFormValue>(() => {
+    const f = this.newAssessmentForm();
+    const unit = this.activeUnitForAssessment();
+    return {
+      assessmentType: f.type,
+      titleAr: f.titleAr,
+      titleEn: f.titleAr,
+      curriculum: unit?.curriculum || this.selectedCurriculum(),
+      gradeLevel: unit?.gradeLevel || this.selectedGrade(),
+      term: unit?.term || this.selectedTerm(),
+      unitPackageId: unit?.id || null,
+      lectureId: f.lectureId,
+      durationMinutes: f.durationMinutes,
+      isMultiModule: f.isMultiModule,
+      module1TimeMinutes: f.module1TimeMinutes,
+      module2TimeMinutes: f.module2TimeMinutes,
+      passPercentage: f.passPercentage ?? 60,
+      maxAttempts: f.maxAttempts ?? (f.type === 'HOMEWORK' ? 5 : 3),
+      isScheduled: !!f.isScheduled,
+      availableFrom: f.availableFrom ?? null,
+      availableUntil: f.availableUntil ?? null,
+      calculatorType: f.calculatorType,
+      referenceSheetUrl: f.referenceSheetUrl,
+      isPlacementTest: false,
+      requiresTeacherReview: f.requiresTeacherReview,
+      xpReward: f.xpReward
     };
-    this.activeAssessment.set(updatedAsm);
-    this.assessmentSaved.emit(updatedAsm);
-    if (!nextMulti) {
-      this.moduleFilterTab.set('ALL');
-      this.newQuestionModuleIndex.set(1);
-    }
-    this.triggerDraftAutoSave(true);
+  });
+
+  readonly activeUnitLectureOptions = computed<AssessmentLectureOption[]>(() =>
+    (this.activeUnitForAssessment()?.lectures || []).map((l, idx) => ({
+      id: l.id,
+      order: l.order || idx + 1,
+      titleAr: l.titleAr || l.titleEn || `محاضرة ${l.order || idx + 1}`
+    }))
+  );
+
+  readonly activeEditorLectureOptions = computed<AssessmentLectureOption[]>(() => {
+    const unitId = this.editorStore.activeAssessment()?.unitId;
+    if (!unitId) return [];
+    const unit = (this.units() || []).find((u) => u.id === unitId);
+    return (unit?.lectures || []).map((l, idx) => ({
+      id: l.id,
+      order: l.order || idx + 1,
+      titleAr: l.titleAr || l.titleEn || `محاضرة ${l.order || idx + 1}`
+    }));
+  });
+
+  // Direct Signal References to CurriculumGradesStore
+  readonly GULF_COUNTRIES = this.gradesStore.GULF_COUNTRIES;
+  readonly activeGrades = this.gradesStore.activeGrades;
+  readonly allCurriculaTracks = this.gradesStore.allCurriculaTracks;
+  readonly isGradesModalOpen = this.gradesStore.isGradesModalOpen;
+  readonly isSavingActiveGrades = this.gradesStore.isSavingActiveGrades;
+  readonly isGradesOverviewExpanded = this.gradesStore.isGradesOverviewExpanded;
+  readonly selectedGulfCountry = this.gradesStore.selectedGulfCountry;
+  readonly modalGulfCountry = this.gradesStore.modalGulfCountry;
+  readonly modalAddGradeCountry = this.gradesStore.modalAddGradeCountry;
+  readonly modalAddGradeIntlDivision = this.gradesStore.modalAddGradeIntlDivision;
+  readonly selectedIntlDivision = this.gradesStore.selectedIntlDivision;
+  readonly modalIntlDivision = this.gradesStore.modalIntlDivision;
+  readonly gradeModal = this.gradesStore.gradeModal;
+  readonly titleEditModal = this.gradesStore.titleEditModal;
+  readonly canonicalGradesForModal = this.gradesStore.canonicalGradesForModal;
+
+  readonly currentCurriculumHasTerms = computed<boolean>(() =>
+    curriculumHasTerms(this.selectedCurriculum())
+  );
+  readonly gradeOptions = computed<IGradeOption[]>(() =>
+    this.gradesStore.getGradeOptionsForCurriculum(this.selectedCurriculum())
+  );
+
+  // Direct Signal References to AssessmentEditorStore
+  readonly isAssessmentEditorOpen = this.editorStore.isEditorOpen;
+  readonly activeAssessment = this.editorStore.activeAssessment as unknown as WritableSignal<AssessmentAdminItem | null>;
+  readonly autoRegradeWarning = this.editorStore.autoRegradeWarning;
+  readonly isRefSheetActiveInCurriculum = this.editorStore.isRefSheetActiveInEditor;
+  readonly isAiExtractionModalOpen = this.editorStore.isAiExtractionModalOpen;
+  readonly isManualSlicerOpen = this.editorStore.isManualSlicerOpen;
+  readonly cachedFileSession = this.editorStore.cachedFileSession;
+  readonly activeQuestionForSlicing = this.editorStore.activeQuestionForSlicing;
+  readonly isMathKeyboardOpen = this.editorStore.isMathKeyboardOpen;
+  readonly mathKeyboardTarget = this.editorStore.mathKeyboardTarget;
+  readonly editingQuestionId = this.editorStore.editingQuestionId;
+  readonly newQuestionType = this.editorStore.newQuestionType;
+  readonly newQuestionTextAr = this.editorStore.newQuestionTextAr;
+  readonly newQuestionImageUrl = this.editorStore.newQuestionImageUrl;
+  readonly newQuestionOptions = this.editorStore.newQuestionOptions;
+  readonly newQuestionCorrectIndex = this.editorStore.newQuestionCorrectIndex;
+  readonly newQuestionAcceptedAnswers = this.editorStore.newQuestionAcceptedAnswers;
+  readonly newQuestionPoints = this.editorStore.newQuestionPoints;
+  readonly newQuestionModuleIndex = this.editorStore.newQuestionModuleIndex;
+  readonly moduleFilterTab = this.editorStore.moduleFilterTab;
+  readonly module1QuestionsCount = this.editorStore.module1QuestionsCount;
+  readonly module2QuestionsCount = this.editorStore.module2QuestionsCount;
+  readonly filteredQuestions = this.editorStore.editorFilteredQuestions;
+  private readonly assessmentFileSessions = this.editorStore.assessmentFileSessions;
+
+  constructor() {
+    this.gradesStore.bindCallbacks({
+      onToast: (t) => this.toastTriggered.emit(t),
+      onConfirm: (title, msg, act, destructive, confirmLbl, cancelLbl) =>
+        this.openConfirm(title, msg, act, destructive, confirmLbl, cancelLbl),
+      onGradeAutoSelect: (code) => this.gradeChange.emit(code)
+    });
+
+    this.editorStore.bindCallbacks({
+      modalNavId: 'curriculum-assessment-editor',
+      studioContext: 'CURRICULUM_STUDIO',
+      getDefaultScope: () => ({
+        curriculum: this.selectedCurriculum(),
+        gradeLevel: this.selectedGrade(),
+        term: this.selectedTerm()
+      }),
+      onToast: (t) => this.toastTriggered.emit(t),
+      onSyncItem: (asm) => {
+        this.assessmentSaved.emit(this.toAssessmentAdminItem(asm));
+      },
+      onSavedSuccess: (savedAsm, wasRegrade) => {
+        const finalDuration = savedAsm.isMultiModule
+          ? (Number(savedAsm.module1TimeMinutes) || 35) + (Number(savedAsm.module2TimeMinutes) || 35)
+          : savedAsm.durationMinutes;
+        const adminItem = this.toAssessmentAdminItem({ ...savedAsm, durationMinutes: finalDuration });
+        this.pendingDraft.set(null);
+        this.assessmentSaved.emit(adminItem);
+        this.toastTriggered.emit({
+          text: wasRegrade ? 'تم الحفظ وإعادة التصحيح' : 'تم حفظ التقييم بنجاح',
+          type: 'success'
+        });
+      },
+      onClosed: () => {},
+      onConfirmDeleteQuestion: (order, confirmFn) => {
+        this.openConfirm(
+          'حذف السؤال',
+          `حذف السؤال #${order}؟`,
+          confirmFn,
+          true,
+          'نعم، احذف السؤال',
+          'إلغاء'
+        );
+      },
+      onPreviewRequested: (asm) => this.openPreviewModal(asm),
+      onTriggerDraftAutoSave: (immediate) => this.triggerDraftAutoSave(immediate)
+    });
   }
 
-  selectModuleFilterTab(tab: 'ALL' | 1 | 2): void {
-    this.moduleFilterTab.set(tab);
-    if (tab === 1 || tab === 2) {
-      this.newQuestionModuleIndex.set(tab);
-    }
+  ngOnInit(): void {
+    this.loadActiveGrades();
+    this.checkForPendingDrafts();
   }
 
-  selectComposerModule(mod: 1 | 2): void {
-    this.newQuestionModuleIndex.set(mod);
-    if (this.moduleFilterTab() !== 'ALL') {
-      this.moduleFilterTab.set(mod);
-    }
+  ngOnDestroy(): void {
+    this.editorStore.isDestroyed = true;
+    this.isMathKeyboardOpen.set(false);
+    this.mathKeyboardTarget.set(null);
   }
 
   @HostListener('window:beforeunload')
@@ -998,253 +386,214 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
     }
   }
 
-  ngOnInit(): void {
-    this.loadActiveGrades();
-    this.checkForPendingDrafts();
+  // =========================================================================
+  // Preview Modal
+  // =========================================================================
+
+  openPreviewModal(asm: AssessmentItem | AssessmentAdminItem): void {
+    const item = 'curriculum' in asm ? asm : this.toAssessmentItem(asm);
+    this.previewAssessment.set(item);
+    this.isPreviewModalOpen.set(true);
   }
 
-  ngOnDestroy(): void {
-    this.isDestroyed = true;
-    this.isMathKeyboardOpen.set(false);
-    this.mathKeyboardTarget.set(null);
+  closePreviewModal(): void {
+    this.isPreviewModalOpen.set(false);
+    this.previewAssessment.set(null);
   }
 
-  triggerDraftAutoSave(immediate = false): void {
-    const asm = this.activeAssessment();
-    if (!asm) return;
+  // =========================================================================
+  // Curriculum Filter & Active Grades Delegates
+  // =========================================================================
 
-    const draft: AssessmentDraft = {
-      draftId: asm.id || 'curriculum_assessment_draft',
-      assessmentId: asm.id || null,
-      draftType: 'EDIT',
-      titleAr: asm.titleAr || '',
-      titleEn: asm.titleEn || '',
-      curriculum: this.selectedCurriculum(),
-      gradeLevel: this.selectedGrade(),
-      term: this.selectedTerm(),
-      calculatorType: asm.calculatorType || 'NONE',
-      referenceSheetUrl: asm.referenceSheetUrl || null,
-      durationMinutes: asm.durationMinutes || 20,
-      isMultiModule: !!asm.isMultiModule,
-      module1TimeMinutes: asm.module1TimeMinutes,
-      module2TimeMinutes: asm.module2TimeMinutes,
-      passPercentage: 60,
-      maxAttempts: 1,
-      isScheduled: false,
-      isPlacementTest: false,
-      requiresTeacherReview: !!asm.requiresTeacherReview,
-      totalPoints: (asm.questions || []).reduce((sum, q) => sum + (q.points || 1), 0),
-      questions: (asm.questions || []).map((q) => ({
-        id: q.id,
-        order: q.order,
-        type: q.type,
-        textAr: q.textAr,
-        questionImageUrl: q.questionImageUrl || null,
-        options: q.options || [],
-        correctOptionIndex: q.correctOptionIndex ?? 0,
-        acceptedAnswers: q.acceptedAnswers || [],
-        points: q.points || 5,
-        moduleIndex: q.moduleIndex === 2 ? 2 : 1,
-        explanationAr: ''
-      })),
-      composerSnapshot: {
-        editingQuestionId: this.editingQuestionId(),
-        type: this.newQuestionType(),
-        textAr: this.newQuestionTextAr(),
-        imageUrl: this.newQuestionImageUrl(),
-        options: this.newQuestionOptions(),
-        acceptedAnswers: this.newQuestionAcceptedAnswers(),
-        correctIndex: this.newQuestionCorrectIndex(),
-        points: this.newQuestionPoints(),
-        moduleIndex: this.newQuestionModuleIndex(),
-        youtubeUrl: ''
-      },
-      createdAt: Date.now(),
-      updatedAt: Date.now(),
-      unitId: asm.unitId,
-      lectureId: asm.lectureId || null,
-      assessmentType: asm.type,
-      studioContext: 'CURRICULUM_STUDIO'
-    };
-
-    if (immediate) {
-      this.draftService.saveDraft(draft);
-    } else {
-      this.draftService.scheduleDebouncedSave(draft, 600);
-    }
-  }
-
-  async checkForPendingDrafts(): Promise<void> {
-    try {
-      const latest = await this.draftService.getLatestDraft();
-      if (latest && (!latest.studioContext || latest.studioContext === 'CURRICULUM_STUDIO')) {
-        this.pendingDraft.set(latest);
+  selectCurriculum(curr: CurriculumCode | 'ALL'): void {
+    if (curr === 'ALL') return;
+    this.curriculumChange.emit(curr);
+    if (curr === 'GULF') {
+      const c = findGulfCountry(this.selectedGulfCountry());
+      if (c?.grades.length) this.gradeChange.emit(c.grades[0].code);
+    } else if (curr === 'INTERNATIONAL') {
+      const stages = this.gradesStore.getIntlStagesForSelectedDivision();
+      if (stages.length > 0) {
+        const grades = this.gradesStore.getGradesForIntlStageInDivision(stages[0]);
+        if (grades.length > 0) this.gradeChange.emit(grades[0].code);
       }
-    } catch (err) {
-      console.warn('Failed to check for pending drafts:', err);
-    }
-  }
-
-  restoreDraft(draft: AssessmentDraft): void {
-    const targetId = draft.assessmentId || draft.draftId;
-    let existingExtractionSource: IAssessmentExtractionSource | null = null;
-    for (const unit of this.units() || []) {
-      const found = (unit.assessments || []).find((a) => a.id === targetId);
-      if (found?.extractionSource) {
-        existingExtractionSource = found.extractionSource;
-        break;
-      }
-    }
-
-    const baseItem: AssessmentAdminItem = {
-      id: targetId,
-      unitId: draft.unitId || '',
-      lectureId: draft.lectureId || null,
-      titleAr: draft.titleAr || '',
-      titleEn: draft.titleEn || '',
-      type: (draft.assessmentType as any) || 'QUIZ',
-      calculatorType: draft.calculatorType || 'NONE',
-      durationMinutes: draft.durationMinutes || 20,
-      isMultiModule: !!draft.isMultiModule,
-      module1TimeMinutes: draft.module1TimeMinutes ?? 35,
-      module2TimeMinutes: draft.module2TimeMinutes ?? 35,
-      submissionsCount: 0,
-      referenceSheetUrl: draft.referenceSheetUrl || null,
-      extractionSource: existingExtractionSource,
-      requiresTeacherReview: !!draft.requiresTeacherReview,
-      questions: (draft.questions || []).map((q, idx) => ({
-        id: q.id || `q_${idx}`,
-        order: q.order || idx + 1,
-        type: q.type,
-        textAr: q.textAr || '',
-        questionImageUrl: q.questionImageUrl || null,
-        options: q.options || [],
-        correctOptionIndex: q.correctOptionIndex ?? 0,
-        acceptedAnswers: q.acceptedAnswers || [],
-        points: q.points || 5,
-        moduleIndex: q.moduleIndex === 2 ? 2 : 1
-      }))
-    };
-
-    this.openAssessmentEditor(baseItem);
-
-    if (draft.composerSnapshot) {
-      this.editingQuestionId.set(draft.composerSnapshot.editingQuestionId || null);
-      this.newQuestionModuleIndex.set(draft.composerSnapshot.moduleIndex === 2 ? 2 : 1);
-      this.newQuestionType.set(
-        draft.composerSnapshot.type === 'INPUT_TEXT'
-          ? 'INPUT_TEXT'
-          : draft.composerSnapshot.type === 'ESSAY' || draft.composerSnapshot.type === 'ESSAY_PHOTO'
-            ? 'ESSAY'
-            : 'MCQ'
-      );
-      this.newQuestionTextAr.set(draft.composerSnapshot.textAr || '');
-      this.newQuestionImageUrl.set(draft.composerSnapshot.imageUrl || null);
-      this.newQuestionOptions.set(draft.composerSnapshot.options || ['', '', '', '']);
-      this.newQuestionCorrectIndex.set(draft.composerSnapshot.correctIndex ?? 0);
-      this.newQuestionAcceptedAnswers.set(draft.composerSnapshot.acceptedAnswers || ['']);
-      this.newQuestionPoints.set(draft.composerSnapshot.points || 5);
     } else {
-      this.cancelQuestionEdit();
+      const track = this.allCurriculaTracks().find((t) => t.code === curr);
+      if (track?.grades.length) this.gradeChange.emit(track.grades[0].code);
     }
-
-    this.pendingDraft.set(null);
-    this.toastTriggered.emit({
-      text: this.langService.isArabic() ? 'تمت استعادة المسودة بنجاح' : 'Draft restored successfully',
-      type: 'success'
-    });
   }
 
-  async discardDraft(draftId: string): Promise<void> {
-    await this.draftService.deleteDraft(draftId);
-    this.pendingDraft.set(null);
-    this.toastTriggered.emit({
-      text: this.langService.isArabic() ? 'تم حذف المسودة' : 'Draft discarded',
-      type: 'warning'
-    });
+  selectGrade(grade: string): void {
+    this.gradeChange.emit(grade);
+  }
+
+  selectTerm(term: AcademicTermCode | 'ALL'): void {
+    if (term === 'ALL') return;
+    this.termChange.emit(term);
+  }
+
+  selectGulfCountry(code: AdminGulfCountryCode | 'ALL'): void {
+    if (code === 'ALL') return;
+    this.gradesStore.selectGulfCountry(code, this.selectedGrade());
+  }
+
+  selectIntlDivision(code: AdminIntlDivisionCode | 'ALL'): void {
+    if (code === 'ALL') return;
+    this.gradesStore.selectIntlDivision(code);
   }
 
   loadActiveGrades(): void {
-    this.http.get<{ success: boolean; data: any }>('/api/v1/public/active-grades').subscribe({
-      next: (res) => {
-        if (res?.data?.activeGrades && Array.isArray(res.data.activeGrades)) {
-          this.activeGrades.set(res.data.activeGrades);
-        }
-        if (res?.data?.curriculaTracks && Array.isArray(res.data.curriculaTracks) && res.data.curriculaTracks.length > 0) {
-          const canonical = this.canonicalCurriculumTree;
-          const formattedTracks: ICurriculumTrack[] = res.data.curriculaTracks.map((t: any) => {
-            const node = canonical.find((c) => c.code === t.code);
-            let divisions = t.divisions;
-            let nameAr = t.nameAr || node?.titleAr || t.code;
-            let nameEn = t.nameEn || node?.titleEn || t.nameAr;
-            let grades = t.grades || [];
-
-            if (t.code === 'INTERNATIONAL') {
-              const isLegacy = !t.nameAr || t.nameAr.includes('البريطانية');
-              if (isLegacy) {
-                nameAr = 'المناهج الدولية';
-                nameEn = 'International Curriculum';
-              }
-              if (!divisions || divisions.length === 0) {
-                divisions = INTERNATIONAL_DIVISIONS_DATA.map((d) => ({
-                  code: d.code,
-                  nameAr: d.nameAr,
-                  nameEn: d.nameEn,
-                  iconName: d.iconName,
-                  stages: d.stages.map((s) => ({
-                    code: s.code,
-                    nameAr: s.nameAr,
-                    nameEn: s.nameEn
-                  }))
-                }));
-              }
-              if (!grades || grades.length <= 4) {
-                const intlNode = canonical.find((c) => c.code === 'INTERNATIONAL');
-                grades = intlNode?.grades ? intlNode.grades.map(g => ({ code: g.code, titleAr: g.titleAr, titleEn: g.titleEn })) : grades;
-              }
-            }
-            return {
-              code: t.code,
-              nameAr,
-              nameEn,
-              divisions,
-              grades: normalizeDynamicTrackGrades(grades)
-            };
-          });
-          this.allCurriculaTracks.set(formattedTracks);
-        }
-      }
-    });
+    this.gradesStore.loadActiveGrades();
   }
 
-  isGradeActive(gradeCode: string): boolean {
-    return this.activeGrades().includes(gradeCode);
+  toggleOverviewTrack(trackCode: string): void {
+    this.gradesStore.toggleOverviewTrack(trackCode);
   }
 
-  toggleGrade(gradeCode: string): void {
-    this.activeGrades.update((current) =>
-      current.includes(gradeCode)
-        ? current.filter((g) => g !== gradeCode)
-        : [...current, gradeCode]
-    );
+  isOverviewTrackExpanded(trackCode: string): boolean {
+    return this.gradesStore.isOverviewTrackExpanded(trackCode);
+  }
+
+  getActiveGradesCountForList(grades: IGradeOption[]): number {
+    return this.gradesStore.getActiveGradesCountForList(grades);
+  }
+
+  selectModalGulfCountry(code: AdminGulfCountryCode): void {
+    this.gradesStore.selectModalGulfCountry(code);
+  }
+
+  selectModalIntlDivision(code: string): void {
+    this.gradesStore.selectModalIntlDivision(code);
+  }
+
+  getGulfStagesForModal(track?: ICurriculumTrack): ICurriculumStage[] {
+    return this.gradesStore.getGulfStagesForModal(track);
+  }
+
+  getGradesForGulfStage(stage: { gradeCodes?: readonly string[] }, track: ICurriculumTrack): IGradeOption[] {
+    return this.gradesStore.getGradesForGulfStage(stage, track);
+  }
+
+  getOtherGulfGrades(track: ICurriculumTrack): IGradeOption[] {
+    return this.gradesStore.getOtherGulfGrades(track);
+  }
+
+  getDisplayedGradesForTrack(track: ICurriculumTrack): IGradeOption[] {
+    return this.gradesStore.getDisplayedGradesForTrack(track);
+  }
+
+  getOverviewGradesForTrack(track: ICurriculumTrack): IGradeOption[] {
+    return this.gradesStore.getOverviewGradesForTrack(track);
+  }
+
+  getIntlDivisions(): { code: AdminIntlDivisionCode; nameAr: string; nameEn: string; iconName?: string; flag: string }[] {
+    return this.gradesStore.getIntlDivisions();
+  }
+
+  getIntlStagesForSelectedDivision(): { code: string; nameAr: string; nameEn: string; gradeCodes: readonly string[] }[] {
+    return this.gradesStore.getIntlStagesForSelectedDivision();
+  }
+
+  getGradesForIntlStageInDivision(stage: { gradeCodes: readonly string[] }): IGradeOption[] {
+    return this.gradesStore.getGradesForIntlStageInDivision(stage);
+  }
+
+  getIntlDivisionsForModal(track: ICurriculumTrack): ICurriculumDivision[] {
+    return this.gradesStore.getIntlDivisionsForModal(track);
+  }
+
+  getStagesForModalIntlDivision(track: ICurriculumTrack): ICurriculumStage[] {
+    return this.gradesStore.getStagesForModalIntlDivision(track);
+  }
+
+  getGradesForIntlStage(stage: ICurriculumStage, track: ICurriculumTrack): IGradeOption[] {
+    return this.gradesStore.getGradesForIntlStage(stage, track);
+  }
+
+  getOtherIntlGrades(track: ICurriculumTrack): IGradeOption[] {
+    return this.gradesStore.getOtherIntlGrades(track);
+  }
+
+  getDivisionIcon(name?: string, code?: string): AppIconName {
+    return this.gradesStore.getDivisionIcon(name, code);
+  }
+
+  getCurriculumTrackName(code: CurriculumCode): string {
+    return this.gradesStore.getCurriculumTrackName(code);
   }
 
   openGradesModal(): void {
-    this.modalGulfCountry.set(this.selectedGulfCountry());
-    this.isGradesModalOpen.set(true);
+    this.gradesStore.openGradesModal();
   }
 
-  closeGradesModal(): void {
-    this.isGradesModalOpen.set(false);
+  openAddGrade(trackCode?: CurriculumCode): void {
+    this.gradesStore.openAddGrade(trackCode || this.selectedCurriculum() || 'EGYPTIAN');
   }
 
-  toggleGradesOverview(): void {
-    this.isGradesOverviewExpanded.update((v) => !v);
+  openEditGrade(trackCode: CurriculumCode, grade: IGradeOption): void {
+    this.gradesStore.openEditGrade(trackCode, grade);
+  }
+
+  onModalAddGradeCountryChange(code: AdminGulfCountryCode): void {
+    this.gradesStore.onModalAddGradeCountryChange(code);
+  }
+
+  onModalGradeChange(code: string): void {
+    this.gradesStore.onModalGradeChange(code);
+  }
+
+  onCustomGradeCodeChange(val: string): void {
+    this.gradesStore.onCustomGradeCodeChange(val);
+  }
+
+  saveGradeModal(): void {
+    this.gradesStore.saveGradeModal();
+  }
+
+  openEditTrackName(trackCode: CurriculumCode): void {
+    this.gradesStore.openEditTrackName(trackCode);
+  }
+
+  openEditDivisionName(trackCode: CurriculumCode, divisionCode: string): void {
+    this.gradesStore.openEditDivisionName(trackCode, divisionCode);
+  }
+
+  openEditStageName(trackCode: CurriculumCode, divisionCode: string, stageCode: string): void {
+    this.gradesStore.openEditStageName(trackCode, divisionCode, stageCode);
+  }
+
+  saveTitleEditModal(): void {
+    this.gradesStore.saveTitleEditModal();
+  }
+
+  moveGradeUp(trackCode: CurriculumCode, gradeCode: string, event?: Event, viewGrades?: IGradeOption[]): void {
+    this.gradesStore.moveGrade(trackCode, gradeCode, -1, event, viewGrades);
+  }
+
+  moveGradeDown(trackCode: CurriculumCode, gradeCode: string, event?: Event, viewGrades?: IGradeOption[]): void {
+    this.gradesStore.moveGrade(trackCode, gradeCode, 1, event, viewGrades);
+  }
+
+  moveStageUp(trackCode: CurriculumCode, divisionCode: string, stageCode: string): void {
+    this.gradesStore.moveStage(trackCode, divisionCode, stageCode, -1);
+  }
+
+  moveStageDown(trackCode: CurriculumCode, divisionCode: string, stageCode: string): void {
+    this.gradesStore.moveStage(trackCode, divisionCode, stageCode, 1);
+  }
+
+  moveGulfStageUp(trackCode: CurriculumCode, countryCode: string, stageCode: string): void {
+    this.gradesStore.moveGulfStage(trackCode, countryCode, stageCode, -1);
+  }
+
+  moveGulfStageDown(trackCode: CurriculumCode, countryCode: string, stageCode: string): void {
+    this.gradesStore.moveGulfStage(trackCode, countryCode, stageCode, 1);
   }
 
   // =========================================================================
-  // In-App Confirmation Modal Helpers (Zero window.confirm)
+  // Confirm Dialog
   // =========================================================================
+
   openConfirm(
     title: string,
     message: string,
@@ -1275,650 +624,27 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
   }
 
   // =========================================================================
-  // Section-Level Grade CRUD
+  // Unit Package CRUD (Section 7 #3: Real Error Handling on HTTP Error)
   // =========================================================================
-  openAddGrade(trackCode?: CurriculumCode): void {
-    const code = trackCode || (this.selectedCurriculum() as CurriculumCode) || 'EGYPTIAN';
-    if (code === 'GULF') {
-      this.modalAddGradeCountry.set(this.modalGulfCountry());
-    }
-    let firstGrade: { code: string; titleAr: string; titleEn?: string } | undefined;
-    if (code === 'GULF') {
-      const country = findGulfCountry(this.modalAddGradeCountry());
-      firstGrade = country?.grades[0];
-    } else {
-      const treeNode = this.canonicalCurriculumTree.find((c) => c.code === code);
-      firstGrade = treeNode?.grades[0];
-    }
-    this.gradeModal.set({
-      isOpen: true,
-      mode: 'add',
-      trackCode: code,
-      selectedCanonicalCode: firstGrade?.code || '',
-      originalCode: '',
-      code: firstGrade?.code || '',
-      titleAr: firstGrade?.titleAr || '',
-      titleEn: firstGrade?.titleEn || ''
-    });
-  }
 
-  onModalCurriculumChange(curr: CurriculumCode): void {
-    let firstGrade: { code: string; titleAr: string; titleEn?: string } | undefined;
-    if (curr === 'GULF') {
-      const country = findGulfCountry(this.modalAddGradeCountry());
-      firstGrade = country?.grades[0];
-    } else if (curr === 'INTERNATIONAL') {
-      const divData = findInternationalDivision(this.modalAddGradeIntlDivision());
-      firstGrade = divData?.grades[0];
-    } else {
-      const treeNode = this.canonicalCurriculumTree.find((c) => c.code === curr);
-      firstGrade = treeNode?.grades[0];
-    }
-    this.gradeModal.update((s) => ({
-      ...s,
-      trackCode: curr,
-      selectedCanonicalCode: firstGrade?.code || '',
-      code: firstGrade?.code || '',
-      titleAr: firstGrade?.titleAr || '',
-      titleEn: firstGrade?.titleEn || ''
-    }));
-  }
-
-  onModalAddGradeIntlDivisionChange(divCode: 'AMERICAN_CURRICULUM' | 'BRITISH_CURRICULUM'): void {
-    this.modalAddGradeIntlDivision.set(divCode);
-    const divData = findInternationalDivision(divCode);
-    const firstGrade = divData?.grades[0];
-    if (firstGrade) {
-      this.gradeModal.update((s) => ({
-        ...s,
-        selectedCanonicalCode: firstGrade.code,
-        code: firstGrade.code,
-        titleAr: firstGrade.titleAr,
-        titleEn: firstGrade.titleEn || ''
-      }));
-    }
-  }
-
-  onModalGradeChange(gradeCode: string): void {
-    if (gradeCode === '__CUSTOM__') {
-      this.gradeModal.update((s) => ({
-        ...s,
-        selectedCanonicalCode: '__CUSTOM__',
-        code: 'GRADE_CUSTOM',
-        titleAr: this.langService.isArabic() ? 'صف دراسي مخصص' : 'Custom Grade',
-        titleEn: 'Custom Grade'
-      }));
-      return;
-    }
-    let grade: { code: string; titleAr: string; titleEn?: string } | undefined;
-    if (this.gradeModal().trackCode === 'GULF') {
-      const country = findGulfCountry(this.modalAddGradeCountry());
-      grade = country?.grades.find((g) => g.code === gradeCode);
-    } else {
-      const treeNode = this.canonicalCurriculumTree.find((c) => c.code === this.gradeModal().trackCode);
-      grade = treeNode?.grades.find((g) => g.code === gradeCode);
-    }
-    if (grade) {
-      this.gradeModal.update((s) => ({
-        ...s,
-        selectedCanonicalCode: grade!.code,
-        code: grade!.code,
-        titleAr: grade!.titleAr,
-        titleEn: grade!.titleEn || grade!.code
-      }));
-    }
-  }
-
-  onCustomGradeCodeChange(val: string): void {
-    const clean = (val || '').replace(/[^a-zA-Z0-9_]/g, '').toUpperCase();
-    this.gradeModal.update((s) => ({ ...s, code: clean }));
-  }
-
-  openEditGrade(trackCode: CurriculumCode, grade: IGradeOption): void {
-    if (trackCode === 'GULF') {
-      this.modalAddGradeCountry.set(this.modalGulfCountry());
-    }
-    this.gradeModal.set({
-      isOpen: true,
-      mode: 'edit',
-      trackCode,
-      selectedCanonicalCode: grade.code,
-      originalCode: grade.code,
-      code: grade.code,
-      titleAr: grade.titleAr,
-      titleEn: grade.titleEn || ''
-    });
-  }
-
-  formatGradeDisplay(code: string, titleEn?: string): string {
-    if (titleEn && titleEn.trim()) {
-      return titleEn.trim();
-    }
-    for (const track of this.canonicalCurriculumTree) {
-      const match = track.grades.find((g) => g.code === code);
-      if (match) {
-        return match.titleEn || match.titleAr;
-      }
-    }
-    for (const country of GULF_COUNTRIES_DATA) {
-      const match = country.grades.find((g) => g.code === code);
-      if (match) {
-        return match.titleEn || match.titleAr;
-      }
-    }
-    return (code || '').replace(/_/g, ' ');
-  }
-
-  closeGradeModal(): void {
-    this.gradeModal.update((s) => ({ ...s, isOpen: false }));
-  }
-
-  saveGradeModal(): void {
-    const gm = this.gradeModal();
-    const cleanCode = gm.code.trim().toUpperCase();
-    const cleanTitleAr = gm.titleAr.trim();
-    const cleanTitleEn = gm.titleEn.trim() || cleanCode;
-
-    if (!cleanCode || !cleanTitleAr) {
-      this.toastTriggered.emit({
-        text: 'أدخل كود الصف واسمه بالعربية',
-        type: 'error'
-      });
-      return;
-    }
-
-    const isGulf = gm.trackCode === 'GULF';
-    const isIntl = gm.trackCode === 'INTERNATIONAL';
-    const existingTrack = this.allCurriculaTracks().find((t) => t.code === gm.trackCode);
-    const existingGrade = existingTrack?.grades.find((g) => g.code === (gm.mode === 'edit' ? gm.originalCode : cleanCode));
-
-    const maxOrder = existingTrack?.grades.reduce(
-      (max, g, idx) => Math.max(max, typeof g.order === 'number' ? g.order : idx + 1),
-      0
-    ) || 0;
-
-    const newGrade: IGradeOption = {
-      code: cleanCode,
-      titleAr: cleanTitleAr,
-      titleEn: cleanTitleEn,
-      isCustom: true,
-      order: existingGrade?.order ?? (maxOrder + 1),
-      countryCode: isGulf ? (existingGrade?.countryCode || this.modalAddGradeCountry()) : undefined,
-      divisionCode: isIntl ? (existingGrade?.divisionCode || this.modalAddGradeIntlDivision()) : undefined,
-      stageCode: existingGrade?.stageCode || 'OTHER',
-      stageAr: existingGrade?.stageAr || (isIntl ? 'صفوف دراسية دولية أخرى' : 'صفوف دراسية أخرى'),
-      stageEn: existingGrade?.stageEn || (isIntl ? 'Other International Grade Levels' : 'Other Grade Levels'),
-      shortLabelAr: existingGrade?.shortLabelAr || cleanTitleAr,
-      shortLabelEn: existingGrade?.shortLabelEn || cleanTitleEn
-    };
-
-    let updatedExisting = false;
-    this.allCurriculaTracks.update((tracks) =>
-      tracks.map((track) => {
-        if (track.code !== gm.trackCode) return track;
-        if (gm.mode === 'add') {
-          const existingIdx = track.grades.findIndex((g) => g.code === newGrade.code);
-          if (existingIdx >= 0) {
-            updatedExisting = true;
-            const nextGrades = [...track.grades];
-            nextGrades[existingIdx] = newGrade;
-            return { ...track, grades: normalizeDynamicTrackGrades(nextGrades) };
-          }
-          return { ...track, grades: normalizeDynamicTrackGrades([...track.grades, newGrade]) };
-        } else {
-          return {
-            ...track,
-            grades: normalizeDynamicTrackGrades(track.grades.map((g) => (g.code === gm.originalCode ? newGrade : g)))
-          };
-        }
-      })
-    );
-
-    if (gm.mode === 'add') {
-      this.activeGrades.update((cur) => (cur.includes(newGrade.code) ? cur : [...cur, newGrade.code]));
-    }
-
-    if (gm.mode === 'edit' && gm.originalCode !== newGrade.code) {
-      this.activeGrades.update((cur) =>
-        cur.map((c) => (c === gm.originalCode ? newGrade.code : c))
-      );
-    }
-
-    this.closeGradeModal();
-    this.executeSaveActiveGrades(
-      gm.mode === 'add'
-        ? (updatedExisting
-            ? 'تم تحديث الصف'
-            : 'تمت إضافة الصف')
-        : 'تم تعديل الصف',
-      false
-    );
-  }
-
-  deleteGrade(trackCode: CurriculumCode, gradeCode: string): void {
-    const track = this.allCurriculaTracks().find((t) => t.code === trackCode);
-    const grade = track?.grades.find((g) => g.code === gradeCode);
-    const gradeTitle = grade?.titleAr || gradeCode;
-
-    this.openConfirm(
-      'حذف الصف',
-      `حذف "${gradeTitle}" نهائياً؟`,
-      () => {
-        this.allCurriculaTracks.update((tracks) =>
-          tracks.map((t) =>
-            t.code === trackCode
-              ? { ...t, grades: t.grades.filter((g) => g.code !== gradeCode) }
-              : t
-          )
-        );
-        this.activeGrades.update((cur) => cur.filter((c) => c !== gradeCode));
-        this.executeSaveActiveGrades(`تم حذف "${gradeTitle}"`, false);
-      },
-      true,
-      'حذف',
-      'إلغاء'
-    );
-  }
-
-  isFirstGrade(trackCode: CurriculumCode, gradeCode: string, viewGrades?: IGradeOption[]): boolean {
-    const list = viewGrades || this.allCurriculaTracks().find((t) => t.code === trackCode)?.grades || [];
-    const idx = list.findIndex((g) => g.code === gradeCode);
-    return idx <= 0;
-  }
-
-  isLastGrade(trackCode: CurriculumCode, gradeCode: string, viewGrades?: IGradeOption[]): boolean {
-    const list = viewGrades || this.allCurriculaTracks().find((t) => t.code === trackCode)?.grades || [];
-    const idx = list.findIndex((g) => g.code === gradeCode);
-    return idx < 0 || idx >= list.length - 1;
-  }
-
-  moveGradeUp(trackCode: CurriculumCode, gradeCode: string, event?: Event, viewGrades?: IGradeOption[]): void {
-    if (event) {
-      event.stopPropagation();
-      event.preventDefault();
-    }
-    const track = this.allCurriculaTracks().find((t) => t.code === trackCode);
-    if (!track) return;
-
-    const list = viewGrades || track.grades;
-    const viewIdx = list.findIndex((g) => g.code === gradeCode);
-    if (viewIdx <= 0) return;
-
-    const prevGrade = list[viewIdx - 1];
-    if (!prevGrade) return;
-
-    const currentGrades = [...track.grades];
-    const fromIdx = currentGrades.findIndex((g) => g.code === gradeCode);
-    const toIdx = currentGrades.findIndex((g) => g.code === prevGrade.code);
-    if (fromIdx < 0 || toIdx < 0) return;
-
-    const temp = currentGrades[fromIdx]!;
-    currentGrades[fromIdx] = currentGrades[toIdx]!;
-    currentGrades[toIdx] = temp;
-
-    const reindexedGrades = currentGrades.map((g, i) => ({ ...g, order: i + 1 }));
-
-    let updatedDivs = track.divisions;
-    if (trackCode === 'INTERNATIONAL') {
-      const currentDivs = this.getIntlDivisionsForModal(track);
-      updatedDivs = currentDivs.map((d) => {
-        const updatedStages = (d.stages || []).map((s) => {
-          if (s.gradeCodes && s.gradeCodes.includes(gradeCode) && s.gradeCodes.includes(prevGrade.code)) {
-            const codes = [...s.gradeCodes];
-            const i1 = codes.indexOf(gradeCode);
-            const i2 = codes.indexOf(prevGrade.code);
-            const tCode = codes[i1]!;
-            codes[i1] = codes[i2]!;
-            codes[i2] = tCode;
-            return { ...s, gradeCodes: codes };
-          }
-          return s;
-        });
-        return { ...d, stages: updatedStages };
-      });
-    } else if (trackCode === 'GULF') {
-      const countryCode = this.modalGulfCountry();
-      const currentStages = this.getGulfStagesForModal(track);
-      const updatedStages = currentStages.map((s) => {
-        if (s.gradeCodes && s.gradeCodes.includes(gradeCode) && s.gradeCodes.includes(prevGrade.code)) {
-          const codes = [...s.gradeCodes];
-          const i1 = codes.indexOf(gradeCode);
-          const i2 = codes.indexOf(prevGrade.code);
-          const tCode = codes[i1]!;
-          codes[i1] = codes[i2]!;
-          codes[i2] = tCode;
-          return { ...s, gradeCodes: codes };
-        }
-        return s;
-      });
-      const currentDivs = track.divisions || [];
-      if (currentDivs.some((d) => d.code === countryCode)) {
-        updatedDivs = currentDivs.map((d) => (d.code === countryCode ? { ...d, stages: updatedStages } : d));
-      } else {
-        updatedDivs = [...currentDivs, { code: countryCode, nameAr: countryCode, stages: updatedStages }];
-      }
-    }
-
-    this.allCurriculaTracks.update((tracks) =>
-      tracks.map((t) => (t.code === trackCode ? { ...t, grades: reindexedGrades, divisions: updatedDivs || t.divisions } : t))
-    );
-
-    this.executeSaveActiveGrades(
-      this.langService.isArabic() ? 'تم تحديث ترتيب الصفوف بنجاح' : 'Grades order updated successfully',
-      false
-    );
-  }
-
-  moveGradeDown(trackCode: CurriculumCode, gradeCode: string, event?: Event, viewGrades?: IGradeOption[]): void {
-    if (event) {
-      event.stopPropagation();
-      event.preventDefault();
-    }
-    const track = this.allCurriculaTracks().find((t) => t.code === trackCode);
-    if (!track) return;
-
-    const list = viewGrades || track.grades;
-    const viewIdx = list.findIndex((g) => g.code === gradeCode);
-    if (viewIdx < 0 || viewIdx >= list.length - 1) return;
-
-    const nextGrade = list[viewIdx + 1];
-    if (!nextGrade) return;
-
-    const currentGrades = [...track.grades];
-    const fromIdx = currentGrades.findIndex((g) => g.code === gradeCode);
-    const toIdx = currentGrades.findIndex((g) => g.code === nextGrade.code);
-    if (fromIdx < 0 || toIdx < 0) return;
-
-    const temp = currentGrades[fromIdx]!;
-    currentGrades[fromIdx] = currentGrades[toIdx]!;
-    currentGrades[toIdx] = temp;
-
-    const reindexedGrades = currentGrades.map((g, i) => ({ ...g, order: i + 1 }));
-
-    let updatedDivsDown = track.divisions;
-    if (trackCode === 'INTERNATIONAL') {
-      const currentDivs = this.getIntlDivisionsForModal(track);
-      updatedDivsDown = currentDivs.map((d) => {
-        const updatedStages = (d.stages || []).map((s) => {
-          if (s.gradeCodes && s.gradeCodes.includes(gradeCode) && s.gradeCodes.includes(nextGrade.code)) {
-            const codes = [...s.gradeCodes];
-            const i1 = codes.indexOf(gradeCode);
-            const i2 = codes.indexOf(nextGrade.code);
-            const tCode = codes[i1]!;
-            codes[i1] = codes[i2]!;
-            codes[i2] = tCode;
-            return { ...s, gradeCodes: codes };
-          }
-          return s;
-        });
-        return { ...d, stages: updatedStages };
-      });
-    } else if (trackCode === 'GULF') {
-      const countryCode = this.modalGulfCountry();
-      const currentStages = this.getGulfStagesForModal(track);
-      const updatedStages = currentStages.map((s) => {
-        if (s.gradeCodes && s.gradeCodes.includes(gradeCode) && s.gradeCodes.includes(nextGrade.code)) {
-          const codes = [...s.gradeCodes];
-          const i1 = codes.indexOf(gradeCode);
-          const i2 = codes.indexOf(nextGrade.code);
-          const tCode = codes[i1]!;
-          codes[i1] = codes[i2]!;
-          codes[i2] = tCode;
-          return { ...s, gradeCodes: codes };
-        }
-        return s;
-      });
-      const currentDivs = track.divisions || [];
-      if (currentDivs.some((d) => d.code === countryCode)) {
-        updatedDivsDown = currentDivs.map((d) => (d.code === countryCode ? { ...d, stages: updatedStages } : d));
-      } else {
-        updatedDivsDown = [...currentDivs, { code: countryCode, nameAr: countryCode, stages: updatedStages }];
-      }
-    }
-
-    this.allCurriculaTracks.update((tracks) =>
-      tracks.map((t) => (t.code === trackCode ? { ...t, grades: reindexedGrades, divisions: updatedDivsDown || t.divisions } : t))
-    );
-
-    this.executeSaveActiveGrades(
-      this.langService.isArabic() ? 'تم تحديث ترتيب الصفوف بنجاح' : 'Grades order updated successfully',
-      false
-    );
-  }
-
-  moveStageUp(trackCode: CurriculumCode, divisionCode: string, stageCode: string): void {
-    const track = this.allCurriculaTracks().find((t) => t.code === trackCode);
-    if (!track) return;
-
-    const currentDivs = this.getIntlDivisionsForModal(track);
-    const div = currentDivs.find((d) => d.code === divisionCode);
-    if (!div || !div.stages || div.stages.length <= 1) return;
-
-    const stageIdx = div.stages.findIndex((s) => s.code === stageCode);
-    if (stageIdx <= 0) return;
-
-    const newStages = [...div.stages];
-    const temp = newStages[stageIdx]!;
-    newStages[stageIdx] = newStages[stageIdx - 1]!;
-    newStages[stageIdx - 1] = temp;
-    const reindexedStages = newStages.map((s, i) => ({ ...s, order: i + 1 }));
-
-    const updatedDivs = currentDivs.map((d) => (d.code === divisionCode ? { ...d, stages: reindexedStages } : d));
-
-    this.allCurriculaTracks.update((tracks) =>
-      tracks.map((t) => (t.code === trackCode ? { ...t, divisions: updatedDivs } : t))
-    );
-
-    this.executeSaveActiveGrades(
-      this.langService.isArabic() ? 'تم تحديث ترتيب المراحل بنجاح' : 'Stages order updated successfully',
-      false
-    );
-  }
-
-  moveStageDown(trackCode: CurriculumCode, divisionCode: string, stageCode: string): void {
-    const track = this.allCurriculaTracks().find((t) => t.code === trackCode);
-    if (!track) return;
-
-    const currentDivs = this.getIntlDivisionsForModal(track);
-    const div = currentDivs.find((d) => d.code === divisionCode);
-    if (!div || !div.stages || div.stages.length <= 1) return;
-
-    const stageIdx = div.stages.findIndex((s) => s.code === stageCode);
-    if (stageIdx < 0 || stageIdx >= div.stages.length - 1) return;
-
-    const newStages = [...div.stages];
-    const temp = newStages[stageIdx]!;
-    newStages[stageIdx] = newStages[stageIdx + 1]!;
-    newStages[stageIdx + 1] = temp;
-    const reindexedStages = newStages.map((s, i) => ({ ...s, order: i + 1 }));
-
-    const updatedDivs = currentDivs.map((d) => (d.code === divisionCode ? { ...d, stages: reindexedStages } : d));
-
-    this.allCurriculaTracks.update((tracks) =>
-      tracks.map((t) => (t.code === trackCode ? { ...t, divisions: updatedDivs } : t))
-    );
-
-    this.executeSaveActiveGrades(
-      this.langService.isArabic() ? 'تم تحديث ترتيب المراحل بنجاح' : 'Stages order updated successfully',
-      false
-    );
-  }
-
-  moveGulfStageUp(trackCode: CurriculumCode, countryCode: string, stageCode: string): void {
-    const track = this.allCurriculaTracks().find((t) => t.code === trackCode);
-    if (!track) return;
-
-    const currentStages = [...this.getGulfStagesForModal(track)];
-    const stageIdx = currentStages.findIndex((s) => s.code === stageCode);
-    if (stageIdx <= 0) return;
-
-    const temp = currentStages[stageIdx]!;
-    currentStages[stageIdx] = currentStages[stageIdx - 1]!;
-    currentStages[stageIdx - 1] = temp;
-    const reindexedStages = currentStages.map((s, i) => ({ ...s, order: i + 1 }));
-
-    const currentDivs = track.divisions || [];
-    let updatedDivs: ICurriculumDivision[];
-    if (currentDivs.some((d) => d.code === countryCode)) {
-      updatedDivs = currentDivs.map((d) => (d.code === countryCode ? { ...d, stages: reindexedStages } : d));
-    } else {
-      updatedDivs = [...currentDivs, { code: countryCode, nameAr: countryCode, stages: reindexedStages }];
-    }
-
-    this.allCurriculaTracks.update((tracks) =>
-      tracks.map((t) => (t.code === trackCode ? { ...t, divisions: updatedDivs } : t))
-    );
-
-    this.executeSaveActiveGrades(
-      this.langService.isArabic() ? 'تم تحديث ترتيب المراحل الدراسية بنجاح' : 'Stages order updated successfully',
-      false
-    );
-  }
-
-  moveGulfStageDown(trackCode: CurriculumCode, countryCode: string, stageCode: string): void {
-    const track = this.allCurriculaTracks().find((t) => t.code === trackCode);
-    if (!track) return;
-
-    const currentStages = [...this.getGulfStagesForModal(track)];
-    const stageIdx = currentStages.findIndex((s) => s.code === stageCode);
-    if (stageIdx < 0 || stageIdx >= currentStages.length - 1) return;
-
-    const temp = currentStages[stageIdx]!;
-    currentStages[stageIdx] = currentStages[stageIdx + 1]!;
-    currentStages[stageIdx + 1] = temp;
-    const reindexedStages = currentStages.map((s, i) => ({ ...s, order: i + 1 }));
-
-    const currentDivs = track.divisions || [];
-    let updatedDivs: ICurriculumDivision[];
-    if (currentDivs.some((d) => d.code === countryCode)) {
-      updatedDivs = currentDivs.map((d) => (d.code === countryCode ? { ...d, stages: reindexedStages } : d));
-    } else {
-      updatedDivs = [...currentDivs, { code: countryCode, nameAr: countryCode, stages: reindexedStages }];
-    }
-
-    this.allCurriculaTracks.update((tracks) =>
-      tracks.map((t) => (t.code === trackCode ? { ...t, divisions: updatedDivs } : t))
-    );
-
-    this.executeSaveActiveGrades(
-      this.langService.isArabic() ? 'تم تحديث ترتيب المراحل الدراسية بنجاح' : 'Stages order updated successfully',
-      false
-    );
-  }
-
-  confirmSectionChanges(trackCode: CurriculumCode): void {
-    const track = this.allCurriculaTracks().find((t) => t.code === trackCode);
-    this.openConfirm(
-      'حفظ تعديلات القسم',
-      `حفظ وتطبيق تعديلات "${track?.nameAr}"؟`,
-      () => {
-        this.executeSaveActiveGrades(`تم حفظ قسم "${track?.nameAr}"`, true);
-      },
-      false,
-      'حفظ',
-      'تراجع'
-    );
-  }
-
-  saveActiveGrades(): void {
-    this.openConfirm(
-      'حفظ الصفوف والمناهج',
-      'حفظ كافة الصفوف والمناهج المفعلة؟',
-      () => {
-        this.executeSaveActiveGrades('تم حفظ الصفوف والمناهج', true);
-      },
-      false,
-      'حفظ',
-      'تراجع'
-    );
-  }
-
-  private executeSaveActiveGrades(successMessage: string, closeModal = true): void {
-    this.isSavingActiveGrades.set(true);
-    this.http.put<{ success: boolean; data: any }>('/api/v1/admin/cms-config/active-grades', {
-      activeGrades: this.activeGrades(),
-      curriculaTracks: this.allCurriculaTracks()
-    }).subscribe({
-      next: () => {
-        this.isSavingActiveGrades.set(false);
-        if (closeModal) {
-          this.isGradesModalOpen.set(false);
-        }
-        this.discoveryService.syncActiveGradesAndTracks(
-          this.activeGrades(),
-          this.allCurriculaTracks() as any
-        );
-        this.toastTriggered.emit({
-          text: successMessage,
-          type: 'success'
-        });
-      },
-      error: (err) => {
-        this.isSavingActiveGrades.set(false);
-        this.toastTriggered.emit({
-          text: err?.error?.message || 'تعذر الحفظ.',
-          type: 'error'
-        });
-      }
-    });
-  }
-
-  // =========================================================================
-  // Curriculum Filter Handlers
-  // =========================================================================
-  selectCurriculum(curr: CurriculumCode): void {
-    this.curriculumChange.emit(curr);
-    if (curr === 'GULF') {
-      const countryData = findGulfCountry(this.selectedGulfCountry());
-      if (countryData && countryData.grades.length > 0) {
-        this.gradeChange.emit(countryData.grades[0].code);
-      }
-    } else if (curr === 'INTERNATIONAL') {
-      const stages = this.getIntlStagesForSelectedDivision();
-      if (stages.length > 0) {
-        const grades = this.getGradesForIntlStageInDivision(stages[0]);
-        if (grades.length > 0) {
-          this.gradeChange.emit(grades[0].code);
-        }
-      }
-    } else {
-      const track = this.allCurriculaTracks().find((t) => t.code === curr);
-      if (track && track.grades.length > 0) {
-        this.gradeChange.emit(track.grades[0].code);
-      }
-    }
-  }
-
-  selectGrade(grade: string): void {
-    this.gradeChange.emit(grade);
-  }
-
-  selectTerm(term: AcademicTermCode): void {
-    this.termChange.emit(term);
-  }
-
-  // =========================================================================
-  // UnitPackage CRUD & Instant Visibility Toggle
-  // =========================================================================
   togglePublish(unit: UnitPackageAdminItem): void {
     const nextState = !unit.isPublished;
     this.http.patch(`/api/v1/admin/units/${unit.id}`, { is_published: nextState }).subscribe({
       next: () => {
-        const updated = { ...unit, isPublished: nextState };
-        this.unitUpdated.emit(updated);
+        this.unitUpdated.emit({ ...unit, isPublished: nextState });
         this.toastTriggered.emit({
           text: `تم ${nextState ? 'نشر' : 'إلغاء نشر'} الوحدة`,
           type: 'success'
         });
       },
-      error: () => {
-        // Fallback optimistic update
-        const updated = { ...unit, isPublished: nextState };
-        this.unitUpdated.emit(updated);
-        this.toastTriggered.emit({
-          text: `تم ${nextState ? 'نشر' : 'إلغاء نشر'} الوحدة فورياً!`,
-          type: 'success'
-        });
+      error: (err) => {
+        const msg =
+          err?.error?.error?.message ||
+          err?.error?.message ||
+          (this.langService.isArabic()
+            ? 'تعذر تحديث حالة نشر الوحدة.'
+            : 'Failed to update unit publish status.');
+        this.toastTriggered.emit({ text: msg, type: 'error' });
       }
     });
   }
@@ -1929,13 +655,13 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
   }
 
   moveUnitDown(index: number): void {
-    const list = this.units();
-    if (index >= list.length - 1 || this.isReorderingUnit()) return;
+    if (index >= this.units().length - 1 || this.isReorderingUnit()) return;
     this.reorderUnitsByIndex(index, index + 1);
   }
 
   private reorderUnitsByIndex(fromIndex: number, toIndex: number): void {
-    const currentList = [...this.units()];
+    const originalList = [...this.units()];
+    const currentList = [...originalList];
     const temp = currentList[fromIndex];
     const target = currentList[toIndex];
     if (!temp || !target) return;
@@ -1945,12 +671,12 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
     this.unitsReordered.emit(reindexed);
 
     this.isReorderingUnit.set(true);
-    const reorderPayload = {
+    const payload = {
       unitIds: reindexed.map((u) => u.id),
       items: reindexed.map((u, idx) => ({ id: u.id, order_index: idx + 1, order: idx + 1 }))
     };
 
-    this.http.put<{ success: boolean }>('/api/v1/admin/curriculum-units/reorder', reorderPayload).subscribe({
+    this.http.put<{ success: boolean }>('/api/v1/admin/curriculum-units/reorder', payload).subscribe({
       next: () => {
         this.isReorderingUnit.set(false);
         this.toastTriggered.emit({
@@ -1958,21 +684,14 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
           type: 'success'
         });
       },
-      error: () => {
-        const u1 = reindexed[fromIndex]!;
-        const u2 = reindexed[toIndex]!;
-        this.http.patch(`/api/v1/admin/units/${u1.id}`, { order_index: u1.order, order: u1.order }).subscribe();
-        this.http.patch(`/api/v1/admin/units/${u2.id}`, { order_index: u2.order, order: u2.order }).subscribe({
-          next: () => {
-            this.isReorderingUnit.set(false);
-            this.toastTriggered.emit({
-              text: this.langService.isArabic() ? 'تم تحديث وترتيب الوحدات بنجاح' : 'Units order updated successfully',
-              type: 'success'
-            });
-          },
-          error: () => {
-            this.isReorderingUnit.set(false);
-          }
+      error: (err) => {
+        this.isReorderingUnit.set(false);
+        this.unitsReordered.emit(originalList);
+        this.toastTriggered.emit({
+          text:
+            err?.error?.message ||
+            (this.langService.isArabic() ? 'تعذر حفظ ترتيب الوحدات' : 'Failed to save unit order'),
+          type: 'error'
         });
       }
     });
@@ -1988,9 +707,12 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
             this.unitDeleted.emit(unit.id);
             this.toastTriggered.emit({ text: 'تم حذف الوحدة', type: 'warning' });
           },
-          error: () => {
-            this.unitDeleted.emit(unit.id);
-            this.toastTriggered.emit({ text: 'تم حذف الوحدة', type: 'warning' });
+          error: (err) => {
+            const msg =
+              err?.error?.error?.message ||
+              err?.error?.message ||
+              (this.langService.isArabic() ? 'تعذر حذف الوحدة.' : 'Failed to delete unit.');
+            this.toastTriggered.emit({ text: msg, type: 'error' });
           }
         });
       },
@@ -2000,22 +722,12 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
     );
   }
 
-  // -------------------------------------------------------------------------
-  // Unit Discount Calculations & Helpers
-  // -------------------------------------------------------------------------
   hasDiscount(unit: UnitPackageAdminItem): boolean {
     return !!(unit.isDiscounted || (unit.originalPriceEgp && unit.originalPriceEgp > unit.priceEgp));
   }
 
-  isFormDiscountValid(isEdit: boolean): boolean {
-    const form = isEdit ? this.editUnitForm() : this.unitForm();
-    return !!(form.isDiscounted && form.originalPriceEgp && form.originalPriceEgp > form.priceEgp);
-  }
-
   getDiscountPercentage(unit: UnitPackageAdminItem): number {
-    if (unit.discountPercentage && unit.discountPercentage > 0) {
-      return unit.discountPercentage;
-    }
+    if (unit.discountPercentage && unit.discountPercentage > 0) return unit.discountPercentage;
     if (unit.originalPriceEgp && unit.originalPriceEgp > unit.priceEgp) {
       return Math.round(((unit.originalPriceEgp - unit.priceEgp) / unit.originalPriceEgp) * 100);
     }
@@ -2024,159 +736,70 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
 
   onDiscountToggle(isEdit: boolean): void {
     const formSignal = isEdit ? this.editUnitForm : this.unitForm;
-    const current = formSignal();
-    const nextIsDiscounted = !current.isDiscounted;
-
-    if (nextIsDiscounted) {
-      const orig = current.originalPriceEgp || Math.round(current.priceEgp * 1.25) || 500;
-      const pct = current.discountPercentage || 20;
-      const finalPrice = Math.round(orig * (1 - pct / 100));
+    const cur = formSignal();
+    if (!cur.isDiscounted) {
+      const orig = cur.originalPriceEgp || Math.round(cur.priceEgp * 1.25) || 500;
+      const pct = cur.discountPercentage || 20;
       formSignal.set({
-        ...current,
+        ...cur,
         isDiscounted: true,
         originalPriceEgp: orig,
         discountPercentage: pct,
-        priceEgp: finalPrice
+        priceEgp: Math.round(orig * (1 - pct / 100))
       });
     } else {
-      formSignal.set({
-        ...current,
-        isDiscounted: false,
-        originalPriceEgp: null,
-        discountPercentage: null
-      });
+      formSignal.set({ ...cur, isDiscounted: false, originalPriceEgp: null, discountPercentage: null });
     }
   }
 
   onOriginalPriceChange(isEdit: boolean, rawVal: any): void {
     const orig = Number(rawVal) || 0;
     const formSignal = isEdit ? this.editUnitForm : this.unitForm;
-    const current = formSignal();
-
-    let newFinalPrice = current.priceEgp;
-    if (orig > 0 && current.discountPercentage && current.discountPercentage > 0) {
-      newFinalPrice = Math.round(orig * (1 - current.discountPercentage / 100));
-    } else if (orig > current.priceEgp && current.priceEgp > 0) {
-      const pct = Math.round(((orig - current.priceEgp) / orig) * 100);
-      formSignal.set({ ...current, originalPriceEgp: orig, discountPercentage: pct });
-      return;
+    const cur = formSignal();
+    if (orig > 0 && cur.discountPercentage && cur.discountPercentage > 0) {
+      formSignal.set({ ...cur, originalPriceEgp: orig, priceEgp: Math.round(orig * (1 - cur.discountPercentage / 100)) });
+    } else if (orig > cur.priceEgp && cur.priceEgp > 0) {
+      formSignal.set({ ...cur, originalPriceEgp: orig, discountPercentage: Math.round(((orig - cur.priceEgp) / orig) * 100) });
+    } else {
+      formSignal.set({ ...cur, originalPriceEgp: orig });
     }
-    formSignal.set({ ...current, originalPriceEgp: orig, priceEgp: newFinalPrice });
   }
 
   onDiscountPercentageChange(isEdit: boolean, rawVal: any): void {
     const pct = Math.min(99, Math.max(1, Number(rawVal) || 0));
     const formSignal = isEdit ? this.editUnitForm : this.unitForm;
-    const current = formSignal();
-
-    if (current.originalPriceEgp && current.originalPriceEgp > 0) {
-      const newFinalPrice = Math.round(current.originalPriceEgp * (1 - pct / 100));
-      formSignal.set({ ...current, discountPercentage: pct, priceEgp: newFinalPrice });
-    } else {
-      formSignal.set({ ...current, discountPercentage: pct });
-    }
+    const cur = formSignal();
+    formSignal.set({
+      ...cur,
+      discountPercentage: pct,
+      priceEgp: cur.originalPriceEgp && cur.originalPriceEgp > 0 ? Math.round(cur.originalPriceEgp * (1 - pct / 100)) : cur.priceEgp
+    });
   }
 
   onFinalPriceChange(isEdit: boolean, rawVal: any): void {
     const price = Math.max(0, Number(rawVal) || 0);
     const formSignal = isEdit ? this.editUnitForm : this.unitForm;
-    const current = formSignal();
-
-    if (current.originalPriceEgp && current.originalPriceEgp > price) {
-      const pct = Math.round(((current.originalPriceEgp - price) / current.originalPriceEgp) * 100);
-      formSignal.set({ ...current, priceEgp: price, discountPercentage: pct });
-    } else {
-      formSignal.set({ ...current, priceEgp: price });
-    }
+    const cur = formSignal();
+    const pct =
+      cur.originalPriceEgp && cur.originalPriceEgp > price
+        ? Math.round(((cur.originalPriceEgp - price) / cur.originalPriceEgp) * 100)
+        : cur.discountPercentage;
+    formSignal.set({ ...cur, priceEgp: price, discountPercentage: pct });
   }
 
   openCreateUnitModal(): void {
-    this.unitForm.set({
-      titleAr: '',
-      titleEn: '',
-      priceEgp: 350,
-      originalPriceEgp: null,
-      discountPercentage: null,
-      isDiscounted: false,
-      type: 'STUDY_UNIT'
-    });
+    this.unitForm.set(this.emptyUnitForm(350));
     this.isUnitModalOpen.set(true);
-  }
-
-  saveUnitPackage(): void {
-    const form = this.unitForm();
-    if (!form.titleAr.trim()) {
-      this.toastTriggered.emit({ text: 'أدخل عنوان الوحدة', type: 'error' });
-      return;
-    }
-
-    const titleEn = form.titleEn?.trim() || form.titleAr.trim();
-    const cleanSlug = titleEn
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '') || 'unit';
-    const slug = `${cleanSlug}-${Date.now().toString(36)}`;
-
-    const isDiscountActive = form.isDiscounted && !!form.originalPriceEgp && form.originalPriceEgp > form.priceEgp;
-    const originalPrice = isDiscountActive ? Number(form.originalPriceEgp) : null;
-    const discountPct = isDiscountActive
-      ? (form.discountPercentage ? Number(form.discountPercentage) : Math.round(((originalPrice! - form.priceEgp) / originalPrice!) * 100))
-      : null;
-
-    const payload = {
-      title_ar: form.titleAr.trim(),
-      title_en: titleEn,
-      slug,
-      curriculum: this.selectedCurriculum(),
-      grade_level: this.selectedGrade(),
-      academic_term: this.selectedTerm(),
-      package_type: form.type,
-      price_egp: form.priceEgp,
-      original_price_egp: originalPrice,
-      discount_percentage: discountPct,
-      is_discounted: isDiscountActive,
-      is_published: true
-    };
-
-    this.http.post<{ success: boolean; data: any }>('/api/v1/admin/units', payload).subscribe({
-      next: (res) => {
-        const created = res?.data;
-        const newUnit: UnitPackageAdminItem = {
-          id: created?._id || created?.id,
-          order: created?.order_index ?? (this.units().length + 1),
-          titleAr: created?.title_ar || form.titleAr.trim(),
-          titleEn: created?.title_en || titleEn,
-          curriculum: created?.curriculum || this.selectedCurriculum(),
-          gradeLevel: created?.grade_level || this.selectedGrade(),
-          term: created?.academic_term || this.selectedTerm(),
-          type: created?.package_type || form.type,
-          isPublished: created?.is_published ?? true,
-          priceEgp: created?.price_egp ?? form.priceEgp,
-          originalPriceEgp: created?.original_price_egp ?? originalPrice,
-          discountPercentage: created?.discount_percentage ?? discountPct,
-          isDiscounted: created?.is_discounted ?? isDiscountActive,
-          lectures: [],
-          assessments: []
-        };
-        this.unitCreated.emit(newUnit);
-        this.isUnitModalOpen.set(false);
-        this.toastTriggered.emit({ text: 'تم إنشاء الوحدة', type: 'success' });
-      },
-      error: (err) => {
-        const errMsg = err?.error?.error?.message || err?.error?.message || 'تعذر الإنشاء. راجع البيانات.';
-        this.toastTriggered.emit({ text: errMsg, type: 'error' });
-      }
-    });
   }
 
   openEditUnitModal(unit: UnitPackageAdminItem): void {
     const origPrice = unit.originalPriceEgp || null;
     const hasDiscount = !!(unit.isDiscounted || (origPrice && origPrice > unit.priceEgp));
-    let pct = unit.discountPercentage || null;
-    if (hasDiscount && !pct && origPrice && origPrice > unit.priceEgp) {
-      pct = Math.round(((origPrice - unit.priceEgp) / origPrice) * 100);
-    }
-
+    const pct =
+      unit.discountPercentage ||
+      (hasDiscount && origPrice && origPrice > unit.priceEgp
+        ? Math.round(((origPrice - unit.priceEgp) / origPrice) * 100)
+        : null);
     this.editingUnitId.set(unit.id);
     this.editUnitForm.set({
       titleAr: unit.titleAr,
@@ -2190,6 +813,69 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
     this.isEditUnitModalOpen.set(true);
   }
 
+  saveUnitPackage(): void {
+    const form = this.unitForm();
+    if (!form.titleAr.trim()) {
+      this.toastTriggered.emit({ text: 'أدخل عنوان الوحدة', type: 'error' });
+      return;
+    }
+    const titleEn = form.titleEn?.trim() || form.titleAr.trim();
+    const cleanSlug = titleEn.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'unit';
+    const isDiscountActive = form.isDiscounted && !!form.originalPriceEgp && form.originalPriceEgp > form.priceEgp;
+    const originalPrice = isDiscountActive ? Number(form.originalPriceEgp) : null;
+    const discountPct = isDiscountActive
+      ? form.discountPercentage
+        ? Number(form.discountPercentage)
+        : Math.round(((originalPrice! - form.priceEgp) / originalPrice!) * 100)
+      : null;
+
+    const payload = {
+      title_ar: form.titleAr.trim(),
+      title_en: titleEn,
+      slug: `${cleanSlug}-${Date.now().toString(36)}`,
+      curriculum: this.selectedCurriculum(),
+      grade_level: this.selectedGrade(),
+      academic_term: this.selectedTerm(),
+      package_type: form.type,
+      price_egp: form.priceEgp,
+      original_price_egp: originalPrice,
+      discount_percentage: discountPct,
+      is_discounted: isDiscountActive,
+      is_published: true
+    };
+
+    this.http.post<{ success: boolean; data: any }>('/api/v1/admin/units', payload).subscribe({
+      next: (res) => {
+        const c = res?.data;
+        this.unitCreated.emit({
+          id: c?._id || c?.id,
+          order: c?.order_index ?? this.units().length + 1,
+          titleAr: c?.title_ar || form.titleAr.trim(),
+          titleEn: c?.title_en || titleEn,
+          curriculum: c?.curriculum || this.selectedCurriculum(),
+          gradeLevel: c?.grade_level || this.selectedGrade(),
+          term: c?.academic_term || this.selectedTerm(),
+          type: c?.package_type || form.type,
+          isPublished: c?.is_published ?? true,
+          priceEgp: c?.price_egp ?? form.priceEgp,
+          originalPriceEgp: c?.original_price_egp ?? originalPrice,
+          discountPercentage: c?.discount_percentage ?? discountPct,
+          isDiscounted: c?.is_discounted ?? isDiscountActive,
+          lectures: [],
+          assessments: []
+        });
+        this.isUnitModalOpen.set(false);
+        this.toastTriggered.emit({ text: 'تم إنشاء الوحدة', type: 'success' });
+      },
+      error: (err) => {
+        this.toastTriggered.emit({
+          text: err?.error?.error?.message || err?.error?.message || 'تعذر الإنشاء. راجع البيانات.',
+          type: 'error'
+        });
+      }
+    });
+  }
+
   saveEditedUnit(): void {
     const unitId = this.editingUnitId();
     const form = this.editUnitForm();
@@ -2197,11 +883,12 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
       this.toastTriggered.emit({ text: 'أدخل عنوان الوحدة', type: 'error' });
       return;
     }
-
     const isDiscountActive = form.isDiscounted && !!form.originalPriceEgp && form.originalPriceEgp > form.priceEgp;
     const originalPrice = isDiscountActive ? Number(form.originalPriceEgp) : null;
     const discountPct = isDiscountActive
-      ? (form.discountPercentage ? Number(form.discountPercentage) : Math.round(((originalPrice! - form.priceEgp) / originalPrice!) * 100))
+      ? form.discountPercentage
+        ? Number(form.discountPercentage)
+        : Math.round(((originalPrice! - form.priceEgp) / originalPrice!) * 100)
       : null;
 
     const payload = {
@@ -2216,150 +903,44 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
 
     this.http.patch<{ success: boolean; data: any }>(`/api/v1/admin/units/${unitId}`, payload).subscribe({
       next: (res) => {
-        const updated = res?.data;
-        const targetUnit = this.units().find(u => u.id === unitId);
-        if (targetUnit) {
-          const updatedUnit: UnitPackageAdminItem = {
-            ...targetUnit,
-            titleAr: updated?.title_ar || form.titleAr.trim(),
-            titleEn: updated?.title_en || form.titleEn?.trim() || targetUnit.titleEn,
-            priceEgp: updated?.price_egp ?? form.priceEgp,
-            originalPriceEgp: updated?.original_price_egp !== undefined ? updated.original_price_egp : originalPrice,
-            discountPercentage: updated?.discount_percentage !== undefined ? updated.discount_percentage : discountPct,
-            isDiscounted: updated?.is_discounted !== undefined ? updated.is_discounted : isDiscountActive,
-            type: updated?.package_type || form.type
-          };
-          this.unitUpdated.emit(updatedUnit);
+        const u = res?.data;
+        const target = this.units().find((item) => item.id === unitId);
+        if (target) {
+          this.unitUpdated.emit({
+            ...target,
+            titleAr: u?.title_ar || form.titleAr.trim(),
+            titleEn: u?.title_en || form.titleEn?.trim() || target.titleEn,
+            priceEgp: u?.price_egp ?? form.priceEgp,
+            originalPriceEgp: u?.original_price_egp !== undefined ? u.original_price_egp : originalPrice,
+            discountPercentage: u?.discount_percentage !== undefined ? u.discount_percentage : discountPct,
+            isDiscounted: u?.is_discounted !== undefined ? u.is_discounted : isDiscountActive,
+            type: u?.package_type || form.type
+          });
         }
         this.isEditUnitModalOpen.set(false);
         this.toastTriggered.emit({ text: 'تم تحديث الوحدة', type: 'success' });
       },
       error: (err) => {
-        const errMsg = err?.error?.error?.message || err?.error?.message || 'تعذر تحديث الوحدة.';
-        this.toastTriggered.emit({ text: errMsg, type: 'error' });
+        this.toastTriggered.emit({
+          text: err?.error?.error?.message || err?.error?.message || 'تعذر تحديث الوحدة.',
+          type: 'error'
+        });
       }
     });
   }
 
   // =========================================================================
-  // Lecture Material CRUD (YouTube Encrypted + Google Drive PDF ID ONLY)
+  // Lecture CRUD
   // =========================================================================
+
   openLectureModal(unit: UnitPackageAdminItem): void {
     if (!unit.id || unit.id.startsWith('unit_')) {
-      this.toastTriggered.emit({
-        text: 'أنشئ وحدة صالحة أولاً',
-        type: 'error'
-      });
+      this.toastTriggered.emit({ text: 'أنشئ وحدة صالحة أولاً', type: 'error' });
       return;
     }
     this.activeUnitForLecture.set(unit);
-    this.lectureForm.set({
-      titleAr: '',
-      youtubeUrl: '',
-      googleDrivePdfFileId: '',
-      isPrintAllowed: true,
-      durationMinutes: 0,
-      isFreeTrial: false,
-      xpReward: null
-    });
+    this.lectureForm.set(this.emptyLectureForm());
     this.isLectureModalOpen.set(true);
-  }
-
-  saveLecture(): void {
-    const unit = this.activeUnitForLecture();
-    const form = this.lectureForm();
-    if (!unit || !form.titleAr.trim()) return;
-
-    if (form.xpReward === null || form.xpReward === undefined || form.xpReward < 0) {
-      this.toastTriggered.emit({
-        text: 'أدخل نقاط XP للمحاضرة',
-        type: 'warning'
-      });
-      return;
-    }
-
-    if (!unit.id || unit.id.startsWith('unit_')) {
-      this.toastTriggered.emit({
-        text: 'أنشئ وحدة صالحة أولاً',
-        type: 'error'
-      });
-      return;
-    }
-
-    // Validate that Google Drive PDF is strictly a File ID, not an open public web link
-    let sanitizedDriveId = (form.googleDrivePdfFileId || '').trim();
-    if (sanitizedDriveId) {
-      if (sanitizedDriveId.includes('drive.google.com')) {
-        const match = sanitizedDriveId.match(/[-\w]{25,}/);
-        if (match) {
-          sanitizedDriveId = match[0];
-        }
-      }
-
-      // Strict validation: Reject non-PDF file extensions
-      if (sanitizedDriveId.match(/\.(exe|zip|rar|mp4|avi|docx|xlsx|pptx|png|jpg|jpeg)$/i)) {
-        this.toastTriggered.emit({
-          text: 'مسموح بملفات PDF فقط',
-          type: 'error'
-        });
-        return;
-      }
-    }
-
-    if (!form.youtubeUrl?.trim() && !sanitizedDriveId) {
-      this.toastTriggered.emit({
-        text: 'أدخل رابط فيديو أو ملف PDF على الأقل',
-        type: 'warning'
-      });
-      return;
-    }
-
-    const hasVideo = !!(form.youtubeUrl && form.youtubeUrl.trim());
-    const payload = {
-      unitId: unit.id,
-      titleAr: form.titleAr.trim(),
-      titleEn: form.titleAr.trim(),
-      youtubeUrl: (form.youtubeUrl || '').trim(),
-      googleDrivePdfFileId: sanitizedDriveId,
-      isPrintAllowed: form.isPrintAllowed,
-      durationMinutes: hasVideo ? (form.durationMinutes || 45) : 0,
-      isFreeTrial: !!form.isFreeTrial,
-      xpReward: form.xpReward
-    };
-
-    this.http.post<{ success: boolean; data: any }>('/api/v1/admin/lectures', payload).subscribe({
-      next: (res) => {
-        const createdLec = res?.data;
-        const newLec: LectureAdminItem = {
-          id: createdLec?._id || createdLec?.id,
-          order: createdLec?.order_index || unit.lectures.length + 1,
-          titleAr: form.titleAr.trim(),
-          titleEn: createdLec?.lecture_title_en || form.titleAr.trim(),
-          youtubeUrl: (form.youtubeUrl || '').trim(),
-          encryptedVideoId: createdLec?.youtube_encrypted_id || '',
-          googleDrivePdfFileId: sanitizedDriveId,
-          isPrintAllowed: form.isPrintAllowed,
-          durationMinutes: hasVideo ? (form.durationMinutes || 45) : 0,
-          isFreeTrial: !!form.isFreeTrial,
-          xpReward: form.xpReward
-        };
-
-        const updatedUnit: UnitPackageAdminItem = {
-          ...unit,
-          lectures: [...unit.lectures, newLec]
-        };
-        this.unitUpdated.emit(updatedUnit);
-        this.isLectureModalOpen.set(false);
-        this.toastTriggered.emit({
-          text: 'تمت إضافة المحاضرة',
-          type: 'success'
-        });
-      },
-      error: (err) => {
-        const errMsg = err?.error?.error?.message || err?.error?.message || 'تعذر إضافة المحاضرة.';
-        this.toastTriggered.emit({ text: errMsg, type: 'error' });
-      }
-    });
   }
 
   openEditLectureModal(unit: UnitPackageAdminItem, lec: LectureAdminItem): void {
@@ -2377,94 +958,105 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
     this.isEditLectureModalOpen.set(true);
   }
 
+  saveLecture(): void {
+    const unit = this.activeUnitForLecture();
+    const form = this.lectureForm();
+    if (!unit || !form.titleAr.trim()) return;
+    if (!unit.id || unit.id.startsWith('unit_')) {
+      this.toastTriggered.emit({ text: 'أنشئ وحدة صالحة أولاً', type: 'error' });
+      return;
+    }
+    const sanitized = this.validateAndSanitizeLectureForm(form);
+    if (!sanitized) return;
+
+    const payload = {
+      unitId: unit.id,
+      titleAr: form.titleAr.trim(),
+      titleEn: form.titleAr.trim(),
+      youtubeUrl: (form.youtubeUrl || '').trim(),
+      googleDrivePdfFileId: sanitized.driveId,
+      isPrintAllowed: form.isPrintAllowed,
+      durationMinutes: sanitized.hasVideo ? form.durationMinutes || 45 : 0,
+      isFreeTrial: !!form.isFreeTrial,
+      xpReward: form.xpReward
+    };
+
+    this.http.post<{ success: boolean; data: any }>('/api/v1/admin/lectures', payload).subscribe({
+      next: (res) => {
+        const c = res?.data;
+        const newLec: LectureAdminItem = {
+          id: c?._id || c?.id,
+          order: c?.order_index || unit.lectures.length + 1,
+          titleAr: form.titleAr.trim(),
+          titleEn: c?.lecture_title_en || form.titleAr.trim(),
+          youtubeUrl: (form.youtubeUrl || '').trim(),
+          encryptedVideoId: c?.youtube_encrypted_id || '',
+          googleDrivePdfFileId: sanitized.driveId,
+          isPrintAllowed: form.isPrintAllowed,
+          durationMinutes: sanitized.hasVideo ? form.durationMinutes || 45 : 0,
+          isFreeTrial: !!form.isFreeTrial,
+          xpReward: form.xpReward
+        };
+        this.unitUpdated.emit({ ...unit, lectures: [...unit.lectures, newLec] });
+        this.isLectureModalOpen.set(false);
+        this.toastTriggered.emit({ text: 'تمت إضافة المحاضرة', type: 'success' });
+      },
+      error: (err) => {
+        this.toastTriggered.emit({
+          text: err?.error?.error?.message || err?.error?.message || 'تعذر إضافة المحاضرة.',
+          type: 'error'
+        });
+      }
+    });
+  }
+
   saveEditedLecture(): void {
     const unit = this.activeUnitForLecture();
     const lectureId = this.editingLectureId();
     const form = this.editLectureForm();
     if (!unit || !lectureId || !form.titleAr.trim()) return;
+    const sanitized = this.validateAndSanitizeLectureForm(form);
+    if (!sanitized) return;
 
-    if (form.xpReward === null || form.xpReward === undefined || form.xpReward < 0) {
-      this.toastTriggered.emit({
-        text: 'أدخل نقاط XP للمحاضرة',
-        type: 'warning'
-      });
-      return;
-    }
-
-    let sanitizedDriveId = (form.googleDrivePdfFileId || '').trim();
-    if (sanitizedDriveId) {
-      if (sanitizedDriveId.includes('drive.google.com')) {
-        const match = sanitizedDriveId.match(/[-\w]{25,}/);
-        if (match) {
-          sanitizedDriveId = match[0];
-        }
-      }
-
-      // Strict validation: Reject non-PDF file extensions
-      if (sanitizedDriveId.match(/\.(exe|zip|rar|mp4|avi|docx|xlsx|pptx|png|jpg|jpeg)$/i)) {
-        this.toastTriggered.emit({
-          text: 'مسموح بملفات PDF فقط',
-          type: 'error'
-        });
-        return;
-      }
-    }
-
-    if (!form.youtubeUrl?.trim() && !sanitizedDriveId) {
-      this.toastTriggered.emit({
-        text: 'أدخل رابط فيديو أو ملف PDF على الأقل',
-        type: 'warning'
-      });
-      return;
-    }
-
-    const hasVideo = !!(form.youtubeUrl && form.youtubeUrl.trim());
     const payload = {
       titleAr: form.titleAr.trim(),
       titleEn: form.titleAr.trim(),
       youtubeUrl: (form.youtubeUrl || '').trim(),
-      googleDrivePdfFileId: sanitizedDriveId,
+      googleDrivePdfFileId: sanitized.driveId,
       isPrintAllowed: form.isPrintAllowed,
-      durationMinutes: hasVideo ? (form.durationMinutes || 45) : 0,
+      durationMinutes: sanitized.hasVideo ? form.durationMinutes || 45 : 0,
       isFreeTrial: !!form.isFreeTrial,
       xpReward: form.xpReward
     };
 
     this.http.patch<{ success: boolean; data: any }>(`/api/v1/admin/lectures/${lectureId}`, payload).subscribe({
       next: (res) => {
-        const updatedLecData = res?.data;
-        const updatedLectures = unit.lectures.map(l => {
-          if (l.id === lectureId) {
-            return {
-              ...l,
-              titleAr: form.titleAr.trim(),
-              titleEn: updatedLecData?.lecture_title_en || form.titleAr.trim(),
-              youtubeUrl: (form.youtubeUrl || '').trim(),
-              googleDrivePdfFileId: sanitizedDriveId,
-              isPrintAllowed: form.isPrintAllowed,
-              durationMinutes: hasVideo ? (form.durationMinutes || 45) : 0,
-              isFreeTrial: !!form.isFreeTrial,
-              xpReward: form.xpReward,
-              encryptedVideoId: updatedLecData?.youtube_encrypted_id || (form.youtubeUrl?.trim() ? l.encryptedVideoId : '')
-            };
-          }
-          return l;
-        });
-
-        const updatedUnit: UnitPackageAdminItem = {
-          ...unit,
-          lectures: updatedLectures
-        };
-        this.unitUpdated.emit(updatedUnit);
+        const d = res?.data;
+        const updatedLectures = unit.lectures.map((l) =>
+          l.id === lectureId
+            ? {
+                ...l,
+                titleAr: form.titleAr.trim(),
+                titleEn: d?.lecture_title_en || form.titleAr.trim(),
+                youtubeUrl: (form.youtubeUrl || '').trim(),
+                googleDrivePdfFileId: sanitized.driveId,
+                isPrintAllowed: form.isPrintAllowed,
+                durationMinutes: sanitized.hasVideo ? form.durationMinutes || 45 : 0,
+                isFreeTrial: !!form.isFreeTrial,
+                xpReward: form.xpReward,
+                encryptedVideoId: d?.youtube_encrypted_id || (form.youtubeUrl?.trim() ? l.encryptedVideoId : '')
+              }
+            : l
+        );
+        this.unitUpdated.emit({ ...unit, lectures: updatedLectures });
         this.isEditLectureModalOpen.set(false);
-        this.toastTriggered.emit({
-          text: 'تم تحديث المحاضرة',
-          type: 'success'
-        });
+        this.toastTriggered.emit({ text: 'تم تحديث المحاضرة', type: 'success' });
       },
       error: (err) => {
-        const errMsg = err?.error?.error?.message || err?.error?.message || 'تعذر تحديث المحاضرة.';
-        this.toastTriggered.emit({ text: errMsg, type: 'error' });
+        this.toastTriggered.emit({
+          text: err?.error?.error?.message || err?.error?.message || 'تعذر تحديث المحاضرة.',
+          type: 'error'
+        });
       }
     });
   }
@@ -2475,33 +1067,29 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
   }
 
   moveLectureDown(unit: UnitPackageAdminItem, index: number): void {
-    const list = unit.lectures || [];
-    if (index >= list.length - 1 || this.isReorderingLecture()) return;
+    if (index >= (unit.lectures || []).length - 1 || this.isReorderingLecture()) return;
     this.reorderLecturesByIndex(unit, index, index + 1);
   }
 
   private reorderLecturesByIndex(unit: UnitPackageAdminItem, fromIndex: number, toIndex: number): void {
-    const currentList = [...(unit.lectures || [])];
-    const temp = currentList[fromIndex];
-    const target = currentList[toIndex];
+    const originalLectures = [...(unit.lectures || [])];
+    const list = [...originalLectures];
+    const temp = list[fromIndex];
+    const target = list[toIndex];
     if (!temp || !target) return;
-    currentList[fromIndex] = target;
-    currentList[toIndex] = temp;
-    const reindexed = currentList.map((l, i) => ({ ...l, order: i + 1 }));
-    const updatedUnit: UnitPackageAdminItem = {
-      ...unit,
-      lectures: reindexed
-    };
-    this.unitUpdated.emit(updatedUnit);
+    list[fromIndex] = target;
+    list[toIndex] = temp;
+    const reindexed = list.map((l, i) => ({ ...l, order: i + 1 }));
+    this.unitUpdated.emit({ ...unit, lectures: reindexed });
 
     this.isReorderingLecture.set(true);
-    const reorderPayload = {
+    const payload = {
       unitId: unit.id,
       lectureIds: reindexed.map((l) => l.id),
       items: reindexed.map((l, idx) => ({ id: l.id, order_index: idx + 1, order: idx + 1 }))
     };
 
-    this.http.put<{ success: boolean }>('/api/v1/admin/lectures/reorder', reorderPayload).subscribe({
+    this.http.put<{ success: boolean }>('/api/v1/admin/lectures/reorder', payload).subscribe({
       next: () => {
         this.isReorderingLecture.set(false);
         this.toastTriggered.emit({
@@ -2509,21 +1097,14 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
           type: 'success'
         });
       },
-      error: () => {
-        const l1 = reindexed[fromIndex]!;
-        const l2 = reindexed[toIndex]!;
-        this.http.patch(`/api/v1/admin/lectures/${l1.id}`, { order_index: l1.order, order: l1.order }).subscribe();
-        this.http.patch(`/api/v1/admin/lectures/${l2.id}`, { order_index: l2.order, order: l2.order }).subscribe({
-          next: () => {
-            this.isReorderingLecture.set(false);
-            this.toastTriggered.emit({
-              text: this.langService.isArabic() ? 'تم حفظ ترتيب المحاضرات بنجاح' : 'Lectures order saved successfully',
-              type: 'success'
-            });
-          },
-          error: () => {
-            this.isReorderingLecture.set(false);
-          }
+      error: (err) => {
+        this.isReorderingLecture.set(false);
+        this.unitUpdated.emit({ ...unit, lectures: originalLectures });
+        this.toastTriggered.emit({
+          text:
+            err?.error?.message ||
+            (this.langService.isArabic() ? 'تعذر حفظ ترتيب المحاضرات' : 'Failed to save lecture order'),
+          type: 'error'
         });
       }
     });
@@ -2531,35 +1112,36 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
 
   deleteLecture(unit: UnitPackageAdminItem, lectureId: string): void {
     const lec = unit.lectures.find((l) => l.id === lectureId);
-    const lecTitle = lec ? ((this.langService.isArabic() ? (lec.titleAr || lec.titleEn) : (lec.titleEn || lec.titleAr)) || `محاضرة ${lec.order || 1}`) : '';
-    const title = this.langService.isArabic() ? 'حذف المحاضرة' : 'Delete Lecture';
-    const message = this.langService.isArabic()
-      ? `هل أنتِ متأكدة من حذف المحاضرة "${lecTitle}" نهائياً؟ سيتم فك ارتباط أي كويز أو واجب مرتبط بها.`
-      : `Are you sure you want to permanently delete lecture "${lecTitle}"? Any linked quizzes or homework will be unlinked.`;
-
+    const lecTitle = lec
+      ? (this.langService.isArabic() ? lec.titleAr || lec.titleEn : lec.titleEn || lec.titleAr) ||
+        `محاضرة ${lec.order || 1}`
+      : '';
     this.openConfirm(
-      title,
-      message,
+      this.langService.isArabic() ? 'حذف المحاضرة' : 'Delete Lecture',
+      this.langService.isArabic()
+        ? `هل أنتِ متأكدة من حذف المحاضرة "${lecTitle}" نهائياً؟ سيتم فك ارتباط أي كويز أو واجب مرتبط بها.`
+        : `Are you sure you want to permanently delete lecture "${lecTitle}"?`,
       () => {
         this.http.delete(`/api/v1/admin/lectures/${lectureId}`).subscribe({
           next: () => {
             const updatedAssessments = (unit.assessments || []).map((a) =>
               a.lectureId === lectureId ? { ...a, lectureId: null } : a
             );
-            const updatedUnit: UnitPackageAdminItem = {
+            this.unitUpdated.emit({
               ...unit,
               lectures: unit.lectures.filter((l) => l.id !== lectureId).map((l, idx) => ({ ...l, order: idx + 1 })),
               assessments: updatedAssessments
-            };
-            this.unitUpdated.emit(updatedUnit);
+            });
             this.toastTriggered.emit({
               text: this.langService.isArabic() ? 'تم حذف المحاضرة بنجاح' : 'Lecture deleted successfully',
               type: 'warning'
             });
           },
           error: (err) => {
-            const errMsg = err?.error?.error?.message || err?.error?.message || (this.langService.isArabic() ? 'تعذر حذف المحاضرة' : 'Failed to delete lecture');
-            this.toastTriggered.emit({ text: errMsg, type: 'error' });
+            this.toastTriggered.emit({
+              text: err?.error?.error?.message || err?.error?.message || 'تعذر حذف المحاضرة',
+              type: 'error'
+            });
           }
         });
       },
@@ -2570,50 +1152,58 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
   }
 
   toggleLectureFree(unit: UnitPackageAdminItem, lec: LectureAdminItem, event?: Event): void {
-    if (event) {
-      event.stopPropagation();
-    }
-    const previousStatus = !!(lec.isFree || lec.isFreeTrial);
-    const newStatus = !previousStatus;
+    event?.stopPropagation();
+    const prev = !!(lec.isFree || lec.isFreeTrial);
+    const next = !prev;
+    lec.isFree = next;
+    lec.isFreeTrial = next;
 
-    // Optimistic UI update
-    lec.isFree = newStatus;
-    lec.isFreeTrial = newStatus;
+    this.http
+      .patch<{ success: boolean; data: any; message?: string }>(`/api/v1/admin/lectures/${lec.id}/toggle-free`, {})
+      .subscribe({
+        next: (res) => {
+          this.toastTriggered.emit({
+            text:
+              res?.message ||
+              (next
+                ? this.langService.isArabic()
+                  ? 'المحاضرة متاحة مجاناً'
+                  : 'Lecture is free'
+                : this.langService.isArabic()
+                  ? 'المحاضرة للمشتركين فقط'
+                  : 'Lecture is private'),
+            type: 'success'
+          });
+        },
+        error: (err) => {
+          lec.isFree = prev;
+          lec.isFreeTrial = prev;
+          this.toastTriggered.emit({
+            text: err?.error?.error?.message || err?.error?.message || 'تعذر تعديل الحالة',
+            type: 'error'
+          });
+        }
+      });
+  }
 
-    this.http.patch<{ success: boolean; data: any; message?: string }>(
-      `/api/v1/admin/lectures/${lec.id}/toggle-free`,
-      {}
-    ).subscribe({
-      next: (res) => {
-        const text = res?.message || (newStatus
-          ? (this.langService.isArabic() ? 'المحاضرة متاحة مجاناً' : 'Lecture is free')
-          : (this.langService.isArabic() ? 'المحاضرة للمشتركين فقط' : 'Lecture is private'));
-        this.toastTriggered.emit({ text, type: 'success' });
-      },
-      error: (err) => {
-        lec.isFree = previousStatus;
-        lec.isFreeTrial = previousStatus;
-        const errMsg = err?.error?.error?.message || err?.error?.message || (this.langService.isArabic() ? 'تعذر تعديل الحالة' : 'Failed to update');
-        this.toastTriggered.emit({ text: errMsg, type: 'error' });
-      }
-    });
+  getAssessmentForLecture(unit: UnitPackageAdminItem, lectureId: string): AssessmentAdminItem | undefined {
+    return (unit.assessments || []).find((a) => a.lectureId === lectureId);
   }
 
   // =========================================================================
-  // Assessment CRUD
+  // Unified Create & Edit Assessment Modals (Section 7 #1)
   // =========================================================================
-  hasEssayInCurriculum(asm: AssessmentAdminItem | null | undefined): boolean {
-    if (!asm || !asm.questions) return false;
-    return asm.questions.some(q => q.type === 'ESSAY' || q.type === 'ESSAY_PHOTO');
-  }
 
   openCreateAssessmentModal(unit: UnitPackageAdminItem, targetLectureId?: string): void {
     this.activeUnitForAssessment.set(unit);
+    this.createErrorMessage.set(null);
     this.isRefSheetActiveInCreateAssessment.set(false);
     this.newAssessmentForm.set({
       titleAr: '',
       type: 'QUIZ',
       durationMinutes: 20,
+      passPercentage: 60,
+      maxAttempts: 3,
       calculatorType: 'NONE',
       xpReward: null,
       referenceSheetUrl: null,
@@ -2621,18 +1211,24 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
       lectureId: targetLectureId || null,
       isMultiModule: false,
       module1TimeMinutes: 35,
-      module2TimeMinutes: 35
+      module2TimeMinutes: 35,
+      isScheduled: false,
+      availableFrom: null,
+      availableUntil: null
     });
     this.isCreateAssessmentModalOpen.set(true);
   }
 
   openCreateGeneralAssessmentModal(): void {
     this.activeUnitForAssessment.set(null);
+    this.createErrorMessage.set(null);
     this.isRefSheetActiveInCreateAssessment.set(false);
     this.newAssessmentForm.set({
       titleAr: '',
       type: 'QUIZ',
       durationMinutes: 20,
+      passPercentage: 60,
+      maxAttempts: 3,
       calculatorType: 'NONE',
       xpReward: null,
       referenceSheetUrl: null,
@@ -2640,264 +1236,58 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
       lectureId: null,
       isMultiModule: false,
       module1TimeMinutes: 35,
-      module2TimeMinutes: 35
+      module2TimeMinutes: 35,
+      isScheduled: false,
+      availableFrom: null,
+      availableUntil: null
     });
     this.isCreateAssessmentModalOpen.set(true);
+  }
+
+  onCreateModalFormChange(next: AssessmentSettingsFormValue): void {
+    this.newAssessmentForm.set({
+      titleAr: next.titleAr,
+      type: next.assessmentType,
+      durationMinutes: next.durationMinutes,
+      passPercentage: next.passPercentage,
+      maxAttempts: next.maxAttempts,
+      calculatorType: next.calculatorType,
+      xpReward: next.xpReward ?? null,
+      referenceSheetUrl: next.referenceSheetUrl,
+      requiresTeacherReview: next.requiresTeacherReview,
+      lectureId: next.lectureId,
+      isMultiModule: next.isMultiModule,
+      module1TimeMinutes: next.module1TimeMinutes,
+      module2TimeMinutes: next.module2TimeMinutes,
+      isScheduled: next.isScheduled,
+      availableFrom: next.availableFrom,
+      availableUntil: next.availableUntil
+    });
   }
 
   setAssessmentType(type: 'QUIZ' | 'HOMEWORK' | 'COMPREHENSIVE_EXAM'): void {
     this.newAssessmentForm.update((prev) => ({
       ...prev,
       type,
-      durationMinutes: type === 'HOMEWORK' ? 60 : (type === 'COMPREHENSIVE_EXAM' ? 45 : 20),
+      durationMinutes: type === 'HOMEWORK' ? 60 : type === 'COMPREHENSIVE_EXAM' ? 45 : 20,
+      maxAttempts: type === 'HOMEWORK' ? 5 : prev.type === 'HOMEWORK' ? 3 : (prev.maxAttempts ?? 3),
       requiresTeacherReview: type === 'HOMEWORK' ? true : prev.requiresTeacherReview,
       isMultiModule: type === 'HOMEWORK' ? false : prev.isMultiModule
     }));
   }
 
-  saveNewAssessment(): void {
-    const unit = this.activeUnitForAssessment();
-    const form = this.newAssessmentForm();
-    if (!form.titleAr.trim()) {
-      this.toastTriggered.emit({
-        text: this.langService.isArabic() ? 'أدخل عنوان التقييم' : 'Enter assessment title',
-        type: 'error'
-      });
-      return;
-    }
-
-    if (form.xpReward === null || form.xpReward === undefined || form.xpReward < 0) {
-      this.toastTriggered.emit({
-        text: 'أدخل نقاط XP للتقييم',
-        type: 'warning'
-      });
-      return;
-    }
-
-    const isHw = form.type === 'HOMEWORK';
-    const isMultiMod = !isHw && !!form.isMultiModule;
-    const mod1Time = isMultiMod ? (Number(form.module1TimeMinutes) || 35) : null;
-    const mod2Time = isMultiMod ? (Number(form.module2TimeMinutes) || 35) : null;
-    const computedDuration = isMultiMod
-      ? ((Number(form.module1TimeMinutes) || 35) + (Number(form.module2TimeMinutes) || 35))
-      : (form.durationMinutes || (isHw ? 60 : 30));
-    const requiresTeacherReview = isHw ? true : !!form.requiresTeacherReview;
-
-    // General Assessment (Standalone for grade level)
-    if (!unit) {
-      const payload = {
-        unit_package_id: null,
-        curriculum: this.selectedCurriculum(),
-        grade_level: this.selectedGrade(),
-        academic_term: this.selectedTerm(),
-        title_ar: form.titleAr.trim(),
-        title_en: form.titleAr.trim(),
-        assessment_type: form.type,
-        time_limit_minutes: computedDuration,
-        duration_minutes: computedDuration,
-        is_multi_module: isMultiMod,
-        module_1_time_minutes: mod1Time,
-        module_2_time_minutes: mod2Time,
-        min_expected_solve_sec: 10,
-        max_attempts: isHw ? 5 : 3,
-        graph_calculator: form.calculatorType,
-        reference_sheet_url: form.referenceSheetUrl || null,
-        xp_reward: Number(form.xpReward),
-        is_published: true,
-        requires_teacher_review: requiresTeacherReview,
-        questions: []
-      };
-
-      this.http.post<{ success: boolean; data: any }>('/api/v1/admin/assessments', payload).subscribe({
-        next: (res) => {
-          const created = res?.data;
-          const newAsm: AssessmentAdminItem = {
-            id: created?._id || created?.id,
-            unitId: '',
-            titleAr: form.titleAr.trim(),
-            type: form.type,
-            calculatorType: form.calculatorType,
-            durationMinutes: computedDuration,
-            isMultiModule: isMultiMod,
-            module1TimeMinutes: mod1Time ?? undefined,
-            module2TimeMinutes: mod2Time ?? undefined,
-            xpReward: form.xpReward,
-            referenceSheetUrl: form.referenceSheetUrl || null,
-            requiresTeacherReview: requiresTeacherReview,
-            submissionsCount: 0,
-            questions: []
-          };
-          this.assessmentSaved.emit(newAsm);
-          this.isCreateAssessmentModalOpen.set(false);
-          this.toastTriggered.emit({ text: 'تم إنشاء الكويز', type: 'success' });
-        },
-        error: (err) => {
-          const errMsg = err?.error?.error?.message || err?.error?.message || 'تعذر إنشاء الكويز.';
-          this.toastTriggered.emit({ text: errMsg, type: 'error' });
-        }
-      });
-      return;
-    }
-
-    if (!unit.id || unit.id.startsWith('unit_')) {
-      this.toastTriggered.emit({
-        text: 'أنشئ وحدة صالحة أولاً',
-        type: 'error'
-      });
-      return;
-    }
-
-    const payload = {
-      unit_package_id: unit.id,
-      lecture_id: form.lectureId || null,
-      curriculum: unit.curriculum,
-      grade_level: unit.gradeLevel,
-      academic_term: unit.term,
-      title_ar: form.titleAr.trim(),
-      title_en: form.titleAr.trim(),
-      assessment_type: form.type,
-      time_limit_minutes: computedDuration,
-      duration_minutes: computedDuration,
-      is_multi_module: isMultiMod,
-      module_1_time_minutes: mod1Time,
-      module_2_time_minutes: mod2Time,
-      min_expected_solve_sec: 10,
-      max_attempts: isHw ? 5 : 3,
-      graph_calculator: form.calculatorType,
-      reference_sheet_url: form.referenceSheetUrl || null,
-      xp_reward: Number(form.xpReward),
-      is_published: true,
-      requires_teacher_review: requiresTeacherReview,
-      questions: []
-    };
-
-    this.http.post<{ success: boolean; data: any }>('/api/v1/admin/assessments', payload).subscribe({
-      next: (res) => {
-        const created = res?.data;
-        const newAsmId = created?._id || created?.id;
-        const newAsm: AssessmentAdminItem = {
-          id: newAsmId,
-          unitId: unit.id,
-          lectureId: form.lectureId || null,
-          titleAr: form.titleAr.trim(),
-          type: form.type,
-          calculatorType: form.calculatorType,
-          durationMinutes: computedDuration,
-          isMultiModule: isMultiMod,
-          module1TimeMinutes: mod1Time ?? undefined,
-          module2TimeMinutes: mod2Time ?? undefined,
-          xpReward: form.xpReward,
-          referenceSheetUrl: form.referenceSheetUrl || null,
-          requiresTeacherReview: requiresTeacherReview,
-          submissionsCount: 0,
-          questions: (created?.questions || []).map((q: any, idx: number) => ({
-            id: q._id || `q_${idx}`,
-            order: idx + 1,
-            type: (q.question_type === 'ESSAY_PHOTO' || q.question_type === 'ESSAY')
-              ? 'ESSAY'
-              : (q.question_type === 'INPUT_TEXT' ? 'INPUT_TEXT' : (isHw ? 'ESSAY' : 'MCQ')),
-            textAr: q.question_text || (isHw ? 'مسألة مقالية' : 'مسألة رياضية'),
-            options: q.options || (isHw ? [] : ['أ', 'ب', 'ج', 'د']),
-            correctOptionIndex: q.correct_option_index ?? 0,
-            acceptedAnswers: q.accepted_answers || [],
-            points: q.points || 5,
-            moduleIndex: isMultiMod ? ((q.module_index as 1 | 2) || 1) : 1
-          }))
-        };
-
-        const updatedLectures = form.lectureId
-          ? unit.lectures.map(l => l.id === form.lectureId ? { ...l, hasAssessment: true, assessmentId: newAsmId } : l)
-          : unit.lectures;
-
-        const updatedUnit: UnitPackageAdminItem = {
-          ...unit,
-          lectures: updatedLectures,
-          assessments: [...unit.assessments, newAsm]
-        };
-        this.unitUpdated.emit(updatedUnit);
-        this.isCreateAssessmentModalOpen.set(false);
-        const successLabel = isHw ? 'تم إنشاء الواجب' : 'تم إنشاء التقييم';
-        this.toastTriggered.emit({ text: successLabel, type: 'success' });
-        this.openAssessmentEditor(newAsm);
-      },
-      error: (err) => {
-        const errMsg = err?.error?.error?.message || err?.error?.message || 'تعذر إضافة التقييم.';
-        this.toastTriggered.emit({ text: errMsg, type: 'error' });
-      }
-    });
-  }
-
-  deleteAssessment(unit: UnitPackageAdminItem, assessmentId: string): void {
-    const asm = unit.assessments.find((a) => a.id === assessmentId);
-    const asmTitle = asm ? asm.titleAr : '';
-    const title = this.langService.isArabic() ? 'حذف التقييم' : 'Delete Assessment';
-    const message = this.langService.isArabic()
-      ? `هل أنتِ متأكدة من حذف "${asmTitle}" نهائياً؟ سيتم حذف جميع الأسئلة والتسليمات المرتبطة به.`
-      : `Are you sure you want to permanently delete "${asmTitle}"? All questions and submissions will be removed.`;
-
-    this.openConfirm(
-      title,
-      message,
-      () => {
-        this.http.delete(`/api/v1/admin/assessments/${assessmentId}`).subscribe({
-          next: () => {
-            const updatedLectures = (unit.lectures || []).map((l) =>
-              l.assessmentId === assessmentId ? { ...l, hasAssessment: false, assessmentId: undefined } : l
-            );
-            const updatedUnit: UnitPackageAdminItem = {
-              ...unit,
-              lectures: updatedLectures,
-              assessments: unit.assessments.filter((a) => a.id !== assessmentId)
-            };
-            this.draftService.deleteDraft(assessmentId).catch(() => {});
-            void this.aiExtractionSessionService.deleteSession(assessmentId);
-            this.pendingDraft.set(null);
-            this.unitUpdated.emit(updatedUnit);
-            this.toastTriggered.emit({
-              text: this.langService.isArabic() ? 'تم حذف التقييم بنجاح' : 'Assessment deleted successfully',
-              type: 'warning'
-            });
-          },
-          error: (err) => {
-            const errMsg = err?.error?.error?.message || err?.error?.message || (this.langService.isArabic() ? 'تعذر حذف التقييم' : 'Failed to delete assessment');
-            this.toastTriggered.emit({ text: errMsg, type: 'error' });
-          }
-        });
-      },
-      true,
-      this.langService.isArabic() ? 'نعم، احذف التقييم' : 'Yes, Delete',
-      this.langService.isArabic() ? 'إلغاء' : 'Cancel'
-    );
-  }
-
-  // =========================================================================
-  // Assessment Builder & Safe Editor
-  // =========================================================================
-  setReferenceSheetActiveInCurriculum(active: boolean): void {
-    this.isRefSheetActiveInCurriculum.set(active);
-    if (!active) {
-      this.activeAssessment.update((a) => (a ? { ...a, referenceSheetUrl: null } : null));
-    }
-  }
-
-  onReferenceSheetUploadedInCurriculum(url: string): void {
-    if (url) {
-      this.activeAssessment.update((a) => (a ? { ...a, referenceSheetUrl: url } : null));
-      this.isRefSheetActiveInCurriculum.set(true);
-      this.toastTriggered.emit({ text: 'تم إرفاق ورقة القوانين', type: 'success' });
-    }
-  }
-
-  removeReferenceSheetInCurriculum(): void {
-    this.activeAssessment.update((a) => (a ? { ...a, referenceSheetUrl: null } : null));
-    this.isRefSheetActiveInCurriculum.set(false);
+  toggleCreateAssessmentMultiModule(): void {
+    this.newAssessmentForm.update((f) => ({
+      ...f,
+      isMultiModule: !f.isMultiModule,
+      module1TimeMinutes: f.module1TimeMinutes || 35,
+      module2TimeMinutes: f.module2TimeMinutes || 35
+    }));
   }
 
   setReferenceSheetActiveInCreateAssessment(active: boolean): void {
     this.isRefSheetActiveInCreateAssessment.set(active);
-    if (!active) {
-      this.newAssessmentForm.update((f) => ({ ...f, referenceSheetUrl: null }));
-    }
+    if (!active) this.newAssessmentForm.update((f) => ({ ...f, referenceSheetUrl: null }));
   }
 
   onReferenceSheetUploadedInCreateAssessment(url: string): void {
@@ -2913,1005 +1303,473 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
     this.isRefSheetActiveInCreateAssessment.set(false);
   }
 
-  private applyDraftToCurriculumAssessment(base: AssessmentAdminItem, draft: AssessmentDraft): AssessmentAdminItem {
-    const mappedQuestions: IAdminAssessmentQuestion[] = Array.isArray(draft.questions)
-      ? draft.questions.map((q, idx) => ({
-          id: q.id || `q_${idx}`,
-          order: q.order || idx + 1,
-          type: (q.type === 'INPUT_TEXT' ? 'INPUT_TEXT' : (q.type === 'ESSAY' || q.type === 'ESSAY_PHOTO' ? 'ESSAY' : 'MCQ')) as any,
-          textAr: q.textAr || '',
-          questionImageUrl: q.questionImageUrl || null,
-          options: q.options || [],
-          correctOptionIndex: q.correctOptionIndex ?? 0,
-          acceptedAnswers: q.acceptedAnswers || [],
-          points: q.points || 5,
-          moduleIndex: q.moduleIndex === 2 ? 2 : 1
-        }))
-      : base.questions;
-
-    return {
-      ...base,
-      titleAr: draft.titleAr || base.titleAr,
-      titleEn: draft.titleEn ?? base.titleEn,
-      calculatorType: draft.calculatorType || base.calculatorType,
-      durationMinutes: draft.durationMinutes || base.durationMinutes,
-      isMultiModule: draft.isMultiModule ?? base.isMultiModule,
-      module1TimeMinutes: draft.module1TimeMinutes ?? base.module1TimeMinutes,
-      module2TimeMinutes: draft.module2TimeMinutes ?? base.module2TimeMinutes,
-      referenceSheetUrl: draft.referenceSheetUrl !== undefined ? (draft.referenceSheetUrl || null) : base.referenceSheetUrl,
-      requiresTeacherReview: draft.requiresTeacherReview ?? base.requiresTeacherReview,
-      questions: mappedQuestions
-    };
-  }
-
-  private hasUnsavedCurriculumComposerInput(): boolean {
-    return (
-      Boolean(this.newQuestionTextAr().trim()) ||
-      Boolean(this.newQuestionImageUrl()) ||
-      this.newQuestionOptions().some((o) => Boolean((o || '').trim())) ||
-      this.newQuestionAcceptedAnswers().some((a) => Boolean((a || '').trim()))
-    );
-  }
-
-  private autoPersistCurriculumAssessmentToBackend(asm: AssessmentAdminItem): void {
-    if (!asm || !asm.id || asm.id === 'curriculum_assessment_draft') return;
-    if (!asm.questions || asm.questions.length === 0) return;
-
-    const sanitizeMcq = (rawOpts: string[] | undefined, rawCorrectIdx: number | undefined): { options: string[]; correctIndex: number } => {
-      const seen = new Set<string>();
-      const trimmed = (rawOpts || []).map((o) => (o || '').trim());
-      const selectedText = typeof rawCorrectIdx === 'number' && rawCorrectIdx >= 0 && rawCorrectIdx < trimmed.length ? trimmed[rawCorrectIdx] : '';
-      const uniqueOpts: string[] = [];
-      let mappedCorrect = -1;
-      for (let i = 0; i < trimmed.length; i++) {
-        const opt = trimmed[i];
-        if (!opt) continue;
-        let candidate = opt;
-        let suffix = 2;
-        while (seen.has(candidate)) {
-          candidate = `${opt} (${suffix++})`;
-        }
-        seen.add(candidate);
-        if (i === rawCorrectIdx) mappedCorrect = uniqueOpts.length;
-        uniqueOpts.push(candidate);
-      }
-      let pad = 1;
-      while (uniqueOpts.length < 2) {
-        let fb = this.langService.isArabic() ? `الخيار ${pad}` : `Option ${pad}`;
-        pad++;
-        while (seen.has(fb)) fb = this.langService.isArabic() ? `الخيار ${pad++}` : `Option ${pad++}`;
-        seen.add(fb);
-        uniqueOpts.push(fb);
-      }
-      if (mappedCorrect === -1) {
-        const idxByText = selectedText ? uniqueOpts.indexOf(selectedText) : -1;
-        mappedCorrect = idxByText !== -1 ? idxByText : Math.min(uniqueOpts.length - 1, Math.max(0, Number(rawCorrectIdx ?? 0)));
-      }
-      return { options: uniqueOpts, correctIndex: mappedCorrect };
-    };
-
-    if (this.curriculumAutoPersistSub) {
-      this.curriculumAutoPersistSub.unsubscribe();
-      this.curriculumAutoPersistSub = null;
+  saveNewAssessment(): void {
+    this.createErrorMessage.set(null);
+    const unit = this.activeUnitForAssessment();
+    const form = this.newAssessmentForm();
+    if (!form.titleAr.trim()) {
+      const msg = this.langService.isArabic() ? 'أدخل عنوان التقييم' : 'Enter assessment title';
+      this.createErrorMessage.set(msg);
+      this.toastTriggered.emit({ text: msg, type: 'error' });
+      return;
+    }
+    if (form.xpReward === null || form.xpReward === undefined || form.xpReward < 0) {
+      this.createErrorMessage.set('أدخل نقاط XP للتقييم');
+      this.toastTriggered.emit({ text: 'أدخل نقاط XP للتقييم', type: 'warning' });
+      return;
+    }
+    if (unit && (!unit.id || unit.id.startsWith('unit_'))) {
+      this.toastTriggered.emit({ text: 'أنشئ وحدة صالحة أولاً', type: 'error' });
+      return;
     }
 
-    const isHw = asm.type === 'HOMEWORK';
-    const isMultiMod = !isHw && !!asm.isMultiModule;
-    const mod1Time = isMultiMod ? (Number(asm.module1TimeMinutes) || 35) : null;
-    const mod2Time = isMultiMod ? (Number(asm.module2TimeMinutes) || 35) : null;
+    let fromIso: string | null = null;
+    let untilIso: string | null = null;
+    if (form.isScheduled) {
+      if (!form.availableFrom && !form.availableUntil) {
+        this.createErrorMessage.set('اضبط موعد الجدولة.');
+        this.toastTriggered.emit({ text: 'اضبط موعد الجدولة.', type: 'error' });
+        return;
+      }
+      const fromDate = form.availableFrom ? new Date(form.availableFrom) : null;
+      const untilDate = form.availableUntil ? new Date(form.availableUntil) : null;
+      if ((fromDate && isNaN(fromDate.getTime())) || (untilDate && isNaN(untilDate.getTime()))) {
+        const msg = this.langService.isArabic() ? 'تاريخ الجدولة غير صالح' : 'Invalid schedule date';
+        this.createErrorMessage.set(msg);
+        this.toastTriggered.emit({ text: msg, type: 'error' });
+        return;
+      }
+      if (fromDate && untilDate && untilDate <= fromDate) {
+        this.createErrorMessage.set('يجب أن يلي الإغلاق البدء.');
+        this.toastTriggered.emit({ text: 'يجب أن يلي الإغلاق البدء.', type: 'error' });
+        return;
+      }
+      fromIso = fromDate ? fromDate.toISOString() : null;
+      untilIso = untilDate ? untilDate.toISOString() : null;
+    }
+
+    const isHw = form.type === 'HOMEWORK';
+    const isMultiMod = !isHw && !!form.isMultiModule;
+    const mod1Time = isMultiMod ? Number(form.module1TimeMinutes) || 35 : null;
+    const mod2Time = isMultiMod ? Number(form.module2TimeMinutes) || 35 : null;
     const computedDuration = isMultiMod
-      ? ((Number(asm.module1TimeMinutes) || 35) + (Number(asm.module2TimeMinutes) || 35))
-      : (asm.durationMinutes || 30);
-    const hasEssay = asm.questions.some((q) => q.type === 'ESSAY' || q.type === 'ESSAY_PHOTO');
-    const requiresTeacherReview = hasEssay ? true : !!asm.requiresTeacherReview;
+      ? (Number(form.module1TimeMinutes) || 35) + (Number(form.module2TimeMinutes) || 35)
+      : form.durationMinutes || (isHw ? 60 : 30);
+    const passPercentage = form.passPercentage ?? 60;
+    const maxAttempts = form.maxAttempts ?? (isHw ? 5 : 3);
+    const requiresTeacherReview = isHw ? true : !!form.requiresTeacherReview;
 
     const payload = {
-      is_published: true,
-      title_ar: asm.titleAr ? asm.titleAr.trim() : undefined,
-      title_en: asm.titleAr ? asm.titleAr.trim() : undefined,
-      calculator_mode: asm.calculatorType,
-      duration_minutes: computedDuration,
+      unit_package_id: unit ? unit.id : null,
+      ...(unit ? { lecture_id: form.lectureId || null } : {}),
+      curriculum: unit ? unit.curriculum : this.selectedCurriculum(),
+      grade_level: unit ? unit.gradeLevel : this.selectedGrade(),
+      academic_term: unit ? unit.term : this.selectedTerm(),
+      title_ar: form.titleAr.trim(),
+      title_en: form.titleAr.trim(),
+      assessment_type: form.type,
       time_limit_minutes: computedDuration,
+      duration_minutes: computedDuration,
       is_multi_module: isMultiMod,
       module_1_time_minutes: mod1Time,
       module_2_time_minutes: mod2Time,
-      reference_sheet_url: asm.referenceSheetUrl || null,
-      ...(asm.extractionSource ? { extraction_source: toBackendExtractionSourcePayload(asm.extractionSource) } : {}),
-      xp_reward: asm.xpReward !== null && asm.xpReward !== undefined ? Number(asm.xpReward) : undefined,
+      min_expected_solve_sec: 10,
+      pass_percentage: passPercentage,
+      max_attempts: maxAttempts,
+      graph_calculator: form.calculatorType,
+      reference_sheet_url: form.referenceSheetUrl || null,
+      available_from: fromIso,
+      available_until: untilIso,
+      xp_reward: Number(form.xpReward),
+      is_published: true,
       requires_teacher_review: requiresTeacherReview,
-      lecture_id: asm.lectureId !== undefined ? (asm.lectureId || null) : undefined,
-      questions: asm.questions.map((q, idx) => {
-        const isEssay = q.type === 'ESSAY' || q.type === 'ESSAY_PHOTO';
-        const isInputText = q.type === 'INPUT_TEXT';
-        const questionType = isEssay ? 'ESSAY_PHOTO' : (isInputText ? 'INPUT_TEXT' : 'MCQ');
-        const validId = q.id && /^[0-9a-fA-F]{24}$/.test(q.id) ? q.id : undefined;
-        const mcqSanitized = (!isEssay && !isInputText)
-          ? sanitizeMcq(q.options, q.correctOptionIndex)
-          : { options: [] as string[], correctIndex: 0 };
-        const accepted = isInputText
-          ? (q.acceptedAnswers || []).map((a) => (a || '').trim()).filter(Boolean)
-          : undefined;
-        return {
-          _id: validId,
-          order: q.order || idx + 1,
-          question_type: questionType,
-          question_text: (q.textAr || '').trim() || (isEssay ? 'مسألة مقالية' : 'مسألة رياضية'),
-          question_image_url: q.questionImageUrl || null,
-          options: (isEssay || isInputText) ? [] : mcqSanitized.options,
-          correct_option_index: (isEssay || isInputText) ? undefined : mcqSanitized.correctIndex,
-          accepted_answers: isInputText ? (accepted && accepted.length > 0 ? accepted : [(q.textAr || '').trim() || 'إجابة']) : undefined,
-          points: q.points || 5,
-          module_index: isMultiMod ? (q.moduleIndex === 2 ? 2 : 1) : 1
-        };
-      })
+      questions: []
     };
 
-    let syncDone = false;
-    const sub = this.http.patch<{ success: boolean; data: any }>(`/api/v1/admin/assessments/${asm.id}`, payload).subscribe({
+    this.isSavingCreateAssessment.set(true);
+    this.http.post<{ success: boolean; data: any }>('/api/v1/admin/assessments', payload).subscribe({
       next: (res) => {
-        syncDone = true;
-        this.curriculumAutoPersistSub = null;
-        this.draftService.lastSavedTimestamp.set(Date.now());
-        if (!this.isDestroyed && res?.data?.questions && Array.isArray(res.data.questions)) {
-          const currentAsm = this.activeAssessment();
-          const serverQuestions = res.data.questions;
-          if (currentAsm && currentAsm.id === asm.id) {
-            const currentEditId = this.editingQuestionId();
-            const updatedQuestions = currentAsm.questions.map((q, idx) => {
-              const matched = serverQuestions.find((sq: any) => sq.order === q.order) || serverQuestions[idx];
-              if (matched && (matched._id || matched.id)) {
-                const newId = (matched._id || matched.id).toString();
-                if (currentEditId === q.id && newId !== q.id) {
-                  this.editingQuestionId.set(newId);
-                }
-                return { ...q, id: newId };
-              }
-              return q;
-            });
-            const refreshedAsm: AssessmentAdminItem = { ...currentAsm, questions: updatedQuestions };
-            this.activeAssessment.set(refreshedAsm);
-            this.assessmentSaved.emit(refreshedAsm);
-            this.openedAssessmentSnapshotJson = JSON.stringify(refreshedAsm);
-          }
-        } else if (!this.isDestroyed && this.activeAssessment()?.id === asm.id) {
-          this.openedAssessmentSnapshotJson = JSON.stringify(this.activeAssessment());
+        this.isSavingCreateAssessment.set(false);
+        this.assessmentStudioService.invalidateAllCaches();
+        const created = res?.data;
+        const newAsmId = created?._id || created?.id;
+        const newAsm: AssessmentAdminItem = {
+          id: newAsmId,
+          unitId: unit ? unit.id : '',
+          lectureId: unit ? form.lectureId || null : null,
+          titleAr: form.titleAr.trim(),
+          titleEn: form.titleAr.trim(),
+          type: form.type,
+          calculatorType: form.calculatorType,
+          durationMinutes: computedDuration,
+          isMultiModule: isMultiMod,
+          module1TimeMinutes: mod1Time ?? undefined,
+          module2TimeMinutes: mod2Time ?? undefined,
+          passPercentage,
+          maxAttempts,
+          isScheduled: !!(fromIso || untilIso),
+          availableFrom: fromIso,
+          availableUntil: untilIso,
+          isPublished: true,
+          isPlacementTest: false,
+          xpReward: form.xpReward,
+          referenceSheetUrl: form.referenceSheetUrl || null,
+          requiresTeacherReview,
+          submissionsCount: 0,
+          questions: (created?.questions || []).map((q: any, idx: number) => ({
+            id: q._id || `q_${idx}`,
+            order: idx + 1,
+            type:
+              q.question_type === 'ESSAY_PHOTO' || q.question_type === 'ESSAY'
+                ? 'ESSAY'
+                : q.question_type === 'INPUT_TEXT'
+                  ? 'INPUT_TEXT'
+                  : isHw
+                    ? 'ESSAY'
+                    : 'MCQ',
+            textAr: q.question_text || (isHw ? 'مسألة مقالية' : 'مسألة رياضية'),
+            options: q.options || (isHw ? [] : ['أ', 'ب', 'ج', 'د']),
+            correctOptionIndex: q.correct_option_index ?? 0,
+            acceptedAnswers: q.accepted_answers || [],
+            points: q.points || 5,
+            moduleIndex: isMultiMod ? ((q.module_index as 1 | 2) || 1) : 1,
+            explanationAr: q.model_answer_text || '',
+            youtubeSolutionUrl: q.youtube_solution_url || null
+          }))
+        };
+
+        this.isCreateAssessmentModalOpen.set(false);
+        if (!unit) {
+          this.assessmentSaved.emit(newAsm);
+          this.toastTriggered.emit({ text: 'تم إنشاء الكويز', type: 'success' });
+          return;
         }
-        if (this.isDestroyed || !this.hasUnsavedCurriculumComposerInput()) {
-          this.draftService.deleteDraft(asm.id).catch(() => {});
-          if (!this.isDestroyed && (this.pendingDraft()?.draftId === asm.id || this.pendingDraft()?.assessmentId === asm.id)) {
-            this.pendingDraft.set(null);
-          }
-        }
+        const updatedLectures = form.lectureId
+          ? unit.lectures.map((l) =>
+              l.id === form.lectureId ? { ...l, hasAssessment: true, assessmentId: newAsmId } : l
+            )
+          : unit.lectures;
+        this.unitUpdated.emit({
+          ...unit,
+          lectures: updatedLectures,
+          assessments: [...unit.assessments, newAsm]
+        });
+        this.toastTriggered.emit({ text: isHw ? 'تم إنشاء الواجب' : 'تم إنشاء التقييم', type: 'success' });
+        this.openAssessmentEditor(newAsm);
       },
-      error: () => {
-        syncDone = true;
-        this.curriculumAutoPersistSub = null;
+      error: (err) => {
+        this.isSavingCreateAssessment.set(false);
+        const msg = err?.error?.error?.message || err?.error?.message || 'تعذر إضافة التقييم.';
+        this.createErrorMessage.set(msg);
+        this.toastTriggered.emit({ text: msg, type: 'error' });
       }
     });
-    if (!syncDone && !sub.closed) {
-      this.curriculumAutoPersistSub = sub;
-    }
   }
 
-  openAssessmentEditor(asm: AssessmentAdminItem): void {
-    let cloned: AssessmentAdminItem = JSON.parse(JSON.stringify(asm));
-    cloned.isMultiModule = !!cloned.isMultiModule;
-    cloned.module1TimeMinutes = cloned.module1TimeMinutes ?? 35;
-    cloned.module2TimeMinutes = cloned.module2TimeMinutes ?? 35;
-
-    const syncDraft = this.draftService.getDraftSync(cloned.id);
-    if (syncDraft) {
-      cloned = this.applyDraftToCurriculumAssessment(cloned, syncDraft);
-    }
-
-    this.openedAssessmentSnapshotJson = JSON.stringify(cloned);
-    this.activeAssessment.set(cloned);
-    this.moduleFilterTab.set('ALL');
-    this.newQuestionModuleIndex.set(1);
-    this.isRefSheetActiveInCurriculum.set(Boolean(cloned.referenceSheetUrl));
-    this.autoRegradeWarning.set(false);
-    this.cancelQuestionEdit();
-    this.isMathKeyboardOpen.set(false);
-    this.isAssessmentEditorOpen.set(true);
-
-    this.modalNav.registerModal({
-      id: 'curriculum-assessment-editor',
-      saveDraft: () => this.triggerDraftAutoSave(true),
-      close: () => this.closeAssessmentEditor()
-    });
-
-    // Restore cached AI extraction file session from memory/IndexedDB and merge with cross-device cloud extractionSource
-    if (cloned.id) {
-      const existingInMemory = this.assessmentFileSessions()[cloned.id] || null;
-      const syncFileRecord = this.aiExtractionSessionService.getSessionSync(cloned.id);
-      const localSyncSession =
-        existingInMemory ||
-        (syncFileRecord && (syncFileRecord.fileName || syncFileRecord.fileBlob || syncFileRecord.fileBytes || syncFileRecord.currentDataUrl || syncFileRecord.remoteFileUrl)
-          ? this.aiExtractionSessionService.toCachedFileSession(syncFileRecord)
-          : null);
-
-      const mergedSync = this.aiExtractionSessionService.mergeLocalAndRemoteSession(
-        localSyncSession,
-        cloned.extractionSource
-      );
-      if (mergedSync) {
-        this.assessmentFileSessions.update((sessions) => ({
-          ...sessions,
-          [cloned.id]: mergedSync
-        }));
-      }
-
-      if (!localSyncSession) {
-        this.aiExtractionSessionService.getSession(cloned.id).then((persistedRecord) => {
-          if (
-            persistedRecord &&
-            (persistedRecord.fileName || persistedRecord.fileBlob || persistedRecord.fileBytes || persistedRecord.currentDataUrl || persistedRecord.remoteFileUrl) &&
-            !this.isDestroyed &&
-            this.isAssessmentEditorOpen() &&
-            this.activeAssessment()?.id === cloned.id
-          ) {
-            const cached = this.aiExtractionSessionService.toCachedFileSession(persistedRecord);
-            const mergedAsync = this.aiExtractionSessionService.mergeLocalAndRemoteSession(
-              cached,
-              this.activeAssessment()?.extractionSource
+  deleteAssessment(unit: UnitPackageAdminItem, assessmentId: string): void {
+    const asmTitle = unit.assessments.find((a) => a.id === assessmentId)?.titleAr || '';
+    this.openConfirm(
+      this.langService.isArabic() ? 'حذف التقييم' : 'Delete Assessment',
+      this.langService.isArabic()
+        ? `هل أنتِ متأكدة من حذف "${asmTitle}" نهائياً؟ سيتم حذف جميع الأسئلة والتسليمات المرتبطة به.`
+        : `Are you sure you want to permanently delete "${asmTitle}"?`,
+      () => {
+        this.http.delete(`/api/v1/admin/assessments/${assessmentId}`).subscribe({
+          next: () => {
+            this.assessmentStudioService.invalidateAllCaches();
+            const updatedLectures = (unit.lectures || []).map((l) =>
+              l.assessmentId === assessmentId ? { ...l, hasAssessment: false, assessmentId: undefined } : l
             );
-            if (mergedAsync) {
-              this.assessmentFileSessions.update((sessions) => ({
-                ...sessions,
-                [cloned.id]: mergedAsync
-              }));
-            }
+            this.draftService.deleteDraft(assessmentId).catch(() => {});
+            void this.aiExtractionSessionService.deleteSession(assessmentId);
+            this.pendingDraft.set(null);
+            this.unitUpdated.emit({
+              ...unit,
+              lectures: updatedLectures,
+              assessments: unit.assessments.filter((a) => a.id !== assessmentId)
+            });
+            this.toastTriggered.emit({
+              text: this.langService.isArabic() ? 'تم حذف التقييم بنجاح' : 'Assessment deleted successfully',
+              type: 'warning'
+            });
+          },
+          error: (err) => {
+            this.toastTriggered.emit({
+              text: err?.error?.error?.message || err?.error?.message || 'تعذر حذف التقييم',
+              type: 'error'
+            });
           }
         });
-      }
-    }
+      },
+      true,
+      this.langService.isArabic() ? 'نعم، احذف التقييم' : 'Yes, Delete',
+      this.langService.isArabic() ? 'إلغاء' : 'Cancel'
+    );
+  }
 
-    // Check IndexedDB draft if newer than synchronous mirror
-    if (cloned.id) {
-      this.draftService.getDraft(cloned.id).then((asyncDraft) => {
-        if (
-          asyncDraft &&
-          !this.isDestroyed &&
-          this.isAssessmentEditorOpen() &&
-          this.activeAssessment()?.id === cloned.id &&
-          (!syncDraft || (asyncDraft.updatedAt || 0) > (syncDraft.updatedAt || 0))
-        ) {
-          const merged = this.applyDraftToCurriculumAssessment(this.activeAssessment()!, asyncDraft);
-          this.activeAssessment.set(merged);
-          this.assessmentSaved.emit(merged);
-          this.isRefSheetActiveInCurriculum.set(Boolean(merged.referenceSheetUrl));
-        }
-      });
-    }
+  // =========================================================================
+  // Unified Assessment Editor & Draft Delegates
+  // =========================================================================
+
+  openAssessmentEditor(asm: AssessmentAdminItem): void {
+    this.editorStore.openEditor(
+      this.toAssessmentItem(asm),
+      'QUESTIONS',
+      this.selectedGulfCountry(),
+      this.selectedIntlDivision()
+    );
   }
 
   closeAssessmentEditor(): void {
-    const currentAsm = this.activeAssessment();
-    if (this.isAssessmentEditorOpen() && currentAsm && !this.closingFromExplicitSave) {
-      this.assessmentSaved.emit(currentAsm);
-      this.triggerDraftAutoSave(true);
-      if (
-        currentAsm.questions?.length > 0 &&
-        JSON.stringify(currentAsm) !== this.openedAssessmentSnapshotJson &&
-        !this.curriculumAutoPersistSub
-      ) {
-        this.autoPersistCurriculumAssessmentToBackend(currentAsm);
-      }
-    }
-    this.isMathKeyboardOpen.set(false);
-    this.mathKeyboardTarget.set(null);
-    this.modalNav.dismissModal('curriculum-assessment-editor');
-    this.isAssessmentEditorOpen.set(false);
-    this.cancelQuestionEdit();
+    this.editorStore.closeEditor();
   }
 
-  // =========================================================================
-  // Question Extraction & Slicing Suite
-  // =========================================================================
-  openAiExtractionModal(): void {
-    this.isAiExtractionModalOpen.set(true);
+  saveAssessmentSettings(): void {
+    this.editorStore.saveAssessmentEditor();
   }
 
-  onQuestionsExtracted(extractedQuestions: IAdminAssessmentQuestion[]): void {
-    const asm = this.activeAssessment();
-    if (!asm || extractedQuestions.length === 0) return;
-
-    const currentQuestions = asm.questions || [];
-    const startOrder = currentQuestions.length;
-    const defaultMod: 1 | 2 =
-      asm.isMultiModule && (this.moduleFilterTab() === 2 || this.newQuestionModuleIndex() === 2)
-        ? 2
-        : 1;
-    const formattedNewQuestions: IAdminAssessmentQuestion[] = extractedQuestions.map((q, idx) => ({
-      id: q.id || `q_${Date.now()}_${idx}`,
-      order: startOrder + idx + 1,
-      type: (q.type === 'INPUT_TEXT' ? 'INPUT_TEXT' : (q.type === 'ESSAY' || q.type === 'ESSAY_PHOTO' ? 'ESSAY' : 'MCQ')) as any,
-      textAr: q.textAr || 'مسألة رياضية',
-      questionImageUrl: q.questionImageUrl || null,
-      options: (q.type === 'MCQ' ? (q.options || []) : []).map((o) => (o || '').trim()),
-      correctOptionIndex: q.correctOptionIndex ?? 0,
-      acceptedAnswers: q.acceptedAnswers || [],
-      points: q.points || 5,
-      moduleIndex: asm.isMultiModule
-        ? (q.moduleIndex === 2 ? 2 : (q.moduleIndex === 1 ? 1 : defaultMod))
-        : 1
-    }));
-
-    const updatedQuestions = [...currentQuestions, ...formattedNewQuestions];
-    const hasEssay = updatedQuestions.some(q => q.type === 'ESSAY' || q.type === 'ESSAY_PHOTO');
-    const updatedAsm: AssessmentAdminItem = {
-      ...asm,
-      questions: updatedQuestions,
-      requiresTeacherReview: hasEssay ? true : asm.requiresTeacherReview
-    };
-    this.activeAssessment.set(updatedAsm);
-    this.assessmentSaved.emit(updatedAsm);
-    if (asm.isMultiModule) {
-      const hasM2 = formattedNewQuestions.some((q) => q.moduleIndex === 2);
-      const hasM1 = formattedNewQuestions.some((q) => q.moduleIndex !== 2);
-      if (hasM2 && hasM1) {
-        this.moduleFilterTab.set('ALL');
-      } else if (hasM2 && this.moduleFilterTab() === 1) {
-        this.selectModuleFilterTab(2);
-      } else if (hasM1 && !hasM2 && this.moduleFilterTab() === 2) {
-        this.selectModuleFilterTab(1);
-      }
-    }
-    this.triggerDraftAutoSave(true);
-    this.autoPersistCurriculumAssessmentToBackend(updatedAsm);
-    this.toastTriggered.emit({
-      text: this.langService.isArabic()
-        ? `تم استخراج وحفظ ${extractedQuestions.length} أسئلة بنجاح`
-        : `Successfully extracted and added ${extractedQuestions.length} questions`,
-      type: 'success'
-    });
-  }
-
-  onFileSessionCached(session: ICachedFileSession): void {
-    const asm = this.activeAssessment();
-    if (asm && asm.id) {
-      this.assessmentFileSessions.update((sessions) => ({
-        ...sessions,
-        [asm.id]: session
-      }));
-    }
-  }
-
-  onExtractionSourceUpdated(source: IAssessmentExtractionSource | null): void {
-    const asm = this.activeAssessment();
-    if (!asm) return;
-    const updatedAsm: AssessmentAdminItem = {
-      ...asm,
-      extractionSource: source
-    };
-    this.activeAssessment.set(updatedAsm);
-    this.assessmentSaved.emit(updatedAsm);
-  }
-
-  onManualSlicingRequestedFromExtraction(session: ICachedFileSession): void {
-    const asm = this.activeAssessment();
-    if (asm && asm.id) {
-      this.assessmentFileSessions.update((sessions) => ({
-        ...sessions,
-        [asm.id]: session
-      }));
-      if (asm.isMultiModule && session.targetModuleIndex) {
-        this.selectComposerModule(session.targetModuleIndex);
-      }
-    }
-    this.toastTriggered.emit({
-      text: this.langService.isArabic()
-        ? `تم تجهيز صفحة ${session.pageNumber} للقص اليدوي.`
-        : `Page ${session.pageNumber} cached and ready for manual crop.`,
-      type: 'success'
-    });
-    this.openManualSlicerForComposer();
-  }
-
-  getManualSlicerImageSource(): HTMLCanvasElement | string | null {
-    const sess = this.cachedFileSession();
-    if (!sess) return null;
-    if (sess.canvas) return sess.canvas;
-    if (sess.dataUrl) return sess.dataUrl;
-    if (sess.fileType === 'image') {
-      const pageIdx = Math.max(0, (sess.pageNumber || 1) - 1);
-      if (sess.remoteFileUrls && sess.remoteFileUrls.length > 0) {
-        return sess.remoteFileUrls[pageIdx] || sess.remoteFileUrls[0] || sess.remoteFileUrl || null;
-      }
-      return sess.remoteFileUrl || null;
-    }
-    return null;
-  }
-
-  openManualSlicerForExistingQuestion(q: IAdminAssessmentQuestion): void {
-    const sess = this.cachedFileSession();
-    if (sess && !sess.canvas && !sess.dataUrl && sess.fileType === 'pdf' && sess.remoteFileUrl) {
-      this.isAiExtractionModalOpen.set(true);
-      return;
-    }
-    this.activeQuestionForSlicing.set(q);
-    this.isManualSlicerOpen.set(true);
-  }
-
-  openManualSlicerForComposer(): void {
-    const sess = this.cachedFileSession();
-    if (sess && !sess.canvas && !sess.dataUrl && sess.fileType === 'pdf' && sess.remoteFileUrl) {
-      this.isAiExtractionModalOpen.set(true);
-      return;
-    }
-    this.activeQuestionForSlicing.set(null);
-    this.isManualSlicerOpen.set(true);
-  }
-
-  onManualSliceSaved(result: ISliceResult): void {
-    const q = this.activeQuestionForSlicing();
-    if (q) {
-      q.questionImageUrl = result.imageUrl;
-      const asm = this.activeAssessment();
-      if (asm) {
-        const updatedAsm: AssessmentAdminItem = { ...asm };
-        this.activeAssessment.set(updatedAsm);
-        this.assessmentSaved.emit(updatedAsm);
-        this.autoPersistCurriculumAssessmentToBackend(updatedAsm);
-      }
-    } else {
-      this.newQuestionImageUrl.set(result.imageUrl);
-    }
-    this.isManualSlicerOpen.set(false);
-    this.activeQuestionForSlicing.set(null);
-    this.triggerDraftAutoSave(true);
-    this.toastTriggered.emit({
-      text: this.langService.isArabic() ? 'تم قص وحفظ صورة السؤال بنجاح' : 'Question cropped and saved successfully',
-      type: 'success'
-    });
-  }
-
-  toggleMathKeyboard(fallbackTarget?: HTMLInputElement | HTMLTextAreaElement | IVisualMathEditorTarget): void {
-    if (this.isMathKeyboardOpen()) {
-      this.isMathKeyboardOpen.set(false);
-    } else {
-      const currentTarget = this.mathKeyboardTarget();
-      if (!currentTarget || !currentTarget.isConnected) {
-        if (fallbackTarget) {
-          this.mathKeyboardTarget.set(fallbackTarget);
-        } else {
-          const firstVisual = this.visualEditors()?.[0];
-          if (firstVisual) {
-            this.mathKeyboardTarget.set(firstVisual);
-          } else if (typeof document !== 'undefined') {
-            const firstTarget = document.querySelector<HTMLTextAreaElement | HTMLInputElement>(
-              '#curriculumQuestionComposer .question-input-wrapper textarea, #curriculumQuestionComposer input[type="text"]'
-            );
-            if (firstTarget) {
-              this.mathKeyboardTarget.set(firstTarget);
-            }
-          }
-        }
-      }
-      this.isMathKeyboardOpen.set(true);
-    }
-  }
-
-  openMathKeyboard(target: HTMLInputElement | HTMLTextAreaElement | IVisualMathEditorTarget): void {
-    this.mathKeyboardTarget.set(target);
-    this.isMathKeyboardOpen.set(true);
-  }
-
-  onVisualAtomEditRequest(req: IVisualAtomEditRequest): void {
-    this.mathKeyboardTarget.set(req.editor);
-    this.isMathKeyboardOpen.set(true);
-    this.mathKeyboardRef()?.openVisualAtomEditor(req.editor, req.atomId, req.latex);
-  }
-
-  onVisualQuestionChange(val: string): void {
-    this.newQuestionTextAr.set(val);
-  }
-
-  onVisualOptionChange(index: number, val: string): void {
-    this.newQuestionOptions.update((opts) => {
-      const copy = opts.length === 4 ? [...opts] : [...opts, '', '', ''].slice(0, 4);
-      copy[index] = val;
-      return copy;
-    });
-  }
-
-  onVisualAcceptedAnswerChange(idx: number, val: string): void {
-    this.newQuestionAcceptedAnswers.update((ans) => {
-      const copy = [...ans];
-      copy[idx] = val;
-      return copy;
-    });
-  }
-
-  private normalizeInputElementWithCursor(
-    target: HTMLInputElement | HTMLTextAreaElement,
-    rawVal: string
-  ): string {
-    const visualVal = stripLatexDelimiters(rawVal);
-    if (target.value !== visualVal) {
-      const rawPos = target.selectionStart ?? rawVal.length;
-      const adjustedPos = Math.min(stripLatexDelimiters(rawVal.slice(0, rawPos)).length, visualVal.length);
-      target.value = visualVal;
-      target.setSelectionRange(adjustedPos, adjustedPos);
-    }
-    return visualVal;
-  }
-
-  onMathKeyboardValueChange(val: string): void {
-    const target = this.mathKeyboardTarget();
-    if (!target || !('tagName' in target)) return;
-    const visualVal = this.normalizeInputElementWithCursor(target, val);
-    if (target.tagName.toLowerCase() === 'textarea') {
-      this.newQuestionTextAr.set(visualVal);
-    } else {
-      const optIdx = target.getAttribute('data-opt-index');
-      if (optIdx !== null) {
-        this.updateOption(Number(optIdx), visualVal);
-      }
-      const ansIdx = target.getAttribute('data-ans-index');
-      if (ansIdx !== null) {
-        this.updateAcceptedAnswer(Number(ansIdx), visualVal);
-      }
-    }
-  }
-
-  onQuestionTextInput(event: Event): void {
-    const target = event.target as HTMLTextAreaElement;
-    if (!target) return;
-    const visualVal = this.normalizeInputElementWithCursor(target, target.value);
-    this.newQuestionTextAr.set(visualVal);
-  }
-
-  onOptionInput(index: number, event: Event): void {
-    const target = event.target as HTMLInputElement;
-    if (!target) return;
-    const visualVal = this.normalizeInputElementWithCursor(target, target.value);
-    this.updateOption(index, visualVal);
-  }
-
-  updateOption(index: number, value: string): void {
-    const visualVal = toVisualMath(value);
-    this.newQuestionOptions.update((opts) => {
-      const copy = opts.length === 4 ? [...opts] : [...opts, '', '', ''].slice(0, 4);
-      copy[index] = visualVal;
-      return copy;
-    });
-  }
-
-  addAcceptedAnswerOption(): void {
-    this.newQuestionAcceptedAnswers.update((ans) => [...ans, '']);
-  }
-
-  removeAcceptedAnswerOption(idx: number): void {
-    this.newQuestionAcceptedAnswers.update((ans) => {
-      if (ans.length <= 1) return [''];
-      return ans.filter((_, i) => i !== idx);
-    });
-  }
-
-  updateAcceptedAnswer(idx: number, eventOrVal: Event | string): void {
-    let visualVal: string;
-    if (typeof eventOrVal === 'string') {
-      visualVal = toVisualMath(eventOrVal);
-    } else {
-      const target = eventOrVal.target as HTMLInputElement | null;
-      visualVal = target ? this.normalizeInputElementWithCursor(target, target.value) : '';
-    }
-    this.newQuestionAcceptedAnswers.update((ans) => {
-      const arr = [...ans];
-      arr[idx] = visualVal;
-      return arr;
-    });
-  }
-
-  onQuestionPromptUploaded(imageUrl: string): void {
-    this.newQuestionImageUrl.set(imageUrl);
-    this.toastTriggered.emit({
-      text: 'تم رفع صورة السؤال',
-      type: 'success'
-    });
+  addQuestionToAssessment(): boolean {
+    return this.editorStore.saveQuestion(true, 'curriculum-question-');
   }
 
   editQuestion(q: IAdminAssessmentQuestion): void {
-    const targetId = q.id || String(q.order);
-    this.editingQuestionId.set(targetId);
-    this.newQuestionType.set(q.type === 'ESSAY_PHOTO' ? 'ESSAY' : q.type);
-    this.newQuestionTextAr.set(q.textAr || '');
-    this.newQuestionImageUrl.set(q.questionImageUrl || null);
-    const rawOpts = q.options && q.options.length === 4
-      ? [...q.options]
-      : (q.options?.length ? [...q.options, '', '', ''].slice(0, 4) : ['', '', '', '']);
-    this.newQuestionOptions.set(rawOpts);
-    this.newQuestionAcceptedAnswers.set(
-      q.acceptedAnswers && q.acceptedAnswers.length > 0 ? [...q.acceptedAnswers] : ['']
-    );
-    this.newQuestionCorrectIndex.set(q.correctOptionIndex >= 0 ? q.correctOptionIndex : 0);
-    this.newQuestionPoints.set(Math.max(1, Math.min(50, Number(q.points) || 5)));
-    this.newQuestionModuleIndex.set(q.moduleIndex === 2 ? 2 : 1);
+    this.editorStore.editQuestion(q, 'curriculum-question-');
+  }
 
-    if (typeof document !== 'undefined') {
-      setTimeout(() => {
-        const questionEl = document.getElementById(`curriculum-question-${targetId}`);
-        if (questionEl) {
-          questionEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-        }
-      }, 50);
+  cancelQuestionEdit(): void {
+    this.editorStore.cancelQuestionEdit('curriculum-question-');
+  }
+
+  toggleEditorMultiModule(): void {
+    this.editorStore.toggleEditorMultiModule();
+  }
+
+  selectModuleFilterTab(tab: 'ALL' | 1 | 2): void {
+    this.editorStore.selectModuleFilterTab(tab);
+  }
+
+  selectComposerModule(mod: 1 | 2): void {
+    this.editorStore.selectComposerModule(mod);
+  }
+
+  onQuestionsExtracted(extracted: IAdminAssessmentQuestion[]): void {
+    this.editorStore.onQuestionsExtracted(extracted);
+  }
+
+  onFileSessionCached(session: ICachedFileSession): void {
+    this.editorStore.onFileSessionCached(session);
+  }
+
+  onExtractionSourceUpdated(source: IAssessmentExtractionSource | null): void {
+    this.editorStore.onExtractionSourceUpdated(source);
+  }
+
+  onManualSliceSaved(result: ISliceResult): void {
+    this.editorStore.onManualSliceSaved(result);
+  }
+
+  openMathKeyboard(target: HTMLInputElement | HTMLTextAreaElement | IVisualMathEditorTarget): void {
+    this.editorModalRef()?.openMathKeyboard(target);
+  }
+
+  visualEditors(): readonly VisualMathEditorComponent[] {
+    return this.editorModalRef()?.visualEditors() || [];
+  }
+
+  triggerDraftAutoSave(immediate = false): void {
+    this.editorStore.executeDraftAutoSave(immediate);
+  }
+
+  async checkForPendingDrafts(): Promise<void> {
+    try {
+      const latest = await this.draftService.getLatestDraft();
+      if (latest && (!latest.studioContext || latest.studioContext === 'CURRICULUM_STUDIO')) {
+        this.pendingDraft.set(latest);
+      }
+    } catch (err) {
+      console.warn('Failed to check for pending drafts:', err);
     }
+  }
 
+  restoreDraft(draft: AssessmentDraft): void {
+    const targetId = draft.assessmentId || draft.draftId;
+    let existingExtractionSource: IAssessmentExtractionSource | null = null;
+    for (const unit of this.units() || []) {
+      const found = (unit.assessments || []).find((a) => a.id === targetId);
+      if (found?.extractionSource) {
+        existingExtractionSource = found.extractionSource;
+        break;
+      }
+    }
+    const baseItem: AssessmentAdminItem = {
+      id: targetId,
+      unitId: draft.unitId || '',
+      lectureId: draft.lectureId || null,
+      titleAr: draft.titleAr || '',
+      titleEn: draft.titleEn || '',
+      type: (draft.assessmentType as any) || 'QUIZ',
+      calculatorType: draft.calculatorType || 'NONE',
+      durationMinutes: draft.durationMinutes || 20,
+      isMultiModule: !!draft.isMultiModule,
+      module1TimeMinutes: draft.module1TimeMinutes ?? 35,
+      module2TimeMinutes: draft.module2TimeMinutes ?? 35,
+      passPercentage: draft.passPercentage ?? 60,
+      maxAttempts: draft.maxAttempts ?? 3,
+      isScheduled: !!draft.isScheduled,
+      availableFrom: draft.availableFrom ?? null,
+      availableUntil: draft.availableUntil ?? null,
+      isPlacementTest: !!draft.isPlacementTest,
+      submissionsCount: 0,
+      referenceSheetUrl: draft.referenceSheetUrl || null,
+      extractionSource: existingExtractionSource,
+      requiresTeacherReview: !!draft.requiresTeacherReview,
+      questions: (draft.questions || []).map((q, idx) => ({
+        id: q.id || `q_${idx}`,
+        order: q.order || idx + 1,
+        type: q.type,
+        textAr: q.textAr || '',
+        questionImageUrl: q.questionImageUrl || null,
+        options: q.options || [],
+        correctOptionIndex: q.correctOptionIndex ?? 0,
+        acceptedAnswers: q.acceptedAnswers || [],
+        points: q.points || 5,
+        moduleIndex: q.moduleIndex === 2 ? 2 : 1,
+        explanationAr: q.explanationAr || '',
+        youtubeSolutionUrl: q.youtubeSolutionUrl || null
+      }))
+    };
+
+    this.openAssessmentEditor(baseItem);
+    this.editorStore.restoreComposerFromSnapshot(draft.composerSnapshot);
+    this.pendingDraft.set(null);
     this.toastTriggered.emit({
-      text: this.langService.isArabic()
-        ? `جاري تعديل السؤال رقم ${q.order}`
-        : `Editing Question #${q.order}`,
+      text: this.langService.isArabic() ? 'تمت استعادة المسودة بنجاح' : 'Draft restored successfully',
+      type: 'success'
+    });
+  }
+
+  async discardDraft(draftId: string): Promise<void> {
+    await this.draftService.deleteDraft(draftId);
+    this.pendingDraft.set(null);
+    this.toastTriggered.emit({
+      text: this.langService.isArabic() ? 'تم حذف المسودة' : 'Draft discarded',
       type: 'warning'
     });
   }
 
-  cancelQuestionEdit(preserveModule = false): void {
-    const editId = this.editingQuestionId();
-    this.isMathKeyboardOpen.set(false);
-    this.mathKeyboardTarget.set(null);
-    this.newQuestionTextAr.set('');
-    this.newQuestionImageUrl.set(null);
-    this.newQuestionOptions.set(['', '', '', '']);
-    this.newQuestionCorrectIndex.set(0);
-    this.newQuestionAcceptedAnswers.set(['']);
-    this.newQuestionPoints.set(5);
-    this.newQuestionType.set('MCQ');
-    if (!preserveModule) {
-      const filter = this.moduleFilterTab();
-      this.newQuestionModuleIndex.set(filter === 2 ? 2 : 1);
-    }
-    this.editingQuestionId.set(null);
-    if (editId && typeof document !== 'undefined') {
-      setTimeout(() => {
-        const questionEl = document.getElementById(`curriculum-question-${editId}`);
-        if (questionEl) {
-          questionEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-        }
-      }, 50);
-    }
-  }
+  // =========================================================================
+  // Internal Mapping & Validation Helpers
+  // =========================================================================
 
-  addQuestionToAssessment(): void {
-    const asm = this.activeAssessment();
-    if (!asm) return;
-
-    const text = this.newQuestionTextAr().trim();
-    if (!text && !this.newQuestionImageUrl()) {
-      this.toastTriggered.emit({ text: 'أدخل نص السؤال أو صورته', type: 'error' });
-      return;
-    }
-
-    const qType = this.newQuestionType();
-
-    if (qType === 'MCQ') {
-      const rawOpts = this.newQuestionOptions();
-      const trimmedOpts = rawOpts.map((o) => (o || '').trim());
-
-      // 1. Check for empty options
-      if (trimmedOpts.some((o) => !o)) {
-        this.toastTriggered.emit({
-          text: 'املأ جميع الخيارات الأربعة',
-          type: 'error'
-        });
-        return;
-      }
-
-      // 2. Check for duplicate options (CRITICAL REQUIREMENT)
-      const uniqueOpts = new Set(trimmedOpts);
-      if (uniqueOpts.size < trimmedOpts.length) {
-        this.toastTriggered.emit({
-          text: 'الخيارات يجب أن تكون مختلفة',
-          type: 'error'
-        });
-        return;
-      }
-    } else if (qType === 'INPUT_TEXT') {
-      const rawAns = this.newQuestionAcceptedAnswers();
-      const trimmedAns = rawAns.map((a) => (a || '').trim()).filter(Boolean);
-      if (trimmedAns.length === 0) {
-        this.toastTriggered.emit({
-          text: 'أدخل إجابة مقبولة واحدة على الأقل',
-          type: 'error'
-        });
-        return;
-      }
-    }
-
-    const isMcq = qType === 'MCQ';
-    const isInputText = qType === 'INPUT_TEXT';
-    const isEssay = qType === 'ESSAY';
-    const editId = this.editingQuestionId();
-
-    if (editId) {
-      // UPDATE EXISTING QUESTION (R2)
-      const targetIdx = asm.questions.findIndex((q) => (q.id && q.id === editId) || String(q.order) === editId);
-      if (targetIdx === -1) {
-        this.cancelQuestionEdit(true);
-        return;
-      }
-
-      const existingQ = asm.questions[targetIdx];
-      const updatedQ: IAdminAssessmentQuestion = {
-        ...existingQ,
-        type: qType,
-        textAr: text || (this.langService.isArabic() ? 'مسألة رياضية مصورة' : 'Visual Math Problem'),
-        questionImageUrl: this.newQuestionImageUrl(),
-        options: isMcq ? this.newQuestionOptions().map((o) => cleanOptionText(o).trim()) : [],
-        correctOptionIndex: isMcq ? this.newQuestionCorrectIndex() : 0,
-        acceptedAnswers: isInputText ? this.newQuestionAcceptedAnswers().map((a) => a.trim()).filter(Boolean) : undefined,
-        points: this.newQuestionPoints(),
-        moduleIndex: asm.isMultiModule ? (this.newQuestionModuleIndex() === 2 ? 2 : 1) : 1
-      };
-
-      const nextQuestions = [...asm.questions];
-      nextQuestions[targetIdx] = updatedQ;
-
-      const hasEssayAfter = nextQuestions.some((q) => q.type === 'ESSAY' || q.type === 'ESSAY_PHOTO');
-      const updatedAsm: AssessmentAdminItem = {
-        ...asm,
-        questions: nextQuestions,
-        requiresTeacherReview: hasEssayAfter ? true : asm.requiresTeacherReview
-      };
-      this.activeAssessment.set(updatedAsm);
-      this.assessmentSaved.emit(updatedAsm);
-
-      if (asm.submissionsCount > 0) {
-        this.autoRegradeWarning.set(true);
-      }
-
-      const editedTargetId = editId;
-      this.cancelQuestionEdit(true);
-      this.triggerDraftAutoSave(true);
-      this.autoPersistCurriculumAssessmentToBackend(updatedAsm);
-      if (typeof document !== 'undefined' && editedTargetId) {
-        setTimeout(() => {
-          const questionEl = document.getElementById(`curriculum-question-${editedTargetId}`);
-          if (questionEl) {
-            questionEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-          }
-        }, 50);
-      }
-
-      this.toastTriggered.emit({
-        text: this.langService.isArabic() ? 'تم تحديث السؤال بنجاح' : 'Question updated successfully',
-        type: 'success'
-      });
-    } else {
-      // ADD NEW QUESTION
-      const newQ: IAdminAssessmentQuestion = {
-        id: `q_${Date.now()}`,
-        order: asm.questions.length + 1,
-        type: qType,
-        textAr: text || 'مسألة رياضية مصورة',
-        questionImageUrl: this.newQuestionImageUrl(),
-        options: isMcq ? this.newQuestionOptions().map((o) => cleanOptionText(o).trim()) : [],
-        correctOptionIndex: isMcq ? this.newQuestionCorrectIndex() : 0,
-        acceptedAnswers: isInputText ? this.newQuestionAcceptedAnswers().map((a) => a.trim()).filter(Boolean) : undefined,
-        points: this.newQuestionPoints(),
-        moduleIndex: asm.isMultiModule ? (this.newQuestionModuleIndex() === 2 ? 2 : 1) : 1
-      };
-
-      const updatedAsm: AssessmentAdminItem = {
-        ...asm,
-        questions: [...asm.questions, newQ],
-        requiresTeacherReview: isEssay ? true : asm.requiresTeacherReview
-      };
-      this.activeAssessment.set(updatedAsm);
-      this.assessmentSaved.emit(updatedAsm);
-
-      const editedTargetId = editId;
-      this.cancelQuestionEdit(true);
-      this.triggerDraftAutoSave(true);
-      this.autoPersistCurriculumAssessmentToBackend(updatedAsm);
-      if (typeof document !== 'undefined' && editedTargetId) {
-        setTimeout(() => {
-          const questionEl = document.getElementById(`curriculum-question-${editedTargetId}`);
-          if (questionEl) {
-            questionEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-          }
-        }, 50);
-      }
-
-      this.toastTriggered.emit({ text: 'تمت إضافة السؤال', type: 'success' });
-    }
-  }
-
-  deleteQuestion(order: number): void {
-    const asm = this.activeAssessment();
-    if (!asm) return;
-
-    this.openConfirm(
-      'حذف السؤال',
-      `حذف السؤال رقم ${order}؟`,
-      () => {
-        const filtered = asm.questions
-          .filter((q) => q.order !== order)
-          .map((q, idx) => ({ ...q, order: idx + 1 }));
-        const updatedAsm: AssessmentAdminItem = { ...asm, questions: filtered };
-        this.activeAssessment.set(updatedAsm);
-        this.assessmentSaved.emit(updatedAsm);
-        this.triggerDraftAutoSave(true);
-        if (updatedAsm.questions.length > 0) {
-          this.autoPersistCurriculumAssessmentToBackend(updatedAsm);
-        }
-        this.toastTriggered.emit({ text: 'تم حذف السؤال', type: 'warning' });
-      },
-      true,
-      'حذف',
-      'إلغاء'
-    );
-  }
-
-  onMcqKeyChanged(): void {
-    const asm = this.activeAssessment();
-    if (asm && asm.submissionsCount > 0) {
-      this.autoRegradeWarning.set(true);
-    }
-  }
-
-  saveAssessmentSettings(): void {
-    const asm = this.activeAssessment();
-    if (!asm) return;
-
-    if (this.curriculumAutoPersistSub) {
-      this.curriculumAutoPersistSub.unsubscribe();
-      this.curriculumAutoPersistSub = null;
-    }
-
-    // 1. Critical Requirement: Cannot save/publish an empty assessment without questions!
-    if (!asm.questions || asm.questions.length === 0) {
-      this.toastTriggered.emit({
-        text: 'أضف سؤالاً واحداً على الأقل',
-        type: 'warning'
-      });
-      return;
-    }
-
-    // Pre-flight validation on all questions in this assessment
-    for (let i = 0; i < asm.questions.length; i++) {
-      const q = asm.questions[i];
-      if (q.type === 'MCQ') {
-        const opts = (q.options || []).map((o) => (o || '').trim());
-        if (opts.length < 2) {
-          this.toastTriggered.emit({
-            text: `س${q.order}: أضف خيارين على الأقل`,
-            type: 'error'
-          });
-          return;
-        }
-
-        // Empty check
-        if (opts.some((o) => !o)) {
-          this.toastTriggered.emit({
-            text: `س${q.order}: املأ جميع الخيارات`,
-            type: 'error'
-          });
-          return;
-        }
-
-        // Duplicate check (CRITICAL REQUIREMENT)
-        const unique = new Set(opts);
-        if (unique.size < opts.length) {
-          this.toastTriggered.emit({
-            text: `س${q.order}: الخيارات متطابقة`,
-            type: 'error'
-          });
-          return;
-        }
-
-        // Correct option bounds check
-        if (q.correctOptionIndex === undefined || q.correctOptionIndex === null || q.correctOptionIndex < 0 || q.correctOptionIndex >= opts.length) {
-          this.toastTriggered.emit({
-            text: `س${q.order}: حدد الإجابة الصحيحة`,
-            type: 'error'
-          });
-          return;
-        }
-      } else if (q.type === 'INPUT_TEXT') {
-        const answers = (q.acceptedAnswers || []).map((a) => (a || '').trim()).filter(Boolean);
-        if (answers.length === 0) {
-          this.toastTriggered.emit({
-            text: `س${q.order}: أضف إجابة مقبولة واحدة على الأقل`,
-            type: 'error'
-          });
-          return;
-        }
-      }
-    }
-
-    const isHw = asm.type === 'HOMEWORK';
-    const isMultiMod = !isHw && !!asm.isMultiModule;
-    const mod1Time = isMultiMod ? (Number(asm.module1TimeMinutes) || 35) : null;
-    const mod2Time = isMultiMod ? (Number(asm.module2TimeMinutes) || 35) : null;
-    const computedDuration = isMultiMod
-      ? ((Number(asm.module1TimeMinutes) || 35) + (Number(asm.module2TimeMinutes) || 35))
-      : (asm.durationMinutes || 30);
-    const hasEssay = asm.questions.some(q => q.type === 'ESSAY' || q.type === 'ESSAY_PHOTO');
-    const requiresTeacherReview = hasEssay ? true : !!asm.requiresTeacherReview;
-
-    // Transform questions into normalized schema for backend
-    const payload = {
-      is_published: true,
-      title_ar: asm.titleAr ? asm.titleAr.trim() : undefined,
-      title_en: asm.titleAr ? asm.titleAr.trim() : undefined,
-      calculator_mode: asm.calculatorType,
-      duration_minutes: computedDuration,
-      time_limit_minutes: computedDuration,
-      is_multi_module: isMultiMod,
-      module_1_time_minutes: mod1Time,
-      module_2_time_minutes: mod2Time,
-      reference_sheet_url: asm.referenceSheetUrl || null,
-      ...(asm.extractionSource ? { extraction_source: toBackendExtractionSourcePayload(asm.extractionSource) } : {}),
-      xp_reward: asm.xpReward !== null && asm.xpReward !== undefined ? Number(asm.xpReward) : undefined,
-      requires_teacher_review: requiresTeacherReview,
-      lecture_id: asm.lectureId !== undefined ? (asm.lectureId || null) : undefined,
-      questions: asm.questions.map((q, idx) => {
-        const isEssay = q.type === 'ESSAY' || q.type === 'ESSAY_PHOTO';
-        const isInputText = q.type === 'INPUT_TEXT';
-        const questionType = isEssay ? 'ESSAY_PHOTO' : (isInputText ? 'INPUT_TEXT' : 'MCQ');
-        return {
-          order: q.order || idx + 1,
-          question_type: questionType,
-          question_text: q.textAr || (isEssay ? 'مسألة مقالية' : 'مسألة رياضية'),
-          question_image_url: q.questionImageUrl || null,
-          options: (isEssay || isInputText) ? [] : (q.options || []).map((o) => (o || '').trim()),
-          correct_option_index: (isEssay || isInputText) ? undefined : Math.max(0, q.correctOptionIndex ?? 0),
-          accepted_answers: isInputText ? (q.acceptedAnswers || []).map((a) => (a || '').trim()).filter(Boolean) : undefined,
-          points: q.points || 5,
-          module_index: isMultiMod ? (q.moduleIndex === 2 ? 2 : 1) : 1
-        };
-      })
+  private toAssessmentItem(asm: AssessmentAdminItem): AssessmentItem {
+    return {
+      id: asm.id,
+      unitId: asm.unitId || null,
+      lectureId: asm.lectureId ?? null,
+      titleAr: asm.titleAr || '',
+      titleEn: asm.titleEn || asm.titleAr || '',
+      curriculum: this.selectedCurriculum(),
+      gradeLevel: this.selectedGrade(),
+      term: this.selectedTerm(),
+      calculatorType: asm.calculatorType || 'NONE',
+      referenceSheetUrl: asm.referenceSheetUrl || null,
+      extractionSource: asm.extractionSource || null,
+      durationMinutes: asm.durationMinutes || 30,
+      isMultiModule: !!asm.isMultiModule,
+      module1TimeMinutes: asm.module1TimeMinutes ?? 35,
+      module2TimeMinutes: asm.module2TimeMinutes ?? 35,
+      passPercentage: asm.passPercentage ?? 60,
+      maxAttempts: asm.maxAttempts ?? (asm.type === 'HOMEWORK' ? 5 : 3),
+      isScheduled: asm.isScheduled ?? !!(asm.availableFrom || asm.availableUntil),
+      availableFrom: asm.availableFrom ?? null,
+      availableUntil: asm.availableUntil ?? null,
+      totalPoints: (asm.questions || []).reduce((sum, q) => sum + (q.points || 1), 0),
+      isPublished: asm.isPublished ?? true,
+      isPlacementTest: !!asm.isPlacementTest,
+      assessmentType: asm.type || 'QUIZ',
+      type: asm.type || 'QUIZ',
+      xpReward: asm.xpReward ?? null,
+      requiresTeacherReview: !!asm.requiresTeacherReview,
+      submissionsCount: asm.submissionsCount || 0,
+      questions: asm.questions || []
     };
+  }
 
-    this.http.patch(`/api/v1/admin/assessments/${asm.id}`, payload).subscribe({
-      next: () => {
-        // Guaranteed draft cleanup from Dexie and LocalStorage upon successful save
-        this.draftService.deleteDraft(asm.id).catch((err) => {
-          console.warn('Error during post-save cleanup:', err);
-        });
-        this.pendingDraft.set(null);
-        this.isMathKeyboardOpen.set(false);
-        this.mathKeyboardTarget.set(null);
-        this.modalNav.dismissModal('curriculum-assessment-editor');
-        asm.isMultiModule = isMultiMod;
-        asm.module1TimeMinutes = mod1Time ?? undefined;
-        asm.module2TimeMinutes = mod2Time ?? undefined;
-        asm.durationMinutes = computedDuration;
-        asm.requiresTeacherReview = requiresTeacherReview;
-        this.assessmentSaved.emit(asm);
-        this.closingFromExplicitSave = true;
-        this.openedAssessmentSnapshotJson = JSON.stringify(asm);
-        this.isAssessmentEditorOpen.set(false);
-        this.closingFromExplicitSave = false;
-        this.toastTriggered.emit({
-          text: this.autoRegradeWarning()
-            ? 'تم الحفظ وتفعيل إعادة التصحيح'
-            : (asm.type === 'HOMEWORK' ? 'تم حفظ أسئلة الواجب' : 'تم حفظ الامتحان'),
-          type: 'success'
-        });
-      },
-      error: (err) => {
-        const errorMsg = err?.error?.message || err?.error?.error?.message || 'تعذر الحفظ. راجع البيانات.';
-        this.toastTriggered.emit({
-          text: errorMsg,
-          type: 'error'
-        });
+  private toAssessmentAdminItem(asm: AssessmentItem): AssessmentAdminItem {
+    return {
+      id: asm.id,
+      unitId: asm.unitId || '',
+      lectureId: asm.lectureId ?? null,
+      titleAr: asm.titleAr || '',
+      titleEn: asm.titleEn || '',
+      type: (asm.type || asm.assessmentType || 'QUIZ') as 'QUIZ' | 'HOMEWORK' | 'COMPREHENSIVE_EXAM',
+      calculatorType: asm.calculatorType || 'NONE',
+      durationMinutes: asm.durationMinutes || 30,
+      isMultiModule: !!asm.isMultiModule,
+      module1TimeMinutes: asm.module1TimeMinutes,
+      module2TimeMinutes: asm.module2TimeMinutes,
+      passPercentage: asm.passPercentage ?? 60,
+      maxAttempts: asm.maxAttempts ?? (asm.type === 'HOMEWORK' ? 5 : 3),
+      isScheduled: asm.isScheduled ?? !!(asm.availableFrom || asm.availableUntil),
+      availableFrom: asm.availableFrom ?? null,
+      availableUntil: asm.availableUntil ?? null,
+      isPublished: asm.isPublished ?? true,
+      isPlacementTest: !!asm.isPlacementTest,
+      xpReward: asm.xpReward ?? null,
+      referenceSheetUrl: asm.referenceSheetUrl || null,
+      extractionSource: asm.extractionSource || null,
+      requiresTeacherReview: !!asm.requiresTeacherReview,
+      submissionsCount: asm.submissionsCount || 0,
+      questions: asm.questions || []
+    };
+  }
+
+  private validateAndSanitizeLectureForm(
+    form: LectureFormValue
+  ): { driveId: string; hasVideo: boolean } | null {
+    if (form.xpReward === null || form.xpReward === undefined || form.xpReward < 0) {
+      this.toastTriggered.emit({ text: 'أدخل نقاط XP للمحاضرة', type: 'warning' });
+      return null;
+    }
+    let driveId = (form.googleDrivePdfFileId || '').trim();
+    if (driveId) {
+      if (driveId.includes('drive.google.com')) {
+        const match = driveId.match(/[-\w]{25,}/);
+        if (match) driveId = match[0];
       }
-    });
+      if (driveId.match(/\.(exe|zip|rar|mp4|avi|docx|xlsx|pptx|png|jpg|jpeg)$/i)) {
+        this.toastTriggered.emit({ text: 'مسموح بملفات PDF فقط', type: 'error' });
+        return null;
+      }
+    }
+    if (!form.youtubeUrl?.trim() && !driveId) {
+      this.toastTriggered.emit({ text: 'أدخل رابط فيديو أو ملف PDF على الأقل', type: 'warning' });
+      return null;
+    }
+    return { driveId, hasVideo: !!(form.youtubeUrl && form.youtubeUrl.trim()) };
   }
 
-  getLectureTitle(unit: UnitPackageAdminItem, lectureId?: string | null): string {
-    if (!lectureId) return '';
-    const lec = (unit.lectures || []).find((l) => l.id === lectureId);
-    return lec ? (this.langService.isArabic() ? lec.titleAr : (lec.titleEn || lec.titleAr)) : '';
+  private emptyUnitForm(price: number): UnitFormValue {
+    return {
+      titleAr: '',
+      titleEn: '',
+      priceEgp: price,
+      originalPriceEgp: null,
+      discountPercentage: null,
+      isDiscounted: false,
+      type: 'STUDY_UNIT'
+    };
   }
 
-  getAssessmentForLecture(unit: UnitPackageAdminItem, lectureId: string): AssessmentAdminItem | undefined {
-    return (unit.assessments || []).find((a) => a.lectureId === lectureId);
-  }
-
-  getUnitForAssessment(asm: AssessmentAdminItem): UnitPackageAdminItem | undefined {
-    return this.units().find((u) => u.id === asm.unitId || (u.assessments || []).some((a) => a.id === asm.id));
+  private emptyLectureForm(): LectureFormValue {
+    return {
+      titleAr: '',
+      youtubeUrl: '',
+      googleDrivePdfFileId: '',
+      isPrintAllowed: true,
+      durationMinutes: 0,
+      isFreeTrial: false,
+      xpReward: null
+    };
   }
 }

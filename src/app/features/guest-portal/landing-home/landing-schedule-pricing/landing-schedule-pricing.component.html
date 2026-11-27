@@ -1,0 +1,186 @@
+<!-- Class Timetables & Live Streaming Schedule -->
+@if (schedules().length > 0) {
+  <section id="schedule-section" class="w-full min-w-0 max-w-full py-16 sm:py-24 border-b border-surface-border relative overflow-hidden">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="text-center max-w-3xl mx-auto mb-12">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-cyan-500/15 text-cyan-800 dark:text-cyan-300 text-xs font-bold mb-3">
+          <app-icon name="clock" [size]="14" />
+          <span>{{ scheduleCopy().badge }}</span>
+        </div>
+
+        <h2 class="text-2xl sm:text-4xl font-black tracking-tight text-text-primary">
+          {{ scheduleCopy().title }}
+        </h2>
+        <p class="mt-3 text-sm sm:text-base text-text-secondary">
+          {{ scheduleCopy().subtitle }}
+        </p>
+      </div>
+
+      <!-- Desktop Schedule Table -->
+      <div class="hidden sm:block max-w-4xl mx-auto overflow-hidden rounded-2xl border border-surface-border bg-surface-card shadow-sm">
+        <table class="w-full text-xs sm:text-sm text-start">
+          <thead class="bg-surface-bg border-b border-surface-border text-text-secondary uppercase text-[11px] font-bold">
+            <tr>
+              <th scope="col" class="py-3.5 px-4 text-start">{{ langService.isArabic() ? 'الصف' : 'Grade' }}</th>
+              <th scope="col" class="py-3.5 px-4 text-start">{{ langService.isArabic() ? 'اليوم' : 'Day' }}</th>
+              <th scope="col" class="py-3.5 px-4 text-start">{{ langService.isArabic() ? 'الموعد' : 'Time' }}</th>
+              <th scope="col" class="py-3.5 px-4 text-start">{{ langService.isArabic() ? 'الموضوع' : 'Subject' }}</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-surface-border font-medium">
+            @for (sched of schedules(); track $index) {
+              <tr class="hover:bg-surface-bg/50 transition-colors">
+                <td class="py-3.5 px-4 font-bold text-text-primary">{{ sched.gradeLevel }}</td>
+                <td class="py-3.5 px-4 text-text-secondary">{{ langService.isArabic() ? sched.dayOfWeekAr : sched.dayOfWeekEn }}</td>
+                <td class="py-3.5 px-4 text-cyan-600 dark:text-cyan-400 font-numeric font-bold">{{ sched.timeSlot || '—' }}</td>
+                <td class="py-3.5 px-4">
+                  <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-cyan-500/15 text-cyan-800 dark:text-cyan-300">
+                    {{ langService.isArabic() ? (sched.lectureTitleAr || sched.lectureSubject || 'محاضرة') : (sched.lectureTitleEn || sched.lectureSubject || 'Lecture') }}
+                  </span>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Mobile Schedule Cards -->
+      <div class="sm:hidden space-y-3 max-w-md mx-auto">
+        @for (sched of schedules(); track $index) {
+          <div class="p-4 rounded-2xl border border-surface-border bg-surface-card shadow-sm space-y-2">
+            <div class="flex items-center justify-between pb-2 border-b border-surface-border/60">
+              <span class="font-bold text-text-primary text-sm">{{ sched.gradeLevel }}</span>
+              <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-brand-primary/10 text-brand-primary font-numeric">
+                {{ sched.timeSlot || '—' }}
+              </span>
+            </div>
+            <div class="flex items-center justify-between text-xs text-text-secondary">
+              <span>{{ langService.isArabic() ? sched.dayOfWeekAr : sched.dayOfWeekEn }}</span>
+              <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-cyan-500/15 text-cyan-800 dark:text-cyan-300">
+                {{ langService.isArabic() ? (sched.lectureTitleAr || sched.lectureSubject || 'محاضرة') : (sched.lectureTitleEn || sched.lectureSubject || 'Lecture') }}
+              </span>
+            </div>
+          </div>
+        }
+      </div>
+    </div>
+  </section>
+}
+
+<!-- TEMPORARILY HIDDEN SECTION: Study Units & Final Revisions Pricing Showcase (Preserved per Section 7 deferral) -->
+@if (showPricingPackages()) {
+  <section id="pricing-packages" class="w-full min-w-0 max-w-full py-16 sm:py-24 border-b border-surface-border relative overflow-hidden">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="text-center max-w-2xl mx-auto mb-10">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-cyan-500/15 text-cyan-800 dark:text-cyan-300 text-xs font-bold mb-3">
+          <app-icon name="award" [size]="14" />
+          <span>{{ pricingCopy().badge }}</span>
+        </div>
+
+        <h2 class="text-2xl sm:text-4xl font-black text-text-primary">{{ pricingCopy().title }}</h2>
+        <p class="mt-2 text-xs sm:text-sm text-text-secondary">{{ pricingCopy().subtitle }}</p>
+      </div>
+
+      @defer (on viewport; prefetch on idle) {
+        <div class="flex items-center justify-center gap-4 mb-10">
+          <button
+            type="button"
+            (click)="unitTabChanged.emit('STUDY_UNIT')"
+            class="spider-tab-btn"
+            [class.active]="activeUnitTab() === 'STUDY_UNIT'"
+          >
+            <app-icon name="book-open" [size]="18" />
+            <span>{{ langService.isArabic() ? 'الوحدات الدراسية' : 'Study Units' }}</span>
+          </button>
+          <button
+            type="button"
+            (click)="unitTabChanged.emit('FINAL_REVISION')"
+            class="spider-tab-btn"
+            [class.active]="activeUnitTab() === 'FINAL_REVISION'"
+          >
+            <app-icon name="award" [size]="18" />
+            <span>{{ langService.isArabic() ? 'المراجعات النهائية' : 'Final Revisions' }}</span>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl mx-auto">
+          @for (pkg of filteredPackages(); track pkg._id) {
+            <div class="p-8 spider-card flex flex-col justify-between relative overflow-hidden group">
+              @if (pkg.isPopular) {
+                <div class="absolute top-0 right-0 rtl:right-auto rtl:left-0 px-4 py-1.5 bg-gradient-to-r from-purple-700 to-cyan-500 text-white text-[11px] font-black rounded-bl-2xl rtl:rounded-bl-none rtl:rounded-br-2xl shadow-sm">
+                  {{ langService.isArabic() ? 'الأعلى تقييماً' : 'Most Popular' }}
+                </div>
+              }
+
+              <div>
+                <div class="mb-4 flex items-center gap-2 flex-wrap">
+                  <span class="text-xs font-bold px-3 py-1 rounded-full bg-cyan-500/15 text-cyan-800 dark:text-cyan-300">
+                    {{ pkg.type === 'FINAL_REVISION' ? (langService.isArabic() ? 'مراجعة نهائية' : 'Final Revision') : (langService.isArabic() ? 'وحدة دراسية' : 'Study Unit') }}
+                  </span>
+                  @if (hasPackageDiscount(pkg)) {
+                    <span class="unit-discount-luxury-badge">
+                      <span>{{ langService.isArabic() ? ('خصم ' + getPackageDiscountPct(pkg) + '%') : (getPackageDiscountPct(pkg) + '% OFF') }}</span>
+                    </span>
+                  }
+                </div>
+
+                <h3 class="text-xl font-black text-text-primary mb-2">
+                  {{ langService.isArabic() ? pkg.titleAr : pkg.titleEn }}
+                </h3>
+                <p class="text-xs text-text-secondary leading-relaxed mb-6">
+                  {{ langService.isArabic() ? pkg.descriptionAr : pkg.descriptionEn }}
+                </p>
+
+                <div class="flex items-baseline gap-2 mb-6 font-numeric">
+                  @if (hasPackageDiscount(pkg) && pkg.originalPriceEgp) {
+                    <span class="text-sm text-slate-500 dark:text-slate-400 line-through mr-1">
+                      {{ pkg.originalPriceEgp }} EGP
+                    </span>
+                  }
+                  <span class="text-4xl font-black text-brand-primary dark:text-cyan-400">{{ pkg.priceEgp }}</span>
+                  <span class="text-sm font-bold text-slate-600 dark:text-slate-400">
+                    {{ langService.isArabic() ? 'جنيه / للباقة' : 'EGP / Package' }}
+                  </span>
+                </div>
+
+                <div class="space-y-2.5 mb-8">
+                  @for (feat of (langService.isArabic() ? pkg.featuresAr : pkg.featuresEn); track feat) {
+                    <div class="flex items-start gap-2 text-xs font-medium text-text-secondary">
+                      <app-icon name="check" [size]="14" className="text-cyan-700 dark:text-cyan-400 mt-0.5 shrink-0" />
+                      <span>{{ feat }}</span>
+                    </div>
+                  }
+                </div>
+              </div>
+
+              <button
+                type="button"
+                (click)="whatsappRequested.emit()"
+                class="btn-spider-primary w-full py-3.5 rounded-xl font-bold text-sm flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <app-icon name="message-circle" [size]="18" />
+                <span>{{ langService.isArabic() ? 'طلب الاشتراك' : 'Subscribe' }}</span>
+              </button>
+            </div>
+          }
+        </div>
+
+        <div class="mt-14 text-center">
+          <a
+            [routerLink]="['/placement-test']"
+            [queryParams]="{ curriculum: selectedCurriculum(), gradeLevel: selectedGradeLevel(), term: selectedTerm() }"
+            class="btn-spider-primary inline-flex items-center gap-3 px-8 py-4 rounded-2xl font-extrabold text-sm"
+          >
+            <app-icon name="target" [size]="18" className="text-white" />
+            <span>{{ langService.isArabic() ? 'تحديد المستوى (مجاني)' : 'Free Placement Test' }}</span>
+          </a>
+        </div>
+      } @placeholder {
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl mx-auto min-h-[360px]">
+          <div class="p-8 rounded-3xl border border-surface-border bg-surface-card/40 animate-pulse h-80"></div>
+          <div class="p-8 rounded-3xl border border-surface-border bg-surface-card/40 animate-pulse h-80"></div>
+        </div>
+      }
+    </div>
+  </section>
+}

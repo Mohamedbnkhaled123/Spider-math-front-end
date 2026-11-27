@@ -2,6 +2,7 @@ import { Injectable, signal, computed, inject, PLATFORM_ID } from '@angular/core
 import { isPlatformBrowser } from '@angular/common';
 import { Router } from '@angular/router';
 import { ModalNavigationService } from '../services/modal-navigation.service';
+import { SwrCacheService } from '../services/swr-cache.service';
 
 export type UserRole = 'SUPER_ADMIN' | 'STUDENT' | 'PARENT';
 
@@ -39,6 +40,7 @@ export class AuthService {
   private readonly platformId = inject(PLATFORM_ID);
   private readonly router = inject(Router);
   private readonly modalNav = inject(ModalNavigationService);
+  private readonly swrCache = inject(SwrCacheService);
 
   private readonly TOKEN_KEY = 'spider_math_jwt';
   private readonly USER_KEY = 'spider_math_user';
@@ -192,6 +194,7 @@ export class AuthService {
     this.currentUser.set(null);
     this.isPendingDeviceApproval.set(false);
     this.pendingDeviceContext.set(null);
+    this.swrCache.clearAll();
 
     if (isPlatformBrowser(this.platformId)) {
       this.isLoggingOut.set(true);

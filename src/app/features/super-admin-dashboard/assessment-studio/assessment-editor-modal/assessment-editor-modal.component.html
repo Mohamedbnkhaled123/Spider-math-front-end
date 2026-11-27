@@ -1,0 +1,683 @@
+@if (store.isEditorOpen() && store.activeAssessment(); as asm) {
+  <div class="fixed inset-0 z-layer-modal bg-black/35 backdrop-blur-sm flex items-center justify-center p-2 sm:p-3 pt-16 sm:pt-20 overflow-hidden overscroll-contain">
+    <div class="w-full max-w-5xl h-full max-h-full min-h-0 flex flex-col rounded-2xl sm:rounded-3xl bg-surface-card border border-surface-border shadow-2xl overflow-hidden animate-scale-up">
+      <!-- Header -->
+      <div class="px-3 py-1.5 sm:px-4 sm:py-2 bg-gradient-to-r from-brand-primary/10 via-surface-card to-surface-card border-b border-surface-border flex flex-wrap lg:flex-nowrap items-center justify-between gap-1.5 sm:gap-2 shrink-0">
+        <div class="flex items-center gap-2 min-w-0 flex-1">
+          <span class="px-2 py-0.5 rounded-lg text-[10px] font-mono font-bold bg-brand-primary text-white shadow-sm shrink-0">
+            {{ asm.gradeLevel }}
+          </span>
+          @if (asm.assessmentType === 'HOMEWORK') {
+            <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/25 flex items-center gap-1 shrink-0">
+              <app-icon name="edit" [size]="11" />
+              <span>{{ langService.isArabic() ? 'واجب منزلي' : 'Homework' }}</span>
+            </span>
+          }
+          <h3 class="text-xs sm:text-sm font-black text-text-primary truncate">
+            {{
+              langService.isArabic()
+                ? ((asm.assessmentType === 'HOMEWORK' ? 'تعديل الواجب: ' : 'تعديل الامتحان: ') + asm.titleAr)
+                : ('Edit Assessment: ' + (asm.titleEn || asm.titleAr))
+            }}
+          </h3>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between lg:justify-end gap-1.5 w-full lg:w-auto shrink-0">
+          <div class="flex flex-wrap items-center gap-1 text-[10px]">
+            <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-surface-bg border border-surface-border font-semibold text-text-secondary shrink-0 whitespace-nowrap">
+              <app-icon name="book-open" [size]="10" className="text-brand-primary shrink-0" />
+              <span>{{ asm.curriculum }}</span>
+            </span>
+            @if (hasTerms(asm.curriculum)) {
+              <span class="inline-flex items-center px-1.5 py-0.5 rounded-md bg-surface-bg border border-surface-border font-semibold text-text-secondary shrink-0 whitespace-nowrap">
+                {{ langService.isArabic() ? (asm.term === 'TERM_1' ? 'الترم 1' : 'الترم 2') : (asm.term === 'TERM_1' ? 'Term 1' : 'Term 2') }}
+              </span>
+            }
+            <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-surface-bg border border-surface-border font-semibold text-text-secondary shrink-0 whitespace-nowrap">
+              <app-icon name="clock" [size]="10" className="text-amber-500 shrink-0" />
+              <span>{{ asm.durationMinutes }} {{ langService.isArabic() ? 'دقيقة' : 'min' }}</span>
+            </span>
+            <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-surface-bg border border-surface-border font-semibold text-text-secondary shrink-0 whitespace-nowrap">
+              <app-icon name="check" [size]="10" className="text-emerald-500 shrink-0" />
+              <span>{{ langService.isArabic() ? ('النجاح: ' + asm.passPercentage + '%') : ('Pass: ' + asm.passPercentage + '%') }}</span>
+            </span>
+
+            @if (store.draftService.isAutoSaving() || store.draftService.lastSavedTimestamp()) {
+              <div
+                class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold border transition-colors shrink-0"
+                [class.bg-brand-primary/10]="store.draftService.isAutoSaving()"
+                [class.border-brand-primary/20]="store.draftService.isAutoSaving()"
+                [class.text-brand-primary]="store.draftService.isAutoSaving()"
+                [class.bg-emerald-500/10]="!store.draftService.isAutoSaving() && store.draftService.lastSavedTimestamp()"
+                [class.border-emerald-500/20]="!store.draftService.isAutoSaving() && store.draftService.lastSavedTimestamp()"
+                [class.text-emerald-600]="!store.draftService.isAutoSaving() && store.draftService.lastSavedTimestamp()"
+                [class.dark:text-emerald-400]="!store.draftService.isAutoSaving() && store.draftService.lastSavedTimestamp()"
+                data-testid="editor-autosave-badge"
+              >
+                @if (store.draftService.isAutoSaving()) {
+                  <app-icon name="loader" [size]="10" className="animate-spin text-brand-primary" />
+                  <span>{{ langService.isArabic() ? 'جارٍ الحفظ...' : 'Saving...' }}</span>
+                } @else {
+                  <app-icon name="check-circle" [size]="10" className="text-emerald-500" />
+                  <span>{{ asm.isPublished ? (langService.isArabic() ? 'منشور ومُحفوظ' : 'Published & Saved') : (langService.isArabic() ? 'مسودة محفوظة' : 'Draft Saved') }}</span>
+                }
+              </div>
+            }
+          </div>
+
+          <div class="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              (click)="store.requestPreview()"
+              class="px-2.5 py-1 rounded-xl border border-surface-border hover:border-brand-primary bg-surface-bg hover:bg-brand-primary/5 text-[11px] font-bold text-text-primary transition-all flex items-center gap-1 cursor-pointer shrink-0"
+              [title]="langService.isArabic() ? 'معاينة الامتحان' : 'Preview'"
+              data-testid="drawer-preview-btn"
+            >
+              <app-icon name="eye" [size]="13" className="text-brand-primary" />
+              <span class="hidden sm:inline">{{ langService.isArabic() ? 'معاينة' : 'Preview' }}</span>
+            </button>
+
+            <button
+              type="button"
+              (click)="store.closeEditor()"
+              class="p-1.5 rounded-xl text-text-muted hover:text-text-primary cursor-pointer shrink-0"
+              [title]="langService.isArabic() ? 'إغلاق' : 'Close'"
+            >
+              <app-icon name="x" [size]="16" />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab Switcher -->
+      <div class="px-3 sm:px-4 pt-1 pb-0 bg-surface-card border-b border-surface-border flex items-center gap-3 overflow-x-auto no-scrollbar shrink-0">
+        <button
+          type="button"
+          (click)="store.editorErrorMessage.set(null); store.editorActiveTab.set('SETTINGS')"
+          class="pb-1.5 px-1.5 text-[11px] sm:text-xs font-black transition-all border-b-2 cursor-pointer flex items-center whitespace-nowrap"
+          [class.border-brand-primary]="store.editorActiveTab() === 'SETTINGS'"
+          [class.text-brand-primary]="store.editorActiveTab() === 'SETTINGS'"
+          [class.border-transparent]="store.editorActiveTab() !== 'SETTINGS'"
+          [class.text-text-secondary]="store.editorActiveTab() !== 'SETTINGS'"
+        >
+          <span>{{ langService.isArabic() ? 'إعدادات وجدولة الامتحان' : 'Assessment Settings & Schedule' }}</span>
+        </button>
+
+        <button
+          type="button"
+          (click)="store.editorErrorMessage.set(null); store.editorActiveTab.set('QUESTIONS')"
+          class="pb-1.5 px-1.5 text-[11px] sm:text-xs font-black transition-all border-b-2 cursor-pointer flex items-center whitespace-nowrap"
+          [class.border-brand-primary]="store.editorActiveTab() === 'QUESTIONS'"
+          [class.text-brand-primary]="store.editorActiveTab() === 'QUESTIONS'"
+          [class.border-transparent]="store.editorActiveTab() !== 'QUESTIONS'"
+          [class.text-text-secondary]="store.editorActiveTab() !== 'QUESTIONS'"
+        >
+          <span>{{ langService.isArabic() ? ('بنك الأسئلة والمسائل (' + asm.questions.length + ')') : ('Questions Bank (' + asm.questions.length + ')') }}</span>
+        </button>
+      </div>
+
+      @if (store.autoRegradeWarning()) {
+        <div class="p-3 bg-amber-500/10 border-b border-amber-500/20 text-amber-600 text-xs flex items-center gap-2 shrink-0">
+          <app-icon name="alert-triangle" [size]="16" />
+          <span>{{ langService.isArabic() ? 'توجد تسليمات. تعديل الإجابات سيعيد التصحيح تلقائياً.' : 'Submissions exist. Changes trigger automatic regrading.' }}</span>
+        </div>
+      }
+
+      <!-- Scrollable Body -->
+      <div
+        class="px-3 sm:px-4 pb-3 sm:pb-4 pt-0 space-y-3 overflow-y-auto overflow-x-hidden flex-1 min-h-0 text-xs overscroll-contain"
+        (input)="store.triggerDraftAutoSave(false)"
+      >
+        <!-- TAB 1: SETTINGS -->
+        @if (store.editorActiveTab() === 'SETTINGS' && store.editorSettingsFormValue(); as formVal) {
+          <div class="pt-3">
+            <app-assessment-settings-form
+              mode="edit"
+              [formValue]="formVal"
+              [gulfCountry]="store.editorGulfCountry()"
+              [intlDivision]="store.editorIntlDivision()"
+              [isRefSheetActive]="store.isRefSheetActiveInEditor()"
+              [hasEssayQuestions]="store.hasEssayQuestions(asm)"
+              [submissionsCount]="asm.submissionsCount"
+              [showTypeSelector]="false"
+              [showScopeSelectors]="showScopeSelectors()"
+              [showPlacementToggle]="showPlacementToggle()"
+              [showXpReward]="showXpReward()"
+              [availableLectures]="availableLectures()"
+              (formValueChange)="store.applySettingsFormChange($event)"
+              (curriculumChanged)="onCurriculumChange($event)"
+              (gulfCountryChanged)="onGulfCountryChange($event)"
+              (intlDivisionChanged)="onIntlDivisionChange($event)"
+              (gradeChanged)="onGradeChange($event)"
+              (termChanged)="onTermChange($event)"
+              (multiModuleToggled)="store.toggleEditorMultiModule()"
+              (refSheetActiveChanged)="store.setReferenceSheetActive($event)"
+              (refSheetUploaded)="store.onReferenceSheetUploaded($event)"
+              (refSheetRemoved)="store.removeReferenceSheet()"
+            />
+          </div>
+        }
+
+        <!-- TAB 2: QUESTIONS BANK -->
+        @if (store.editorActiveTab() === 'QUESTIONS') {
+          <div class="space-y-3 animate-fade-in relative pt-2.5">
+            <!-- Slim Sticky Toolbar -->
+            <div class="sticky top-0 z-30 bg-surface-card/95 backdrop-blur-sm px-2.5 py-1.5 rounded-xl border border-surface-border shadow-sm flex flex-wrap items-center justify-between gap-1.5">
+              <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
+                <div class="inline-flex flex-wrap items-center gap-1 p-0.5 rounded-lg bg-surface-bg border border-surface-border max-w-full" role="group">
+                  @for (qType of ['MCQ', 'INPUT_TEXT', 'ESSAY']; track qType) {
+                    <button
+                      type="button"
+                      (click)="store.newQuestionType.set($any(qType))"
+                      class="px-2 py-1 rounded-md text-[11px] font-bold transition-all cursor-pointer whitespace-nowrap"
+                      [class.bg-brand-primary]="store.newQuestionType() === qType"
+                      [class.text-white]="store.newQuestionType() === qType"
+                      [class.text-text-secondary]="store.newQuestionType() !== qType"
+                    >
+                      @if (qType === 'MCQ') {
+                        {{ langService.isArabic() ? 'اختيار من متعدد' : 'MCQ' }}
+                      } @else if (qType === 'INPUT_TEXT') {
+                        {{ langService.isArabic() ? 'إجابة قصيرة' : 'Short Answer' }}
+                      } @else {
+                        {{ langService.isArabic() ? 'مقالي / بياني' : 'Essay' }}
+                      }
+                    </button>
+                  }
+                </div>
+              </div>
+
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <button
+                  type="button"
+                  (click)="store.isAiExtractionModalOpen.set(true)"
+                  class="px-2.5 sm:px-3 py-1 rounded-lg bg-gradient-to-r from-amber-500 to-brand-primary hover:opacity-95 text-white font-bold transition-all cursor-pointer flex items-center gap-1 shadow-sm text-[11px] whitespace-nowrap"
+                >
+                  <app-icon name="sparkles" [size]="13" />
+                  <span>{{ langService.isArabic() ? 'استخراج الأسئلة' : 'Extract Questions' }}</span>
+                </button>
+
+                <button
+                  type="button"
+                  (click)="toggleMathKeyboard()"
+                  class="px-2 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1 border"
+                  [class.bg-brand-primary]="store.isMathKeyboardOpen()"
+                  [class.text-white]="store.isMathKeyboardOpen()"
+                  [class.border-brand-primary]="store.isMathKeyboardOpen()"
+                  [class.bg-surface-bg]="!store.isMathKeyboardOpen()"
+                  [class.text-brand-primary]="!store.isMathKeyboardOpen()"
+                  [class.border-surface-border]="!store.isMathKeyboardOpen()"
+                >
+                  <app-icon name="calculator" [size]="12" />
+                  <span class="hidden sm:inline">{{ langService.isArabic() ? 'لوحة الرموز الرياضية' : 'Math Keyboard' }}</span>
+                </button>
+
+                <div class="relative">
+                  <button
+                    type="button"
+                    (click)="store.isExamOptionsOpen.update(v => !v)"
+                    class="px-2 py-1 rounded-lg text-[11px] font-bold border border-surface-border bg-surface-bg hover:bg-surface-card text-text-primary transition-all cursor-pointer flex items-center gap-1 shadow-sm"
+                    data-testid="exam-options-dropdown-toggle"
+                  >
+                    <app-icon name="settings" [size]="13" className="text-brand-primary" />
+                    <span class="sm:hidden">{{ langService.isArabic() ? 'خيارات' : 'Options' }}</span>
+                    <span class="hidden sm:inline">{{ langService.isArabic() ? 'خيارات الامتحان' : 'Exam Options' }}</span>
+                    <app-icon [name]="store.isExamOptionsOpen() ? 'chevron-up' : 'chevron-down'" [size]="11" />
+                  </button>
+
+                  @if (store.isExamOptionsOpen()) {
+                    <div class="fixed inset-0 z-40" (click)="store.isExamOptionsOpen.set(false)"></div>
+                    <div class="absolute end-0 top-full mt-2 w-64 max-h-60 overflow-y-auto rounded-2xl border border-surface-border bg-surface-card shadow-2xl p-2 z-50 animate-fade-in space-y-1">
+                      <button
+                        type="button"
+                        (click)="toggleMathKeyboard(); store.isExamOptionsOpen.set(false)"
+                        class="w-full px-2.5 py-2 rounded-xl text-xs font-bold hover:bg-surface-bg text-text-primary transition-all cursor-pointer flex items-center gap-2"
+                      >
+                        <app-icon name="calculator" [size]="14" className="text-brand-primary" />
+                        <span>{{ langService.isArabic() ? 'لوحة الرموز الرياضية' : 'Math Virtual Keyboard' }}</span>
+                      </button>
+                      <button
+                        type="button"
+                        (click)="scrollToComposer(); store.isExamOptionsOpen.set(false)"
+                        class="w-full px-2.5 py-2 rounded-xl text-xs font-bold hover:bg-surface-bg text-text-secondary hover:text-brand-primary transition-all cursor-pointer flex items-center gap-2"
+                      >
+                        <app-icon name="arrow-up" [size]="14" />
+                        <span>{{ langService.isArabic() ? 'الانتقال إلى محرر السؤال' : 'Go to Question Composer' }}</span>
+                      </button>
+                    </div>
+                  }
+                </div>
+              </div>
+            </div>
+
+            <!-- Top Composer OR In-Place Editing Banner -->
+            @if (store.editingQuestionId()) {
+              <div
+                id="questionComposerSection"
+                class="p-3 sm:p-4 rounded-2xl border-2 border-amber-500/50 bg-amber-500/10 dark:bg-[#3d2c1d] dark:border-amber-400 space-y-2.5 shadow-md relative overflow-hidden"
+                [attr.data-testid]="topEditingBannerTestId"
+              >
+                <div class="absolute top-0 inset-x-0 h-1 bg-amber-500 dark:bg-amber-400"></div>
+                <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 pt-0.5">
+                  <div class="flex items-center gap-2">
+                    <div class="w-7 h-7 rounded-xl bg-amber-500/20 text-amber-500 flex items-center justify-center shrink-0">
+                      <app-icon name="edit" [size]="15" />
+                    </div>
+                    <div>
+                      <h4 class="font-black text-xs sm:text-sm text-amber-600 dark:text-amber-400">
+                        {{ langService.isArabic() ? 'تعديل السؤال الحالي بالامتحان يتم في مكانه' : 'Edit Question in Assessment (In-Place)' }}
+                      </h4>
+                      <p class="text-[11px] text-text-muted">
+                        {{ langService.isArabic() ? 'يتم تعديل السؤال في مكانه بالأسفل مباشرة داخل بطاقة السؤال دون الانتقال لأعلى.' : 'The question is being edited in-place inside its card below.' }}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    (click)="cancelQuestionEdit()"
+                    class="px-3 py-1 rounded-xl text-xs font-bold text-rose-500 bg-rose-500/10 hover:bg-rose-500/20 transition-all cursor-pointer flex items-center gap-1"
+                  >
+                    <app-icon name="x" [size]="12" />
+                    <span>{{ langService.isArabic() ? 'إلغاء التعديل' : 'Cancel' }}</span>
+                  </button>
+                </div>
+              </div>
+            } @else {
+              <div [id]="testIdVariant() === 'curriculum' ? 'curriculumQuestionComposer' : 'questionComposerSection'">
+                <app-admin-question-composer
+                  mode="create"
+                  [draft]="store.composerDraft()"
+                  [isMultiModule]="!!asm.isMultiModule"
+                  [cachedFilePageNumber]="store.cachedFileSession()?.pageNumber ?? null"
+                  [showTypeSwitcher]="testIdVariant() === 'curriculum'"
+                  radioGroupName="correctChoice"
+                  (draftChange)="store.applyComposerDraft($event)"
+                  (saveRequested)="saveQuestion()"
+                  (mcqKeyChanged)="store.onMcqKeyChanged()"
+                  (manualSliceRequested)="store.openManualSlicerForComposer()"
+                  (changeCachedFileRequested)="store.isAiExtractionModalOpen.set(true)"
+                  (editorFocused)="store.mathKeyboardTarget.set($event)"
+                  (keyboardRequested)="openMathKeyboard($event)"
+                  (atomEditRequested)="onVisualAtomEditRequest($event)"
+                />
+              </div>
+            }
+
+            <!-- Existing Questions List -->
+            <div class="space-y-3">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <h4 class="font-black text-text-primary">
+                  {{
+                    langService.isArabic()
+                      ? ('الأسئلة الحالية بالامتحان (' + asm.questions.length + ' أسئلة):')
+                      : ('Current Assessment Questions (' + asm.questions.length + ' questions):')
+                  }}
+                </h4>
+
+                @if (asm.isMultiModule) {
+                  <div class="p-1 rounded-2xl bg-surface-bg border border-surface-border flex items-center gap-1 text-xs">
+                    <button
+                      type="button"
+                      (click)="store.selectModuleFilterTab('ALL')"
+                      class="py-1 px-3 rounded-xl font-bold transition-all cursor-pointer flex items-center gap-1.5"
+                      [class.bg-brand-primary]="store.moduleFilterTab() === 'ALL'"
+                      [class.text-white]="store.moduleFilterTab() === 'ALL'"
+                      [class.text-text-secondary]="store.moduleFilterTab() !== 'ALL'"
+                      data-testid="module-filter-all-btn"
+                    >
+                      <span>{{ langService.isArabic() ? 'كل الأسئلة' : 'All' }}</span>
+                      <span class="px-1.5 rounded-full text-[10px] font-mono">{{ asm.questions.length }}</span>
+                    </button>
+                    <button
+                      type="button"
+                      (click)="store.selectModuleFilterTab(1)"
+                      class="py-1 px-3 rounded-xl font-bold transition-all cursor-pointer flex items-center gap-1.5"
+                      [class.bg-brand-primary]="store.moduleFilterTab() === 1"
+                      [class.text-white]="store.moduleFilterTab() === 1"
+                      [class.text-text-secondary]="store.moduleFilterTab() !== 1"
+                      data-testid="module-filter-1-btn"
+                    >
+                      <span>{{ langService.isArabic() ? 'الموديول 1' : 'Mod 1' }}</span>
+                      <span class="px-1.5 rounded-full text-[10px] font-mono">{{ store.module1QuestionsCount() }}</span>
+                    </button>
+                    <button
+                      type="button"
+                      (click)="store.selectModuleFilterTab(2)"
+                      class="py-1 px-3 rounded-xl font-bold transition-all cursor-pointer flex items-center gap-1.5"
+                      [class.bg-brand-primary]="store.moduleFilterTab() === 2"
+                      [class.text-white]="store.moduleFilterTab() === 2"
+                      [class.text-text-secondary]="store.moduleFilterTab() !== 2"
+                      data-testid="module-filter-2-btn"
+                    >
+                      <span>{{ langService.isArabic() ? 'الموديول 2' : 'Mod 2' }}</span>
+                      <span class="px-1.5 rounded-full text-[10px] font-mono">{{ store.module2QuestionsCount() }}</span>
+                    </button>
+                  </div>
+                }
+              </div>
+
+              @for (q of store.editorFilteredQuestions(); track q.id) {
+                <div
+                  [id]="cardIdPrefix + q.id"
+                  class="p-4 rounded-2xl border-[2.5px] bg-surface-card space-y-3 transition-all shadow-xs"
+                  [class.border-surface-border]="store.editingQuestionId() !== q.id"
+                  [class.border-amber-500]="store.editingQuestionId() === q.id"
+                  [class.ring-1]="store.editingQuestionId() === q.id"
+                  [class.ring-amber-500/30]="store.editingQuestionId() === q.id"
+                >
+                  @if (store.editingQuestionId() === q.id) {
+                    <div [attr.data-testid]="inlineEditorTestId">
+                      <app-admin-question-composer
+                        mode="inline-edit"
+                        [draft]="store.composerDraft()"
+                        [isMultiModule]="!!asm.isMultiModule"
+                        [cachedFilePageNumber]="store.cachedFileSession()?.pageNumber ?? null"
+                        [showTypeSwitcher]="true"
+                        [radioGroupName]="'inlineCorrectChoice_' + q.id"
+                        (draftChange)="store.applyComposerDraft($event)"
+                        (saveRequested)="saveQuestion()"
+                        (cancelRequested)="cancelQuestionEdit()"
+                        (mcqKeyChanged)="store.onMcqKeyChanged()"
+                        (manualSliceRequested)="store.openManualSlicerForExistingQuestion(q)"
+                        (changeCachedFileRequested)="store.isAiExtractionModalOpen.set(true)"
+                        (editorFocused)="store.mathKeyboardTarget.set($event)"
+                        (keyboardRequested)="openMathKeyboard($event)"
+                        (atomEditRequested)="onVisualAtomEditRequest($event)"
+                      />
+                    </div>
+                  } @else {
+                    <div class="flex items-center justify-between">
+                      <div class="flex items-center gap-2">
+                        <span class="w-6 h-6 rounded-lg bg-surface-bg border border-surface-border flex items-center justify-center font-mono font-bold text-xs text-text-primary">
+                          {{ q.order }}
+                        </span>
+                        @if (asm.isMultiModule) {
+                          <span
+                            class="px-2 py-0.5 rounded-full text-[10px] font-bold border"
+                            [class.bg-blue-500/10]="q.moduleIndex !== 2"
+                            [class.border-blue-500/20]="q.moduleIndex !== 2"
+                            [class.text-blue-500]="q.moduleIndex !== 2"
+                            [class.bg-purple-500/10]="q.moduleIndex === 2"
+                            [class.border-purple-500/20]="q.moduleIndex === 2"
+                            [class.text-purple-500]="q.moduleIndex === 2"
+                          >
+                            {{ q.moduleIndex === 2 ? (langService.isArabic() ? 'الموديول 2' : 'Module 2') : (langService.isArabic() ? 'الموديول 1' : 'Module 1') }}
+                          </span>
+                        }
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-surface-bg text-text-muted">
+                          @if (q.type === 'MCQ') {
+                            {{ langService.isArabic() ? 'اختيار من متعدد' : 'Multiple Choice' }}
+                          } @else if (q.type === 'INPUT_TEXT') {
+                            {{ langService.isArabic() ? 'إدخال نص / إجابة قصيرة' : 'Short Answer / Text Input' }}
+                          } @else {
+                            {{ langService.isArabic() ? 'مسألة مقالية أو بيانية' : 'Essay / Graphing' }}
+                          }
+                        </span>
+                        <span class="font-bold text-emerald-500 font-mono text-xs">
+                          {{ q.points }} {{ langService.isArabic() ? 'درجات' : 'Pts' }}
+                        </span>
+                      </div>
+
+                      <div class="flex items-center gap-1">
+                        <button
+                          type="button"
+                          (click)="store.moveQuestionUp(q)"
+                          [disabled]="!store.canMoveQuestionUp(q)"
+                          class="p-1.5 rounded-xl border border-surface-border hover:bg-surface-bg disabled:opacity-30 disabled:pointer-events-none text-text-muted hover:text-text-primary transition-colors cursor-pointer"
+                          [title]="langService.isArabic() ? 'رفع ترتيب السؤال للأعلى' : 'Move Question Up'"
+                          data-testid="move-question-up-btn"
+                        >
+                          <app-icon name="arrow-up" [size]="13" />
+                        </button>
+                        <button
+                          type="button"
+                          (click)="store.moveQuestionDown(q)"
+                          [disabled]="!store.canMoveQuestionDown(q)"
+                          class="p-1.5 rounded-xl border border-surface-border hover:bg-surface-bg disabled:opacity-30 disabled:pointer-events-none text-text-muted hover:text-text-primary transition-colors cursor-pointer"
+                          [title]="langService.isArabic() ? 'خفض ترتيب السؤال للأسفل' : 'Move Question Down'"
+                          data-testid="move-question-down-btn"
+                        >
+                          <app-icon name="arrow-down" [size]="13" />
+                        </button>
+                        @if (store.cachedFileSession()) {
+                          <button
+                            type="button"
+                            (click)="store.openManualSlicerForExistingQuestion(q)"
+                            class="p-1.5 rounded-lg text-text-muted hover:text-amber-500 hover:bg-amber-500/10 transition-all cursor-pointer flex items-center gap-1 text-xs"
+                          >
+                            <app-icon name="image" [size]="14" />
+                            <span class="text-[11px] font-bold hidden sm:inline">{{ langService.isArabic() ? 'قص من الملف' : 'Crop' }}</span>
+                          </button>
+                        }
+                        <button
+                          type="button"
+                          (click)="editQuestion(q)"
+                          class="p-1.5 rounded-lg transition-all cursor-pointer flex items-center gap-1 text-xs text-text-muted hover:text-amber-500 hover:bg-amber-500/10"
+                        >
+                          <app-icon name="edit" [size]="14" />
+                          <span class="text-[11px] font-bold hidden sm:inline">{{ langService.isArabic() ? 'تعديل' : 'Edit' }}</span>
+                        </button>
+                        <button
+                          type="button"
+                          (click)="store.deleteQuestion(q.order)"
+                          class="p-1.5 text-text-muted hover:text-rose-500 hover:bg-rose-500/10 rounded-lg transition-all cursor-pointer"
+                        >
+                          <app-icon name="trash" [size]="14" />
+                        </button>
+                      </div>
+                    </div>
+
+                    <div class="text-xs text-text-primary leading-relaxed">
+                      <app-math-formula [text]="q.textAr" />
+                    </div>
+
+                    @if (q.questionImageUrl) {
+                      <img [src]="q.questionImageUrl" [alt]="langService.isArabic() ? 'صورة المسألة' : 'Question image'" loading="lazy" decoding="async" class="max-h-48 rounded-xl border border-surface-border object-contain" />
+                    }
+
+                    @if (q.type === 'MCQ') {
+                      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        @for (opt of q.options; track $index) {
+                          <div
+                            class="p-2.5 rounded-xl border text-xs flex items-center justify-between"
+                            [class.border-emerald-500]="q.correctOptionIndex === $index"
+                            [class.bg-emerald-500/10]="q.correctOptionIndex === $index"
+                            [class.text-emerald-600]="q.correctOptionIndex === $index"
+                            [class.border-surface-border]="q.correctOptionIndex !== $index"
+                          >
+                            <div class="flex items-center gap-2 min-w-0">
+                              <span
+                                class="font-bold font-mono text-xs lowercase shrink-0"
+                                [class.text-emerald-600]="q.correctOptionIndex === $index"
+                                [class.text-text-muted]="q.correctOptionIndex !== $index"
+                              >
+                                {{ optionPrefixes[$index] || (($index + 1) + ':') }}
+                              </span>
+                              <app-math-formula [text]="cleanOptionText(opt)" />
+                            </div>
+                            @if (q.correctOptionIndex === $index) {
+                              <span class="text-[10px] font-bold flex items-center gap-1 shrink-0">
+                                <app-icon name="check" [size]="12" />
+                                <span>{{ langService.isArabic() ? 'الإجابة الصحيحة' : 'Correct Answer' }}</span>
+                              </span>
+                            }
+                          </div>
+                        }
+                      </div>
+                    } @else if (q.type === 'INPUT_TEXT') {
+                      <div class="p-2.5 rounded-xl border border-emerald-500/25 bg-emerald-500/5 space-y-1.5">
+                        <span class="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 block">
+                          {{ langService.isArabic() ? 'الإجابات المقبولة للتصحيح التلقائي:' : 'Accepted Auto-Graded Answers:' }}
+                        </span>
+                        <div class="flex flex-wrap gap-1.5">
+                          @for (ans of (q.acceptedAnswers || []); track $index) {
+                            <span class="px-2.5 py-0.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 font-mono text-xs font-bold">
+                              {{ ans }}
+                            </span>
+                          } @empty {
+                            <span class="text-[11px] text-amber-600 dark:text-amber-400">
+                              {{ langService.isArabic() ? 'لم تُحدد إجابات مقبولة بعد' : 'No accepted answers configured' }}
+                            </span>
+                          }
+                        </div>
+                      </div>
+                    }
+                  }
+                </div>
+              } @empty {
+                <div class="py-8 text-center text-text-muted">
+                  {{ langService.isArabic() ? 'لا توجد أسئلة بعد.' : 'No questions yet.' }}
+                </div>
+              }
+
+              <div class="pt-4 pb-2 flex flex-col sm:flex-row items-center justify-center gap-3">
+                <button
+                  type="button"
+                  (click)="store.resetQuestionForm(); scrollToComposer()"
+                  class="w-full sm:w-auto px-6 py-3.5 rounded-2xl border-2 border-dashed border-brand-primary/50 hover:border-brand-primary bg-brand-primary/5 hover:bg-brand-primary/10 text-brand-primary font-black text-xs sm:text-sm flex items-center justify-center gap-2 transition-all cursor-pointer shadow-sm"
+                  data-testid="bottom-add-question-btn"
+                >
+                  <app-icon name="plus" [size]="16" />
+                  <span>{{ langService.isArabic() ? 'إضافة سؤال جديد' : 'Add Question' }}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        }
+      </div>
+
+      <!-- Error Banner -->
+      @if (store.editorErrorMessage()) {
+        <div class="mx-4 sm:mx-6 mb-2 p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs font-bold flex items-center justify-between gap-3 animate-fade-in">
+          <div class="flex items-center gap-2">
+            <app-icon name="alert-triangle" [size]="16" className="text-rose-500 shrink-0" />
+            <span>{{ store.editorErrorMessage() }}</span>
+          </div>
+          <button
+            type="button"
+            (click)="store.editorErrorMessage.set(null)"
+            class="p-1 rounded-lg hover:bg-rose-500/15 text-rose-500 transition-colors cursor-pointer"
+          >
+            <app-icon name="x" [size]="14" />
+          </button>
+        </div>
+      }
+
+      <!-- Footer -->
+      <div class="px-3.5 sm:px-4 py-2 bg-surface-bg/95 border-t border-surface-border flex items-center justify-between gap-2.5 sm:gap-4 shrink-0 backdrop-blur-sm">
+        <button
+          type="button"
+          (click)="store.closeEditor()"
+          class="px-4 py-1.5 sm:py-2 rounded-xl text-xs font-bold border border-surface-border bg-surface-card hover:bg-surface-bg text-text-secondary hover:text-text-primary transition-all cursor-pointer shrink-0"
+        >
+          {{ langService.isArabic() ? 'إغلاق' : 'Close' }}
+        </button>
+
+        <button
+          type="button"
+          (click)="store.saveAssessmentEditor()"
+          [disabled]="store.isSaving()"
+          class="flex-1 sm:flex-initial px-5 sm:px-7 py-1.5 sm:py-2 rounded-xl text-xs font-black text-white btn-gold-metallic shadow-gold-glow hover:opacity-95 transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+        >
+          <app-icon name="check-circle" [size]="15" />
+          <span>{{ store.isSaving() ? (langService.isArabic() ? 'جارٍ الحفظ...' : 'Saving...') : (langService.isArabic() ? 'حفظ التعديلات' : 'Save Changes') }}</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Questions Index Drawer -->
+  @if (store.isQuestionDrawerOpen()) {
+    <div
+      class="fixed inset-0 z-layer-submodal bg-black/35 backdrop-blur-sm flex justify-end pt-16 sm:pt-20 animate-fade-in"
+      role="dialog"
+      aria-modal="true"
+      (click)="store.isQuestionDrawerOpen.set(false)"
+    >
+      <div
+        class="w-full max-w-xs sm:max-w-sm h-full max-h-full bg-surface-card border-s border-surface-border shadow-2xl flex flex-col p-4 sm:p-5 space-y-4 overflow-hidden"
+        (click)="$event.stopPropagation()"
+      >
+        <div class="flex items-center justify-between pb-3 border-b border-surface-border shrink-0">
+          <div class="flex items-center gap-2">
+            <app-icon name="menu" [size]="18" className="text-brand-primary" />
+            <h4 class="font-black text-sm text-text-primary">
+              {{ langService.isArabic() ? 'فهرس أسئلة الامتحان' : 'Assessment Questions Index' }}
+            </h4>
+            <span class="px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-brand-primary/10 text-brand-primary border border-brand-primary/20">
+              {{ asm.questions.length }}
+            </span>
+          </div>
+          <button type="button" (click)="store.isQuestionDrawerOpen.set(false)" class="p-1.5 rounded-xl hover:bg-surface-bg text-text-muted cursor-pointer">
+            <app-icon name="x" [size]="16" />
+          </button>
+        </div>
+
+        <div class="flex-1 overflow-y-auto space-y-2 pr-1 min-h-0 text-xs">
+          @for (q of asm.questions; track q.id; let idx = $index) {
+            <div
+              (click)="scrollToQuestion(idx)"
+              class="p-2.5 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-2 text-start hover:border-brand-primary hover:bg-brand-primary/5"
+              [class.border-amber-500]="store.editingQuestionId() === q.id"
+              [class.bg-amber-500/10]="store.editingQuestionId() === q.id"
+              [class.border-surface-border]="store.editingQuestionId() !== q.id"
+              [class.bg-surface-bg]="store.editingQuestionId() !== q.id"
+            >
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-6 h-6 rounded-lg font-mono font-bold text-xs flex items-center justify-center shrink-0 border bg-surface-card border-surface-border">
+                  {{ q.order || (idx + 1) }}
+                </span>
+                <p class="text-xs font-bold text-text-primary truncate">
+                  {{ q.textAr || (langService.isArabic() ? 'مسألة رياضية' : 'Math Question') }}
+                </p>
+              </div>
+            </div>
+          }
+        </div>
+      </div>
+    </div>
+  }
+}
+
+<!-- Teacher Virtual Math Keyboard -->
+@if (store.isEditorOpen()) {
+  <app-math-virtual-keyboard
+    [isOpen]="store.isMathKeyboardOpen()"
+    (isOpenChange)="store.isMathKeyboardOpen.set($event)"
+    [targetInput]="store.mathKeyboardTarget()"
+    (valueChange)="store.onMathKeyboardValueChange($event)"
+  />
+}
+
+<!-- AI Question Extraction Modal -->
+@defer (when store.isAiExtractionModalOpen()) {
+  <app-ai-question-extraction-modal
+    [isOpen]="store.isAiExtractionModalOpen()"
+    (isOpenChange)="store.isAiExtractionModalOpen.set($event)"
+    [assessmentId]="store.activeAssessment()?.id || ''"
+    [curriculum]="store.activeAssessment()?.curriculum || 'EGYPTIAN'"
+    [gradeLevel]="store.activeAssessment()?.gradeLevel || 'SEC_3'"
+    [existingSession]="store.cachedFileSession()"
+    [isMultiModule]="!!store.activeAssessment()?.isMultiModule"
+    [defaultModuleIndex]="store.moduleFilterTab() === 2 ? 2 : store.newQuestionModuleIndex()"
+    (questionsExtracted)="store.onQuestionsExtracted($event)"
+    (fileSessionCached)="store.onFileSessionCached($event)"
+    (extractionSourceUpdated)="store.onExtractionSourceUpdated($event)"
+    (manualSlicingRequested)="store.onManualSlicingRequestedFromExtraction($event)"
+    (cancelled)="store.isAiExtractionModalOpen.set(false)"
+  />
+}
+
+<!-- Manual Image Slicer Modal -->
+@if (store.cachedFileSession()) {
+  @defer (when store.isManualSlicerOpen()) {
+    <app-manual-image-slicer-modal
+      [isOpen]="store.isManualSlicerOpen()"
+      (isOpenChange)="store.isManualSlicerOpen.set($event)"
+      [imageSource]="store.getManualSlicerImageSource()"
+      [uploadToCloudinary]="true"
+      [modalTitle]="langService.isArabic() ? 'قص يدوي للمسألة' : 'Manual Question Crop'"
+      (sliceSaved)="store.onManualSliceSaved($event)"
+      (cancelled)="store.isManualSlicerOpen.set(false)"
+    />
+  }
+}

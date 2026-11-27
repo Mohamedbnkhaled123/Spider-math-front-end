@@ -4,6 +4,19 @@
  */
 
 import { IAdminAssessmentQuestion } from '@core/models';
+import {
+  isTextAnswerMatch,
+  normalizeDigits,
+  normalizeTextAnswer,
+  parseMathNumericValue
+} from '../../shared/admin-math-answer.util';
+
+export {
+  isTextAnswerMatch,
+  normalizeDigits,
+  normalizeTextAnswer,
+  parseMathNumericValue
+};
 
 export interface PreviewScoringSummary {
   allQuestionsCount: number;
@@ -25,9 +38,14 @@ export interface PreviewScoringSummary {
 
 export function isInputTextQuestion(q: IAdminAssessmentQuestion): boolean {
   if (!q) return false;
-  const rawType = (q.type as string || '').toUpperCase();
+  const rawType = ((q.type as string) || '').toUpperCase();
   if (rawType === 'INPUT_TEXT' || rawType === 'SHORT_ANSWER') return true;
-  if (rawType !== 'ESSAY' && rawType !== 'ESSAY_PHOTO' && Array.isArray(q.acceptedAnswers) && q.acceptedAnswers.length > 0) {
+  if (
+    rawType !== 'ESSAY' &&
+    rawType !== 'ESSAY_PHOTO' &&
+    Array.isArray(q.acceptedAnswers) &&
+    q.acceptedAnswers.length > 0
+  ) {
     return true;
   }
   return false;
@@ -36,10 +54,9 @@ export function isInputTextQuestion(q: IAdminAssessmentQuestion): boolean {
 export function isEssayQuestion(q: IAdminAssessmentQuestion): boolean {
   if (!q) return false;
   if (isInputTextQuestion(q)) return false;
-  const rawType = (q.type as string || '').toUpperCase();
+  const rawType = ((q.type as string) || '').toUpperCase();
   if (rawType === 'ESSAY' || rawType === 'ESSAY_PHOTO') return true;
   if (rawType === 'MCQ') return false;
-  // Fallback for legacy items without explicit question_type
   return !q.options || q.options.length === 0;
 }
 
@@ -48,63 +65,22 @@ export function isMcqQuestion(q: IAdminAssessmentQuestion): boolean {
   return !isInputTextQuestion(q) && !isEssayQuestion(q);
 }
 
-/**
- * Digit and Text normalization matching utilities for INPUT_TEXT auto-grading.
- */
-export function normalizeDigits(str: string): string {
-  const easternToWestern: Record<string, string> = {
-    '٠': '0', '١': '1', '٢': '2', '٣': '3', '٤': '4',
-    '٥': '5', '٦': '6', '٧': '7', '٨': '8', '٩': '9',
-    '۰': '0', '۱': '1', '۲': '2', '۳': '3', '۴': '4',
-    '۵': '5', '۶': '6', '۷': '7', '۸': '8', '۹': '9'
-  };
-  return str.replace(/[٠-٩۰-۹]/g, (d) => easternToWestern[d] || d);
-}
-
-export function normalizeTextAnswer(str: string): string {
-  if (!str) return '';
-  let res = normalizeDigits(str.trim());
-  res = res.replace(/[\u064B-\u065F\u0670]/g, '');
-  res = res.replace(/\u0640/g, '');
-  res = res.replace(/[أإآٱ]/g, 'ا');
-  res = res.replace(/ة/g, 'ه');
-  res = res.replace(/ى/g, 'ي');
-  res = res.toLowerCase();
-  res = res.replace(/\s*([+\-*/=^<>()\[\],])\s*/g, '$1');
-  return res.replace(/\s+/g, ' ').trim();
-}
-
-export function parseMathNumericValue(str: string): number | null {
-  if (!str) return null;
-  const cleaned = normalizeDigits(str.trim()).replace(/\s+/g, '');
-  let normalizedDec = cleaned;
-  if (/^-?\d+,\d+$/.test(normalizedDec)) {
-    normalizedDec = normalizedDec.replace(',', '.');
+export function getAcceptedAnswersForQuestion(q: IAdminAssessmentQuestion): string[] {
+  if (!q) return [];
+  const list: string[] = [];
+  const rawAccepted = q.acceptedAnswers || (q as any).accepted_answers;
+  if (Array.isArray(rawAccepted)) {
+    for (const item of rawAccepted) {
+      if (typeof item === 'string' && item.trim()) {
+        const trimmed = item.trim();
+        if (!list.includes(trimmed)) list.push(trimmed);
+      }
+    }
   }
-  const fractionMatch = normalizedDec.match(/^(-?\d+)\/(\d+)$/);
-  if (fractionMatch) {
-    const num = parseFloat(fractionMatch[1]);
-    const den = parseFloat(fractionMatch[2]);
-    if (den !== 0) return num / den;
+  const modelAns = q.explanationAr || (q as any).model_answer_text;
+  if (modelAns && typeof modelAns === 'string' && modelAns.trim()) {
+    const trimmed = modelAns.trim();
+    if (!list.includes(trimmed)) list.push(trimmed);
   }
-  if (/^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/.test(normalizedDec)) {
-    const val = Number(normalizedDec);
-    if (!isNaN(val) && isFinite(val)) return val;
-  }
-  return null;
+  return list;
 }
-
-export function isTextAnswerMatch(studentAns: string, acceptedAns: string): boolean {
-  if (!studentAns || !acceptedAns) return false;
-  const normS = normalizeTextAnswer(studentAns);
-  const normA = normalizeTextAnswer(acceptedAns);
-  if (normS === normA) return true;
-  const studentNum = parseMathNumericValue(studentAns);
-  const acceptedNum = parseMathNumericValue(acceptedAns);
-  if (studentNum !== null && acceptedNum !== null && Math.abs(studentNum - acceptedNum) < 1e-6) {
-    return true;
-  }
-  return false;
-}
-
-

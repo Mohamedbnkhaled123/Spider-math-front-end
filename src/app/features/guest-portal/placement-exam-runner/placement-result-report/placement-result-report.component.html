@@ -1,0 +1,106 @@
+<div class="rounded-3xl border border-surface-border bg-surface-card p-8 sm:p-12 shadow-card text-center my-auto relative overflow-hidden">
+  <div class="absolute -top-16 left-1/2 -translate-x-1/2 w-56 h-56 bg-brand-primary/15 rounded-full blur-3xl pointer-events-none"></div>
+
+  <div class="w-20 h-20 rounded-3xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-500 mx-auto flex items-center justify-center mb-6 shadow-sm">
+    <app-icon name="award" [size]="40" />
+  </div>
+
+  <span class="inline-block px-4 py-1.5 rounded-full bg-brand-primary/10 text-brand-primary dark:text-brand-accent text-xs font-black mb-3">
+    {{ langService.isArabic() ? 'تقرير تحديد المستوى' : 'Placement Report' }}
+  </span>
+
+  <h2 class="text-2xl sm:text-4xl font-black text-text-primary mb-2">
+    {{ langService.isArabic() ? 'أحسنت يا ' + studentName() + '!' : 'Well done, ' + studentName() + '!' }}
+  </h2>
+  <p class="text-sm text-text-secondary max-w-xl mx-auto mb-8">
+    {{ langService.isArabic() ? 'تم تسجيل الإجابات.' : 'Responses recorded.' }}
+  </p>
+
+  <!-- Score & Stats Cards -->
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 max-w-2xl mx-auto mb-8">
+    <div class="p-5 rounded-2xl bg-surface-bg border border-surface-border">
+      <span class="text-xs font-bold text-text-muted block mb-1">
+        {{ langService.isArabic() ? 'نسبة الإتقان' : 'Mastery' }}
+      </span>
+      <span class="text-3xl font-black text-brand-primary dark:text-brand-accent font-numeric">
+        {{ result().percentage }}%
+      </span>
+    </div>
+
+    <div class="p-5 rounded-2xl bg-surface-bg border border-surface-border">
+      <span class="text-xs font-bold text-text-muted block mb-1">
+        {{ langService.isArabic() ? 'الدرجة' : 'Score' }}
+      </span>
+      <span class="text-3xl font-black text-emerald-600 dark:text-emerald-400 font-numeric">
+        {{ result().score }} / {{ result().maxScore }}
+      </span>
+    </div>
+
+    <div class="p-5 rounded-2xl bg-surface-bg border border-surface-border">
+      <span class="text-xs font-bold text-text-muted block mb-1">
+        {{ langService.isArabic() ? 'الأسئلة الصحيحة' : 'Correct Answers' }}
+      </span>
+      <span class="text-3xl font-black text-text-primary font-numeric">
+        {{ result().correctAnswersCount }} / {{ result().totalQuestions }}
+      </span>
+    </div>
+  </div>
+
+  <!-- Below 70% Encouraging Phrase Card -->
+  @if (result().percentage < 70) {
+    <div
+      class="p-5 sm:p-6 rounded-3xl border border-sky-500/30 bg-sky-500/10 text-center shadow-sm space-y-2.5 max-w-2xl mx-auto mb-8 animate-fade-in"
+      data-testid="placement-encouraging-banner"
+    >
+      <div class="w-12 h-12 rounded-2xl bg-sky-500/20 text-sky-500 flex items-center justify-center mx-auto shadow-xs">
+        <app-icon name="sparkles" [size]="24" />
+      </div>
+      <p class="text-sm sm:text-base font-black text-text-primary max-w-xl mx-auto leading-relaxed">
+        "{{ encouragingPhrase() }}"
+      </p>
+      <p class="text-[11px] text-text-muted font-bold">
+        {{ langService.isArabic() ? 'مستوى الانطلاق - راجع الأسئلة والدروس لتبدأ رحلة التفوق!' : 'Review questions and lessons to begin your journey to excellence!' }}
+      </p>
+      <button
+        type="button"
+        (click)="openEncouragementRequested.emit()"
+        data-testid="placement-encouragement-card-btn"
+        class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-sky-500/35 bg-sky-500/15 hover:bg-sky-500/25 text-xs font-black text-sky-400 transition-all cursor-pointer"
+      >
+        <app-icon name="sparkles" [size]="14" />
+        <span>{{ langService.isArabic() ? 'بطاقة التشجيع' : 'Encouragement Card' }}</span>
+      </button>
+    </div>
+  }
+
+  <!-- Action Buttons -->
+  <div class="flex flex-wrap items-center justify-center gap-4">
+    @if (result().percentage >= 70) {
+      <button
+        type="button"
+        (click)="openCelebrationRequested.emit()"
+        class="px-6 py-3.5 rounded-xl font-bold text-sm border border-amber-500/30 bg-amber-500/10 text-amber-500 hover:bg-amber-500/20 transition-all flex items-center gap-2 cursor-pointer shadow-sm"
+      >
+        <app-icon name="award" [size]="16" />
+        <span>{{ langService.isArabic() ? 'احتفالية النتيجة' : 'Celebration' }}</span>
+      </button>
+    }
+
+    <a
+      routerLink="/student"
+      class="px-8 py-3.5 rounded-xl font-black text-sm text-white bg-gradient-spider shadow-md hover:shadow-lg transition-all flex items-center gap-2"
+    >
+      <app-icon name="book-open" [size]="18" />
+      <span>{{ langService.isArabic() ? 'لوحة المذاكرة' : 'Dashboard' }}</span>
+    </a>
+
+    <button
+      type="button"
+      (click)="retakeRequested.emit()"
+      class="px-6 py-3.5 rounded-xl font-bold text-sm border border-surface-border bg-surface-bg hover:bg-surface-secondary text-text-primary transition-all flex items-center gap-2 cursor-pointer"
+    >
+      <app-icon name="refresh" [size]="16" />
+      <span>{{ langService.isArabic() ? 'إعادة الاختبار' : 'Retake' }}</span>
+    </button>
+  </div>
+</div>

@@ -13,22 +13,25 @@ import {
 } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
 import { MathFormulaComponent } from '../../../../shared/components/math-formula/math-formula.component';
 import { GraphCalculatorModalComponent } from '../../../../shared/components/graph-calculator-modal/graph-calculator-modal.component';
 import { CelebrationModalComponent } from '../../../../shared/components/celebration-modal/celebration-modal.component';
+import { YoutubeSolutionModalComponent } from '../../../../shared/components/youtube-solution-modal/youtube-solution-modal.component';
 import { getRandomCelebrationPhrase } from '../../../../shared/components/celebration-modal/celebration-messages.data';
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
+import { extractYoutubeVideoId } from '../../../../core/utils/youtube-url.util';
 import { IAdminAssessmentQuestion } from '@core/models';
 import { AssessmentItem } from '../assessment-studio.models';
 import {
   PreviewScoringSummary,
+  getAcceptedAnswersForQuestion,
   isEssayQuestion,
   isInputTextQuestion,
   isMcqQuestion,
   isTextAnswerMatch
 } from './assessment-preview-modal.models';
+import { AssessmentPreviewResultsComponent } from './assessment-preview-results/assessment-preview-results.component';
 
 /**
  * Spider Math Educational Platform (v2.2)
@@ -52,7 +55,9 @@ import {
     AppIconComponent,
     MathFormulaComponent,
     GraphCalculatorModalComponent,
-    CelebrationModalComponent
+    CelebrationModalComponent,
+    YoutubeSolutionModalComponent,
+    AssessmentPreviewResultsComponent
   ],
   templateUrl: './assessment-preview-modal.component.html',
   styleUrl: './assessment-preview-modal.component.scss',
@@ -61,7 +66,6 @@ import {
 export class AssessmentPreviewModalComponent implements OnDestroy {
   readonly langService = inject(LangService);
   private readonly platformId = inject(PLATFORM_ID);
-  private readonly sanitizer = inject(DomSanitizer);
 
   // Inputs & Outputs
   readonly isOpen = input<boolean>(false);
@@ -156,23 +160,7 @@ export class AssessmentPreviewModalComponent implements OnDestroy {
   });
 
   getAcceptedAnswersList(q: IAdminAssessmentQuestion): string[] {
-    if (!q) return [];
-    const list: string[] = [];
-    const rawAccepted = q.acceptedAnswers || (q as any).accepted_answers;
-    if (Array.isArray(rawAccepted)) {
-      for (const item of rawAccepted) {
-        if (typeof item === 'string' && item.trim()) {
-          const t = item.trim();
-          if (!list.includes(t)) list.push(t);
-        }
-      }
-    }
-    const modelAns = q.explanationAr || (q as any).model_answer_text;
-    if (modelAns && typeof modelAns === 'string' && modelAns.trim()) {
-      const t = modelAns.trim();
-      if (!list.includes(t)) list.push(t);
-    }
-    return list;
+    return getAcceptedAnswersForQuestion(q);
   }
 
   isInputTextCorrect(q: IAdminAssessmentQuestion): boolean {
@@ -404,6 +392,7 @@ export class AssessmentPreviewModalComponent implements OnDestroy {
     this.isResultsMode.set(false);
     this.isCalculatorOpen.set(false);
     this.isRefSheetOpen.set(false);
+    this.closeInPlatformSolution();
 
     const asm = this.assessment();
     if (asm?.isMultiModule) {
@@ -427,6 +416,7 @@ export class AssessmentPreviewModalComponent implements OnDestroy {
   closeModal(): void {
     this.isCelebrationOpen.set(false);
     this.isEncouragementOpen.set(false);
+    this.closeInPlatformSolution();
     this.stopTimer();
     this.close.emit();
   }
@@ -479,51 +469,27 @@ export class AssessmentPreviewModalComponent implements OnDestroy {
     this.isRefSheetOpen.set(false);
   }
 
-  readonly activeInPlatformSolution = signal<{
-    rawUrl: string;
-    embedUrl?: SafeResourceUrl | null;
-    type: 'VIDEO' | 'POST';
-    title: string;
-  } | null>(null);
+  readonly activeSolutionUrl = signal<string | null>(null);
+  readonly activeSolutionTitle = signal<string | null>(null);
 
   openInPlatformSolution(url?: string | null, title?: string): void {
-    if (!url) return;
-    const trimmed = url.trim();
-    const videoId = this.extractYoutubeId(trimmed);
-
-    if (videoId) {
-      const embed = this.sanitizer.bypassSecurityTrustResourceUrl(
-        `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&rel=0&modestbranding=1`
-      );
-      this.activeInPlatformSolution.set({
-        rawUrl: trimmed,
-        embedUrl: embed,
-        type: 'VIDEO',
-        title: title || (this.langService.isArabic() ? 'فيديو الحل النموذجي' : 'Video Solution')
-      });
-    } else {
-      const safePostUrl = this.sanitizer.bypassSecurityTrustResourceUrl(trimmed);
-      this.activeInPlatformSolution.set({
-        rawUrl: trimmed,
-        embedUrl: safePostUrl,
-        type: 'POST',
-        title: title || (this.langService.isArabic() ? 'منشور الحل النموذجي' : 'Post Solution')
-      });
-    }
+    const trimmed = url?.trim();
+    if (!trimmed) return;
+    this.activeSolutionUrl.set(trimmed);
+    this.activeSolutionTitle.set(title || null);
   }
 
   closeInPlatformSolution(): void {
-    this.activeInPlatformSolution.set(null);
+    this.activeSolutionUrl.set(null);
+    this.activeSolutionTitle.set(null);
   }
 
   extractYoutubeId(url: string): string | null {
-    if (!url) return null;
-    const match = url.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=|shorts\/))([\w-]{11})/);
-    return match ? match[1] : null;
+    return extractYoutubeVideoId(url);
   }
 
   isYoutubePost(url?: string | null): boolean {
     if (!url) return false;
-    return !this.extractYoutubeId(url) && (url.includes('/post/') || url.includes('/community'));
+    return !extractYoutubeVideoId(url) && (url.includes('/post/') || url.includes('/community'));
   }
 }

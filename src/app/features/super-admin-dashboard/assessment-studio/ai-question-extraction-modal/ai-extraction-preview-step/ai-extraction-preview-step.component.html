@@ -1,0 +1,359 @@
+<div class="space-y-2.5 animate-fade-in">
+  <div class="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-2 p-2.5 sm:px-3.5 sm:py-2 rounded-2xl bg-surface-card border border-surface-border">
+    <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
+      <span class="px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-500 font-bold text-xs">
+        {{
+          langService.isArabic()
+            ? ('صفحة ' + store.currentPageNumber() + ' من ' + store.totalPages())
+            : ('Page ' + store.currentPageNumber() + ' of ' + store.totalPages())
+        }}
+      </span>
+      <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-brand-primary/10 text-brand-primary border border-brand-primary/25">
+        {{ getModeLabel() }}
+      </span>
+      <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-surface-bg text-text-secondary border border-surface-border">
+        {{ langService.isArabic() ? ('مستخرج: ' + store.stagedQuestions().length) : ('Staged: ' + store.stagedQuestions().length) }}
+      </span>
+      @if (store.isUploadingRemoteFile()) {
+        <span
+          class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-600 border border-amber-500/25 inline-flex items-center gap-1"
+          data-testid="cloud-syncing-badge"
+        >
+          <app-icon name="upload-cloud" [size]="11" />
+          <span>{{ langService.isArabic() ? 'جاري حفظ الملف سحابياً...' : 'Syncing file...' }}</span>
+        </span>
+      } @else if (store.remoteFileUrl()) {
+        <span
+          class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 border border-emerald-500/25 inline-flex items-center gap-1"
+          data-testid="cloud-synced-badge"
+        >
+          <app-icon name="check" [size]="11" />
+          <span>{{ langService.isArabic() ? 'متزامن بين الأجهزة' : 'Synced across devices' }}</span>
+        </span>
+      }
+      <span class="text-text-muted text-[11px]">
+        {{ langService.isArabic() ? 'اختر الصفحة المراد استخراجها:' : 'Select target page:' }}
+      </span>
+    </div>
+
+    <div
+      class="flex flex-wrap md:flex-nowrap items-center gap-1.5 w-full md:w-auto md:justify-end shrink-0"
+      data-testid="preview-action-buttons"
+    >
+      <button
+        type="button"
+        (click)="changeFileRequested.emit()"
+        class="flex-auto sm:flex-initial px-2.5 py-1.5 rounded-xl border border-surface-border hover:bg-surface-bg text-text-secondary font-bold transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 text-[11px] whitespace-nowrap"
+      >
+        <app-icon name="rotate-ccw" [size]="12" />
+        <span>{{ langService.isArabic() ? 'تغيير الملف' : 'Change File' }}</span>
+      </button>
+
+      @if (store.extractionMode() === 'MANUAL_CROP') {
+        <button
+          type="button"
+          (click)="manualSliceRequested.emit()"
+          [disabled]="store.isProcessing() || !store.currentDataUrl()"
+          class="flex-auto sm:flex-initial px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-brand-primary hover:opacity-95 text-white font-bold transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-50 text-[11px] whitespace-nowrap"
+        >
+          <app-icon name="image" [size]="13" />
+          <span>
+            {{
+              langService.isArabic()
+                ? ('قص يدوي لصفحة ' + store.currentPageNumber())
+                : ('Crop from Page ' + store.currentPageNumber())
+            }}
+          </span>
+        </button>
+      } @else {
+        <button
+          type="button"
+          (click)="manualSliceRequested.emit()"
+          [disabled]="store.isProcessing() || !store.currentDataUrl()"
+          class="flex-auto sm:flex-initial px-2.5 py-1.5 rounded-xl border border-brand-gold/40 bg-brand-gold/15 hover:bg-brand-gold/25 text-brand-gold font-bold transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 shadow-sm text-[11px] whitespace-nowrap disabled:opacity-50"
+          [title]="langService.isArabic() ? 'نقل الصفحة للقص اليدوي للمسائل' : 'Transfer page for manual cropping'"
+          data-testid="manual-crop-shortcut-btn"
+        >
+          <app-icon name="image" [size]="13" />
+          <span>
+            {{ langService.isArabic() ? 'قص يدوي (بدون AI) ←' : 'Manual Crop (No AI) ->' }}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          (click)="startAiExtractionRequested.emit()"
+          [disabled]="store.isProcessing() || !store.currentDataUrl() || !store.isRangeValid()"
+          class="flex-auto sm:flex-initial px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-brand-primary hover:opacity-95 text-white font-bold transition-all cursor-pointer inline-flex items-center justify-center shadow-sm disabled:opacity-50 text-[11px] whitespace-nowrap"
+          data-testid="start-ai-extraction-btn"
+        >
+          <span>
+            @if (store.pageScopeMode() === 'PAGE_RANGE' && store.totalPages() > 1) {
+              @if (store.rangeEndPage() < store.rangeStartPage()) {
+                {{ langService.isArabic() ? 'استخراج الصفحات' : 'Extract Pages' }}
+              } @else {
+                {{
+                  langService.isArabic()
+                    ? (store.selectedPageCount() === 1
+                        ? ('استخراج صفحة ' + store.rangeStartPage())
+                        : ('استخراج ' + store.selectedPageCount() + ' صفحات (ص ' + store.rangeStartPage() + ' - ' + store.rangeEndPage() + ')'))
+                    : (store.selectedPageCount() === 1
+                        ? ('Extract Page ' + store.rangeStartPage())
+                        : ('Extract ' + store.selectedPageCount() + ' Pages (p. ' + store.rangeStartPage() + ' - ' + store.rangeEndPage() + ')'))
+                }}
+              }
+            } @else {
+              {{ langService.isArabic() ? ('استخراج صفحة ' + store.currentPageNumber()) : ('Extract Page ' + store.currentPageNumber()) }}
+            }
+          </span>
+        </button>
+      }
+    </div>
+  </div>
+
+  <!-- Two-Module Target Selector for Step 2 -->
+  @if (isMultiModule()) {
+    <div
+      class="p-2.5 sm:px-3.5 sm:py-2 rounded-2xl bg-brand-primary/5 border border-brand-primary/25 flex flex-wrap items-center justify-between gap-2.5 text-xs"
+      data-testid="ai-module-target-bar"
+    >
+      <span class="font-bold text-text-primary flex items-center gap-1.5">
+        <app-icon name="grid" [size]="14" className="text-brand-primary" />
+        <span>{{ langService.isArabic() ? 'توجيه الأسئلة المستخرجة إلى:' : 'Target Module for Extracted Questions:' }}</span>
+      </span>
+      <div class="inline-flex rounded-xl p-1 bg-surface-bg border border-surface-border gap-1">
+        <button
+          type="button"
+          (click)="targetModuleChange.emit(1)"
+          [class.bg-brand-primary]="store.targetModuleIndex() === 1"
+          [class.text-white]="store.targetModuleIndex() === 1"
+          [class.text-text-secondary]="store.targetModuleIndex() !== 1"
+          class="px-3 py-1 rounded-lg font-bold transition-all cursor-pointer text-[11px] sm:text-xs whitespace-nowrap"
+          data-testid="ai-target-module-1"
+        >
+          {{ langService.isArabic() ? 'الموديول 1' : 'Module 1' }}
+        </button>
+        <button
+          type="button"
+          (click)="targetModuleChange.emit(2)"
+          [class.bg-brand-primary]="store.targetModuleIndex() === 2"
+          [class.text-white]="store.targetModuleIndex() === 2"
+          [class.text-text-secondary]="store.targetModuleIndex() !== 2"
+          class="px-3 py-1 rounded-lg font-bold transition-all cursor-pointer text-[11px] sm:text-xs whitespace-nowrap"
+          data-testid="ai-target-module-2"
+        >
+          {{ langService.isArabic() ? 'الموديول 2' : 'Module 2' }}
+        </button>
+      </div>
+    </div>
+  }
+
+  <!-- Multi-Page Extraction Scope Controls -->
+  @if (store.totalPages() > 1 && store.extractionMode() !== 'MANUAL_CROP') {
+    <div
+      class="p-2.5 sm:px-3.5 sm:py-2 rounded-2xl bg-surface-card border border-surface-border flex flex-wrap items-center justify-between gap-2.5 text-xs"
+      data-testid="page-scope-bar"
+    >
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="font-bold text-text-secondary text-xs">
+          {{ langService.isArabic() ? 'نطاق الاستخراج:' : 'Extraction Scope:' }}
+        </span>
+        <div class="inline-flex rounded-xl p-1 bg-surface-bg border border-surface-border">
+          <button
+            type="button"
+            (click)="pageScopeModeChange.emit('CURRENT_PAGE')"
+            [class.bg-brand-primary]="store.pageScopeMode() === 'CURRENT_PAGE'"
+            [class.text-white]="store.pageScopeMode() === 'CURRENT_PAGE'"
+            [class.text-text-secondary]="store.pageScopeMode() !== 'CURRENT_PAGE'"
+            class="px-2.5 py-1 rounded-lg font-bold transition-all cursor-pointer text-[11px] sm:text-xs whitespace-nowrap"
+            data-testid="scope-current-page-btn"
+          >
+            {{ langService.isArabic() ? 'الصفحة الحالية' : 'Current Page' }}
+          </button>
+          <button
+            type="button"
+            (click)="pageScopeModeChange.emit('PAGE_RANGE')"
+            [class.bg-brand-primary]="store.pageScopeMode() === 'PAGE_RANGE'"
+            [class.text-white]="store.pageScopeMode() === 'PAGE_RANGE'"
+            [class.text-text-secondary]="store.pageScopeMode() !== 'PAGE_RANGE'"
+            class="px-2.5 py-1 rounded-lg font-bold transition-all cursor-pointer text-[11px] sm:text-xs whitespace-nowrap"
+            data-testid="scope-page-range-btn"
+          >
+            {{ langService.isArabic() ? 'تحديد عدة صفحات' : 'Page Range' }}
+          </button>
+        </div>
+      </div>
+
+      @if (store.pageScopeMode() === 'PAGE_RANGE') {
+        <div class="flex flex-wrap items-center gap-2.5" data-testid="page-range-controls">
+          <div class="flex items-center gap-1.5">
+            <label class="text-text-muted font-bold text-[11px]">
+              {{ langService.isArabic() ? 'من ص:' : 'From:' }}
+            </label>
+            <input
+              #rangeStartInput
+              type="number"
+              [min]="1"
+              [max]="store.totalPages()"
+              [value]="store.rangeStartPage()"
+              (input)="startPageInput.emit($any($event.target).value)"
+              (change)="startPageCommitted.emit({ value: $any($event.target).value, inputEl: rangeStartInput })"
+              (blur)="startPageCommitted.emit({ value: $any($event.target).value, inputEl: rangeStartInput })"
+              class="w-14 px-2 py-1 rounded-lg border border-surface-border bg-surface-bg text-center font-bold text-text-primary text-xs focus:ring-1 focus:ring-brand-primary focus:outline-none"
+              data-testid="range-start-input"
+            />
+          </div>
+
+          <div class="flex items-center gap-1.5">
+            <label class="text-text-muted font-bold text-[11px]">
+              {{ langService.isArabic() ? 'إلى ص:' : 'To:' }}
+            </label>
+            <input
+              #rangeEndInput
+              type="number"
+              [min]="store.minRangeEndPage()"
+              [max]="store.maxRangeEndPage()"
+              [value]="store.rangeEndPage()"
+              (input)="endPageInput.emit($any($event.target).value)"
+              (change)="endPageCommitted.emit({ value: $any($event.target).value, inputEl: rangeEndInput })"
+              (blur)="endPageCommitted.emit({ value: $any($event.target).value, inputEl: rangeEndInput })"
+              class="w-14 px-2 py-1 rounded-lg border border-surface-border bg-surface-bg text-center font-bold text-text-primary text-xs focus:ring-1 focus:ring-brand-primary focus:outline-none"
+              data-testid="range-end-input"
+            />
+          </div>
+
+          <span class="px-2.5 py-1 rounded-lg bg-brand-primary/10 text-brand-primary font-bold text-[11px]">
+            {{
+              langService.isArabic()
+                ? (store.selectedPageCount() === 1 ? '1 صفحة' : (store.selectedPageCount() + ' صفحات'))
+                : (store.selectedPageCount() === 1 ? '1 page' : (store.selectedPageCount() + ' pages'))
+            }}
+          </span>
+
+          @if (store.rangeValidationError(); as rangeErr) {
+            <span class="text-rose-500 font-bold text-[11px]" data-testid="page-range-limit-error">
+              {{ rangeErr }}
+            </span>
+          }
+        </div>
+      }
+    </div>
+  }
+
+  <!-- Non-blocking Cloud Sync Warning Banner -->
+  @if (store.remoteSyncWarning()) {
+    <div
+      class="px-3.5 py-2 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-600 text-[11px] flex items-center justify-between gap-2"
+      data-testid="cloud-sync-warning"
+    >
+      <div class="flex items-center gap-2">
+        <app-icon name="alert-circle" [size]="14" />
+        <span>{{ store.remoteSyncWarning() }}</span>
+      </div>
+      <button
+        type="button"
+        (click)="store.remoteSyncWarning.set(null)"
+        class="text-amber-600 hover:text-amber-700 cursor-pointer shrink-0"
+      >
+        <app-icon name="x" [size]="13" />
+      </button>
+    </div>
+  }
+
+  <!-- Remote Cloud Download State -->
+  @if (store.isDownloadingRemoteFile()) {
+    <div
+      class="rounded-2xl border border-surface-border p-8 bg-surface-bg/50 flex flex-col items-center justify-center min-h-[320px] gap-3 text-center"
+      data-testid="remote-file-loading"
+    >
+      <div class="w-10 h-10 rounded-full border-2 border-brand-primary border-t-transparent animate-spin"></div>
+      <p class="text-xs font-bold text-text-primary">
+        {{ langService.isArabic() ? 'جاري تحميل الملف الكامل المحفوظ من السحابة...' : 'Loading saved file from cloud storage...' }}
+      </p>
+    </div>
+  } @else if (store.remoteDownloadError() && !store.uploadedFile() && store.uploadedImages().length === 0) {
+    <div
+      class="rounded-2xl border border-rose-500/25 p-6 bg-rose-500/5 flex flex-col items-center justify-center min-h-[260px] gap-3 text-center"
+      data-testid="remote-file-error"
+    >
+      <app-icon name="alert-circle" [size]="28" className="text-rose-500" />
+      <p class="text-xs font-bold text-rose-500 max-w-md">{{ store.remoteDownloadError() }}</p>
+      <button
+        type="button"
+        (click)="retryRemoteDownload.emit()"
+        class="px-4 py-2 rounded-xl bg-brand-primary hover:bg-brand-secondary text-white font-bold text-xs cursor-pointer inline-flex items-center gap-1.5"
+        data-testid="retry-remote-download-btn"
+      >
+        <app-icon name="rotate-ccw" [size]="13" />
+        <span>{{ langService.isArabic() ? 'إعادة المحاولة' : 'Retry' }}</span>
+      </button>
+    </div>
+  }
+
+  <!-- PDF Page Viewer -->
+  @if (store.fileType() === 'pdf' && store.uploadedFile()) {
+    <div dir="ltr" class="rounded-2xl border border-surface-border overflow-hidden bg-black/10">
+      <app-pdf-page-viewer
+        dir="ltr"
+        [pdfSrc]="store.uploadedFile()"
+        [initialPage]="store.currentPageNumber()"
+        [scale]="2.0"
+        (pageRendered)="pdfPageRendered.emit($event)"
+        (pageChanged)="pdfPageChanged.emit($event)"
+      />
+    </div>
+  }
+
+  @if (store.fileType() === 'pdf' && !store.uploadedFile() && !store.isDownloadingRemoteFile() && store.currentDataUrl()) {
+    <div
+      class="rounded-2xl border border-surface-border p-4 bg-surface-bg/50 flex flex-col items-center justify-center min-h-[350px] gap-3"
+      data-testid="pdf-fallback-preview"
+    >
+      <img
+        [src]="store.currentDataUrl()"
+        [alt]="langService.isArabic() ? 'معاينة الصفحة المحفوظة' : 'Saved page preview'"
+        class="max-h-[420px] max-w-full rounded-xl shadow-md object-contain bg-white"
+      />
+    </div>
+  }
+
+  <!-- Standalone Image Preview -->
+  @if (store.fileType() === 'image' && !store.isDownloadingRemoteFile()) {
+    <div class="rounded-2xl border border-surface-border p-4 bg-surface-bg/50 flex flex-col items-center justify-center min-h-[350px] gap-3">
+      @if (store.totalPages() > 1) {
+        <div class="flex items-center gap-3 px-3 py-1.5 rounded-xl bg-surface-card border border-surface-border text-xs font-bold">
+          <button
+            type="button"
+            (click)="imagePageChange.emit(store.currentPageNumber() - 1)"
+            [disabled]="store.currentPageNumber() <= 1"
+            class="p-1 rounded-lg hover:bg-surface-bg disabled:opacity-40 cursor-pointer"
+          >
+            <app-icon name="chevron-right" [size]="16" />
+          </button>
+          <span class="text-text-primary">
+            {{
+              langService.isArabic()
+                ? ('صورة ' + store.currentPageNumber() + ' من ' + store.totalPages())
+                : ('Image ' + store.currentPageNumber() + ' of ' + store.totalPages())
+            }}
+          </span>
+          <button
+            type="button"
+            (click)="imagePageChange.emit(store.currentPageNumber() + 1)"
+            [disabled]="store.currentPageNumber() >= store.totalPages()"
+            class="p-1 rounded-lg hover:bg-surface-bg disabled:opacity-40 cursor-pointer"
+          >
+            <app-icon name="chevron-left" [size]="16" />
+          </button>
+        </div>
+      }
+      @if (store.currentDataUrl()) {
+        <img
+          [src]="store.currentDataUrl()"
+          alt="Page preview"
+          class="max-h-[600px] w-auto max-w-full rounded-xl border border-surface-border object-contain shadow-md"
+        />
+      }
+    </div>
+  }
+</div>

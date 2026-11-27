@@ -1,0 +1,229 @@
+// ==============================================================================
+// Signature Keyframe Animations for Students Aged 10-16
+// ==============================================================================
+// 1. Floating Math Symbols (Continuous slow rising drift from bottom of page to top — GPU composited)
+@keyframes floatMathSymbol {
+  0% {
+    transform: translate3d(0, 115vh, 0) rotate(0deg);
+    opacity: 0;
+  }
+
+  8% {
+    opacity: 0.35;
+  }
+
+  88% {
+    opacity: 0.35;
+  }
+
+  100% {
+    transform: translate3d(0, -20vh, 0) rotate(15deg);
+    opacity: 0;
+  }
+}
+
+@keyframes floatMathSymbolSlow {
+  0% {
+    transform: translate3d(0, 120vh, 0) rotate(0deg);
+    opacity: 0;
+  }
+
+  6% {
+    opacity: 0.40;
+  }
+
+  85% {
+    opacity: 0.40;
+  }
+
+  100% {
+    transform: translate3d(0, -25vh, 0) rotate(-18deg);
+    opacity: 0;
+  }
+}
+
+// 2. 4-Point Star Spark Twinkle (✦) (GPU Composited)
+@keyframes sparkTwinkle {
+  0%, 100% {
+    transform: scale(1) rotate(0deg);
+    opacity: 0.85;
+  }
+
+  50% {
+    transform: scale(1.22) rotate(15deg);
+    opacity: 1;
+  }
+}
+
+.animate-float-math,
+.animate-float-math-slow,
+.animate-spark-twinkle,
+.polar-ring-spin {
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+}
+
+// Animation Utility Classes
+.animate-float-math {
+  animation: floatMathSymbol 22s linear infinite;
+}
+
+.animate-float-math-slow {
+  animation: floatMathSymbolSlow 28s linear infinite;
+}
+
+.animate-spark-twinkle {
+  animation: sparkTwinkle 4s ease-in-out infinite;
+}
+
+// ==============================================================================
+// Global Page & Route Navigation View Transitions (0.5s Smooth Easing - R6)
+// ==============================================================================
+::view-transition-group(root) {
+  animation-duration: 0.5s;
+  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+::view-transition-old(root) {
+  animation: 0.5s cubic-bezier(0.16, 1, 0.3, 1) both fadeOutPage;
+}
+
+::view-transition-new(root) {
+  animation: 0.5s cubic-bezier(0.16, 1, 0.3, 1) both fadeInPage;
+}
+
+@keyframes fadeOutPage {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.99);
+  }
+}
+
+@keyframes fadeInPage {
+  from {
+    opacity: 0;
+    transform: scale(1.01) translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+// Router Outlet Container Page Mount Animation (Clean static container to avoid trapping position:fixed modal descendants)
+.page-route-container {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0%;
+}
+
+// ==============================================================================
+// Standardized 0.5s Transitions for Interactive Elements (Modals, Steps, Drawers - R6)
+// ==============================================================================
+@keyframes fadeIn05 {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.fadeIn05,
+.animate-fade-in {
+  animation: fadeIn05 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes fadeSlideUp05 {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.animate-fade-slide-up {
+  animation: fadeSlideUp05 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes modalScaleIn05 {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.modalScaleIn05,
+.animate-scale-up,
+.animate-modal-in {
+  animation: modalScaleIn05 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+// 0.5s Smooth Step & View Transition Physics (Enter & Return)
+@keyframes stepTransition05 {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.995);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-step-transition {
+  animation: stepTransition05 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes stepBack05 {
+  0% {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.995);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-step-back {
+  animation: stepBack05 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+// Universal 0.5s Transition Utility Classes
+.transition-smooth,
+.transition-smooth-500,
+.transition-all-500 {
+  transition: all 0.5s cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+// ==============================================================================
+// Accessibility: Respect User Reduced Motion Preferences
+// ==============================================================================
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  ::view-transition-group(root),
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none !important;
+  }
+}

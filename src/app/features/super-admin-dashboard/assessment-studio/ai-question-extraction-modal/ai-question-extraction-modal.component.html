@@ -13,11 +13,13 @@
           <div class="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-amber-500/20 to-brand-primary/20 border border-amber-500/30 flex items-center justify-center text-amber-500 shadow-sm">
             <app-icon name="sparkles" [size]="18" />
           </div>
-          <div>
-            <h3 class="text-xs sm:text-base font-bold text-text-primary flex items-center gap-2">
-              <span>{{ langService.isArabic() ? (extractionMode() === 'MANUAL_CROP' ? 'القص اليدوي للأسئلة' : 'استخراج الأسئلة') : (extractionMode() === 'MANUAL_CROP' ? 'Manual Question Cropping' : 'Question Extraction') }}</span>
-            </h3>
-          </div>
+          <h3 class="text-xs sm:text-base font-bold text-text-primary">
+            {{
+              langService.isArabic()
+                ? (extractionMode() === 'MANUAL_CROP' ? 'القص اليدوي للأسئلة' : 'استخراج الأسئلة')
+                : (extractionMode() === 'MANUAL_CROP' ? 'Manual Question Cropping' : 'Question Extraction')
+            }}
+          </h3>
         </div>
 
         <button
@@ -40,11 +42,15 @@
             [class.text-brand-primary]="currentStep() === 'UPLOAD_AND_SELECT'"
             [class.text-text-muted]="currentStep() !== 'UPLOAD_AND_SELECT'"
           >
-            <span class="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-mono border shrink-0"
+            <span
+              class="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-mono border shrink-0"
               [class.bg-brand-primary]="currentStep() === 'UPLOAD_AND_SELECT'"
               [class.text-white]="currentStep() === 'UPLOAD_AND_SELECT'"
               [class.border-brand-primary]="currentStep() === 'UPLOAD_AND_SELECT'"
-              [class.border-surface-border]="currentStep() !== 'UPLOAD_AND_SELECT'">1</span>
+              [class.border-surface-border]="currentStep() !== 'UPLOAD_AND_SELECT'"
+            >
+              1
+            </span>
             <span>{{ langService.isArabic() ? 'رفع الملف' : 'Upload' }}</span>
           </button>
 
@@ -60,11 +66,15 @@
             [class.text-text-muted]="currentStep() !== 'PREVIEW_AND_PAGE'"
             data-testid="step-preview-tab-btn"
           >
-            <span class="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-mono border shrink-0"
+            <span
+              class="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-mono border shrink-0"
               [class.bg-brand-primary]="currentStep() === 'PREVIEW_AND_PAGE'"
               [class.text-white]="currentStep() === 'PREVIEW_AND_PAGE'"
               [class.border-brand-primary]="currentStep() === 'PREVIEW_AND_PAGE'"
-              [class.border-surface-border]="currentStep() !== 'PREVIEW_AND_PAGE'">2</span>
+              [class.border-surface-border]="currentStep() !== 'PREVIEW_AND_PAGE'"
+            >
+              2
+            </span>
             <span>{{ langService.isArabic() ? 'معاينة الصفحة' : 'Preview' }}</span>
           </button>
 
@@ -79,13 +89,21 @@
             [class.text-brand-primary]="currentStep() === 'STAGING_REVIEW'"
             [class.text-text-muted]="currentStep() !== 'STAGING_REVIEW'"
           >
-            <span class="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-mono border shrink-0"
+            <span
+              class="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-mono border shrink-0"
               [class.bg-brand-primary]="currentStep() === 'STAGING_REVIEW'"
               [class.text-white]="currentStep() === 'STAGING_REVIEW'"
               [class.border-brand-primary]="currentStep() === 'STAGING_REVIEW'"
-              [class.border-surface-border]="currentStep() !== 'STAGING_REVIEW'">3</span>
+              [class.border-surface-border]="currentStep() !== 'STAGING_REVIEW'"
+            >
+              3
+            </span>
             <span>
-              {{ langService.isArabic() ? ('المراجعة (' + stagedQuestions().length + ')') : ('Review (' + stagedQuestions().length + ')') }}
+              {{
+                langService.isArabic()
+                  ? ('المراجعة (' + stagedQuestions().length + ')')
+                  : ('Review (' + stagedQuestions().length + ')')
+              }}
             </span>
           </button>
         </div>
@@ -113,983 +131,61 @@
 
       <!-- MODAL BODY -->
       <div class="flex-1 overflow-y-auto overflow-x-hidden min-w-0 p-2.5 sm:p-4 space-y-3 custom-scrollbar overscroll-contain">
-
-        <!-- ============================================== -->
-        <!-- STEP 1: UPLOAD & MODE SELECTION -->
-        <!-- ============================================== -->
         @if (currentStep() === 'UPLOAD_AND_SELECT') {
-          <div class="space-y-6 animate-fade-in">
-            <!-- Dropzone -->
-            <div
-              (dragover)="onDragOver($event)"
-              (dragleave)="onDragLeave($event)"
-              (drop)="onFileDropped($event)"
-              (click)="fileInput.click()"
-              class="border-2 border-dashed rounded-2xl p-6 sm:p-8 text-center cursor-pointer transition-all duration-200 bg-surface-bg/50 hover:bg-surface-bg flex flex-col items-center justify-center gap-3"
-              [class.dropzone-active]="isDragging()"
-              [class.border-amber-500]="isDragging()"
-              [class.border-surface-border]="!isDragging()"
-            >
-              <input
-                #fileInput
-                type="file"
-                multiple
-                accept="application/pdf,.pdf,image/png,image/jpeg,image/webp,image/jpg,image/*"
-                class="hidden"
-                (change)="onFileInputChanged($event)"
-              />
-
-              <div class="w-14 h-14 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-500 shadow-inner">
-                <app-icon name="upload-cloud" [size]="28" />
-              </div>
-
-              <div>
-                <h4 class="font-bold text-text-primary text-sm mb-1">
-                  {{ langService.isArabic() ? 'اسحب ملف الامتحان هنا، أو انقر للتصفح' : 'Drag & drop exam file, or click to browse' }}
-                </h4>
-                <p class="text-text-muted text-[11px]">
-                  {{ langService.isArabic() ? 'يدعم ملفات PDF متعددة الصفحات وصور JPG, PNG, WebP' : 'Supports multi-page PDF and JPG, PNG, WebP' }}
-                </p>
-              </div>
-
-              @if (fileName()) {
-                <div class="mt-2 px-3.5 py-1.5 rounded-xl bg-surface-card border border-amber-500/30 text-amber-500 font-mono text-xs flex items-center gap-2">
-                  <app-icon [name]="fileType() === 'pdf' ? 'file-text' : 'image'" [size]="14" />
-                  <span>{{ fileName() }}</span>
-                </div>
-              }
-            </div>
-
-            <!-- Extraction Modes Grid -->
-            <div>
-              <label class="block font-bold text-text-secondary mb-2">
-                {{ langService.isArabic() ? 'نمط استخراج الأسئلة:' : 'Question Extraction Mode:' }}
-              </label>
-
-              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                <!-- Mode 1: Smart Hybrid -->
-                <button
-                  type="button"
-                  (click)="extractionMode.set('SMART_HYBRID')"
-                  class="p-4 rounded-2xl border text-right transition-all cursor-pointer relative overflow-hidden flex flex-col justify-between gap-3"
-                  [class.border-amber-500]="extractionMode() === 'SMART_HYBRID'"
-                  [class.bg-amber-500/10]="extractionMode() === 'SMART_HYBRID'"
-                  [class.ring-2]="extractionMode() === 'SMART_HYBRID'"
-                  [class.ring-amber-500/20]="extractionMode() === 'SMART_HYBRID'"
-                  [class.border-surface-border]="extractionMode() !== 'SMART_HYBRID'"
-                  [class.bg-surface-card]="extractionMode() !== 'SMART_HYBRID'"
-                >
-                  <div class="space-y-1.5">
-                    <div class="flex items-center justify-between">
-                      <span class="font-black text-text-primary text-xs">
-                        {{ langService.isArabic() ? 'النمط الهجين الذكي' : 'Smart Hybrid' }}
-                      </span>
-                      <span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-amber-500/20 text-amber-500">
-                        {{ langService.isArabic() ? 'موصى به' : 'Recommended' }}
-                      </span>
-                    </div>
-                    <p class="text-[11px] text-text-muted leading-relaxed">
-                      {{ langService.isArabic() ? 'استخراج النصوص كمعادلات LaTeX مع قص تلقائي للرسومات.' : 'Extracts LaTeX text with auto-cropped diagrams.' }}
-                    </p>
-                  </div>
-                  <div class="flex items-center gap-1.5 text-[10px] text-amber-500 font-bold">
-                    <app-icon name="check" [size]="12" />
-                    <span>{{ langService.isArabic() ? 'معادلات LaTeX ورسومات' : 'LaTeX + Cropped Diagrams' }}</span>
-                  </div>
-                </button>
-
-                <!-- Mode 2: Text & LaTeX Only -->
-                <button
-                  type="button"
-                  (click)="extractionMode.set('TEXT_LATEX_ONLY')"
-                  class="p-4 rounded-2xl border text-right transition-all cursor-pointer flex flex-col justify-between gap-3"
-                  [class.border-brand-primary]="extractionMode() === 'TEXT_LATEX_ONLY'"
-                  [class.bg-brand-primary/10]="extractionMode() === 'TEXT_LATEX_ONLY'"
-                  [class.ring-2]="extractionMode() === 'TEXT_LATEX_ONLY'"
-                  [class.ring-brand-primary/20]="extractionMode() === 'TEXT_LATEX_ONLY'"
-                  [class.border-surface-border]="extractionMode() !== 'TEXT_LATEX_ONLY'"
-                  [class.bg-surface-card]="extractionMode() !== 'TEXT_LATEX_ONLY'"
-                >
-                  <div class="space-y-1.5">
-                    <span class="font-black text-text-primary text-xs block">
-                      {{ langService.isArabic() ? 'نصوص ومعادلات فقط' : 'Text & LaTeX Only' }}
-                    </span>
-                    <p class="text-[11px] text-text-muted leading-relaxed">
-                      {{ langService.isArabic() ? 'للجبر والمعادلات دون رسومات.' : 'For equations without diagrams.' }}
-                    </p>
-                  </div>
-                  <div class="flex items-center gap-1.5 text-[10px] text-brand-primary font-bold">
-                    <app-icon name="calculator" [size]="12" />
-                    <span>{{ langService.isArabic() ? 'نصوص وخيارات LaTeX' : 'Text & LaTeX MCQ' }}</span>
-                  </div>
-                </button>
-
-                <!-- Mode 3: Full Question Image Crop -->
-                <button
-                  type="button"
-                  (click)="extractionMode.set('FULL_IMAGE_CROP')"
-                  class="p-4 rounded-2xl border text-right transition-all cursor-pointer flex flex-col justify-between gap-3"
-                  [class.border-cyan-500]="extractionMode() === 'FULL_IMAGE_CROP'"
-                  [class.bg-cyan-500/10]="extractionMode() === 'FULL_IMAGE_CROP'"
-                  [class.ring-2]="extractionMode() === 'FULL_IMAGE_CROP'"
-                  [class.ring-cyan-500/20]="extractionMode() === 'FULL_IMAGE_CROP'"
-                  [class.border-surface-border]="extractionMode() !== 'FULL_IMAGE_CROP'"
-                  [class.bg-surface-card]="extractionMode() !== 'FULL_IMAGE_CROP'"
-                >
-                  <div class="space-y-1.5">
-                    <span class="font-black text-text-primary text-xs block">
-                      {{ langService.isArabic() ? 'قص السؤال كصورة كاملة' : 'Full Question Image' }}
-                    </span>
-                    <p class="text-[11px] text-text-muted leading-relaxed">
-                      {{ langService.isArabic() ? 'قص السؤال بالكامل كصورة WebP عالية الدقة.' : 'Crops entire question problem as high-res WebP.' }}
-                    </p>
-                  </div>
-                  <div class="flex items-center gap-1.5 text-[10px] text-cyan-600 font-bold">
-                    <app-icon name="image" [size]="12" />
-                    <span>{{ langService.isArabic() ? 'صور مقصوصة بالكامل' : 'Full Image Cards' }}</span>
-                  </div>
-                </button>
-
-                <!-- Mode 4: Manual Crop (No AI) -->
-                <button
-                  type="button"
-                  (click)="extractionMode.set('MANUAL_CROP')"
-                  class="p-4 rounded-2xl border text-right transition-all cursor-pointer flex flex-col justify-between gap-3"
-                  [class.border-emerald-500]="extractionMode() === 'MANUAL_CROP'"
-                  [class.bg-emerald-500/10]="extractionMode() === 'MANUAL_CROP'"
-                  [class.ring-2]="extractionMode() === 'MANUAL_CROP'"
-                  [class.ring-emerald-500/20]="extractionMode() === 'MANUAL_CROP'"
-                  [class.border-surface-border]="extractionMode() !== 'MANUAL_CROP'"
-                  [class.bg-surface-card]="extractionMode() !== 'MANUAL_CROP'"
-                >
-                  <div class="space-y-1.5">
-                    <div class="flex items-center justify-between">
-                      <span class="font-black text-text-primary text-xs">
-                        {{ langService.isArabic() ? 'القص اليدوي' : 'Manual Crop' }}
-                      </span>
-                      <span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-emerald-500/20 text-emerald-500">
-                        {{ langService.isArabic() ? 'بدون AI' : 'No AI' }}
-                      </span>
-                    </div>
-                    <p class="text-[11px] text-text-muted leading-relaxed">
-                      {{ langService.isArabic() ? 'رفع ملف وقص الأسئلة والمسائل يدوياً بدقة تامة.' : 'Upload file and manually crop questions with precision.' }}
-                    </p>
-                  </div>
-                  <div class="flex items-center gap-1.5 text-[10px] text-emerald-500 font-bold">
-                    <app-icon name="image" [size]="12" />
-                    <span>{{ langService.isArabic() ? 'قص يدوي مباشر' : 'Direct Manual Crop' }}</span>
-                  </div>
-                </button>
-              </div>
-            </div>
-
-            <!-- Optional Custom Gemini API Key (Only needed for AI Extraction modes) -->
-            @if (extractionMode() !== 'MANUAL_CROP') {
-              <div class="p-3.5 bg-surface-card border border-surface-border rounded-2xl">
-                <div
-                  class="flex items-center justify-between cursor-pointer select-none"
-                  (click)="isApiKeyCollapsed.set(!isApiKeyCollapsed())"
-                >
-                  <div class="flex items-center gap-2.5">
-                    <div class="w-7 h-7 rounded-lg bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-500">
-                      <app-icon name="lock" [size]="14" />
-                    </div>
-                    <div>
-                      <span class="text-xs font-bold text-text-primary block">
-                        {{ langService.isArabic() ? 'مفتاح Gemini API (اختياري)' : 'Custom Gemini API Key (Optional)' }}
-                      </span>
-                      <span class="text-[10px] text-text-muted">
-                        {{ langService.isArabic() ? 'مفتاح افتراضي مفعّل.' : 'Default key active.' }}
-                      </span>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    class="px-2.5 py-1 rounded-lg bg-surface-bg border border-surface-border text-text-secondary hover:text-text-primary text-[10px] font-bold"
-                  >
-                    {{ isApiKeyCollapsed() ? (langService.isArabic() ? 'تعديل' : 'Edit') : (langService.isArabic() ? 'إخفاء' : 'Hide') }}
-                  </button>
-                </div>
-
-                @if (!isApiKeyCollapsed()) {
-                  <div class="mt-3 pt-3 border-t border-surface-border space-y-2 animate-fade-in">
-                    <div class="flex items-center gap-2">
-                      <input
-                        type="password"
-                        [ngModel]="customApiKey()"
-                        (ngModelChange)="onCustomApiKeyChanged($event)"
-                        placeholder="AQ.Ab... or AIzaSy..."
-                        class="flex-1 px-3 py-1.5 text-xs bg-surface-bg border border-surface-border rounded-xl text-text-primary focus:border-amber-500 focus:outline-none font-mono"
-                      />
-                      @if (customApiKey()) {
-                        <button
-                          type="button"
-                          (click)="onCustomApiKeyChanged('')"
-                          class="px-3 py-1.5 text-[11px] rounded-xl bg-rose-500/10 text-rose-500 border border-rose-500/20 hover:bg-rose-500/20 font-bold transition-all cursor-pointer"
-                        >
-                          {{ langService.isArabic() ? 'مسح' : 'Clear' }}
-                        </button>
-                      }
-                    </div>
-                    <p class="text-[10px] text-text-muted">
-                      {{ langService.isArabic() ? 'يُحفظ محلياً بمتصفحك.' : 'Saved locally.' }}
-                    </p>
-                  </div>
-                }
-              </div>
-            }
-
-            <!-- Continue Button -->
-            @if (canPreviewPage()) {
-              <div class="flex justify-end pt-2">
-                <button
-                  type="button"
-                  (click)="goToStep('PREVIEW_AND_PAGE')"
-                  class="px-6 py-2.5 rounded-xl bg-brand-primary hover:bg-brand-secondary text-white font-bold transition-all cursor-pointer flex items-center gap-2 shadow-sm text-xs"
-                >
-                  <span>{{ langService.isArabic() ? (extractionMode() === 'MANUAL_CROP' ? 'متابعة للقص اليدوي' : 'معاينة الصفحة') : (extractionMode() === 'MANUAL_CROP' ? 'Continue to Manual Crop' : 'Continue to Preview') }}</span>
-                  <app-icon [name]="langService.isRtl() ? 'chevron-left' : 'chevron-right'" [size]="14" />
-                </button>
-              </div>
-            }
-          </div>
+          <app-ai-extraction-upload-step
+            (dragOverEvent)="onDragOver($event)"
+            (dragLeaveEvent)="onDragLeave($event)"
+            (fileDroppedEvent)="onFileDropped($event)"
+            (fileInputChangedEvent)="onFileInputChanged($event)"
+            (customApiKeyChange)="onCustomApiKeyChanged($event)"
+            (continueRequested)="goToStep('PREVIEW_AND_PAGE')"
+          />
         }
 
-        <!-- ============================================== -->
-        <!-- STEP 2: PDF / IMAGE PAGE PREVIEW & NAVIGATION -->
-        <!-- ============================================== -->
         @if (currentStep() === 'PREVIEW_AND_PAGE') {
-          <div class="space-y-2.5 animate-fade-in">
-            <div class="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-2 p-2.5 sm:px-3.5 sm:py-2 rounded-2xl bg-surface-card border border-surface-border">
-              <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
-                <span class="px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-500 font-bold text-xs">
-                  {{ langService.isArabic() ? ('صفحة ' + currentPageNumber() + ' من ' + totalPages()) : ('Page ' + currentPageNumber() + ' of ' + totalPages()) }}
-                </span>
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-brand-primary/10 text-brand-primary border border-brand-primary/25">
-                  {{ langService.isArabic()
-                    ? (extractionMode() === 'SMART_HYBRID' ? 'النمط الهجين' : (extractionMode() === 'TEXT_LATEX_ONLY' ? 'نصوص ومعادلات' : (extractionMode() === 'MANUAL_CROP' ? 'القص اليدوي' : 'قص كامل')))
-                    : (extractionMode() === 'SMART_HYBRID' ? 'Smart Hybrid' : (extractionMode() === 'TEXT_LATEX_ONLY' ? 'Text & Formulas' : (extractionMode() === 'MANUAL_CROP' ? 'Manual Crop' : 'Full Image')))
-                  }}
-                </span>
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-surface-bg text-text-secondary border border-surface-border">
-                  {{ langService.isArabic() ? ('مستخرج: ' + stagedQuestions().length) : ('Staged: ' + stagedQuestions().length) }}
-                </span>
-                @if (isUploadingRemoteFile()) {
-                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-600 border border-amber-500/25 inline-flex items-center gap-1" data-testid="cloud-syncing-badge">
-                    <app-icon name="upload-cloud" [size]="11" />
-                    <span>{{ langService.isArabic() ? 'جاري حفظ الملف سحابياً...' : 'Syncing file...' }}</span>
-                  </span>
-                } @else if (remoteFileUrl()) {
-                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 border border-emerald-500/25 inline-flex items-center gap-1" data-testid="cloud-synced-badge">
-                    <app-icon name="check" [size]="11" />
-                    <span>{{ langService.isArabic() ? 'متزامن بين الأجهزة' : 'Synced across devices' }}</span>
-                  </span>
-                }
-                <span class="text-text-muted text-[11px]">
-                  {{ langService.isArabic() ? 'اختر الصفحة المراد استخراجها:' : 'Select target page:' }}
-                </span>
-              </div>
-
-              <div class="flex flex-wrap md:flex-nowrap items-center gap-1.5 w-full md:w-auto md:justify-end shrink-0" data-testid="preview-action-buttons">
-                <button
-                  type="button"
-                  (click)="goToStep('UPLOAD_AND_SELECT')"
-                  class="flex-auto sm:flex-initial px-2.5 py-1.5 rounded-xl border border-surface-border hover:bg-surface-bg text-text-secondary font-bold transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 text-[11px] whitespace-nowrap"
-                >
-                  <app-icon name="rotate-ccw" [size]="12" />
-                  <span>{{ langService.isArabic() ? 'تغيير الملف' : 'Change File' }}</span>
-                </button>
-
-                @if (extractionMode() === 'MANUAL_CROP') {
-                  <button
-                    type="button"
-                    (click)="useFileForManualSlicing()"
-                    [disabled]="isProcessing() || !currentDataUrl()"
-                    class="flex-auto sm:flex-initial px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-brand-primary hover:opacity-95 text-white font-bold transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-50 text-[11px] whitespace-nowrap"
-                  >
-                    <app-icon name="image" [size]="13" />
-                    <span>
-                      {{ langService.isArabic() ? ('قص يدوي لصفحة ' + currentPageNumber()) : ('Crop from Page ' + currentPageNumber()) }}
-                    </span>
-                  </button>
-                } @else {
-                  <button
-                    type="button"
-                    (click)="useFileForManualSlicing()"
-                    [disabled]="isProcessing() || !currentDataUrl()"
-                    class="flex-auto sm:flex-initial px-2.5 py-1.5 rounded-xl border border-brand-gold/40 bg-brand-gold/15 hover:bg-brand-gold/25 text-brand-gold font-bold transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 shadow-sm text-[11px] whitespace-nowrap disabled:opacity-50"
-                    [title]="langService.isArabic() ? 'نقل الصفحة للقص اليدوي للمسائل' : 'Transfer page for manual cropping'"
-                    data-testid="manual-crop-shortcut-btn"
-                  >
-                    <app-icon name="image" [size]="13" />
-                    <span>
-                      {{ langService.isArabic() ? 'قص يدوي (بدون AI) ←' : 'Manual Crop (No AI) →' }}
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    (click)="startAiExtraction()"
-                    [disabled]="isProcessing() || !currentDataUrl() || !isRangeValid()"
-                    class="flex-auto sm:flex-initial px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-brand-primary hover:opacity-95 text-white font-bold transition-all cursor-pointer inline-flex items-center justify-center shadow-sm disabled:opacity-50 text-[11px] whitespace-nowrap"
-                    data-testid="start-ai-extraction-btn"
-                  >
-                    <span>
-                      @if (pageScopeMode() === 'PAGE_RANGE' && totalPages() > 1) {
-                        @if (rangeEndPage() < rangeStartPage()) {
-                          {{ langService.isArabic() ? 'استخراج الصفحات' : 'Extract Pages' }}
-                        } @else {
-                          {{ langService.isArabic()
-                              ? (selectedPageCount() === 1 ? ('استخراج صفحة ' + rangeStartPage()) : ('استخراج ' + selectedPageCount() + ' صفحات (ص ' + rangeStartPage() + ' - ' + rangeEndPage() + ')'))
-                              : (selectedPageCount() === 1 ? ('Extract Page ' + rangeStartPage()) : ('Extract ' + selectedPageCount() + ' Pages (p. ' + rangeStartPage() + ' - ' + rangeEndPage() + ')')) }}
-                        }
-                      } @else {
-                        {{ langService.isArabic() ? ('استخراج صفحة ' + currentPageNumber()) : ('Extract Page ' + currentPageNumber()) }}
-                      }
-                    </span>
-                  </button>
-                }
-              </div>
-            </div>
-
-            <!-- Two-Module Target Selector for Step 2 -->
-            @if (isMultiModule()) {
-              <div class="p-2.5 sm:px-3.5 sm:py-2 rounded-2xl bg-brand-primary/5 border border-brand-primary/25 flex flex-wrap items-center justify-between gap-2.5 text-xs" data-testid="ai-module-target-bar">
-                <span class="font-bold text-text-primary flex items-center gap-1.5">
-                  <app-icon name="grid" [size]="14" className="text-brand-primary" />
-                  <span>{{ langService.isArabic() ? 'توجيه الأسئلة المستخرجة إلى:' : 'Target Module for Extracted Questions:' }}</span>
-                </span>
-                <div class="inline-flex rounded-xl p-1 bg-surface-bg border border-surface-border gap-1">
-                  <button
-                    type="button"
-                    (click)="setTargetModuleIndex(1)"
-                    [class.bg-brand-primary]="targetModuleIndex() === 1"
-                    [class.text-white]="targetModuleIndex() === 1"
-                    [class.text-text-secondary]="targetModuleIndex() !== 1"
-                    class="px-3 py-1 rounded-lg font-bold transition-all cursor-pointer text-[11px] sm:text-xs whitespace-nowrap"
-                    data-testid="ai-target-module-1"
-                  >
-                    {{ langService.isArabic() ? 'الموديول 1' : 'Module 1' }}
-                  </button>
-                  <button
-                    type="button"
-                    (click)="setTargetModuleIndex(2)"
-                    [class.bg-brand-primary]="targetModuleIndex() === 2"
-                    [class.text-white]="targetModuleIndex() === 2"
-                    [class.text-text-secondary]="targetModuleIndex() !== 2"
-                    class="px-3 py-1 rounded-lg font-bold transition-all cursor-pointer text-[11px] sm:text-xs whitespace-nowrap"
-                    data-testid="ai-target-module-2"
-                  >
-                    {{ langService.isArabic() ? 'الموديول 2' : 'Module 2' }}
-                  </button>
-                </div>
-              </div>
-            }
-
-            <!-- Multi-Page Extraction Scope Controls -->
-            @if (totalPages() > 1 && extractionMode() !== 'MANUAL_CROP') {
-              <div class="p-2.5 sm:px-3.5 sm:py-2 rounded-2xl bg-surface-card border border-surface-border flex flex-wrap items-center justify-between gap-2.5 text-xs" data-testid="page-scope-bar">
-                <div class="flex flex-wrap items-center gap-2">
-                  <span class="font-bold text-text-secondary text-xs">
-                    {{ langService.isArabic() ? 'نطاق الاستخراج:' : 'Extraction Scope:' }}
-                  </span>
-                  <div class="inline-flex rounded-xl p-1 bg-surface-bg border border-surface-border">
-                    <button
-                      type="button"
-                      (click)="setPageScopeMode('CURRENT_PAGE')"
-                      [class.bg-brand-primary]="pageScopeMode() === 'CURRENT_PAGE'"
-                      [class.text-white]="pageScopeMode() === 'CURRENT_PAGE'"
-                      [class.text-text-secondary]="pageScopeMode() !== 'CURRENT_PAGE'"
-                      class="px-2.5 py-1 rounded-lg font-bold transition-all cursor-pointer text-[11px] sm:text-xs whitespace-nowrap"
-                      data-testid="scope-current-page-btn"
-                    >
-                      {{ langService.isArabic() ? 'الصفحة الحالية' : 'Current Page' }}
-                    </button>
-                    <button
-                      type="button"
-                      (click)="setPageScopeMode('PAGE_RANGE')"
-                      [class.bg-brand-primary]="pageScopeMode() === 'PAGE_RANGE'"
-                      [class.text-white]="pageScopeMode() === 'PAGE_RANGE'"
-                      [class.text-text-secondary]="pageScopeMode() !== 'PAGE_RANGE'"
-                      class="px-2.5 py-1 rounded-lg font-bold transition-all cursor-pointer text-[11px] sm:text-xs whitespace-nowrap"
-                      data-testid="scope-page-range-btn"
-                    >
-                      {{ langService.isArabic() ? 'تحديد عدة صفحات' : 'Page Range' }}
-                    </button>
-                  </div>
-                </div>
-
-                @if (pageScopeMode() === 'PAGE_RANGE') {
-                  <div class="flex flex-wrap items-center gap-2.5" data-testid="page-range-controls">
-                    <div class="flex items-center gap-1.5">
-                      <label class="text-text-muted font-bold text-[11px]">
-                        {{ langService.isArabic() ? 'من ص:' : 'From:' }}
-                      </label>
-                      <input
-                        #rangeStartInput
-                        type="number"
-                        [min]="1"
-                        [max]="totalPages()"
-                        [value]="rangeStartPage()"
-                        (input)="onStartPageInput($any($event.target).value)"
-                        (change)="onStartPageChanged($any($event.target).value, rangeStartInput)"
-                        (blur)="onStartPageChanged($any($event.target).value, rangeStartInput)"
-                        class="w-14 px-2 py-1 rounded-lg border border-surface-border bg-surface-bg text-center font-bold text-text-primary text-xs focus:ring-1 focus:ring-brand-primary focus:outline-none"
-                        data-testid="range-start-input"
-                      />
-                    </div>
-
-                    <div class="flex items-center gap-1.5">
-                      <label class="text-text-muted font-bold text-[11px]">
-                        {{ langService.isArabic() ? 'إلى ص:' : 'To:' }}
-                      </label>
-                      <input
-                        #rangeEndInput
-                        type="number"
-                        [min]="minRangeEndPage()"
-                        [max]="maxRangeEndPage()"
-                        [value]="rangeEndPage()"
-                        (input)="onEndPageInput($any($event.target).value)"
-                        (change)="onEndPageChanged($any($event.target).value, rangeEndInput)"
-                        (blur)="onEndPageChanged($any($event.target).value, rangeEndInput)"
-                        class="w-14 px-2 py-1 rounded-lg border border-surface-border bg-surface-bg text-center font-bold text-text-primary text-xs focus:ring-1 focus:ring-brand-primary focus:outline-none"
-                        data-testid="range-end-input"
-                      />
-                    </div>
-
-                    <span class="px-2.5 py-1 rounded-lg bg-brand-primary/10 text-brand-primary font-bold text-[11px]">
-                      {{ langService.isArabic() ? (selectedPageCount() === 1 ? '1 صفحة' : (selectedPageCount() + ' صفحات')) : (selectedPageCount() === 1 ? '1 page' : (selectedPageCount() + ' pages')) }}
-                    </span>
-
-                    @if (rangeValidationError(); as rangeErr) {
-                      <span class="text-rose-500 font-bold text-[11px]" data-testid="page-range-limit-error">
-                        {{ rangeErr }}
-                      </span>
-                    }
-                  </div>
-                }
-              </div>
-            }
-
-            <!-- Non-blocking Cloud Sync Warning Banner -->
-            @if (remoteSyncWarning()) {
-              <div class="px-3.5 py-2 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-600 text-[11px] flex items-center justify-between gap-2" data-testid="cloud-sync-warning">
-                <div class="flex items-center gap-2">
-                  <app-icon name="alert-circle" [size]="14" />
-                  <span>{{ remoteSyncWarning() }}</span>
-                </div>
-                <button type="button" (click)="remoteSyncWarning.set(null)" class="text-amber-600 hover:text-amber-700 cursor-pointer shrink-0">
-                  <app-icon name="x" [size]="13" />
-                </button>
-              </div>
-            }
-
-            <!-- Remote Cloud Download State (Cross-Device / Cache Recovery) -->
-            @if (isDownloadingRemoteFile()) {
-              <div class="rounded-2xl border border-surface-border p-8 bg-surface-bg/50 flex flex-col items-center justify-center min-h-[320px] gap-3 text-center" data-testid="remote-file-loading">
-                <div class="w-10 h-10 rounded-full border-2 border-brand-primary border-t-transparent animate-spin"></div>
-                <p class="text-xs font-bold text-text-primary">
-                  {{ langService.isArabic() ? 'جاري تحميل الملف الكامل المحفوظ من السحابة...' : 'Loading saved file from cloud storage...' }}
-                </p>
-              </div>
-            } @else if (remoteDownloadError() && !uploadedFile() && uploadedImages().length === 0) {
-              <div class="rounded-2xl border border-rose-500/25 p-6 bg-rose-500/5 flex flex-col items-center justify-center min-h-[260px] gap-3 text-center" data-testid="remote-file-error">
-                <app-icon name="alert-circle" [size]="28" className="text-rose-500" />
-                <p class="text-xs font-bold text-rose-500 max-w-md">{{ remoteDownloadError() }}</p>
-                <button
-                  type="button"
-                  (click)="retryRemoteDownload()"
-                  class="px-4 py-2 rounded-xl bg-brand-primary hover:bg-brand-secondary text-white font-bold text-xs cursor-pointer inline-flex items-center gap-1.5"
-                  data-testid="retry-remote-download-btn"
-                >
-                  <app-icon name="rotate-ccw" [size]="13" />
-                  <span>{{ langService.isArabic() ? 'إعادة المحاولة' : 'Retry' }}</span>
-                </button>
-              </div>
-            }
-
-            <!-- PDF Page Viewer Component -->
-            @if (fileType() === 'pdf' && uploadedFile()) {
-              <div dir="ltr" class="rounded-2xl border border-surface-border overflow-hidden bg-black/10">
-                <app-pdf-page-viewer
-                  dir="ltr"
-                  [pdfSrc]="uploadedFile()"
-                  [initialPage]="currentPageNumber()"
-                  [scale]="2.0"
-                  (pageRendered)="onPdfPageRendered($event)"
-                  (pageChanged)="onPdfPageChanged($event)"
-                />
-              </div>
-            }
-
-            @if (fileType() === 'pdf' && !uploadedFile() && !isDownloadingRemoteFile() && currentDataUrl()) {
-              <div class="rounded-2xl border border-surface-border p-4 bg-surface-bg/50 flex flex-col items-center justify-center min-h-[350px] gap-3" data-testid="pdf-fallback-preview">
-                <img
-                  [src]="currentDataUrl()"
-                  [alt]="langService.isArabic() ? 'معاينة الصفحة المحفوظة' : 'Saved page preview'"
-                  class="max-h-[420px] max-w-full rounded-xl shadow-md object-contain bg-white"
-                />
-              </div>
-            }
-
-            <!-- Standalone Image Preview (When uploading single or multiple image files) -->
-            @if (fileType() === 'image' && !isDownloadingRemoteFile()) {
-              <div class="rounded-2xl border border-surface-border p-4 bg-surface-bg/50 flex flex-col items-center justify-center min-h-[350px] gap-3">
-                @if (totalPages() > 1) {
-                  <div class="flex items-center gap-3 px-3 py-1.5 rounded-xl bg-surface-card border border-surface-border text-xs font-bold">
-                    <button
-                      type="button"
-                      (click)="goToImagePage(currentPageNumber() - 1)"
-                      [disabled]="currentPageNumber() <= 1"
-                      class="p-1 rounded-lg hover:bg-surface-bg disabled:opacity-40 cursor-pointer"
-                    >
-                      <app-icon name="chevron-right" [size]="16" />
-                    </button>
-                    <span class="text-text-primary">
-                      {{ langService.isArabic() ? ('صورة ' + currentPageNumber() + ' من ' + totalPages()) : ('Image ' + currentPageNumber() + ' of ' + totalPages()) }}
-                    </span>
-                    <button
-                      type="button"
-                      (click)="goToImagePage(currentPageNumber() + 1)"
-                      [disabled]="currentPageNumber() >= totalPages()"
-                      class="p-1 rounded-lg hover:bg-surface-bg disabled:opacity-40 cursor-pointer"
-                    >
-                      <app-icon name="chevron-left" [size]="16" />
-                    </button>
-                  </div>
-                }
-                @if (currentDataUrl()) {
-                  <img
-                    [src]="currentDataUrl()"
-                    alt="Page preview"
-                    class="max-h-[600px] w-auto max-w-full rounded-xl border border-surface-border object-contain shadow-md"
-                  />
-                }
-              </div>
-            }
-          </div>
+          <app-ai-extraction-preview-step
+            [isMultiModule]="isMultiModule()"
+            (changeFileRequested)="goToStep('UPLOAD_AND_SELECT')"
+            (manualSliceRequested)="useFileForManualSlicing()"
+            (startAiExtractionRequested)="startAiExtraction()"
+            (targetModuleChange)="setTargetModuleIndex($event)"
+            (pageScopeModeChange)="setPageScopeMode($event)"
+            (startPageInput)="onStartPageInput($event)"
+            (startPageCommitted)="onStartPageChanged($event.value, $event.inputEl)"
+            (endPageInput)="onEndPageInput($event)"
+            (endPageCommitted)="onEndPageChanged($event.value, $event.inputEl)"
+            (retryRemoteDownload)="retryRemoteDownload()"
+            (pdfPageRendered)="onPdfPageRendered($event)"
+            (pdfPageChanged)="onPdfPageChanged($event)"
+            (imagePageChange)="goToImagePage($event)"
+          />
         }
 
-        <!-- ============================================== -->
-        <!-- STEP 3: STAGING REVIEW AREA / DRAWER -->
-        <!-- ============================================== -->
         @if (currentStep() === 'STAGING_REVIEW') {
-          <div class="space-y-3 sm:space-y-4 animate-fade-in min-w-0 w-full">
-            <!-- Staging Control Toolbar -->
-            <div class="p-2.5 sm:p-3.5 rounded-2xl bg-surface-card border border-surface-border flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5 min-w-0 overflow-hidden">
-              <div class="flex flex-wrap items-center gap-2 min-w-0">
-                <label class="flex items-center gap-2 cursor-pointer font-bold text-text-primary text-[11px] sm:text-xs shrink-0">
-                  <input
-                    type="checkbox"
-                    [checked]="allChecked()"
-                    (change)="toggleAll($any($event.target).checked)"
-                    class="w-4 h-4 rounded text-brand-primary focus:ring-brand-primary cursor-pointer"
-                  />
-                  <span>
-                    {{ langService.isArabic() ? ('تحديد الكل (' + selectedCount() + ' من ' + stagedQuestions().length + ')') : ('Select All (' + selectedCount() + ' of ' + stagedQuestions().length + ')') }}
-                  </span>
-                </label>
-
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-500 border border-amber-500/30 shrink-0">
-                  {{ langService.isArabic()
-                    ? (extractionMode() === 'SMART_HYBRID' ? 'النمط الهجين' : (extractionMode() === 'TEXT_LATEX_ONLY' ? 'نصوص ومعادلات' : (extractionMode() === 'MANUAL_CROP' ? 'القص اليدوي' : 'قص كامل')))
-                    : (extractionMode() === 'SMART_HYBRID' ? 'Smart Hybrid' : (extractionMode() === 'TEXT_LATEX_ONLY' ? 'Text & Formulas' : (extractionMode() === 'MANUAL_CROP' ? 'Manual Crop' : 'Full Image')))
-                  }}
-                </span>
-
-                @if (isMultiModule()) {
-                  <div class="inline-flex flex-wrap items-center rounded-xl p-0.5 bg-surface-bg border border-surface-border gap-0.5 text-[10px] sm:text-[11px] max-w-full" data-testid="ai-staging-batch-module">
-                    <button
-                      type="button"
-                      (click)="setAllStagedModule(1)"
-                      [class.bg-brand-primary]="targetModuleIndex() === 1"
-                      [class.text-white]="targetModuleIndex() === 1"
-                      [class.text-text-muted]="targetModuleIndex() !== 1"
-                      class="px-2 py-0.5 rounded-lg font-bold transition-all cursor-pointer whitespace-nowrap"
-                      data-testid="ai-batch-module-1"
-                    >
-                      {{ langService.isArabic() ? 'الكل ← موديول 1' : 'All -> M1' }}
-                    </button>
-                    <button
-                      type="button"
-                      (click)="setAllStagedModule(2)"
-                      [class.bg-brand-primary]="targetModuleIndex() === 2"
-                      [class.text-white]="targetModuleIndex() === 2"
-                      [class.text-text-muted]="targetModuleIndex() !== 2"
-                      class="px-2 py-0.5 rounded-lg font-bold transition-all cursor-pointer whitespace-nowrap"
-                      data-testid="ai-batch-module-2"
-                    >
-                      {{ langService.isArabic() ? 'الكل ← موديول 2' : 'All -> M2' }}
-                    </button>
-                  </div>
-                }
-              </div>
-
-              <div class="grid grid-cols-2 sm:flex items-center gap-2 w-full lg:w-auto min-w-0">
-                <!-- Single Unified Math Keyboard Toggle Button (Adheres strictly to DRY) -->
-                <button
-                  type="button"
-                  (click)="toggleMathKeyboard()"
-                  class="px-2 sm:px-3 py-1.5 rounded-xl border font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-sm text-[11px] sm:text-xs min-w-0"
-                  [class.bg-brand-primary]="isMathKeyboardOpen()"
-                  [class.text-white]="isMathKeyboardOpen()"
-                  [class.border-brand-primary]="isMathKeyboardOpen()"
-                  [class.bg-surface-card]="!isMathKeyboardOpen()"
-                  [class.text-brand-primary]="!isMathKeyboardOpen()"
-                  [class.border-brand-primary/30]="!isMathKeyboardOpen()"
-                  [title]="langService.isArabic() ? 'لوحة الرموز الرياضية' : 'Math Keyboard'"
-                >
-                  <app-icon name="calculator" [size]="14" className="shrink-0" />
-                  <span class="truncate">{{ langService.isArabic() ? 'لوحة الرموز' : 'Math Keys' }}</span>
-                </button>
-
-                <button
-                  type="button"
-                  (click)="goToStep('PREVIEW_AND_PAGE')"
-                  class="px-2 sm:px-3 py-1.5 rounded-xl border border-surface-border hover:bg-surface-bg text-text-secondary font-bold transition-all cursor-pointer flex items-center justify-center gap-1 text-[11px] sm:text-xs min-w-0"
-                >
-                  <app-icon name="chevron-right" [size]="13" className="shrink-0" />
-                  <span class="truncate">{{ langService.isArabic() ? 'صفحة أخرى' : 'Another Page' }}</span>
-                </button>
-              </div>
-            </div>
-
-            <!-- Staged Questions Cards List -->
-            <div class="space-y-3 sm:space-y-4 min-w-0">
-              @for (q of stagedQuestions(); track q.id) {
-                <div
-                  class="p-3 sm:p-5 rounded-2xl border transition-all space-y-3.5 min-w-0 overflow-hidden"
-                  [class.border-brand-primary]="q.checked"
-                  [class.bg-brand-primary/5]="q.checked"
-                  [class.border-surface-border]="!q.checked"
-                  [class.bg-surface-card]="!q.checked"
-                  [class.opacity-60]="!q.checked"
-                >
-                  <!-- Card Header (Responsive 2-Row on Mobile, Single Row on Desktop) -->
-                  <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-2.5 border-b border-surface-border pb-3 min-w-0">
-                    <!-- Top Metadata Row (Checkbox, #, Page, Module + Points & Delete on mobile) -->
-                    <div class="flex items-center justify-between gap-2 min-w-0 w-full md:w-auto">
-                      <div class="flex flex-wrap items-center gap-2 min-w-0">
-                        <input
-                          type="checkbox"
-                          [checked]="q.checked"
-                          (change)="toggleQuestion(q.id)"
-                          class="w-4 h-4 rounded text-brand-primary focus:ring-brand-primary cursor-pointer shrink-0"
-                        />
-                        <span class="font-bold text-text-primary font-mono text-xs sm:text-sm shrink-0">
-                          #{{ $index + 1 }}
-                        </span>
-                        @if (q.pageNumber) {
-                          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-500 border border-amber-500/20 whitespace-nowrap shrink-0">
-                            {{ langService.isArabic() ? ('ص ' + q.pageNumber) : ('p. ' + q.pageNumber) }}
-                          </span>
-                        }
-
-                        <!-- Per-Question Module Toggle (Two-Module Exams & Quizzes) -->
-                        @if (isMultiModule()) {
-                          <div class="inline-flex items-center rounded-xl bg-surface-bg p-0.5 border border-brand-primary/30 shrink-0" data-testid="ai-staged-question-module-toggle">
-                            <button
-                              type="button"
-                              (click)="setStagedQuestionModule(q, 1)"
-                              class="px-2 py-0.5 rounded-lg text-[10px] font-bold transition-all cursor-pointer"
-                              [class.bg-brand-primary]="q.moduleIndex !== 2"
-                              [class.text-white]="q.moduleIndex !== 2"
-                              [class.text-text-muted]="q.moduleIndex === 2"
-                              data-testid="ai-staged-m1-btn"
-                            >
-                              M1
-                            </button>
-                            <button
-                              type="button"
-                              (click)="setStagedQuestionModule(q, 2)"
-                              class="px-2 py-0.5 rounded-lg text-[10px] font-bold transition-all cursor-pointer"
-                              [class.bg-brand-primary]="q.moduleIndex === 2"
-                              [class.text-white]="q.moduleIndex === 2"
-                              [class.text-text-muted]="q.moduleIndex !== 2"
-                              data-testid="ai-staged-m2-btn"
-                            >
-                              M2
-                            </button>
-                          </div>
-                        }
-                      </div>
-
-                      <!-- Points & Delete (Shown inline right on mobile, moves right on desktop) -->
-                      <div class="flex items-center gap-1.5 sm:gap-2.5 shrink-0 md:hidden">
-                        <div class="flex items-center gap-1 font-bold">
-                          <span class="text-text-muted text-[10px] sm:text-[11px]">{{ langService.isArabic() ? 'الدرجة:' : 'Pts:' }}</span>
-                          <input
-                            type="number"
-                            [value]="q.points"
-                            (input)="updatePoints(q, $any($event.target).value)"
-                            min="1"
-                            max="50"
-                            class="w-11 sm:w-13 px-1.5 py-1 rounded-lg border border-surface-border bg-surface-bg text-text-primary text-center font-mono font-bold text-xs outline-none focus:border-brand-primary"
-                          />
-                        </div>
-                        <button
-                          type="button"
-                          (click)="promptDeleteQuestion(q.id)"
-                          class="p-1.5 rounded-lg text-text-muted hover:text-rose-500 hover:bg-rose-500/10 transition-all cursor-pointer shrink-0"
-                          [title]="langService.isArabic() ? 'استبعاد السؤال' : 'Remove question'"
-                        >
-                          <app-icon name="trash" [size]="14" />
-                        </button>
-                      </div>
-                    </div>
-
-                    <!-- Question Type Toggle Pill (Full-width 3-column grid on mobile so zero overflow at 320px) -->
-                    <div class="grid grid-cols-3 md:inline-flex items-center rounded-xl bg-surface-bg p-0.5 border border-surface-border w-full md:w-auto gap-0.5 min-w-0">
-                      <button
-                        type="button"
-                        (click)="setQuestionType(q, 'MCQ')"
-                        class="px-1.5 sm:px-2.5 py-1.5 md:py-1 rounded-lg text-[10px] sm:text-[11px] font-bold transition-all cursor-pointer flex items-center justify-center gap-1 min-w-0 text-center leading-tight"
-                        [class.bg-brand-primary]="q.type === 'MCQ'"
-                        [class.text-white]="q.type === 'MCQ'"
-                        [class.text-text-muted]="q.type !== 'MCQ'"
-                      >
-                        <app-icon name="check-circle" [size]="11" className="hidden sm:inline shrink-0" />
-                        <span class="truncate">{{ langService.isArabic() ? 'اختيار من متعدد' : 'MCQ' }}</span>
-                      </button>
-                      <button
-                        type="button"
-                        (click)="setQuestionType(q, 'INPUT_TEXT')"
-                        class="px-1.5 sm:px-2.5 py-1.5 md:py-1 rounded-lg text-[10px] sm:text-[11px] font-bold transition-all cursor-pointer flex items-center justify-center gap-1 min-w-0 text-center leading-tight"
-                        [class.bg-brand-primary]="q.type === 'INPUT_TEXT'"
-                        [class.text-white]="q.type === 'INPUT_TEXT'"
-                        [class.text-text-muted]="q.type !== 'INPUT_TEXT'"
-                      >
-                        <app-icon name="file-text" [size]="11" className="hidden sm:inline shrink-0" />
-                        <span class="truncate">{{ langService.isArabic() ? 'إدخال نص' : 'Short Answer' }}</span>
-                      </button>
-                      <button
-                        type="button"
-                        (click)="setQuestionType(q, 'ESSAY')"
-                        class="px-1.5 sm:px-2.5 py-1.5 md:py-1 rounded-lg text-[10px] sm:text-[11px] font-bold transition-all cursor-pointer flex items-center justify-center gap-1 min-w-0 text-center leading-tight"
-                        [class.bg-brand-primary]="q.type === 'ESSAY'"
-                        [class.text-white]="q.type === 'ESSAY'"
-                        [class.text-text-muted]="q.type !== 'ESSAY'"
-                      >
-                        <app-icon name="edit" [size]="11" className="hidden sm:inline shrink-0" />
-                        <span class="truncate">{{ langService.isArabic() ? 'سؤال مقالي' : 'Essay' }}</span>
-                      </button>
-                    </div>
-
-                    <!-- Desktop Points & Delete -->
-                    <div class="hidden md:flex items-center gap-2.5 shrink-0">
-                      <div class="flex items-center gap-1.5 font-bold">
-                        <span class="text-text-muted text-[11px]">{{ langService.isArabic() ? 'الدرجة:' : 'Points:' }}</span>
-                        <input
-                          type="number"
-                          [value]="q.points"
-                          (input)="updatePoints(q, $any($event.target).value)"
-                          min="1"
-                          max="50"
-                          class="w-14 px-2 py-1 rounded-lg border border-surface-border bg-surface-bg text-text-primary text-center font-mono font-bold text-xs outline-none focus:border-brand-primary"
-                        />
-                      </div>
-
-                      <button
-                        type="button"
-                        (click)="promptDeleteQuestion(q.id)"
-                        class="p-1.5 rounded-lg text-text-muted hover:text-rose-500 hover:bg-rose-500/10 transition-all cursor-pointer"
-                        [title]="langService.isArabic() ? 'استبعاد السؤال' : 'Remove question'"
-                      >
-                        <app-icon name="trash" [size]="14" />
-                      </button>
-                    </div>
-                  </div>
-
-                  <!-- Question Text Area (Clean Single Display - No Preview Duplication) -->
-                  <div class="space-y-1.5">
-                    <label class="font-bold text-text-secondary text-[11px] block">
-                      {{ langService.isArabic() ? 'نص المسألة:' : 'Question Statement:' }}
-                    </label>
-
-                    <div class="question-input-wrapper rounded-xl border border-surface-border bg-surface-bg focus-within:border-brand-primary transition-all p-2.5">
-                      <app-visual-math-editor
-                        [multiline]="true"
-                        [showKeyboardButton]="true"
-                        [keyboardButtonTitle]="langService.isArabic() ? 'فتح الكيبورد الرياضي' : 'Open math keyboard'"
-                        [value]="q.question_text"
-                        [placeholder]="langService.isArabic() ? 'اكتب نص المسألة...' : 'Type question text...'"
-                        (valueChange)="onVisualQuestionTextChange(q, $event)"
-                        (editorFocused)="onFieldFocus($event)"
-                        (keyboardRequested)="openMathKeyboard($event)"
-                        (atomEditRequested)="onVisualAtomEditRequest($event)"
-                      />
-                    </div>
-                  </div>
-
-                  <!-- Auto-Cropped Diagram Preview & Manual Slicer Override -->
-                  @if (q.localCropPreviewUrl || q.question_image_url) {
-                    <div class="p-3 rounded-xl border border-amber-500/30 bg-amber-500/5 space-y-2">
-                      <div class="flex flex-wrap items-center justify-between gap-2">
-                        <span class="text-[11px] font-bold text-amber-500 flex items-center gap-1.5 min-w-0">
-                          <app-icon name="image" [size]="13" className="shrink-0" />
-                          <span class="truncate">{{ langService.isArabic() ? 'الرسم المقصوص:' : 'Auto-cropped Diagram:' }}</span>
-                        </span>
-
-                        <div class="flex items-center gap-1.5 shrink-0">
-                          <button
-                            type="button"
-                            (click)="openManualSlicerForQuestion(q)"
-                            class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-500/15 text-amber-500 hover:bg-amber-500/25 border border-amber-500/30 flex items-center gap-1 cursor-pointer transition-all whitespace-nowrap shrink-0"
-                            [title]="langService.isArabic() ? 'تعديل مساحة القص' : 'Fine-tune crop area'"
-                          >
-                            <app-icon name="edit" [size]="12" className="shrink-0" />
-                            <span>{{ langService.isArabic() ? 'قص' : 'Crop' }}</span>
-                          </button>
-
-                          <button
-                            type="button"
-                            (click)="promptRemoveCroppedImage(q)"
-                            class="p-1 rounded-lg text-text-muted hover:text-rose-500 transition-all cursor-pointer"
-                            [title]="langService.isArabic() ? 'حذف الرسم' : 'Remove diagram'"
-                          >
-                            <app-icon name="trash" [size]="13" />
-                          </button>
-                        </div>
-                      </div>
-
-                      <div class="flex justify-center bg-black/20 rounded-lg p-2 border border-surface-border">
-                        <img
-                          [src]="q.localCropPreviewUrl || q.question_image_url"
-                          alt="Cropped diagram"
-                          class="max-h-40 rounded object-contain"
-                        />
-                      </div>
-                    </div>
-                  } @else {
-                    <!-- Optional Manual Crop Action if no diagram was detected -->
-                    <div class="flex items-center justify-between pt-1 text-[11px] text-text-muted">
-                      <span>{{ langService.isArabic() ? 'لا يوجد رسم هندسي' : 'No diagram attached' }}</span>
-                      <button
-                        type="button"
-                        (click)="openManualSlicerForQuestion(q)"
-                        class="px-2.5 py-1 rounded-lg border border-surface-border hover:border-amber-500 text-text-secondary hover:text-amber-500 font-bold transition-all cursor-pointer flex items-center gap-1"
-                      >
-                        <app-icon name="image" [size]="12" />
-                        <span>{{ langService.isArabic() ? 'إرفاق رسم' : 'Attach Diagram' }}</span>
-                      </button>
-                    </div>
-                  }
-
-                  <!-- MCQ Options vs Essay Display -->
-                  @if (q.type === 'MCQ') {
-                    <div class="space-y-2 pt-2 border-t border-surface-border">
-                      <label class="font-bold text-text-secondary text-[11px] block">
-                        {{ langService.isArabic() ? 'خيارات الإجابة (حدد الصحيحة):' : 'Answer Options (Select correct):' }}
-                      </label>
-
-                      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                        @for (opt of q.options; track $index) {
-                          <div
-                            class="p-2.5 rounded-xl border transition-all space-y-1.5"
-                            [class.border-emerald-500]="q.correct_option_index === $index"
-                            [class.bg-emerald-500/10]="q.correct_option_index === $index"
-                            [class.border-surface-border]="q.correct_option_index !== $index"
-                            [class.bg-surface-bg]="q.correct_option_index !== $index"
-                          >
-                            <div class="flex items-center justify-between gap-2">
-                              <label class="flex items-center gap-2 cursor-pointer">
-                                <input
-                                  type="radio"
-                                  [name]="'correct_' + q.id"
-                                  [checked]="q.correct_option_index === $index"
-                                  (change)="setCorrectOption(q, $index)"
-                                  class="w-4 h-4 text-emerald-500 focus:ring-emerald-500 cursor-pointer"
-                                />
-                                <span class="font-mono font-bold text-xs lowercase shrink-0" [class.text-emerald-500]="q.correct_option_index === $index">
-                                  {{ ['a:', 'b:', 'c:', 'd:'][$index] || (($index + 1) + ':') }}
-                                </span>
-                              </label>
-                            </div>
-
-                            <div class="px-2.5 py-1.5 rounded-lg border border-surface-border bg-surface-card focus-within:border-brand-primary">
-                              <app-visual-math-editor
-                                [multiline]="false"
-                                [showKeyboardButton]="true"
-                                [keyboardButtonTitle]="langService.isArabic() ? 'فتح الكيبورد الرياضي' : 'Open math keyboard'"
-                                [value]="q.options[$index]"
-                                (valueChange)="onVisualOptionChange(q, $index, $event)"
-                                (editorFocused)="onFieldFocus($event)"
-                                (keyboardRequested)="openMathKeyboard($event)"
-                                (atomEditRequested)="onVisualAtomEditRequest($event)"
-                              />
-                            </div>
-                          </div>
-                        }
-                      </div>
-                    </div>
-                  } @else if (q.type === 'INPUT_TEXT') {
-                    <!-- Short Answer / Accepted Answers Builder -->
-                    <div class="space-y-3 pt-2 border-t border-surface-border">
-                      <div class="flex items-center justify-between">
-                        <label class="font-bold text-text-secondary text-[11px] block">
-                          {{ langService.isArabic() ? 'الإجابات المقبولة (تصحيح تلقائي فوري):' : 'Accepted Answers (Auto-Graded):' }}
-                        </label>
-                        <button
-                          type="button"
-                          (click)="addAcceptedAnswer(q)"
-                          class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold text-brand-primary bg-brand-primary/10 hover:bg-brand-primary/20 transition-all cursor-pointer"
-                        >
-                          <app-icon name="plus" [size]="13" />
-                          <span>{{ langService.isArabic() ? 'إضافة إجابة مقبولة' : 'Add Accepted Answer' }}</span>
-                        </button>
-                      </div>
-
-                      <div class="space-y-2">
-                        @for (ans of (q.acceptedAnswers && q.acceptedAnswers.length > 0 ? q.acceptedAnswers : ['']); track $index) {
-                          <div class="flex items-center gap-2 p-1.5 rounded-xl border border-surface-border bg-surface-bg">
-                            <span class="w-5 h-5 rounded-md bg-surface-card flex items-center justify-center text-[10px] font-bold text-text-muted shrink-0">
-                              {{ $index + 1 }}
-                            </span>
-                            <app-visual-math-editor
-                              class="flex-1 min-w-0 font-bold"
-                              [multiline]="false"
-                              [showKeyboardButton]="true"
-                              [keyboardButtonTitle]="langService.isArabic() ? 'لوحة الرموز الرياضية' : 'Math Keyboard'"
-                              [value]="ans"
-                              [placeholder]="langService.isArabic() ? ('أدخل إجابة صحيحة محتملة (' + ($index + 1) + ')...') : ('Enter accepted answer (' + ($index + 1) + ')...')"
-                              (valueChange)="onVisualAcceptedAnswerChange(q, $index, $event)"
-                              (editorFocused)="onFieldFocus($event)"
-                              (keyboardRequested)="openMathKeyboard($event)"
-                              (atomEditRequested)="onVisualAtomEditRequest($event)"
-                            />
-                            @if ((q.acceptedAnswers?.length || 1) > 1) {
-                              <button
-                                type="button"
-                                (click)="removeAcceptedAnswer(q, $index)"
-                                class="p-1 rounded-lg text-text-muted hover:text-rose-500 transition-all cursor-pointer shrink-0"
-                              >
-                                <app-icon name="trash" [size]="14" />
-                              </button>
-                            }
-                          </div>
-                        }
-                      </div>
-                    </div>
-                  } @else {
-                    <!-- Essay Mode Notice: Choices not required -->
-                    <div class="p-3.5 rounded-xl bg-brand-primary/5 border border-brand-primary/20 flex items-start gap-2.5 pt-2 border-t border-surface-border">
-                      <app-icon name="alert-circle" [size]="16" className="text-brand-primary mt-0.5 shrink-0" />
-                      <div class="text-xs">
-                        <span class="font-bold text-text-primary">
-                          {{ langService.isArabic() ? 'سؤال مقالي:' : 'Essay Question:' }}
-                        </span>
-                        <p class="text-text-secondary mt-0.5 leading-relaxed text-[11px]">
-                          {{ langService.isArabic() ? 'يرفع الطالب صورة الحل للتصحيح.' : 'Students upload solution for grading.' }}
-                        </p>
-                      </div>
-                    </div>
-                  }
-                </div>
-              }
-            </div>
-          </div>
+          <app-ai-extraction-staging-review
+            [isMultiModule]="isMultiModule()"
+            (toggleAllRequested)="toggleAll($event)"
+            (toggleQuestionRequested)="toggleQuestion($event)"
+            (setAllModuleRequested)="setAllStagedModule($event)"
+            (setQuestionModuleRequested)="setStagedQuestionModule($event.question, $event.moduleIndex)"
+            (toggleMathKeyboardRequested)="toggleMathKeyboard()"
+            (anotherPageRequested)="goToStep('PREVIEW_AND_PAGE')"
+            (pointsChanged)="updatePoints($event.question, $event.value)"
+            (deleteQuestionRequested)="promptDeleteQuestion($event)"
+            (questionTypeChanged)="setQuestionType($event.question, $event.type)"
+            (questionTextChanged)="onVisualQuestionTextChange($event.question, $event.value)"
+            (optionChanged)="onVisualOptionChange($event.question, $event.index, $event.value)"
+            (correctOptionChanged)="setCorrectOption($event.question, $event.index)"
+            (addAcceptedAnswerRequested)="addAcceptedAnswer($event)"
+            (removeAcceptedAnswerRequested)="removeAcceptedAnswer($event.question, $event.index)"
+            (acceptedAnswerChanged)="onVisualAcceptedAnswerChange($event.question, $event.index, $event.value)"
+            (openManualSlicerRequested)="openManualSlicerForQuestion($event)"
+            (removeCroppedImageRequested)="promptRemoveCroppedImage($event)"
+            (editorFocused)="onFieldFocus($event)"
+            (keyboardRequested)="openMathKeyboard($event)"
+            (atomEditRequested)="onVisualAtomEditRequest($event)"
+          />
         }
-
       </div>
 
       <!-- MODAL FOOTER -->
@@ -1097,7 +193,11 @@
         @if (currentStep() === 'STAGING_REVIEW') {
           <div class="text-text-muted text-[11px]">
             <span>
-              {{ langService.isArabic() ? ('محدد ' + selectedCount() + ' من ' + stagedQuestions().length) : (selectedCount() + ' of ' + stagedQuestions().length + ' selected') }}
+              {{
+                langService.isArabic()
+                  ? ('محدد ' + selectedCount() + ' من ' + stagedQuestions().length)
+                  : (selectedCount() + ' of ' + stagedQuestions().length + ' selected')
+              }}
             </span>
           </div>
         }
@@ -1124,7 +224,11 @@
               } @else {
                 <app-icon name="check" [size]="14" />
                 <span>
-                  {{ langService.isArabic() ? ('إدراج الأسئلة (' + selectedCount() + ')') : ('Insert Questions (' + selectedCount() + ')') }}
+                  {{
+                    langService.isArabic()
+                      ? ('إدراج الأسئلة (' + selectedCount() + ')')
+                      : ('Insert Questions (' + selectedCount() + ')')
+                  }}
                 </span>
               }
             </button>
@@ -1154,14 +258,18 @@
     </div>
   </div>
 
-  <!-- EMBEDDED MANUAL SLICER MODAL FOR STAGING FINE-TUNING -->
+  <!-- EMBEDDED MANUAL SLICER MODAL -->
   <app-manual-image-slicer-modal
     [isOpen]="isSlicerOpen()"
     (isOpenChange)="isSlicerOpen.set($event)"
     [imageSource]="activeSlicingQuestion()?.pageDataUrl || currentDataUrl() || currentCanvas"
     [initialBox2d]="slicerInitialBox2d()"
     [uploadToCloudinary]="false"
-    [modalTitle]="activeSlicingQuestion()?.has_geometry_diagram ? (langService.isArabic() ? 'تعديل مساحة القص' : 'Fine-tune Crop') : (langService.isArabic() ? 'إرفاق رسم هندسي' : 'Attach Diagram')"
+    [modalTitle]="
+      activeSlicingQuestion()?.has_geometry_diagram
+        ? (langService.isArabic() ? 'تعديل مساحة القص' : 'Fine-tune Crop')
+        : (langService.isArabic() ? 'إرفاق رسم هندسي' : 'Attach Diagram')
+    "
     (sliceSaved)="onSliceSaved($event)"
     (cancelled)="onSlicerCancelled()"
   />
@@ -1174,44 +282,16 @@
     (valueChange)="onMathKeyboardValueChange($event)"
   />
 
-  <!-- DELETE / REMOVE CONFIRMATION DIALOG MODAL -->
-  @if (confirmationDialog(); as dialog) {
-    <div
-      class="fixed inset-0 z-layer-dialog flex items-center justify-center p-4 pt-16 sm:pt-20 bg-black/35 backdrop-blur-md animate-fade-in"
-      (click)="closeConfirmation()"
-    >
-      <div
-        class="w-full max-w-md max-h-[calc(100dvh-5.5rem)] overflow-y-auto rounded-2xl bg-surface-card border border-rose-500/30 p-5 shadow-2xl space-y-4 animate-scale-up"
-        (click)="$event.stopPropagation()"
-      >
-        <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-500 flex items-center justify-center shrink-0">
-            <app-icon name="alert-triangle" [size]="20" />
-          </div>
-          <div>
-            <h4 class="text-sm font-bold text-text-primary">{{ dialog.title }}</h4>
-            <p class="text-xs text-text-muted mt-0.5 leading-relaxed">{{ dialog.message }}</p>
-          </div>
-        </div>
-
-        <div class="flex items-center justify-end gap-2 pt-2 border-t border-surface-border">
-          <button
-            type="button"
-            (click)="closeConfirmation()"
-            class="px-4 py-2 rounded-xl border border-surface-border hover:bg-surface-bg text-text-secondary font-bold text-xs transition-all cursor-pointer"
-          >
-            {{ dialog.cancelText }}
-          </button>
-          <button
-            type="button"
-            (click)="dialog.onConfirm()"
-            class="px-4 py-2 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-bold text-xs transition-all cursor-pointer shadow-sm"
-          >
-            {{ dialog.confirmText }}
-          </button>
-        </div>
-      </div>
-    </div>
-  }
+  <!-- SHARED CONFIRM DIALOG -->
+  <app-admin-confirm-dialog
+    [isOpen]="confirmationDialog() !== null"
+    [title]="confirmationDialog()?.title || ''"
+    [message]="confirmationDialog()?.message || ''"
+    [confirmLabel]="confirmationDialog()?.confirmText || ''"
+    [cancelLabel]="confirmationDialog()?.cancelText || ''"
+    tone="danger"
+    icon="alert-triangle"
+    (confirmed)="confirmationDialog()?.onConfirm()"
+    (cancelled)="closeConfirmation()"
+  />
 }
-

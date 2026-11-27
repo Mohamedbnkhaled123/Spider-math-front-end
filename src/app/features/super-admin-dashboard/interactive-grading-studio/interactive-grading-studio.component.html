@@ -1,5 +1,5 @@
 <section class="space-y-6">
-  
+
   <!-- 1. Header & KPI Statistics Grid -->
   <div class="p-6 rounded-3xl spider-rim-glass-card shadow-sm space-y-6">
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -22,7 +22,6 @@
 
     <!-- KPI Metric Cards -->
     <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
-      <!-- Total Submissions -->
       <div class="p-4 rounded-2xl border border-surface-border bg-surface-bg/50">
         <span class="text-[11px] font-bold text-text-muted block">{{ langService.isArabic() ? 'إجمالي التسليمات' : 'Total Submissions' }}</span>
         <span class="text-xl sm:text-2xl font-black text-brand-primary font-mono mt-0.5 block" data-testid="grading-stat-total">
@@ -30,7 +29,6 @@
         </span>
       </div>
 
-      <!-- Published / Auto-Graded -->
       <div class="p-4 rounded-2xl border border-surface-border bg-surface-bg/50">
         <span class="text-[11px] font-bold text-emerald-600 block">{{ langService.isArabic() ? 'مصححة ومعتمدة' : 'Graded & Published' }}</span>
         <span class="text-xl sm:text-2xl font-black text-emerald-600 font-mono mt-0.5 block" data-testid="grading-stat-published">
@@ -38,7 +36,6 @@
         </span>
       </div>
 
-      <!-- Pending Essay Review -->
       <div class="p-4 rounded-2xl border border-surface-border bg-surface-bg/50">
         <span class="text-[11px] font-bold text-amber-600 block">{{ langService.isArabic() ? 'بانتظار تصحيح المقالي' : 'Pending Essay Grading' }}</span>
         <span class="text-xl sm:text-2xl font-black text-amber-600 font-mono mt-0.5 block" data-testid="grading-stat-pending">
@@ -46,7 +43,6 @@
         </span>
       </div>
 
-      <!-- In Progress -->
       <div class="p-4 rounded-2xl border border-surface-border bg-surface-bg/50">
         <span class="text-[11px] font-bold text-blue-500 block">{{ langService.isArabic() ? 'قيد الحل الآن' : 'In Progress' }}</span>
         <span class="text-xl sm:text-2xl font-black text-blue-500 font-mono mt-0.5 block" data-testid="grading-stat-inprogress">
@@ -55,295 +51,30 @@
       </div>
     </div>
 
-    <!-- 5-Level Academic Categorization Bar (Matching Curriculum Studio & Assessment Studio) -->
-    <div class="pt-4 border-t border-surface-border space-y-3" data-testid="grading-category-filter-bar">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <span class="text-xs font-black text-text-primary flex items-center gap-1.5">
-          <app-icon name="filter" [size]="14" className="text-brand-primary" />
-          <span>{{ langService.isArabic() ? 'تصنيف التسليمات حسب المنهج والصف:' : 'Categorize by Curriculum & Grade:' }}</span>
-        </span>
-
-        @if (hasActiveCategoryFilter()) {
-          <button
-            type="button"
-            (click)="resetCategoryFilters()"
-            class="px-3 py-1 rounded-xl text-[11px] font-bold border border-surface-border bg-surface-bg text-text-secondary hover:text-brand-primary hover:border-brand-primary transition-all flex items-center gap-1.5 cursor-pointer"
-            data-testid="grading-reset-category-btn"
-          >
-            <app-icon name="rotate-ccw" [size]="12" />
-            <span>{{ langService.isArabic() ? 'عرض الكل' : 'Show All' }}</span>
-          </button>
-        }
-      </div>
-
-      <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
-        <!-- 1. Curriculum Selector -->
-        <div class="sm:col-span-6 flex flex-wrap gap-1.5 p-1 rounded-2xl bg-surface-bg border border-surface-border">
-          <button
-            type="button"
-            (click)="selectCurriculum('ALL')"
-            class="px-3 py-1.5 rounded-xl text-xs font-bold text-center transition-all cursor-pointer"
-            [class.bg-brand-primary]="selectedCurriculum() === 'ALL'"
-            [class.text-white]="selectedCurriculum() === 'ALL'"
-            [class.text-text-secondary]="selectedCurriculum() !== 'ALL'"
-            data-testid="grading-curr-ALL"
-          >
-            {{ langService.isArabic() ? 'جميع المناهج' : 'All Curricula' }}
-          </button>
-
-          <button
-            type="button"
-            (click)="selectCurriculum('EGYPTIAN')"
-            class="flex-1 min-w-[95px] px-2.5 py-1.5 rounded-xl text-xs font-bold text-center transition-all cursor-pointer truncate"
-            [class.bg-brand-primary]="selectedCurriculum() === 'EGYPTIAN'"
-            [class.text-white]="selectedCurriculum() === 'EGYPTIAN'"
-            [class.text-text-secondary]="selectedCurriculum() !== 'EGYPTIAN'"
-            [title]="getCurriculumTrackName('EGYPTIAN')"
-            data-testid="grading-curr-EGYPTIAN"
-          >
-            {{ getCurriculumTrackName('EGYPTIAN') }}
-          </button>
-
-          <button
-            type="button"
-            (click)="selectCurriculum('GULF')"
-            class="flex-1 min-w-[95px] px-2.5 py-1.5 rounded-xl text-xs font-bold text-center transition-all cursor-pointer truncate"
-            [class.bg-brand-primary]="selectedCurriculum() === 'GULF'"
-            [class.text-white]="selectedCurriculum() === 'GULF'"
-            [class.text-text-secondary]="selectedCurriculum() !== 'GULF'"
-            [title]="getCurriculumTrackName('GULF')"
-            data-testid="grading-curr-GULF"
-          >
-            {{ getCurriculumTrackName('GULF') }}
-          </button>
-
-          <button
-            type="button"
-            (click)="selectCurriculum('INTERNATIONAL')"
-            class="flex-1 min-w-[95px] px-2.5 py-1.5 rounded-xl text-xs font-bold text-center transition-all cursor-pointer truncate"
-            [class.bg-brand-primary]="selectedCurriculum() === 'INTERNATIONAL'"
-            [class.text-white]="selectedCurriculum() === 'INTERNATIONAL'"
-            [class.text-text-secondary]="selectedCurriculum() !== 'INTERNATIONAL'"
-            [title]="getCurriculumTrackName('INTERNATIONAL')"
-            data-testid="grading-curr-INTERNATIONAL"
-          >
-            {{ getCurriculumTrackName('INTERNATIONAL') }}
-          </button>
-
-          <button
-            type="button"
-            (click)="selectCurriculum('AMERICAN')"
-            class="flex-1 min-w-[95px] px-2.5 py-1.5 rounded-xl text-xs font-bold text-center transition-all cursor-pointer truncate"
-            [class.bg-brand-primary]="selectedCurriculum() === 'AMERICAN'"
-            [class.text-white]="selectedCurriculum() === 'AMERICAN'"
-            [class.text-text-secondary]="selectedCurriculum() !== 'AMERICAN'"
-            [title]="getCurriculumTrackName('AMERICAN')"
-            data-testid="grading-curr-AMERICAN"
-          >
-            {{ getCurriculumTrackName('AMERICAN') }}
-          </button>
-        </div>
-
-        <!-- 2. Grade Level Dropdown -->
-        <div [class]="currentCurriculumHasTerms() ? 'sm:col-span-3' : 'sm:col-span-6'">
-          <select
-            [ngModel]="selectedGrade()"
-            (ngModelChange)="selectGrade($event)"
-            class="w-full px-3 py-2 rounded-xl border border-surface-border bg-surface-bg text-xs font-bold text-text-primary focus:outline-none focus:border-brand-primary"
-            data-testid="grading-grade-select"
-          >
-            <option value="ALL">{{ langService.isArabic() ? 'كل الصفوف الدراسية' : 'All Grade Levels' }}</option>
-            @if (selectedCurriculum() === 'ALL') {
-              @for (group of allTrackGradeGroups(); track group.code) {
-                <optgroup [label]="group.label">
-                  @for (grade of group.grades; track grade.code) {
-                    <option [value]="grade.code">
-                      {{ langService.isArabic() ? grade.titleAr : (grade.titleEn || grade.titleAr) }}
-                    </option>
-                  }
-                </optgroup>
-              }
-            } @else if (selectedCurriculum() === 'GULF') {
-              @for (stage of getGulfStagesForFilter(); track stage.code) {
-                <optgroup [label]="langService.isArabic() ? stage.nameAr : stage.nameEn">
-                  @for (grade of getGradesForStageInFilter(stage); track grade.code) {
-                    <option [value]="grade.code">
-                      {{ langService.isArabic() ? grade.titleAr : (grade.titleEn || grade.titleAr) }}
-                    </option>
-                  }
-                </optgroup>
-              }
-              @if (getOtherGulfGrades().length > 0) {
-                <optgroup [label]="langService.isArabic() ? 'صفوف إضافية' : 'Other Grades'">
-                  @for (grade of getOtherGulfGrades(); track grade.code) {
-                    <option [value]="grade.code">
-                      {{ langService.isArabic() ? grade.titleAr : (grade.titleEn || grade.titleAr) }}
-                    </option>
-                  }
-                </optgroup>
-              }
-            } @else if (selectedCurriculum() === 'INTERNATIONAL') {
-              @for (stage of getIntlStagesForFilter(); track stage.code) {
-                <optgroup [label]="langService.isArabic() ? stage.nameAr : stage.nameEn">
-                  @for (grade of getGradesForIntlStageInFilter(stage); track grade.code) {
-                    <option [value]="grade.code">
-                      {{ langService.isArabic() ? grade.titleAr : (grade.titleEn || grade.titleAr) }}
-                    </option>
-                  }
-                </optgroup>
-              }
-              @if (getOtherIntlGrades().length > 0) {
-                <optgroup [label]="langService.isArabic() ? 'صفوف دولية إضافية' : 'Additional Intl Grades'">
-                  @for (grade of getOtherIntlGrades(); track grade.code) {
-                    <option [value]="grade.code">
-                      {{ langService.isArabic() ? grade.titleAr : (grade.titleEn || grade.titleAr) }}
-                    </option>
-                  }
-                </optgroup>
-              }
-            } @else {
-              @for (grade of gradeOptions(); track grade.code) {
-                <option [value]="grade.code">
-                  {{ langService.isArabic() ? grade.titleAr : (grade.titleEn || grade.titleAr) }}
-                </option>
-              }
-            }
-          </select>
-        </div>
-
-        <!-- 3. Academic Term Switcher (Egyptian & Gulf only) -->
-        @if (currentCurriculumHasTerms()) {
-          <div class="sm:col-span-3 flex items-center p-1 rounded-xl bg-surface-bg border border-surface-border">
-            <button
-              type="button"
-              (click)="selectTerm('ALL')"
-              class="px-2.5 py-1.5 rounded-lg text-xs font-bold text-center transition-all cursor-pointer"
-              [class.bg-brand-primary]="selectedTerm() === 'ALL'"
-              [class.text-white]="selectedTerm() === 'ALL'"
-              [class.text-text-secondary]="selectedTerm() !== 'ALL'"
-              data-testid="grading-term-ALL"
-            >
-              {{ langService.isArabic() ? 'الكل' : 'All' }}
-            </button>
-            <button
-              type="button"
-              (click)="selectTerm('TERM_1')"
-              class="flex-1 py-1.5 rounded-lg text-xs font-bold text-center transition-all cursor-pointer"
-              [class.bg-brand-primary]="selectedTerm() === 'TERM_1'"
-              [class.text-white]="selectedTerm() === 'TERM_1'"
-              [class.text-text-secondary]="selectedTerm() !== 'TERM_1'"
-              data-testid="grading-term-TERM_1"
-            >
-              {{ langService.isArabic() ? 'الترم الأول' : 'Term 1' }}
-            </button>
-            <button
-              type="button"
-              (click)="selectTerm('TERM_2')"
-              class="flex-1 py-1.5 rounded-lg text-xs font-bold text-center transition-all cursor-pointer"
-              [class.bg-brand-primary]="selectedTerm() === 'TERM_2'"
-              [class.text-white]="selectedTerm() === 'TERM_2'"
-              [class.text-text-secondary]="selectedTerm() !== 'TERM_2'"
-              data-testid="grading-term-TERM_2"
-            >
-              {{ langService.isArabic() ? 'الترم الثاني' : 'Term 2' }}
-            </button>
-          </div>
-        }
-
-        <!-- Gulf Countries Selector when GULF curriculum is active -->
-        @if (selectedCurriculum() === 'GULF') {
-          <div class="sm:col-span-12 flex flex-col sm:flex-row sm:items-center gap-2 p-2.5 rounded-2xl bg-surface-bg border border-surface-border">
-            <span class="text-xs font-bold text-text-muted px-1 flex items-center gap-1.5 shrink-0">
-              <app-icon name="globe" [size]="14" className="text-brand-primary" />
-              <span>{{ langService.isArabic() ? 'الدولة:' : 'Country:' }}</span>
-            </span>
-            <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5 w-full sm:w-auto">
-              <button
-                type="button"
-                (click)="selectGulfCountry('ALL')"
-                class="px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center justify-center"
-                [class.bg-brand-primary]="selectedGulfCountry() === 'ALL'"
-                [class.text-white]="selectedGulfCountry() === 'ALL'"
-                [class.bg-surface-card]="selectedGulfCountry() !== 'ALL'"
-                [class.text-text-secondary]="selectedGulfCountry() !== 'ALL'"
-                [class.border]="selectedGulfCountry() !== 'ALL'"
-                [class.border-surface-border]="selectedGulfCountry() !== 'ALL'"
-                data-testid="grading-gulf-ALL"
-              >
-                <span>{{ langService.isArabic() ? 'كل دول الخليج' : 'All Gulf' }}</span>
-              </button>
-              @for (country of GULF_COUNTRIES; track country.code) {
-                <button
-                  type="button"
-                  (click)="selectGulfCountry(country.code)"
-                  class="px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5"
-                  [class.bg-brand-primary]="selectedGulfCountry() === country.code"
-                  [class.text-white]="selectedGulfCountry() === country.code"
-                  [class.shadow-sm]="selectedGulfCountry() === country.code"
-                  [class.bg-surface-card]="selectedGulfCountry() !== country.code"
-                  [class.text-text-secondary]="selectedGulfCountry() !== country.code"
-                  [class.border]="selectedGulfCountry() !== country.code"
-                  [class.border-surface-border]="selectedGulfCountry() !== country.code"
-                  [attr.data-testid]="'grading-gulf-' + country.code"
-                >
-                  <span class="sm:hidden">{{ langService.isArabic() ? country.shortNameAr : country.shortNameEn }}</span>
-                  <span class="hidden sm:inline">{{ langService.isArabic() ? country.nameAr : country.nameEn }}</span>
-                </button>
-              }
-            </div>
-          </div>
-        }
-
-        <!-- International Divisions Selector when INTERNATIONAL curriculum is active -->
-        @if (selectedCurriculum() === 'INTERNATIONAL') {
-          <div class="sm:col-span-12 flex flex-col sm:flex-row sm:items-center gap-2 p-2.5 rounded-2xl bg-surface-bg border border-surface-border">
-            <span class="text-xs font-bold text-text-muted px-1 flex items-center gap-1.5 shrink-0">
-              <app-icon name="globe" [size]="14" className="text-brand-primary" />
-              <span>{{ langService.isArabic() ? 'القسم الدولي:' : 'International Division:' }}</span>
-            </span>
-            <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5 w-full sm:w-auto">
-              <button
-                type="button"
-                (click)="selectIntlDivision('ALL')"
-                class="px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center justify-center"
-                [class.bg-brand-primary]="selectedIntlDivision() === 'ALL'"
-                [class.text-white]="selectedIntlDivision() === 'ALL'"
-                [class.bg-surface-card]="selectedIntlDivision() !== 'ALL'"
-                [class.text-text-secondary]="selectedIntlDivision() !== 'ALL'"
-                [class.border]="selectedIntlDivision() !== 'ALL'"
-                [class.border-surface-border]="selectedIntlDivision() !== 'ALL'"
-                data-testid="grading-intl-ALL"
-              >
-                <span>{{ langService.isArabic() ? 'كل الأقسام' : 'All Divisions' }}</span>
-              </button>
-              @for (div of getIntlDivisions(); track div.code) {
-                <button
-                  type="button"
-                  (click)="selectIntlDivision(div.code)"
-                  class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-2"
-                  [class.bg-brand-primary]="selectedIntlDivision() === div.code"
-                  [class.text-white]="selectedIntlDivision() === div.code"
-                  [class.shadow-sm]="selectedIntlDivision() === div.code"
-                  [class.bg-surface-card]="selectedIntlDivision() !== div.code"
-                  [class.text-text-secondary]="selectedIntlDivision() !== div.code"
-                  [class.border]="selectedIntlDivision() !== div.code"
-                  [class.border-surface-border]="selectedIntlDivision() !== div.code"
-                  [attr.data-testid]="'grading-intl-' + div.code"
-                >
-                  <span>{{ langService.isArabic() ? div.nameAr : (div.nameEn || div.nameAr) }}</span>
-                </button>
-              }
-            </div>
-          </div>
-        }
-      </div>
-    </div>
+    <!-- 5-Level Shared Academic Categorization Bar -->
+    <app-admin-curriculum-filter-bar
+      [tracks]="allCurriculaTracks()"
+      [selectedCurriculum]="selectedCurriculum()"
+      [selectedGulfCountry]="selectedGulfCountry()"
+      [selectedIntlDivision]="selectedIntlDivision()"
+      [selectedGrade]="selectedGrade()"
+      [selectedTerm]="selectedTerm()"
+      [allowAll]="true"
+      headerLabelAr="تصنيف التسليمات حسب المنهج والصف:"
+      headerLabelEn="Categorize by Curriculum & Grade:"
+      testIdPrefix="grading"
+      (curriculumChange)="selectCurriculum($event)"
+      (gulfCountryChange)="selectGulfCountry($event)"
+      (intlDivisionChange)="selectIntlDivision($event)"
+      (gradeChange)="selectGrade($event)"
+      (termChange)="selectTerm($event)"
+      (resetRequested)="resetCategoryFilters()"
+    />
   </div>
 
-  <!-- 2. Studio View Switcher & Filter Toolbar -->
-  <div class="p-4 rounded-2xl border border-surface-border bg-surface-card shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
-    <!-- View Tabs -->
-    <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-1.5 p-1 rounded-xl bg-surface-bg border border-surface-border w-full sm:w-auto">
+  <!-- 2. Studio View Switcher & Filters -->
+  <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <div class="grid grid-cols-2 sm:inline-flex items-center gap-1 p-1 rounded-xl border border-surface-border bg-surface-card w-full sm:w-auto">
       <button
         type="button"
         (click)="activeStudioTab.set('SUBMISSIONS')"
@@ -352,7 +83,9 @@
         [class.text-white]="activeStudioTab() === 'SUBMISSIONS'"
         [class.text-text-secondary]="activeStudioTab() !== 'SUBMISSIONS'"
       >
-        {{ langService.isArabic() ? ('جميع تسليمات الكويزات (' + categoryFilteredSubmissions().length + ')') : ('All Quiz Submissions (' + categoryFilteredSubmissions().length + ')') }}
+        {{ langService.isArabic()
+          ? ('جميع تسليمات الكويزات (' + categoryFilteredSubmissions().length + ')')
+          : ('All Quiz Submissions (' + categoryFilteredSubmissions().length + ')') }}
       </button>
 
       <button
@@ -375,7 +108,6 @@
     <!-- View Mode Switcher, Status Filters & Search Input -->
     @if (activeStudioTab() === 'SUBMISSIONS') {
       <div class="flex flex-wrap items-center gap-2.5">
-        <!-- View Mode: Group by Student vs All Submissions Stream -->
         <div class="flex items-center gap-1 bg-surface-bg p-1 rounded-xl border border-surface-border text-xs">
           <button
             type="button"
@@ -403,7 +135,6 @@
           </button>
         </div>
 
-        <!-- Status Filter Pills -->
         <div class="flex items-center gap-1 text-xs">
           <button
             type="button"
@@ -437,7 +168,6 @@
           </button>
         </div>
 
-        <!-- Search Input -->
         <div class="relative w-full sm:w-auto sm:min-w-[200px]">
           <input
             type="text"
@@ -452,10 +182,9 @@
     }
   </div>
 
-  <!-- TAB 1: ALL QUIZ SUBMISSIONS -->
+  <!-- 3. Bulk Selection Toolbar & Active Student Banner (Submissions Tab) -->
   @if (activeStudioTab() === 'SUBMISSIONS') {
     <div class="space-y-4">
-      <!-- Bulk Selection, Delete/Hide & Show Hidden Toolbar -->
       <div class="p-3.5 rounded-2xl border border-surface-border bg-surface-card shadow-sm flex flex-wrap items-center justify-between gap-2.5 text-xs">
         <div class="flex flex-wrap items-center gap-2.5">
           <label class="inline-flex items-center gap-2 font-bold text-text-primary cursor-pointer select-none">
@@ -519,7 +248,7 @@
           </span>
         </button>
       </div>
-      <!-- Dedicated Filtered Student Summary Header Banner -->
+
       @if (activeStudentSummary(); as studentSummary) {
         <div class="p-4 rounded-2xl bg-brand-primary/5 border border-brand-primary/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-fade-in">
           <div class="flex items-center gap-3">
@@ -565,1512 +294,134 @@
           </div>
         </div>
       }
-
-      <!-- VIEW MODE 1: GROUPED BY STUDENT -->
-      @if (viewGroupingMode() === 'BY_STUDENT') {
-        @if (studentGroups().length === 0) {
-          @if (isLoadingSubmissions() || isLoading()) {
-            <div class="space-y-3">
-              @for (row of [1, 2, 3]; track row) {
-                <div class="p-6 rounded-3xl border border-surface-border bg-surface-card flex items-center justify-between gap-4 animate-pulse">
-                  <div class="flex items-center gap-3">
-                    <div class="skeleton-gold h-12 w-12 rounded-2xl shrink-0"></div>
-                    <div class="space-y-2">
-                      <div class="skeleton-shimmer h-4 w-36 rounded-md"></div>
-                      <div class="skeleton-shimmer h-3 w-48 rounded-md opacity-60"></div>
-                    </div>
-                  </div>
-                  <div class="skeleton-gold h-7 w-28 rounded-xl"></div>
-                </div>
-              }
-            </div>
-          } @else {
-            <div class="p-12 text-center rounded-3xl spider-rim-glass-card space-y-3">
-              <div class="w-12 h-12 mx-auto rounded-2xl bg-surface-bg border border-surface-border flex items-center justify-center text-text-muted">
-                <app-icon name="user" [size]="24" />
-              </div>
-              <h4 class="text-sm font-bold text-text-primary">
-                {{ langService.isArabic() ? 'لا يوجد طلاب مطابقون لمعايير البحث' : 'No students found matching criteria' }}
-              </h4>
-              <p class="text-xs text-text-muted">
-                {{ langService.isArabic() ? 'جرّبي تغيير كلمات البحث أو تصفية الحالة.' : 'Try adjusting your search query or status filter.' }}
-              </p>
-            </div>
-          }
-        } @else {
-          <div class="space-y-4">
-            @for (group of studentGroups(); track group.studentKey) {
-              <div class="p-6 rounded-3xl spider-rim-glass-card shadow-sm hover:border-brand-primary/30 transition-all space-y-4">
-                <!-- Student Header Card -->
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                  <div class="flex items-start sm:items-center gap-3.5">
-                    <input
-                      type="checkbox"
-                      data-testid="grading-student-group-checkbox"
-                      [checked]="isStudentGroupSelected(group)"
-                      (change)="toggleStudentGroupSelection(group)"
-                      class="w-4 h-4 accent-brand-primary rounded cursor-pointer shrink-0 mt-1 sm:mt-0"
-                      [title]="langService.isArabic() ? 'تحديد كل تسليمات هذا الطالب' : 'Select all quizzes for this student'"
-                    />
-                    <div class="w-12 h-12 rounded-2xl bg-brand-primary/10 border border-brand-primary/20 text-brand-primary flex items-center justify-center font-black text-lg shrink-0">
-                      {{ group.studentName.charAt(0) || 'ط' }}
-                    </div>
-                    <div class="space-y-1">
-                      <div class="flex flex-wrap items-center gap-2">
-                        <h3 class="text-base font-black text-text-primary">
-                          {{ group.studentName }}
-                        </h3>
-                        <span class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-surface-bg border border-surface-border text-brand-secondary">
-                          {{ group.haCode }}
-                        </span>
-                        <span class="text-xs text-text-muted font-bold">
-                          {{ getGradeLabel(group.gradeLevel, group.curriculum, group.country) }} • {{ getCurriculumLabel(group.curriculum) }}@if (getCountryLabel(group.country) && getCurriculumLabel(group.curriculum) === getCurriculumTrackName('GULF')) { ({{ getCountryLabel(group.country) }})}@if (getTermLabel(group.academicTerm)) { • {{ getTermLabel(group.academicTerm) }}}
-                        </span>
-                        @if (group.parentPhone) {
-                          <span class="text-xs text-text-muted font-mono flex items-center gap-1" dir="ltr">
-                            <app-icon name="phone" [size]="12" />
-                            <span>{{ group.parentPhone }}</span>
-                          </span>
-                        }
-                      </div>
-
-                      <div class="flex flex-wrap items-center gap-2 text-xs text-text-muted">
-                        <span>
-                          {{ langService.isArabic() ? 'إجمالي كويزات الطالب المسلمة: ' : 'Total quizzes submitted: ' }}
-                          <strong class="text-text-primary font-mono font-bold">{{ group.publishedQuizzes + group.pendingQuizzes }}</strong>
-                        </span>
-                        <span>•</span>
-                        <span>
-                          {{ langService.isArabic() ? 'تم تصحيحها: ' : 'Graded: ' }}
-                          <strong class="text-emerald-600 font-mono font-bold">{{ group.publishedQuizzes }}</strong>
-                        </span>
-                        @if (group.inProgressQuizzes > 0) {
-                          <span>•</span>
-                          <span>
-                            {{ langService.isArabic() ? 'قيد الحل: ' : 'In Progress: ' }}
-                            <strong class="text-blue-500 font-mono font-bold">{{ group.inProgressQuizzes }}</strong>
-                          </span>
-                        }
-                      </div>
-                    </div>
-                  </div>
-
-                  <!-- Right Side: Unreviewed Badge & Expand Button -->
-                  <div class="flex items-center gap-2.5 self-end sm:self-center">
-                    @if (group.pendingQuizzes > 0) {
-                      <span class="px-3.5 py-1.5 rounded-xl text-xs font-black bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30 flex items-center gap-1.5 animate-pulse">
-                        <app-icon name="alert-circle" [size]="14" />
-                        <span>{{ group.pendingQuizzes }} {{ langService.isArabic() ? 'بانتظار التصحيح' : 'pending review' }}</span>
-                      </span>
-                    } @else if (group.inProgressQuizzes > 0 && group.publishedQuizzes === 0) {
-                      <span class="px-3.5 py-1.5 rounded-xl text-xs font-black bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-500/30 flex items-center gap-1.5">
-                        <app-icon name="clock" [size]="14" />
-                        <span>{{ group.inProgressQuizzes }} {{ langService.isArabic() ? 'قيد الحل الآن' : 'in progress' }}</span>
-                      </span>
-                    } @else if (group.inProgressQuizzes > 0) {
-                      <span class="px-3.5 py-1.5 rounded-xl text-xs font-black bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-500/30 flex items-center gap-1.5">
-                        <app-icon name="clock" [size]="14" />
-                        <span>{{ group.inProgressQuizzes }} {{ langService.isArabic() ? 'قيد الحل (والباقي مصحح)' : 'in progress (rest graded)' }}</span>
-                      </span>
-                    } @else if (group.publishedQuizzes > 0) {
-                      <span class="px-3.5 py-1.5 rounded-xl text-xs font-black bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 flex items-center gap-1.5">
-                        <app-icon name="check-circle" [size]="14" />
-                        <span>{{ langService.isArabic() ? 'تم تصحيح جميع الكويزات' : 'All quizzes graded' }}</span>
-                      </span>
-                    }
-
-                    <button
-                      type="button"
-                      (click)="toggleStudentExpanded(group.studentKey)"
-                      class="px-3.5 py-1.5 rounded-xl text-xs font-bold text-text-primary bg-surface-bg border border-surface-border hover:border-brand-primary transition-all flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <app-icon [name]="isStudentExpanded(group.studentKey) ? 'chevron-up' : 'chevron-down'" [size]="14" />
-                      <span>
-                        {{ isStudentExpanded(group.studentKey)
-                          ? (langService.isArabic() ? 'إخفاء الكويزات' : 'Hide Quizzes')
-                          : (langService.isArabic() ? ('عرض الكويزات (' + group.totalQuizzes + ')') : ('View Quizzes (' + group.totalQuizzes + ')'))
-                        }}
-                      </span>
-                    </button>
-                  </div>
-                </div>
-
-                <!-- Expanded Submissions for this student -->
-                @if (isStudentExpanded(group.studentKey)) {
-                  <div class="pt-3 border-t border-surface-border space-y-2.5 animate-fade-in">
-                    @for (quiz of group.quizzes; track quiz.id) {
-                      <div
-                        data-testid="grading-submission-row"
-                        [attr.data-submission-id]="quiz.id"
-                        class="p-4 rounded-2xl bg-surface-bg/80 border border-surface-border hover:border-brand-primary/20 transition-all flex flex-col md:flex-row md:items-center justify-between gap-3"
-                        [class.opacity-75]="quiz.hiddenFromTeacher"
-                      >
-                        <div class="flex items-start gap-3 min-w-0">
-                          <input
-                            type="checkbox"
-                            data-testid="grading-submission-checkbox"
-                            [checked]="selectedSubmissionIds().has(quiz.id)"
-                            (change)="toggleSubmissionSelection(quiz.id)"
-                            class="w-4 h-4 mt-1 accent-brand-primary rounded cursor-pointer shrink-0"
-                          />
-                          <div class="space-y-1 min-w-0">
-                            <div class="flex flex-wrap items-center gap-2">
-                              <span class="text-sm font-black text-brand-primary dark:text-brand-accent">
-                                {{ quiz.assessmentTitle }}
-                              </span>
-                              <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-surface-card border border-surface-border text-text-secondary">
-                                {{ langService.isArabic() ? ('محاولة رقم ' + quiz.attemptNumber) : ('Attempt #' + quiz.attemptNumber) }}
-                              </span>
-                              @if (quiz.hiddenFromTeacher) {
-                                <span
-                                  data-testid="hidden-submission-badge"
-                                  class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-500/15 text-slate-600 dark:text-slate-300 border border-slate-500/30"
-                                >
-                                  {{ langService.isArabic() ? 'مخفي عنكِ' : 'Hidden from Teacher' }}
-                                </span>
-                              }
-                              @if (quiz.status === 'PUBLISHED') {
-                                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20 flex items-center gap-1">
-                                  <app-icon name="check" [size]="12" />
-                                  <span>{{ langService.isArabic() ? 'تم اعتماد ونشر النتيجة' : 'Result Published' }}</span>
-                                </span>
-                              } @else if (quiz.status === 'PENDING') {
-                                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/10 text-amber-600 border border-amber-500/20 flex items-center gap-1 animate-pulse">
-                                  <app-icon name="clock" [size]="12" />
-                                  <span>{{ langService.isArabic() ? 'بانتظار اعتماد المعلمة' : 'Pending Review' }}</span>
-                                </span>
-                              } @else {
-                                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-500/10 text-blue-600 border border-blue-500/20 flex items-center gap-1">
-                                  <span>{{ langService.isArabic() ? 'قيد الحل الآن' : 'In Progress' }}</span>
-                                </span>
-                              }
-                            </div>
-
-                            <div class="flex flex-wrap items-center gap-3 text-xs text-text-muted">
-                              @if (quiz.status === 'IN_PROGRESS') {
-                                <span>{{ langService.isArabic() ? 'بدأ في: ' : 'Started: ' }}<strong class="text-text-primary font-mono">{{ quiz.startedAt || quiz.submittedAt }}</strong></span>
-                                <span>• <strong class="text-blue-500 font-bold">{{ langService.isArabic() ? 'لم يُسلّم بعد' : 'Not submitted yet' }}</strong></span>
-                              } @else {
-                                <span>{{ langService.isArabic() ? 'تاريخ التسليم: ' : 'Submitted: ' }}<strong class="text-text-primary font-mono">{{ quiz.submittedAt }}</strong></span>
-                                @if (quiz.elapsedTimeSec > 0) {
-                                  <span>• {{ langService.isArabic() ? 'المستغرق: ' : 'Elapsed: ' }}<strong class="text-text-primary font-mono">{{ (quiz.elapsedTimeSec / 60) | number:'1.0-1' }} {{ langService.isArabic() ? 'دقيقة' : 'mins' }}</strong></span>
-                                }
-                                <span>• {{ langService.isArabic() ? 'الدرجة: ' : 'Score: ' }}<strong class="text-emerald-600 font-mono font-bold">{{ quiz.finalTotalScore }} / {{ quiz.totalPoints }}</strong> ({{ quiz.scorePercentage }}%)</span>
-                              }
-                            </div>
-                          </div>
-                        </div>
-
-                        <!-- Quiz Actions -->
-                        <div class="flex items-center gap-2 self-end md:self-center flex-wrap">
-                          @if (quiz.status === 'PENDING') {
-                            <button
-                              type="button"
-                              (click)="confirmAndApproveSubmission(quiz)"
-                              [disabled]="isApprovingId() === quiz.id"
-                              class="px-3 py-1.5 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
-                              [title]="langService.isArabic() ? 'اعتماد ونشر النتيجة فوراً' : 'Approve and publish result'"
-                            >
-                              <app-icon name="check-circle" [size]="13" />
-                              <span>{{ langService.isArabic() ? 'اعتماد' : 'Approve' }}</span>
-                            </button>
-                          }
-
-                          <button
-                            type="button"
-                            (click)="openAnswersInspector(quiz)"
-                            class="px-3 py-1.5 rounded-xl text-xs font-bold text-brand-primary bg-brand-primary/10 hover:bg-brand-primary/20 transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-                          >
-                            <app-icon name="file-text" [size]="13" />
-                            <span>{{ langService.isArabic() ? 'تفاصيل الإجابات' : 'Answer Details' }}</span>
-                          </button>
-
-                          @if (quiz.hiddenFromTeacher) {
-                            <button
-                              type="button"
-                              (click)="restoreHiddenSubmissions([quiz.id])"
-                              [disabled]="isRestoringSubmissions()"
-                              data-testid="grading-restore-submission-btn"
-                              class="px-2.5 py-1.5 rounded-xl text-xs font-bold text-emerald-600 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/25 transition-all flex items-center gap-1 cursor-pointer whitespace-nowrap"
-                            >
-                              <app-icon name="rotate-ccw" [size]="12" />
-                              <span>{{ langService.isArabic() ? 'استعادة' : 'Restore' }}</span>
-                            </button>
-                          }
-
-                          <button
-                            type="button"
-                            (click)="openDeleteSubmissionsModal([quiz.id])"
-                            data-testid="grading-delete-submission-btn"
-                            class="px-2.5 py-1.5 rounded-xl text-xs font-bold text-rose-500 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/25 transition-all flex items-center gap-1 cursor-pointer whitespace-nowrap"
-                            [title]="langService.isArabic() ? 'حذف أو إخفاء التسليم' : 'Delete or hide submission'"
-                          >
-                            <app-icon name="trash" [size]="12" />
-                            <span>{{ langService.isArabic() ? 'حذف' : 'Delete' }}</span>
-                          </button>
-                        </div>
-                      </div>
-                    }
-                  </div>
-                }
-              </div>
-            }
-          </div>
-        }
-      } @else {
-        <!-- VIEW MODE 2: BY_SUBMISSION Feed -->
-        @for (sub of paginatedSubmissions(); track sub.id) {
-        <div
-          data-testid="grading-submission-row"
-          [attr.data-submission-id]="sub.id"
-          class="p-6 rounded-3xl spider-rim-glass-card shadow-sm hover:border-brand-primary/30 transition-all"
-          [class.opacity-75]="sub.hiddenFromTeacher"
-        >
-          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            
-            <!-- Student & Assessment Identity -->
-            <div class="flex items-start gap-3 min-w-0">
-              <input
-                type="checkbox"
-                data-testid="grading-submission-checkbox"
-                [checked]="selectedSubmissionIds().has(sub.id)"
-                (change)="toggleSubmissionSelection(sub.id)"
-                class="w-4 h-4 mt-1 accent-brand-primary rounded cursor-pointer shrink-0"
-              />
-              <div class="space-y-2 min-w-0">
-                <div class="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    (click)="viewStudentGroup(sub.studentName)"
-                    class="text-sm font-black text-text-primary hover:text-brand-primary transition-colors cursor-pointer text-start"
-                    [title]="langService.isArabic() ? 'تجميع كويزات هذا الطالب' : 'Group quizzes for this student'"
-                  >
-                    {{ sub.studentName }}
-                  </button>
-                  <span class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-surface-bg border border-surface-border text-brand-secondary">
-                    {{ sub.haCode }}
-                  </span>
-                  @if (sub.hiddenFromTeacher) {
-                    <span
-                      data-testid="hidden-submission-badge"
-                      class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-500/15 text-slate-600 dark:text-slate-300 border border-slate-500/30"
-                    >
-                      {{ langService.isArabic() ? 'مخفي عنكِ' : 'Hidden from Teacher' }}
-                    </span>
-                  }
-                <span class="text-xs text-text-muted font-bold">
-                  {{ getGradeLabel(sub.gradeLevel, sub.curriculum, sub.country) }} • {{ getCurriculumLabel(sub.curriculum) }}@if (getCountryLabel(sub.country) && getCurriculumLabel(sub.curriculum) === getCurriculumTrackName('GULF')) { ({{ getCountryLabel(sub.country) }})}@if (getTermLabel(sub.academicTerm)) { • {{ getTermLabel(sub.academicTerm) }}}
-                </span>
-                @if (sub.parentPhone) {
-                  <span class="text-xs text-text-muted font-mono flex items-center gap-1" dir="ltr">
-                    <app-icon name="phone" [size]="12" />
-                    <span>{{ sub.parentPhone }}</span>
-                  </span>
-                }
-                <!-- Student Pending Quizzes Badge -->
-                @if (getStudentPendingQuizCount(sub.studentId, sub.haCode, sub.studentName) > 0) {
-                  <span
-                    class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20"
-                    [title]="langService.isArabic() ? 'عدد كويزات هذا الطالب التي لم يتم تصحيحها بعد' : 'Unreviewed quizzes for this student'"
-                  >
-                    <app-icon name="clock" [size]="12" />
-                    <span>{{ getStudentPendingQuizCount(sub.studentId, sub.haCode, sub.studentName) }} {{ langService.isArabic() ? 'بانتظار التصحيح' : 'pending review' }}</span>
-                  </span>
-                } @else if (getStudentInProgressQuizCount(sub.studentId, sub.haCode, sub.studentName) > 0) {
-                  <span
-                    class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20"
-                  >
-                    <app-icon name="clock" [size]="12" />
-                    <span>{{ getStudentInProgressQuizCount(sub.studentId, sub.haCode, sub.studentName) }} {{ langService.isArabic() ? 'قيد الحل الآن' : 'in progress' }}</span>
-                  </span>
-                } @else if (getStudentPublishedQuizCount(sub.studentId, sub.haCode, sub.studentName) > 0) {
-                  <span
-                    class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20"
-                  >
-                    <app-icon name="check" [size]="12" />
-                    <span>{{ langService.isArabic() ? 'جميع الكويزات مصححة' : 'All quizzes graded' }}</span>
-                  </span>
-                }
-              </div>
-
-              <div class="flex items-center gap-3">
-                <h3 class="text-sm sm:text-base font-bold text-brand-primary dark:text-brand-accent">
-                  {{ sub.assessmentTitle }}
-                </h3>
-                <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-surface-bg border border-surface-border text-text-secondary">
-                  {{ langService.isArabic() ? ('محاولة رقم ' + sub.attemptNumber) : ('Attempt #' + sub.attemptNumber) }}
-                </span>
-              </div>
-
-              <div class="flex flex-wrap items-center gap-3 text-xs text-text-muted">
-                @if (sub.status === 'IN_PROGRESS') {
-                  <span>{{ langService.isArabic() ? 'بدأ في: ' : 'Started: ' }}<strong class="text-text-primary font-mono">{{ sub.startedAt || sub.submittedAt }}</strong></span>
-                } @else {
-                  <span>{{ langService.isArabic() ? 'تاريخ التسليم: ' : 'Submitted: ' }}<strong class="text-text-primary font-mono">{{ sub.submittedAt }}</strong></span>
-                }
-                @if (sub.elapsedTimeSec > 0) {
-                  <span>• {{ langService.isArabic() ? 'المستغرق: ' : 'Elapsed: ' }}<strong class="text-text-primary font-mono">{{ (sub.elapsedTimeSec / 60) | number:'1.0-1' }} {{ langService.isArabic() ? 'دقيقة' : 'mins' }}</strong></span>
-                }
-                @if (sub.isSuspiciousFastSolve) {
-                  <span class="text-rose-500 font-bold flex items-center gap-1">
-                    <app-icon name="alert-circle" [size]="12" />
-                    <span>{{ langService.isArabic() ? 'تسليم سريع مشبوه' : 'Suspicious Fast Submission' }}</span>
-                  </span>
-                }
-              </div>
-              </div>
-            </div>
-
-            <!-- Score & Action Buttons -->
-            <div class="flex flex-wrap items-center gap-3 shrink-0">
-              <!-- Score Badge -->
-              <div class="text-left rtl:text-right px-3 py-1.5 rounded-xl bg-surface-bg border border-surface-border">
-                @if (sub.status === 'IN_PROGRESS') {
-                  <div class="text-[10px] text-text-muted font-bold">{{ langService.isArabic() ? 'حالة التسليم' : 'Submission' }}</div>
-                  <div class="text-xs font-black text-blue-500">
-                    {{ langService.isArabic() ? 'لم يُسلّم بعد' : 'Not submitted yet' }}
-                  </div>
-                } @else {
-                  <div class="text-[10px] text-text-muted font-bold">{{ langService.isArabic() ? 'الدرجة النهائية' : 'Final Score' }}</div>
-                  <div class="text-sm font-black font-mono text-text-primary">
-                    {{ sub.finalTotalScore }} / {{ sub.totalPoints }}
-                    <span
-                      class="mr-1 text-xs"
-                      [class.text-emerald-500]="sub.scorePercentage >= 85"
-                      [class.text-amber-500]="sub.scorePercentage >= 65 && sub.scorePercentage < 85"
-                      [class.text-rose-500]="sub.scorePercentage < 65"
-                    >
-                      ({{ sub.scorePercentage }}%)
-                    </span>
-                  </div>
-                }
-              </div>
-
-              <!-- Status Badge -->
-              <span
-                class="px-3 py-1.5 rounded-xl text-xs font-bold"
-                [class.bg-emerald-500/10]="sub.status === 'PUBLISHED'"
-                [class.text-emerald-600]="sub.status === 'PUBLISHED'"
-                [class.border]="sub.status === 'PUBLISHED'"
-                [class.border-emerald-500/20]="sub.status === 'PUBLISHED'"
-                [class.bg-amber-500/10]="sub.status === 'PENDING'"
-                [class.text-amber-600]="sub.status === 'PENDING'"
-                [class.border-amber-500/20]="sub.status === 'PENDING'"
-                [class.bg-blue-500/10]="sub.status === 'IN_PROGRESS'"
-                [class.text-blue-600]="sub.status === 'IN_PROGRESS'"
-              >
-                {{ sub.status === 'PUBLISHED' ? (langService.isArabic() ? 'تم اعتماد ونشر النتيجة' : 'Approved & Published') : (sub.status === 'PENDING' ? (langService.isArabic() ? 'بانتظار اعتماد المعلمة' : 'Pending Review') : (langService.isArabic() ? 'قيد الحل الآن' : 'In Progress')) }}
-              </span>
-
-              <!-- Action 1: Direct Teacher Approval Button if Pending (Compact) -->
-              @if (sub.status === 'PENDING') {
-                <button
-                  type="button"
-                  (click)="confirmAndApproveSubmission(sub)"
-                  [disabled]="isApprovingId() === sub.id"
-                  class="px-3 py-1.5 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
-                  [title]="langService.isArabic() ? 'اعتماد ونشر النتيجة فوراً' : 'Approve and publish result'"
-                >
-                  <app-icon name="check-circle" [size]="13" />
-                  <span>{{ langService.isArabic() ? 'اعتماد' : 'Approve' }}</span>
-                </button>
-              }
-
-              <!-- Action 2: View Detailed Answers & Grading -->
-              <button
-                type="button"
-                (click)="openAnswersInspector(sub)"
-                class="px-3 py-1.5 rounded-xl text-xs font-bold text-brand-primary bg-brand-primary/10 hover:bg-brand-primary/20 transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-              >
-                <app-icon name="file-text" [size]="13" />
-                <span>{{ langService.isArabic() ? 'تفاصيل الإجابات' : 'Answer Details' }}</span>
-              </button>
-
-              @if (sub.hiddenFromTeacher) {
-                <button
-                  type="button"
-                  (click)="restoreHiddenSubmissions([sub.id])"
-                  [disabled]="isRestoringSubmissions()"
-                  data-testid="grading-restore-submission-btn"
-                  class="px-2.5 py-1.5 rounded-xl text-xs font-bold text-emerald-600 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/25 transition-all flex items-center gap-1 cursor-pointer whitespace-nowrap"
-                >
-                  <app-icon name="rotate-ccw" [size]="12" />
-                  <span>{{ langService.isArabic() ? 'استعادة' : 'Restore' }}</span>
-                </button>
-              }
-
-              <button
-                type="button"
-                (click)="openDeleteSubmissionsModal([sub.id])"
-                data-testid="grading-delete-submission-btn"
-                class="px-2.5 py-1.5 rounded-xl text-xs font-bold text-rose-500 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/25 transition-all flex items-center gap-1 cursor-pointer whitespace-nowrap"
-                [title]="langService.isArabic() ? 'حذف أو إخفاء التسليم' : 'Delete or hide submission'"
-              >
-                <app-icon name="trash" [size]="12" />
-                <span>{{ langService.isArabic() ? 'حذف' : 'Delete' }}</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      } @empty {
-        @if (isLoadingSubmissions() || isLoading()) {
-          <div class="space-y-3">
-            @for (row of [1, 2, 3, 4, 5]; track row) {
-              <div class="p-4 rounded-2xl border border-surface-border bg-surface-card flex items-center justify-between gap-4 animate-pulse">
-                <div class="flex items-center gap-3">
-                  <div class="skeleton-gold h-10 w-10 rounded-full shrink-0"></div>
-                  <div class="space-y-1.5">
-                    <div class="skeleton-shimmer h-4 w-36 rounded-md"></div>
-                    <div class="skeleton-shimmer h-3 w-24 rounded-md opacity-60"></div>
-                  </div>
-                </div>
-                <div class="skeleton-gold h-6 w-20 rounded-full"></div>
-                <div class="skeleton-shimmer h-8 w-24 rounded-xl"></div>
-              </div>
-            }
-          </div>
-        } @else {
-          <div class="p-12 rounded-3xl border border-dashed border-surface-border text-center space-y-3 bg-surface-card/50">
-            <app-icon name="award" [size]="36" className="text-text-muted mx-auto" />
-            <h4 class="text-sm font-bold text-text-primary">{{ langService.isArabic() ? 'لا توجد تسليمات مسجلة بعد' : 'No recorded submissions yet' }}</h4>
-            <p class="text-xs text-text-secondary max-w-md mx-auto">
-              {{ langService.isArabic() ? 'تظهر تسليمات الطلاب هنا فور إرسالها.' : 'Submissions appear here once submitted.' }}
-            </p>
-          </div>
-        }
-      }
-      }
-    </div>
-
-    <!-- Pagination Controls for Submissions Feed (15 Submissions Per Page, Memory Cached) -->
-    @if (viewGroupingMode() === 'BY_SUBMISSION' && totalPages() > 1) {
-      <div class="p-4 rounded-2xl border border-surface-border bg-surface-card flex flex-col sm:flex-row items-center justify-between gap-3 text-xs mt-4">
-        <div class="text-text-muted font-bold">
-          {{ langService.isArabic() ? 'عرض صفحة ' : 'Page ' }}<span class="text-text-primary font-mono font-black">{{ currentPage() }}</span>{{ langService.isArabic() ? ' من أصل ' : ' of ' }}<span class="text-text-primary font-mono font-black">{{ totalPages() }}</span>
-          <span class="mr-2 text-[11px] text-text-secondary">({{ totalItems() }} {{ langService.isArabic() ? 'تسليم إجمالي' : 'Total' }})</span>
-        </div>
-
-        <div class="flex items-center gap-1.5 flex-wrap">
-          <button
-            type="button"
-            (click)="prevPage()"
-            [disabled]="currentPage() === 1"
-            class="px-3 py-1.5 rounded-xl border border-surface-border bg-surface-bg text-text-primary font-bold hover:border-brand-primary disabled:opacity-40 disabled:cursor-not-allowed transition-all flex items-center gap-1 cursor-pointer"
-          >
-            <span>{{ langService.isArabic() ? 'السابق' : 'Previous' }}</span>
-          </button>
-
-          @for (p of displayedPages(); track p) {
-            <button
-              type="button"
-              (click)="goToPage(p)"
-              class="w-8 h-8 rounded-xl font-bold font-mono transition-all cursor-pointer flex items-center justify-center text-xs"
-              [class.bg-brand-primary]="currentPage() === p"
-              [class.text-white]="currentPage() === p"
-              [class.shadow-brand-glow]="currentPage() === p"
-              [class.bg-surface-bg]="currentPage() !== p"
-              [class.text-text-secondary]="currentPage() !== p"
-              [class.border]="currentPage() !== p"
-              [class.border-surface-border]="currentPage() !== p"
-              [class.hover:border-brand-primary]="currentPage() !== p"
-            >
-              {{ p }}
-            </button>
-          }
-
-          <button
-            type="button"
-            (click)="nextPage()"
-            [disabled]="currentPage() === totalPages()"
-            class="px-3 py-1.5 rounded-xl border border-surface-border bg-surface-bg text-text-primary font-bold hover:border-brand-primary disabled:opacity-40 disabled:cursor-not-allowed transition-all flex items-center gap-1 cursor-pointer"
-          >
-            <span>{{ langService.isArabic() ? 'التالي' : 'Next' }}</span>
-          </button>
-        </div>
-      </div>
-    }
-  }
-
-  <!-- TAB 2: CANVAS ESSAY REVIEW -->
-  @if (activeStudioTab() === 'CANVAS') {
-    <div class="space-y-4">
-      @for (sub of filteredPendingSubmissions(); track sub.id) {
-        <div class="p-6 rounded-3xl spider-rim-glass-card shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div class="space-y-2">
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="text-sm font-bold text-text-primary">{{ sub.studentName }}</span>
-              <span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-surface-bg border border-surface-border text-brand-secondary">
-                {{ sub.haCode }}
-              </span>
-              @if (sub.curriculum || sub.gradeLevel) {
-                <span class="text-xs text-text-muted font-bold">
-                  {{ getGradeLabel(sub.gradeLevel, sub.curriculum, sub.country) }}@if (getCurriculumLabel(sub.curriculum)) { • {{ getCurriculumLabel(sub.curriculum) }}}@if (getCountryLabel(sub.country) && getCurriculumLabel(sub.curriculum) === getCurriculumTrackName('GULF')) { ({{ getCountryLabel(sub.country) }})}@if (getTermLabel(sub.academicTerm)) { • {{ getTermLabel(sub.academicTerm) }}}
-                </span>
-              }
-              <span class="text-xs text-text-muted">• {{ sub.submittedAt }}</span>
-            </div>
-
-            <h3 class="text-xs sm:text-sm font-bold text-brand-primary dark:text-brand-accent">
-              {{ sub.assessmentTitle }}
-            </h3>
-
-            <div class="text-xs text-text-secondary leading-relaxed max-w-2xl line-clamp-2">
-              <app-math-formula [text]="sub.questionText" />
-            </div>
-          </div>
-
-          <div class="flex items-center gap-3 shrink-0">
-            <span class="px-3 py-1.5 rounded-xl text-xs font-bold"
-              [class.bg-amber-500/10]="sub.status === 'PENDING'"
-              [class.text-amber-500]="sub.status === 'PENDING'"
-              [class.bg-emerald-500/10]="sub.status === 'PUBLISHED'"
-              [class.text-emerald-500]="sub.status === 'PUBLISHED'"
-            >
-              {{ sub.status === 'PENDING' ? (langService.isArabic() ? 'بانتظار التصحيح' : 'Pending Grading') : (langService.isArabic() ? 'معتمد ومنشور' : 'Published') }}
-            </span>
-
-            <button
-              type="button"
-              (click)="openGrading(sub)"
-              class="px-5 py-2.5 rounded-xl text-xs font-bold text-white btn-gold-metallic shadow-gold-glow hover:opacity-95 transition-all flex items-center gap-1.5 cursor-pointer"
-            >
-              <app-icon name="award" [size]="15" />
-              <span>{{ langService.isArabic() ? 'بدء التصحيح اليدوي' : 'Start Canvas Grading' }}</span>
-            </button>
-          </div>
-        </div>
-      } @empty {
-        @if (isLoading()) {
-          <div class="space-y-3">
-            @for (row of [1, 2, 3]; track row) {
-              <div class="p-4 rounded-2xl border border-surface-border bg-surface-card flex items-center justify-between gap-4 animate-pulse">
-                <div class="skeleton-shimmer h-5 w-48 rounded-md"></div>
-                <div class="skeleton-gold h-8 w-28 rounded-xl"></div>
-              </div>
-            }
-          </div>
-        } @else {
-          <div class="p-12 rounded-3xl border border-dashed border-surface-border text-center space-y-3 bg-surface-card/50">
-            <app-icon name="check-circle" [size]="32" className="text-emerald-500 mx-auto" />
-            <h4 class="text-sm font-bold text-text-primary">{{ langService.isArabic() ? 'لا توجد واجبات معلقة' : 'No pending essays' }}</h4>
-            <p class="text-xs text-text-secondary max-w-md mx-auto">
-              {{ langService.isArabic() ? 'تم تصحيح كافة التسليمات وإشعار أولياء الأمور.' : 'All submissions graded and parents notified.' }}
-            </p>
-          </div>
-        }
-      }
     </div>
   }
 
-  <!-- ========================================================================= -->
-  <!-- MODAL: Detailed Student Answers Inspection                                -->
-  <!-- ========================================================================= -->
-  @if (isAnswersModalOpen() && selectedSubmissionForReview(); as item) {
-    <div class="fixed inset-0 z-layer-modal bg-black/35 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-3 pt-16 sm:pt-20 overflow-hidden overscroll-contain">
-      <div class="w-full max-w-4xl rounded-2xl sm:rounded-3xl border border-surface-border bg-surface-card shadow-2xl overflow-hidden max-h-full min-h-0 flex flex-col animate-scale-up">
-        
-        <!-- Modal Header -->
-        <div class="px-4 py-2.5 bg-surface-bg border-b border-surface-border flex items-center justify-between gap-2 shrink-0">
-          <div class="min-w-0">
-            <div class="flex flex-wrap items-center gap-1.5">
-              <span class="text-sm font-black text-text-primary">{{ item.studentName }}</span>
-              <span class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-surface-card border border-surface-border text-brand-secondary">
-                {{ item.haCode }}
-              </span>
-              @if (item.status === 'IN_PROGRESS') {
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 flex items-center gap-1">
-                  <app-icon name="clock" [size]="11" />
-                  <span>{{ langService.isArabic() ? 'قيد الحل الآن — لم يُسلّم بعد' : 'In Progress — Not Submitted' }}</span>
-                </span>
-              } @else if (item.status === 'PENDING') {
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 flex items-center gap-1">
-                  <app-icon name="clock" [size]="11" />
-                  <span>{{ langService.isArabic() ? 'بانتظار التصحيح والاعتماد' : 'Pending Review' }}</span>
-                </span>
-              } @else {
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 flex items-center gap-1">
-                  <app-icon name="check" [size]="11" />
-                  <span>{{ langService.isArabic() ? 'تم اعتماد ونشر النتيجة' : 'Result Published' }}</span>
-                </span>
-              }
-            </div>
-            <p class="text-[11px] text-text-secondary mt-0.5 truncate">
-              {{ langService.isArabic() ? 'تفاصيل إجابات تقييم: ' : 'Assessment Answer Details: ' }}<strong class="text-brand-primary">{{ item.assessmentTitle }}</strong>
-              @if (item.status === 'IN_PROGRESS') {
-                • <strong class="text-blue-500">{{ langService.isArabic() ? 'لم يُسلّم بعد' : 'Not submitted yet' }}</strong>
-              } @else {
-                • {{ langService.isArabic() ? 'الدرجة: ' : 'Score: ' }}<strong class="text-emerald-600 font-mono">{{ item.finalTotalScore }} / {{ item.totalPoints }}</strong>
-              }
-            </p>
-          </div>
+  <!-- 4. Feed Views (BY_STUDENT, BY_SUBMISSION, Legacy CANVAS Queue) -->
+  <app-submissions-feed-views
+    [activeStudioTab]="activeStudioTab()"
+    [viewGroupingMode]="viewGroupingMode()"
+    [isLoadingSubmissions]="isLoadingSubmissions()"
+    [isLoading]="isLoading()"
+    [studentGroups]="studentGroups()"
+    [paginatedSubmissions]="paginatedSubmissions()"
+    [filteredPendingSubmissions]="filteredPendingSubmissions()"
+    [expandedStudentKeys]="expandedStudentKeys()"
+    [searchQuery]="searchQuery()"
+    [selectedSubmissionIds]="selectedSubmissionIds()"
+    [studentQuizSummaryMap]="studentQuizSummaryMap()"
+    [isApprovingId]="isApprovingId()"
+    [isRestoringSubmissions]="isRestoringSubmissions()"
+    (toggleStudentGroupSelectionRequested)="toggleStudentGroupSelection($event)"
+    (toggleStudentExpandedRequested)="toggleStudentExpanded($event)"
+    (toggleSubmissionSelectionRequested)="toggleSubmissionSelection($event)"
+    (viewStudentGroupRequested)="viewStudentGroup($event)"
+    (approveSubmissionRequested)="confirmAndApproveSubmission($event)"
+    (openAnswersInspectorRequested)="openAnswersInspector($event)"
+    (restoreSubmissionRequested)="restoreHiddenSubmissions($event)"
+    (deleteSubmissionRequested)="openDeleteSubmissionsModal($event)"
+    (openCanvasGradingRequested)="openGrading($event)"
+  />
 
-          <button
-            type="button"
-            (click)="closeAnswersInspector()"
-            class="p-1.5 rounded-xl hover:bg-surface-card text-text-muted transition-colors cursor-pointer shrink-0"
-          >
-            <app-icon name="x" [size]="16" />
-          </button>
-        </div>
-
-        <!-- Questions & Answers Body -->
-        <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3.5 sm:p-4 space-y-3">
-          @if (item.status === 'IN_PROGRESS') {
-            <div class="p-3 rounded-2xl border border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-300 text-xs font-bold flex items-start gap-2.5">
-              <app-icon name="clock" [size]="16" className="shrink-0 mt-0.5" />
-              <span>
-                {{ langService.isArabic()
-                  ? 'هذا الطالب ما زال يحل الاختبار ولم يضغط تسليم بعد. ستظهر إجاباته النهائية وأدوات التصحيح اليدوي فور تسليم الاختبار أو انتهاء وقته.'
-                  : 'This student is still taking the exam and has not submitted yet. Final answers and manual grading controls will unlock once submitted or when the timer expires.' }}
-              </span>
-            </div>
-          }
-          @for (q of item.answers; track $index; let qIdx = $index) {
-            <div class="p-3.5 rounded-2xl border border-surface-border bg-surface-bg space-y-2">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="flex items-center gap-2">
-                  <span class="text-xs font-black text-brand-primary">
-                    {{ langService.isArabic() ? ('السؤال رقم ' + (qIdx + 1)) : ('Question #' + (qIdx + 1)) }}
-                  </span>
-                  <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-surface-card border border-surface-border text-text-muted">
-                    {{ q.questionType === 'MCQ' ? (langService.isArabic() ? 'اختيار من متعدد' : 'MCQ') : q.questionType === 'INPUT_TEXT' ? (langService.isArabic() ? 'إدخال نص / كتابة' : 'Text Input') : (langService.isArabic() ? 'مسألة مقالية / صورة' : 'Essay / Solution Image') }}
-                  </span>
-                </div>
-
-                <!-- Points & Evaluation Badge -->
-                @if (item.status === 'IN_PROGRESS') {
-                  <span class="px-3 py-1 rounded-full text-xs font-bold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 flex items-center gap-1.5">
-                    <app-icon name="clock" [size]="12" />
-                    <span>{{ langService.isArabic() ? 'قيد الحل — لم يُسلّم بعد' : 'In Progress — Not Submitted' }}</span>
-                  </span>
-                } @else if (q.questionType === 'ESSAY_PHOTO' && q.isPendingManualGrading) {
-                  <span class="px-3 py-1 rounded-full text-xs font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 flex items-center gap-1.5 animate-pulse">
-                    <app-icon name="clock" [size]="12" />
-                    <span>{{ langService.isArabic() ? 'بانتظار التصحيح اليدوي' : 'Pending Manual Review' }}</span>
-                    <span class="text-[10px] font-numeric opacity-80">({{ q.points }} {{ langService.isArabic() ? 'درجات' : 'Pts' }})</span>
-                  </span>
-                } @else if (q.questionType === 'ESSAY_PHOTO' && !q.isPendingManualGrading) {
-                  <span
-                    class="px-2.5 py-1 rounded-full text-xs font-bold font-numeric border flex items-center gap-1"
-                    [class.bg-emerald-500/10]="q.gradingDecision === 'FULL'"
-                    [class.text-emerald-600]="q.gradingDecision === 'FULL'"
-                    [class.border-emerald-500/30]="q.gradingDecision === 'FULL'"
-                    [class.bg-blue-500/10]="q.gradingDecision === 'HALF'"
-                    [class.text-blue-600]="q.gradingDecision === 'HALF'"
-                    [class.border-blue-500/30]="q.gradingDecision === 'HALF'"
-                    [class.bg-rose-500/10]="q.gradingDecision === 'ZERO'"
-                    [class.text-rose-600]="q.gradingDecision === 'ZERO'"
-                    [class.border-rose-500/30]="q.gradingDecision === 'ZERO'"
-                  >
-                    <app-icon [name]="q.pointsEarned > 0 ? 'check' : 'x'" [size]="12" />
-                    <span>
-                      {{ q.gradingDecision === 'FULL'
-                        ? (langService.isArabic() ? ('+ ' + q.pointsEarned + ' درجات (درجة كاملة)') : ('+ ' + q.pointsEarned + ' Pts (Full)'))
-                        : q.gradingDecision === 'HALF'
-                        ? (langService.isArabic() ? ('+ ' + q.pointsEarned + ' درجات (نصف درجة)') : ('+ ' + q.pointsEarned + ' Pts (Half)'))
-                        : (langService.isArabic() ? ('0 / ' + q.points + ' (صفر)') : ('0 / ' + q.points + ' (Zero Pts)'))
-                      }}
-                    </span>
-                  </span>
-                } @else {
-                  <!-- Auto-Graded (MCQ / INPUT_TEXT) -->
-                  <span
-                    class="px-2.5 py-1 rounded-full text-xs font-bold font-numeric border flex items-center gap-1"
-                    [class.bg-emerald-500/10]="q.isCorrect"
-                    [class.text-emerald-600]="q.isCorrect"
-                    [class.border-emerald-500/30]="q.isCorrect"
-                    [class.bg-rose-500/10]="!q.isCorrect"
-                    [class.text-rose-600]="!q.isCorrect"
-                    [class.border-rose-500/30]="!q.isCorrect"
-                  >
-                    <app-icon [name]="q.isCorrect ? 'check' : 'x'" [size]="12" />
-                    <span>
-                      {{ q.isCorrect
-                        ? (langService.isArabic() ? ('+ ' + q.pointsEarned + ' درجات (صحيح)') : ('+ ' + q.pointsEarned + ' Pts (Correct)'))
-                        : (langService.isArabic() ? ('0 / ' + q.points + ' (إجابة خاطئة)') : ('0 / ' + q.points + ' (Incorrect)'))
-                      }}
-                    </span>
-                  </span>
-                }
-              </div>
-
-              <!-- Question Text -->
-              <h4 class="text-sm font-bold text-text-primary leading-relaxed">
-                <app-math-formula [text]="q.questionText" />
-              </h4>
-
-              <!-- Diagram / Question Image if present -->
-              @if (q.imageUrl) {
-                <div class="max-w-md rounded-xl overflow-hidden border border-surface-border">
-                  <img [src]="q.imageUrl" [alt]="langService.isArabic() ? 'صورة السؤال' : 'Question image'" class="w-full h-auto object-contain max-h-48" />
-                </div>
-              }
-
-              <!-- 1. MCQ Options list -->
-              @if (q.questionType === 'MCQ' && q.options && q.options.length > 0) {
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 mt-2">
-                  @for (opt of q.options; track $index; let optIdx = $index) {
-                    <div
-                      class="px-2.5 py-2 rounded-xl border text-xs font-medium flex items-center justify-between"
-                      [class.bg-emerald-500/10]="optIdx === q.correctOptionIndex"
-                      [class.border-emerald-500/40]="optIdx === q.correctOptionIndex"
-                      [class.text-emerald-700]="optIdx === q.correctOptionIndex"
-                      [class.bg-rose-500/10]="optIdx === q.selectedOptionIndex && optIdx !== q.correctOptionIndex"
-                      [class.border-rose-500/40]="optIdx === q.selectedOptionIndex && optIdx !== q.correctOptionIndex"
-                      [class.text-rose-700]="optIdx === q.selectedOptionIndex && optIdx !== q.correctOptionIndex"
-                      [class.border-surface-border]="optIdx !== q.selectedOptionIndex && optIdx !== q.correctOptionIndex"
-                      [class.bg-surface-card]="optIdx !== q.selectedOptionIndex && optIdx !== q.correctOptionIndex"
-                    >
-                      <div class="flex items-center gap-2">
-                        <span class="px-1.5 py-0.5 rounded-md flex items-center justify-center text-[10px] font-bold font-mono border lowercase shrink-0"
-                          [class.bg-emerald-500]="optIdx === q.correctOptionIndex"
-                          [class.text-white]="optIdx === q.correctOptionIndex"
-                          [class.border-emerald-600]="optIdx === q.correctOptionIndex"
-                          [class.bg-rose-500]="optIdx === q.selectedOptionIndex && optIdx !== q.correctOptionIndex"
-                          [class.text-white]="optIdx === q.selectedOptionIndex && optIdx !== q.correctOptionIndex"
-                          [class.border-rose-600]="optIdx === q.selectedOptionIndex && optIdx !== q.correctOptionIndex"
-                        >
-                          {{ ['a:', 'b:', 'c:', 'd:'][optIdx] || ((optIdx + 1) + ':') }}
-                        </span>
-                        <app-math-formula [text]="opt" />
-                      </div>
-
-                      @if (optIdx === q.correctOptionIndex) {
-                        <app-icon name="check" [size]="14" className="text-emerald-600 shrink-0" />
-                      }
-                      @if (optIdx === q.selectedOptionIndex && optIdx !== q.correctOptionIndex) {
-                        <span class="text-[10px] font-bold text-rose-600 flex items-center gap-1">
-                          <app-icon name="x" [size]="12" />
-                          <span>{{ langService.isArabic() ? 'إجابة الطالب' : 'Student Answer' }}</span>
-                        </span>
-                      }
-                    </div>
-                  }
-                </div>
-              }
-
-              <!-- 2. INPUT_TEXT Details Comparison -->
-              @if (q.questionType === 'INPUT_TEXT') {
-                <div
-                  class="mt-2 p-3 rounded-xl border space-y-2"
-                  [class.bg-emerald-500/5]="q.isCorrect"
-                  [class.border-emerald-500/30]="q.isCorrect"
-                  [class.bg-rose-500/5]="!q.isCorrect"
-                  [class.border-rose-500/30]="!q.isCorrect"
-                >
-                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <span class="text-[11px] font-bold text-text-muted block mb-1">
-                        {{ langService.isArabic() ? 'إجابة الطالب المكتوبة:' : "Student's Written Answer:" }}
-                      </span>
-                      <div class="flex items-center gap-2">
-                        <span
-                          class="text-sm font-bold font-mono px-3 py-1.5 rounded-lg border"
-                          [class.bg-emerald-500/10]="q.isCorrect"
-                          [class.border-emerald-500/40]="q.isCorrect"
-                          [class.text-emerald-700]="q.isCorrect"
-                          [class.bg-rose-500/10]="!q.isCorrect"
-                          [class.border-rose-500/40]="!q.isCorrect"
-                          [class.text-rose-700]="!q.isCorrect"
-                        >
-                          {{ q.studentTextAnswer || (langService.isArabic() ? 'لم تتم الإجابة' : 'No Answer Typed') }}
-                        </span>
-                        @if (item.status !== 'IN_PROGRESS') {
-                          <span class="text-xs font-bold" [class.text-emerald-600]="q.isCorrect" [class.text-rose-600]="!q.isCorrect">
-                            {{ q.isCorrect ? (langService.isArabic() ? '✓ متطابقة وتصححت تلقائياً' : '✓ Auto-Graded Correct') : (langService.isArabic() ? '✗ غير مطابقة' : '✗ Incorrect') }}
-                          </span>
-                        } @else {
-                          <span class="text-xs font-bold text-cyan-600 dark:text-cyan-400">
-                            {{ langService.isArabic() ? 'قيد الحل الآن...' : 'In Progress...' }}
-                          </span>
-                        }
-                      </div>
-                    </div>
-
-                    <div>
-                      <span class="text-[11px] font-bold text-text-muted block mb-1">
-                        {{ langService.isArabic() ? 'الإجابات المقبولة المعتمدة من المعلمة:' : 'Accepted Model Answers:' }}
-                      </span>
-                      <div class="flex flex-wrap gap-1.5 pt-0.5">
-                        @for (ans of (q.acceptedAnswers && q.acceptedAnswers.length > 0 ? q.acceptedAnswers : (q.modelAnswerText ? [q.modelAnswerText] : [])); track $index) {
-                          <span class="px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 flex items-center gap-1">
-                            <app-icon name="check" [size]="12" className="text-emerald-500" />
-                            <span>{{ ans }}</span>
-                          </span>
-                        }
-                        @if (!q.acceptedAnswers?.length && !q.modelAnswerText) {
-                          <span class="text-xs text-text-muted italic bg-surface-card px-3 py-1.5 rounded-lg border border-surface-border block">
-                            {{ langService.isArabic() ? 'لا يوجد نص محدد' : 'None specified' }}
-                          </span>
-                        }
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              }
-
-              <!-- 3. ESSAY_PHOTO Solution Image & Teacher Interactive Grading Controls -->
-              @if (q.questionType === 'ESSAY_PHOTO') {
-                <div class="mt-3 p-4 rounded-xl border border-surface-border bg-surface-card space-y-4">
-                  
-                  <!-- Uploaded Student Solution Image(s) -->
-                  <div>
-                    <span class="text-xs font-bold text-text-muted block mb-2 flex items-center gap-1.5">
-                      <app-icon name="image" [size]="14" className="text-brand-primary" />
-                      <span>{{ langService.isArabic() ? 'صورة خطوات الحل المرفوعة من الطالب:' : "Student's Uploaded Solution Step Image:" }}</span>
-                    </span>
-
-                    @if (q.studentSolutionImages && q.studentSolutionImages.length > 0) {
-                      <div class="flex flex-wrap items-center gap-3">
-                        @for (img of q.studentSolutionImages; track $index) {
-                          <div
-                            (click)="openImagePreview(img.imageUrl)"
-                            class="group relative w-36 h-28 rounded-xl overflow-hidden border border-surface-border hover:border-brand-primary cursor-pointer transition-all shadow-sm bg-black/5"
-                          >
-                            <img [src]="img.imageUrl" [alt]="langService.isArabic() ? 'حل الطالب' : 'Student Solution'" class="w-full h-full object-cover group-hover:scale-105 transition-transform" />
-                            <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-[11px] font-bold gap-1">
-                              <app-icon name="maximize" [size]="14" />
-                              <span>{{ langService.isArabic() ? 'معاينة وتكبير' : 'Zoom' }}</span>
-                            </div>
-                          </div>
-                        }
-                      </div>
-                    } @else {
-                      <div class="p-3 rounded-xl bg-surface-bg border border-surface-border text-xs text-text-muted flex items-center gap-2">
-                        <app-icon name="alert-circle" [size]="14" />
-                        <span>{{ langService.isArabic() ? 'لم يقم الطالب برفع صورة حل لهذا السؤال.' : 'No solution image uploaded.' }}</span>
-                      </div>
-                    }
-                  </div>
-
-                  <!-- Teacher Direct Grading Action Controls (Only unlocked once student submits) -->
-                  @if (item.status !== 'IN_PROGRESS') {
-                  <div class="pt-3 border-t border-surface-border">
-                    <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
-                      <div class="space-y-0.5">
-                        <span class="text-xs font-black text-text-primary flex items-center gap-1.5">
-                          <app-icon name="award" [size]="14" className="text-brand-accent" />
-                          <span>{{ langService.isArabic() ? 'رصد درجة السؤال المقالي:' : 'Grade Essay Question:' }}</span>
-                          @if (!q.isPendingManualGrading) {
-                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold font-numeric bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 whitespace-nowrap shrink-0">
-                              {{ langService.isArabic() ? ('المرصود: ' + q.pointsEarned + ' / ' + q.points) : ('Awarded: ' + q.pointsEarned + ' / ' + q.points) }}
-                            </span>
-                          }
-                        </span>
-                        <span class="text-[11px] text-text-muted">
-                          {{ langService.isArabic() ? 'حددي درجة الطالب بحرية ثم اضغطي رصد:' : 'Set student score freely then click Set:' }}
-                        </span>
-                      </div>
-
-                      <div class="flex flex-wrap items-center gap-2">
-                        <!-- Quick Decision Presets -->
-                        <div class="flex items-center gap-1 bg-surface-bg p-1 rounded-xl border border-surface-border">
-                          <button
-                            type="button"
-                            (click)="gradeEssayQuestionInModal(item, q, 'FULL')"
-                            class="px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer"
-                            [class.bg-emerald-500]="q.gradingDecision === 'FULL'"
-                            [class.text-white]="q.gradingDecision === 'FULL'"
-                            [class.hover:bg-emerald-500/15]="q.gradingDecision !== 'FULL'"
-                            [class.text-emerald-700]="q.gradingDecision !== 'FULL'"
-                            [title]="langService.isArabic() ? 'درجة كاملة' : 'Full points'"
-                          >
-                            {{ langService.isArabic() ? ('كاملة (' + q.points + ')') : ('Full (' + q.points + ')') }}
-                          </button>
-                          <button
-                            type="button"
-                            (click)="gradeEssayQuestionInModal(item, q, 'HALF')"
-                            class="px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer"
-                            [class.bg-amber-500]="q.gradingDecision === 'HALF'"
-                            [class.text-white]="q.gradingDecision === 'HALF'"
-                            [class.hover:bg-amber-500/15]="q.gradingDecision !== 'HALF'"
-                            [class.text-amber-700]="q.gradingDecision !== 'HALF'"
-                            [title]="langService.isArabic() ? 'نصف درجة' : 'Half points'"
-                          >
-                            {{ langService.isArabic() ? ('نصف (' + (q.points / 2) + ')') : ('Half (' + (q.points / 2) + ')') }}
-                          </button>
-                          <button
-                            type="button"
-                            (click)="gradeEssayQuestionInModal(item, q, 'ZERO')"
-                            class="px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer"
-                            [class.bg-rose-500]="q.gradingDecision === 'ZERO'"
-                            [class.text-white]="q.gradingDecision === 'ZERO'"
-                            [class.hover:bg-rose-500/15]="q.gradingDecision !== 'ZERO'"
-                            [class.text-rose-700]="q.gradingDecision !== 'ZERO'"
-                            [title]="langService.isArabic() ? 'صفر' : 'Zero points'"
-                          >
-                            {{ langService.isArabic() ? 'صفر (0)' : 'Zero (0)' }}
-                          </button>
-                        </div>
-
-                        <!-- Custom Score Direct Input -->
-                        <div class="flex items-center gap-1.5 bg-surface-bg p-1.5 rounded-xl border border-surface-border focus-within:border-brand-primary transition-colors shadow-xs">
-                          <label class="text-xs font-bold text-text-secondary px-1">
-                            {{ langService.isArabic() ? 'الدرجة:' : 'Score:' }}
-                          </label>
-                          <input
-                            type="number"
-                            [min]="0"
-                            [max]="q.points"
-                            step="0.5"
-                            [value]="q.pointsEarned"
-                            #customScoreInput
-                            (change)="gradeEssayQuestionInModal(item, q, 'CUSTOM', +customScoreInput.value)"
-                            (keydown.enter)="gradeEssayQuestionInModal(item, q, 'CUSTOM', +customScoreInput.value)"
-                            class="w-16 sm:w-20 px-2.5 py-1.5 rounded-lg bg-surface-card border border-surface-border text-center font-mono font-bold text-xs text-text-primary focus:outline-none focus:border-brand-primary"
-                          />
-                          <span class="text-xs font-mono font-bold text-text-muted">/ {{ q.points }}</span>
-                          <button
-                            type="button"
-                            (click)="gradeEssayQuestionInModal(item, q, 'CUSTOM', +customScoreInput.value)"
-                            class="px-3.5 py-1.5 rounded-lg bg-brand-primary hover:bg-brand-primary-hover text-white text-xs font-black transition-all cursor-pointer shadow-xs active:scale-95"
-                            [title]="langService.isArabic() ? 'اعتماد الدرجة المكتوبة' : 'Save score'"
-                          >
-                            {{ langService.isArabic() ? 'رصد' : 'Set' }}
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                  }
-                </div>
-              }
-            </div>
-          }
-
-          <!-- Teacher Feedback Note Section (Submitted / Published Submissions) -->
-          @if (selectedSubmissionForReview()?.status !== 'IN_PROGRESS') {
-            <div class="mt-2 p-3 rounded-2xl bg-surface-bg border border-surface-border space-y-2">
-              <div class="flex items-center justify-between gap-2">
-                <label class="text-xs font-bold text-text-primary">
-                  {{ langService.isArabic() ? 'ملاحظة المعلمة للطالب وولي الأمر' : 'Teacher Feedback Note (Student & Parent)' }}
-                </label>
-                <button
-                  type="button"
-                  (click)="saveTeacherNoteInModal(selectedSubmissionForReview()!)"
-                  [disabled]="isSavingTeacherNote()"
-                  class="px-3 py-1 rounded-xl bg-primary text-white text-xs font-bold hover:bg-primary/90 disabled:opacity-50 transition-all cursor-pointer">
-                  {{ isSavingTeacherNote() ? (langService.isArabic() ? 'جاري الحفظ...' : 'Saving...') : (langService.isArabic() ? 'حفظ الملاحظة' : 'Save Note') }}
-                </button>
-              </div>
-              <textarea
-                rows="2"
-                [value]="selectedSubmissionForReview()!.teacherFeedbackNotes || ''"
-                (input)="updateSelectedTeacherNote($any($event.target).value)"
-                [placeholder]="langService.isArabic() ? 'اكتب ملاحظة تشجيعية أو توجيهية تظهر للطالب وولي الأمر...' : 'Write feedback shown to the student & parent...'"
-                class="w-full rounded-xl border border-surface-border bg-card-bg px-3 py-1.5 text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-primary/40 resize-y"></textarea>
-            </div>
-          }
-        </div>
-
-        <!-- Modal Footer -->
-        <div class="px-4 py-2.5 bg-surface-bg border-t border-surface-border flex items-center justify-between shrink-0">
-          <div>
-            @if (selectedSubmissionForReview()?.status === 'PUBLISHED') {
-              <div class="flex items-center gap-2">
-                <button
-                  type="button"
-                  disabled
-                  class="px-4 py-1.5 rounded-xl text-xs font-bold text-text-muted bg-surface-border/50 cursor-not-allowed opacity-70 flex items-center gap-1.5"
-                >
-                  <app-icon name="check-circle" [size]="14" />
-                  <span>{{ langService.isArabic() ? 'اعتماد ونشر النتيجة الآن' : 'Publish Result Now' }}</span>
-                </button>
-                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-bold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
-                  <app-icon name="check" [size]="14" />
-                  <span>{{ langService.isArabic() ? 'تم اعتماد ونشر النتيجة' : 'Result Published' }}</span>
-                </span>
-              </div>
-            } @else if (selectedSubmissionForReview()?.status === 'PENDING') {
-              <button
-                type="button"
-                (click)="confirmAndApproveSubmission(selectedSubmissionForReview()!)"
-                [disabled]="isApprovingId() === selectedSubmissionForReview()?.id"
-                class="px-4 py-1.5 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                <app-icon name="check-circle" [size]="14" />
-                <span>{{ langService.isArabic() ? 'اعتماد ونشر النتيجة الآن' : 'Publish Result Now' }}</span>
-              </button>
-            }
-          </div>
-          <button
-            type="button"
-            (click)="closeAnswersInspector()"
-            class="px-4 py-1.5 rounded-xl text-xs font-bold text-text-primary bg-surface-card border border-surface-border hover:bg-surface-border transition-all cursor-pointer"
-          >
-            {{ langService.isArabic() ? 'إغلاق' : 'Close' }}
-          </button>
-        </div>
-      </div>
-    </div>
+  <!-- 5. Shared Pagination Controls for Individual Submissions Feed -->
+  @if (activeStudioTab() === 'SUBMISSIONS' && viewGroupingMode() === 'BY_SUBMISSION') {
+    <app-admin-pagination
+      [currentPage]="currentPage()"
+      [totalPages]="totalPages()"
+      [totalItems]="totalItems()"
+      itemLabelAr="تسليم إجمالي"
+      itemLabelEn="Total"
+      (pageChange)="goToPage($event)"
+    />
   }
-
-  <!-- ========================================================================= -->
-  <!-- MODAL: Interactive Canvas Essay Grading Studio (Zoom, Pan, Rotate 90°)    -->
-  <!-- ========================================================================= -->
-  @if (isGradingModalOpen() && currentGradingItem(); as item) {
-    <div class="fixed inset-0 z-layer-modal bg-black/35 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-3 pt-16 sm:pt-20 overflow-hidden overscroll-contain">
-      <div class="w-full max-w-5xl rounded-2xl sm:rounded-3xl border border-surface-border bg-surface-card shadow-2xl overflow-hidden max-h-full min-h-0 flex flex-col animate-scale-up">
-        
-        <!-- Modal Header -->
-        <div class="px-4 py-2.5 bg-surface-bg border-b border-surface-border flex items-center justify-between shrink-0">
-          <div class="flex items-center gap-2 min-w-0">
-            <app-icon name="award" [size]="18" className="text-brand-accent shrink-0" />
-            <h3 class="text-sm font-black text-text-primary truncate">
-              {{ langService.isArabic() ? ('استوديو تصحيح الحل اليدوي للطالب: ' + item.studentName + ' (' + item.haCode + ')') : ('Interactive Essay Grading for: ' + item.studentName + ' (' + item.haCode + ')') }}
-            </h3>
-          </div>
-
-          <button
-            type="button"
-            (click)="isGradingModalOpen.set(false)"
-            class="p-1.5 rounded-xl hover:bg-surface-card text-text-muted transition-colors cursor-pointer shrink-0"
-          >
-            <app-icon name="x" [size]="16" />
-          </button>
-        </div>
-
-        <!-- Modal Body (Two Columns: Canvas Viewer Left, Grading Form Right) -->
-        <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
-          
-          <!-- Column 1: Interactive Canvas Image Viewport (7 Cols) -->
-          <div class="lg:col-span-7 flex flex-col gap-3">
-            <!-- Canvas Controls Bar -->
-            <div class="flex flex-wrap items-center justify-between gap-2 p-2 rounded-2xl bg-surface-bg border border-surface-border text-xs">
-              <div class="flex items-center gap-1.5 font-numeric font-bold">
-                <button
-                  type="button"
-                  (click)="zoomOut()"
-                  class="p-1.5 rounded-lg border border-surface-border bg-surface-card hover:border-brand-primary"
-                  [title]="langService.isArabic() ? 'تصغير (-)' : 'Zoom out (-)'"
-                >
-                  -
-                </button>
-                <span class="px-2 text-text-muted">{{ (canvasZoom() * 100).toFixed(0) }}%</span>
-                <button
-                  type="button"
-                  (click)="zoomIn()"
-                  class="p-1.5 rounded-lg border border-surface-border bg-surface-card hover:border-brand-primary"
-                  [title]="langService.isArabic() ? 'تكبير (+)' : 'Zoom in (+)'"
-                >
-                  +
-                </button>
-              </div>
-
-              <!-- Rotate 90° Button -->
-              <div class="flex items-center gap-2">
-                <button
-                  type="button"
-                  (click)="rotateCanvas()"
-                  class="px-3 py-1.5 rounded-xl border border-surface-border bg-surface-card hover:border-brand-primary text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-sm"
-                >
-                  <app-icon name="refresh" [size]="14" />
-                  <span>{{ langService.isArabic() ? ('تدوير 90° (' + canvasRotation() + '°)') : ('Rotate 90° (' + canvasRotation() + '°)') }}</span>
-                </button>
-
-                <button
-                  type="button"
-                  (click)="resetCanvasView()"
-                  class="p-1.5 rounded-lg text-text-muted hover:text-text-primary"
-                  [title]="langService.isArabic() ? 'إعادة ضبط العرض' : 'Reset view'"
-                >
-                  {{ langService.isArabic() ? 'إعادة ضبط' : 'Reset' }}
-                </button>
-              </div>
-            </div>
-
-            <!-- Viewport Screen with Interactive Drag & Scale -->
-            <div
-              class="h-64 sm:h-72 lg:h-[calc(100dvh-16rem)] min-h-[240px] rounded-2xl border border-surface-border bg-black/90 overflow-hidden flex items-center justify-center p-4 relative select-none cursor-grab active:cursor-grabbing"
-              (mousedown)="onMouseDown($event)"
-              (mousemove)="onMouseMove($event)"
-              (mouseup)="onMouseUp()"
-              (mouseleave)="onMouseUp()"
-            >
-              @if (item.studentAnswerImageWebp; as imgUrl) {
-                <img
-                  [src]="imgUrl"
-                  [alt]="langService.isArabic() ? 'حل الطالب بخط اليد' : 'Student handwritten solution'"
-                  class="max-h-full max-w-full object-contain pointer-events-none transition-transform duration-100"
-                  [style.transform]="'translate(' + panX() + 'px, ' + panY() + 'px) scale(' + canvasZoom() + ') rotate(' + canvasRotation() + 'deg)'"
-                />
-              } @else {
-                <div class="text-xs text-slate-400">{{ langService.isArabic() ? 'لا توجد صورة حل مرفوعة.' : 'No solution image uploaded.' }}</div>
-              }
-            </div>
-          </div>
-
-          <!-- Column 2: Grading Form & Mistakes List (5 Cols) -->
-          <div class="lg:col-span-5 space-y-4 text-xs">
-            
-            <!-- Score Input -->
-            <div class="p-4 rounded-2xl bg-surface-bg border border-surface-border">
-              <label class="block font-bold text-text-secondary mb-1">
-                {{ langService.isArabic() ? ('الدرجة المقالية المستحقة (من ' + item.maxScore + ')') : ('Essay Score Awarded (out of ' + item.maxScore + ')') }}
-              </label>
-              <input
-                type="number"
-                [max]="item.maxScore"
-                min="0"
-                step="0.5"
-                [(ngModel)]="item.awardedScore"
-                class="w-full px-3.5 py-2 rounded-xl border border-surface-border bg-surface-card font-mono font-black text-sm text-text-primary focus:outline-none focus:border-brand-primary"
-              />
-            </div>
-
-            <!-- General Teacher Note -->
-            <div>
-              <label class="block font-bold text-text-secondary mb-1">
-                {{ langService.isArabic() ? 'ملاحظة المعلمة التوجيهية العامة:' : 'General Teacher Guidance Note:' }}
-              </label>
-              <textarea
-                rows="2"
-                [(ngModel)]="item.generalTeacherNote"
-                [placeholder]="langService.isArabic() ? 'أحسنت يا بطل! خطوات الحل ممتازة...' : 'Great job! Excellent solution steps...'"
-                class="w-full px-3.5 py-2 rounded-xl border border-surface-border bg-surface-bg text-xs text-text-primary focus:outline-none focus:border-brand-primary leading-relaxed"
-              ></textarea>
-            </div>
-
-            <!-- Specific Mistake Cases (RULES.md Zero Image Bloat - Text Note Only) -->
-            <div class="space-y-3">
-              <div class="flex items-center justify-between">
-                <span class="font-bold text-rose-500 flex items-center gap-1">
-                  <app-icon name="alert-circle" [size]="13" />
-                  <span>{{ langService.isArabic() ? 'الأخطاء والملاحظات العلاجية المرصودة:' : 'Logged Mistake Cases & Notes:' }}</span>
-                </span>
-                <button
-                  type="button"
-                  (click)="addMistakeCase()"
-                  class="text-[11px] font-bold text-brand-primary dark:text-brand-accent hover:underline cursor-pointer"
-                >
-                  {{ langService.isArabic() ? '+ إضافة خطأ' : '+ Add Mistake' }}
-                </button>
-              </div>
-
-              @for (mistake of item.mistakes; track $index) {
-                <div class="p-3.5 rounded-2xl border border-rose-500/20 bg-rose-500/[0.02] space-y-2">
-                  <div class="flex items-center justify-between">
-                    <span class="font-bold text-rose-500 text-[10px]">{{ langService.isArabic() ? ('خطأ رقم ' + ($index + 1)) : ('Mistake #' + ($index + 1)) }}</span>
-                    <button
-                      type="button"
-                      (click)="removeMistakeCase($index)"
-                      class="text-text-muted hover:text-rose-500 text-[10px] cursor-pointer"
-                    >
-                      {{ langService.isArabic() ? 'حذف' : 'Delete' }}
-                    </button>
-                  </div>
-
-                  <input
-                    type="text"
-                    [(ngModel)]="mistake.errorNote"
-                    [placeholder]="langService.isArabic() ? 'الملاحظة العلاجية وتوجيه الخطأ للطالب...' : 'Explanation note for student mistake...'"
-                    class="w-full px-3 py-2 rounded-lg border border-surface-border bg-surface-card text-xs text-text-primary focus:border-brand-primary outline-none"
-                  />
-                  <input
-                    type="url"
-                    [(ngModel)]="mistake.youtubeSolutionUrl"
-                    [placeholder]="langService.isArabic() ? 'رابط فيديو أو منشور يوتيوب للحل (اختياري)...' : 'YouTube solution video or post URL (optional)...'"
-                    class="w-full px-3 py-1.5 rounded-lg border border-surface-border bg-surface-card text-[11px] font-mono text-text-primary focus:border-brand-primary outline-none"
-                    dir="ltr"
-                  />
-                </div>
-              }
-            </div>
-
-          </div>
-
-        </div>
-
-        <!-- Modal Footer -->
-        <div class="px-6 py-4 bg-surface-bg border-t border-surface-border flex items-center justify-between">
-          <button
-            type="button"
-            (click)="isGradingModalOpen.set(false)"
-            class="px-4 py-2 rounded-xl text-xs font-bold border border-surface-border bg-surface-card hover:border-brand-primary text-text-secondary transition-all cursor-pointer"
-          >
-            {{ langService.isArabic() ? 'إلغاء' : 'Cancel' }}
-          </button>
-
-          <button
-            type="button"
-            (click)="publishFinalGrade()"
-            class="px-6 py-2.5 rounded-xl text-xs font-black text-white btn-gold-metallic shadow-gold-glow hover:opacity-95 transition-all flex items-center gap-1.5 cursor-pointer"
-          >
-            <app-icon name="check-circle" [size]="16" />
-            <span>{{ langService.isArabic() ? 'اعتماد النتيجة وإشعار ولي الأمر' : 'Publish Result & Notify' }}</span>
-          </button>
-        </div>
-
-      </div>
-    </div>
-  }
-
-  <!-- ========================================================================= -->
-  <!-- MODAL: Fullscreen Student Solution Image Lightbox Preview                 -->
-  <!-- ========================================================================= -->
-  @if (previewImageUrl(); as previewUrl) {
-    <div
-      (click)="closeImagePreview()"
-      class="fixed inset-0 z-layer-image-lightbox z-layer-preview bg-black/35 backdrop-blur-sm flex flex-col items-center justify-center p-4 pt-16 sm:pt-20 animate-fade-in"
-      role="dialog"
-      aria-modal="true"
-    >
-      <!-- Floating Action Toolbar -->
-      <div
-        (click)="$event.stopPropagation()"
-        class="absolute top-18 sm:top-24 right-4 rtl:right-auto rtl:left-4 flex items-center gap-2 z-20"
-      >
-        <div class="flex items-center gap-1 bg-surface-card/95 border border-surface-border rounded-xl px-2 py-1 text-xs text-text-primary shadow-lg backdrop-blur-sm">
-          <button type="button" (click)="zoomOutPreview()" class="p-1 hover:text-brand-primary cursor-pointer font-bold" [title]="langService.isArabic() ? 'تصغير (-)' : 'Zoom Out (-)'">-</button>
-          <span class="px-2 font-numeric font-bold">{{ (previewImageZoom() * 100).toFixed(0) }}%</span>
-          <button type="button" (click)="zoomInPreview()" class="p-1 hover:text-brand-primary cursor-pointer font-bold" [title]="langService.isArabic() ? 'تكبير (+)' : 'Zoom In (+)'">+</button>
-        </div>
-
-        <button
-          type="button"
-          (click)="rotatePreview()"
-          class="p-2 rounded-xl bg-surface-card/95 border border-surface-border text-text-primary hover:text-brand-primary transition-all cursor-pointer shadow-lg backdrop-blur-sm flex items-center gap-1 text-xs font-bold"
-          [title]="langService.isArabic() ? 'تدوير الصورة 90°' : 'Rotate 90°'"
-        >
-          <app-icon name="rotate-cw" [size]="16" />
-        </button>
-
-        <!-- Prominent Close / Cancel Button with Icon & Label -->
-        <button
-          type="button"
-          (click)="closeImagePreview()"
-          class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-bold text-xs flex items-center gap-1.5 shadow-xl transition-all cursor-pointer"
-        >
-          <app-icon name="x" [size]="16" />
-          <span>{{ langService.isArabic() ? 'إلغاء / إغلاق' : 'Close / Cancel' }}</span>
-        </button>
-      </div>
-
-      <!-- Image Viewport -->
-      <div
-        (click)="$event.stopPropagation()"
-        class="max-w-4xl max-h-[calc(100dvh-7.5rem)] sm:max-h-[calc(100dvh-8.5rem)] overflow-auto flex items-center justify-center p-4"
-      >
-        <img
-          [src]="previewUrl"
-          [alt]="langService.isArabic() ? 'معاينة حل الطالب' : 'Student Solution Preview'"
-          class="max-w-full max-h-[calc(100dvh-8rem)] sm:max-h-[calc(100dvh-9rem)] object-contain transition-transform duration-200 rounded-xl shadow-2xl"
-          [style.transform]="'scale(' + previewImageZoom() + ') rotate(' + previewImageRotation() + 'deg)'"
-        />
-      </div>
-    </div>
-  }
-
-  <!-- ========================================================================= -->
-  <!-- MODAL: Confirmation for Approving & Publishing Result                     -->
-  <!-- ========================================================================= -->
-  @if (pendingApprovalSubmission(); as targetSub) {
-    <div class="fixed inset-0 z-layer-dialog bg-black/35 backdrop-blur-sm flex items-center justify-center p-4 pt-16 sm:pt-20 animate-fade-in" role="dialog" aria-modal="true">
-      <div class="w-full max-w-md max-h-[calc(100dvh-5.5rem)] overflow-y-auto rounded-3xl border border-surface-border bg-surface-card p-6 shadow-2xl space-y-5 animate-scale-up">
-        <div class="flex items-start gap-3.5">
-          <div class="w-10 h-10 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center shrink-0 text-amber-500">
-            <app-icon name="alert-circle" [size]="22" />
-          </div>
-          <div class="space-y-1">
-            <h4 class="text-base font-black text-text-primary">
-              {{ langService.isArabic() ? 'تأكيد اعتماد ونشر النتيجة' : 'Confirm Result Approval' }}
-            </h4>
-            <p class="text-xs text-text-secondary leading-relaxed">
-              {{ langService.isArabic()
-                ? 'هل أنتِ متأكدة من اعتماد ونشر نتيجة الطالب؟ لن يتمكن الطالب من تعديل الإجابات بعد النشر وسيتم إشعاره فوراً.'
-                : 'Are you sure you want to approve and publish this student result? The student will not be able to modify answers after publishing and will be notified immediately.'
-              }}
-            </p>
-          </div>
-        </div>
-
-        <div class="p-3.5 rounded-2xl bg-surface-bg border border-surface-border text-xs space-y-2">
-          <div class="flex justify-between text-text-secondary">
-            <span>{{ langService.isArabic() ? 'الطالب:' : 'Student:' }}</span>
-            <strong class="text-text-primary font-bold">{{ targetSub.studentName }}</strong>
-          </div>
-          <div class="flex justify-between text-text-secondary">
-            <span>{{ langService.isArabic() ? 'كود الطالب:' : 'Student Code:' }}</span>
-            <strong class="text-brand-secondary font-mono">{{ targetSub.haCode }}</strong>
-          </div>
-          <div class="flex justify-between text-text-secondary">
-            <span>{{ langService.isArabic() ? 'التقييم:' : 'Assessment:' }}</span>
-            <strong class="text-brand-primary">{{ targetSub.assessmentTitle }}</strong>
-          </div>
-          <div class="flex justify-between text-text-secondary">
-            <span>{{ langService.isArabic() ? 'الدرجة الكلية:' : 'Total Score:' }}</span>
-            <strong class="text-emerald-600 font-mono font-bold">{{ targetSub.finalTotalScore }} / {{ targetSub.totalPoints }}</strong>
-          </div>
-        </div>
-
-        <div class="flex items-center justify-end gap-2.5 pt-2">
-          <button
-            type="button"
-            (click)="cancelApprovalConfirmation()"
-            [disabled]="isApprovingId() === targetSub.id"
-            class="px-4 py-2 rounded-xl text-xs font-bold text-text-secondary bg-surface-bg hover:bg-surface-border border border-surface-border transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {{ langService.isArabic() ? 'إلغاء' : 'Cancel' }}
-          </button>
-          <button
-            type="button"
-            (click)="proceedWithApproval()"
-            [disabled]="isApprovingId() === targetSub.id"
-            class="px-5 py-2 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            @if (isApprovingId() === targetSub.id) {
-              <app-icon name="loader" [size]="14" className="animate-spin" />
-              <span>{{ langService.isArabic() ? 'جاري الاعتماد والنشر...' : 'Publishing...' }}</span>
-            } @else {
-              <app-icon name="check-circle" [size]="14" />
-              <span>{{ langService.isArabic() ? 'نعم، اعتماد ونشر' : 'Yes, Approve & Publish' }}</span>
-            }
-          </button>
-        </div>
-      </div>
-    </div>
-  }
-
-  <!-- 2-Option Delete / Hide Submissions Confirmation Modal -->
-  @if (isDeleteSubmissionsModalOpen()) {
-    <div
-      class="fixed inset-0 z-layer-modal bg-black/50 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 pt-16 sm:pt-20 overflow-y-auto"
-      data-testid="delete-submissions-modal"
-      (click)="closeDeleteSubmissionsModal()"
-    >
-      <div
-        class="w-full max-w-lg rounded-3xl border border-surface-border bg-surface-card p-5 sm:p-6 shadow-2xl space-y-4 text-xs"
-        (click)="$event.stopPropagation()"
-      >
-        <div class="flex items-start justify-between gap-3 pb-3 border-b border-surface-border">
-          <div class="flex items-start gap-3">
-            <span class="w-10 h-10 rounded-2xl bg-rose-500/15 border border-rose-500/30 text-rose-500 flex items-center justify-center shrink-0">
-              <app-icon name="trash" [size]="18" />
-            </span>
-            <div class="space-y-0.5">
-              <h3 class="font-black text-sm sm:text-base text-text-primary">
-                {{ langService.isArabic()
-                  ? ('إجراء على التسليمات والواجبات (' + deleteTargetSubmissionIds().length + ')')
-                  : ('Manage Selected Submissions (' + deleteTargetSubmissionIds().length + ')') }}
-              </h3>
-              <p class="text-[11px] text-text-muted">
-                {{ langService.isArabic()
-                  ? 'اختاري بين الحذف من لوحتك فقط مع بقاء مراجعة الطالب، أو الحذف النهائي من قاعدة البيانات.'
-                  : 'Choose whether to hide from teacher dashboard only (student retains review) or permanently delete.' }}
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            (click)="closeDeleteSubmissionsModal()"
-            class="w-8 h-8 rounded-xl bg-surface-bg border border-surface-border flex items-center justify-center text-text-muted hover:text-text-primary cursor-pointer shrink-0"
-          >
-            <app-icon name="x" [size]="15" />
-          </button>
-        </div>
-
-        <!-- Option 1: Hide from Teacher Only (Student Keeps Review) -->
-        <div class="space-y-2.5">
-          <button
-            type="button"
-            (click)="deleteSubmissionMode.set('HIDE_FROM_TEACHER')"
-            data-testid="delete-mode-hide"
-            class="w-full p-3.5 rounded-2xl border text-start transition-all cursor-pointer flex items-start gap-3"
-            [class.border-brand-primary]="deleteSubmissionMode() === 'HIDE_FROM_TEACHER'"
-            [class.bg-brand-primary/10]="deleteSubmissionMode() === 'HIDE_FROM_TEACHER'"
-            [class.border-surface-border]="deleteSubmissionMode() !== 'HIDE_FROM_TEACHER'"
-            [class.bg-surface-bg]="deleteSubmissionMode() !== 'HIDE_FROM_TEACHER'"
-          >
-            <span
-              class="w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5"
-              [class.bg-brand-primary]="deleteSubmissionMode() === 'HIDE_FROM_TEACHER'"
-              [class.text-white]="deleteSubmissionMode() === 'HIDE_FROM_TEACHER'"
-              [class.bg-surface-card]="deleteSubmissionMode() !== 'HIDE_FROM_TEACHER'"
-              [class.text-text-muted]="deleteSubmissionMode() !== 'HIDE_FROM_TEACHER'"
-            >
-              <app-icon name="eye-off" [size]="15" />
-            </span>
-            <div class="space-y-1">
-              <div class="font-black text-xs sm:text-sm text-text-primary">
-                {{ langService.isArabic()
-                  ? 'حذف من لوحة المعلمة فقط (مع بقاء مراجعة الطالب)'
-                  : 'Remove from Teacher View Only (Student Keeps Review)' }}
-              </div>
-              <p class="text-[11px] text-text-secondary leading-relaxed">
-                {{ langService.isArabic()
-                  ? 'يختفي التسليم من لوحة التصحيح ويمكنكِ إظهاره أو استعادته لاحقاً عبر زر «إظهار المخفيات». يظل الطالب وولي الأمر قادرين على مراجعة الدرجة والإجابات، ولا يمكن للطالب إعادة الحل.'
-                  : 'Hides submissions from your grading list (reversible via Show Hidden). Student & parent retain answer/score review and attempt limits stay enforced.' }}
-              </p>
-            </div>
-          </button>
-
-          <!-- Option 2: Permanent Delete -->
-          <button
-            type="button"
-            (click)="deleteSubmissionMode.set('PERMANENT_DELETE')"
-            data-testid="delete-mode-permanent"
-            class="w-full p-3.5 rounded-2xl border text-start transition-all cursor-pointer flex items-start gap-3"
-            [class.border-rose-500]="deleteSubmissionMode() === 'PERMANENT_DELETE'"
-            [class.bg-rose-500/10]="deleteSubmissionMode() === 'PERMANENT_DELETE'"
-            [class.border-surface-border]="deleteSubmissionMode() !== 'PERMANENT_DELETE'"
-            [class.bg-surface-bg]="deleteSubmissionMode() !== 'PERMANENT_DELETE'"
-          >
-            <span
-              class="w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5"
-              [class.bg-rose-600]="deleteSubmissionMode() === 'PERMANENT_DELETE'"
-              [class.text-white]="deleteSubmissionMode() === 'PERMANENT_DELETE'"
-              [class.bg-surface-card]="deleteSubmissionMode() !== 'PERMANENT_DELETE'"
-              [class.text-rose-500]="deleteSubmissionMode() !== 'PERMANENT_DELETE'"
-            >
-              <app-icon name="alert-triangle" [size]="15" />
-            </span>
-            <div class="space-y-1">
-              <div class="font-black text-xs sm:text-sm text-rose-500">
-                {{ langService.isArabic()
-                  ? 'حذف نهائي من قاعدة البيانات'
-                  : 'Permanently Delete from Database' }}
-              </div>
-              <p class="text-[11px] text-text-secondary leading-relaxed">
-                {{ langService.isArabic()
-                  ? 'يمسح التسليم نهائياً من عند المعلمة والطالب وولي الأمر ولا يمكن استعادته (مع تحرير محاولة حل جديدة للطالب).'
-                  : 'Irreversibly erases the submission from teacher, student, and parent records.' }}
-              </p>
-            </div>
-          </button>
-        </div>
-
-        <div class="pt-3 border-t border-surface-border flex items-center justify-end gap-2">
-          <button
-            type="button"
-            (click)="closeDeleteSubmissionsModal()"
-            [disabled]="isDeletingSubmissions()"
-            class="px-4 py-2 rounded-xl border border-surface-border bg-surface-bg font-bold text-text-secondary hover:text-text-primary cursor-pointer"
-          >
-            {{ langService.isArabic() ? 'إلغاء' : 'Cancel' }}
-          </button>
-          <button
-            type="button"
-            (click)="confirmDeleteOrHideSubmissions()"
-            data-testid="confirm-delete-submissions-btn"
-            [disabled]="isDeletingSubmissions()"
-            class="px-5 py-2 rounded-xl font-black text-white shadow-sm flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-            [class.bg-brand-primary]="deleteSubmissionMode() === 'HIDE_FROM_TEACHER'"
-            [class.bg-rose-600]="deleteSubmissionMode() === 'PERMANENT_DELETE'"
-          >
-            @if (isDeletingSubmissions()) {
-              <app-icon name="loader" [size]="14" className="animate-spin" />
-              <span>{{ langService.isArabic() ? 'جاري التنفيذ...' : 'Processing...' }}</span>
-            } @else if (deleteSubmissionMode() === 'HIDE_FROM_TEACHER') {
-              <app-icon name="eye-off" [size]="14" />
-              <span>{{ langService.isArabic() ? 'إخفاء من لوحتي الآن' : 'Hide from My View' }}</span>
-            } @else {
-              <app-icon name="trash" [size]="14" />
-              <span>{{ langService.isArabic() ? 'تأكيد الحذف النهائي' : 'Confirm Permanent Delete' }}</span>
-            }
-          </button>
-        </div>
-      </div>
-    </div>
-  }
-
 </section>
+
+<!-- Modals placed outside <section class="space-y-6"> so fixed full-screen overlays keep zero vertical margin -->
+<app-submission-answers-inspector-modal
+  [isOpen]="isAnswersModalOpen()"
+  [submission]="selectedSubmissionForReview()"
+  [isSavingTeacherNote]="isSavingTeacherNote()"
+  [isApprovingId]="isApprovingId()"
+  [previewImageUrl]="previewImageUrl()"
+  [previewImageZoom]="previewImageZoom()"
+  [previewImageRotation]="previewImageRotation()"
+  (closeRequested)="closeAnswersInspector()"
+  (gradeEssayRequested)="onEssayGradeRequested($event)"
+  (imagePreviewRequested)="openImagePreview($event)"
+  (teacherNoteChanged)="updateSelectedTeacherNote($event)"
+  (saveTeacherNoteRequested)="saveTeacherNoteInModal($event)"
+  (approveRequested)="confirmAndApproveSubmission($event)"
+  (previewCloseRequested)="closeImagePreview()"
+  (previewZoomInRequested)="zoomInPreview()"
+  (previewZoomOutRequested)="zoomOutPreview()"
+  (previewRotateRequested)="rotatePreview()"
+/>
+
+<app-canvas-essay-grading-modal
+  [isOpen]="isGradingModalOpen()"
+  [item]="currentGradingItem()"
+  [canvasZoom]="canvasZoom()"
+  [canvasRotation]="canvasRotation()"
+  [panX]="panX()"
+  [panY]="panY()"
+  [isSubmitting]="isSubmittingCanvasGrade()"
+  (closeRequested)="isGradingModalOpen.set(false)"
+  (zoomInRequested)="zoomIn()"
+  (zoomOutRequested)="zoomOut()"
+  (rotateRequested)="rotateCanvas()"
+  (resetViewRequested)="resetCanvasView()"
+  (panMouseDown)="onMouseDown($event)"
+  (panMouseMove)="onMouseMove($event)"
+  (panMouseUp)="onMouseUp()"
+  (addMistakeRequested)="addMistakeCase()"
+  (removeMistakeRequested)="removeMistakeCase($event)"
+  (publishRequested)="publishFinalGrade()"
+/>
+
+<app-admin-confirm-dialog
+  [isOpen]="!!pendingApprovalSubmission()"
+  tone="success"
+  icon="alert-circle"
+  confirmIcon="check-circle"
+  [title]="langService.isArabic() ? 'تأكيد اعتماد ونشر النتيجة' : 'Confirm Result Approval'"
+  [message]="langService.isArabic()
+    ? 'هل أنتِ متأكدة من اعتماد ونشر نتيجة الطالب؟ لن يتمكن الطالب من تعديل الإجابات بعد النشر وسيتم إشعاره فوراً.'
+    : 'Are you sure you want to approve and publish this student result? The student will not be able to modify answers after publishing and will be notified immediately.'"
+  [confirmLabel]="langService.isArabic() ? 'نعم، اعتماد ونشر' : 'Yes, Approve & Publish'"
+  [cancelLabel]="langService.isArabic() ? 'إلغاء' : 'Cancel'"
+  [busyLabel]="langService.isArabic() ? 'جاري الاعتماد والنشر...' : 'Publishing...'"
+  [isBusy]="isApprovingId() === pendingApprovalSubmission()?.id"
+  (confirmed)="proceedWithApproval()"
+  (cancelled)="cancelApprovalConfirmation()"
+>
+  @if (pendingApprovalSubmission(); as targetSub) {
+    <div class="p-3.5 rounded-2xl bg-surface-bg border border-surface-border text-xs space-y-2">
+      <div class="flex justify-between text-text-secondary">
+        <span>{{ langService.isArabic() ? 'الطالب:' : 'Student:' }}</span>
+        <strong class="text-text-primary font-bold">{{ targetSub.studentName }}</strong>
+      </div>
+      <div class="flex justify-between text-text-secondary">
+        <span>{{ langService.isArabic() ? 'كود الطالب:' : 'Student Code:' }}</span>
+        <strong class="text-brand-secondary font-mono">{{ targetSub.haCode }}</strong>
+      </div>
+      <div class="flex justify-between text-text-secondary">
+        <span>{{ langService.isArabic() ? 'التقييم:' : 'Assessment:' }}</span>
+        <strong class="text-brand-primary">{{ targetSub.assessmentTitle }}</strong>
+      </div>
+      <div class="flex justify-between text-text-secondary">
+        <span>{{ langService.isArabic() ? 'الدرجة الكلية:' : 'Total Score:' }}</span>
+        <strong class="text-emerald-600 font-mono font-bold">{{ targetSub.finalTotalScore }} / {{ targetSub.totalPoints }}</strong>
+      </div>
+    </div>
+  }
+</app-admin-confirm-dialog>
+
+<app-submissions-delete-modal
+  [isOpen]="isDeleteSubmissionsModalOpen()"
+  [targetCount]="deleteTargetSubmissionIds().length"
+  [mode]="deleteSubmissionMode()"
+  [isDeleting]="isDeletingSubmissions()"
+  (modeChange)="deleteSubmissionMode.set($event)"
+  (closeRequested)="closeDeleteSubmissionsModal()"
+  (confirmRequested)="confirmDeleteOrHideSubmissions()"
+/>

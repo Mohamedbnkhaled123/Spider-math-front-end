@@ -13,10 +13,12 @@ import {
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
-import { Subscription } from 'rxjs';
+import { map, Subscription } from 'rxjs';
 import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.component';
 import { ProtectedYoutubePlayerComponent } from '../../../shared/components/protected-youtube-player/protected-youtube-player.component';
 import { ProtectedPdfCanvasComponent } from '../../../shared/components/protected-pdf-canvas/protected-pdf-canvas.component';
+import { AssessmentActionCtaComponent } from './assessment-action-cta/assessment-action-cta.component';
+import { UnitAssessmentsGridComponent } from './unit-assessments-grid/unit-assessments-grid.component';
 import { AuthService } from '../../../core/auth/auth.service';
 import {
   sanitizeEnglishText,
@@ -48,7 +50,9 @@ import { SwrCacheService } from '../../../core/services/swr-cache.service';
     RouterLink,
     AppIconComponent,
     ProtectedYoutubePlayerComponent,
-    ProtectedPdfCanvasComponent
+    ProtectedPdfCanvasComponent,
+    AssessmentActionCtaComponent,
+    UnitAssessmentsGridComponent
   ],
   templateUrl: './unit-study-workspace.component.html',
   styleUrls: ['./unit-study-workspace.component.scss'],
@@ -64,6 +68,8 @@ export class UnitStudyWorkspaceComponent implements OnInit, OnDestroy {
   readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly swrCache = inject(SwrCacheService);
   private querySub?: Subscription;
+  private curriculumSub?: Subscription;
+  private playbackTokenSub?: Subscription;
   fallbackLectureId: string | null = null;
   readonly lectureViewport = viewChild<ElementRef<HTMLElement>>('lectureViewport');
 
@@ -163,6 +169,8 @@ export class UnitStudyWorkspaceComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.querySub?.unsubscribe();
+    this.curriculumSub?.unsubscribe();
+    this.playbackTokenSub?.unsubscribe();
   }
 
   loadUnitCurriculum(unitId: string): void {
@@ -171,108 +179,108 @@ export class UnitStudyWorkspaceComponent implements OnInit, OnDestroy {
       this.fallbackLectureId = fallbackLectureId;
     }
     const targetUnitId = cleanUnitId || unitId;
-
     const cacheKey = `unit_contents_${targetUnitId}`;
-    const cached = this.swrCache.get<UnitWorkspaceData>(cacheKey);
-    if (cached) {
-      this.workspaceData.set(cached);
-      this.isLoading.set(false);
-      if (cached.lectures?.length > 0) {
-        const queryLecId = this.route.snapshot.queryParams['lectureId'] || this.fallbackLectureId;
-        const target = (queryLecId ? cached.lectures.find(l => l._id === queryLecId) : null) || cached.lectures[0];
-        this.selectLecture(target._id, !!queryLecId);
-      }
-    } else {
-      this.isLoading.set(true);
-    }
+    this.curriculumSub?.unsubscribe();
+    this.isLoading.set(true);
 
-    this.http.get<{ success: boolean; data: any }>(`/api/v1/units/${targetUnitId}/curriculum-contents`).subscribe({
-      next: (res) => {
+    const fetcher$ = this.http
+      .get<{ success: boolean; data: any }>(`/api/v1/units/${targetUnitId}/curriculum-contents`)
+      .pipe(map((res) => this.mapWorkspacePayload(res, targetUnitId)));
+
+    this.curriculumSub = this.swrCache.execute<UnitWorkspaceData>(cacheKey, fetcher$, {
+      onData: (workspace, fromCache) => {
+        const previousSelectedId = this.selectedLectureId();
+        const previousLocked = this.isLectureLocked();
+        this.workspaceData.set(workspace);
         this.isLoading.set(false);
-        const unit = res?.data?.unit;
-        const isSubscribed = !!res?.data?.isSubscribed;
-        const accessScope = res?.data?.accessScope as ('FULL' | 'ASSESSMENTS_ONLY' | undefined);
-        const rawLectures = res?.data?.lectures || [];
-        const rawAssessments = res?.data?.assessments || [];
-
-        const mappedLectures: LessonLectureItem[] = rawLectures.map((l: any, idx: number) => {
-          const linkedAsm = rawAssessments.find((a: any) =>
-            (a.lecture_id && (a.lecture_id._id || a.lecture_id).toString() === l._id?.toString()) ||
-            (a.lectureId && a.lectureId.toString() === l._id?.toString())
-          );
-          const assessmentId = l.linked_assessment_id || l.assessmentId || (linkedAsm ? (linkedAsm._id || linkedAsm.id) : undefined);
-          const hasVideo = !!(l.youtube_video_id || l.youtube_encrypted_id || l.youtube_url || l.encryptedVideoId || l.youtubeUrl);
-          const durMinutes = hasVideo ? (l.video_duration_sec ? Math.max(1, Math.round(l.video_duration_sec / 60)) : (l.duration_minutes || 0)) : 0;
-          const durSec = hasVideo ? (l.video_duration_sec || (durMinutes ? durMinutes * 60 : 0)) : 0;
-          return {
-            _id: l._id,
-            order: l.order_index ?? idx + 1,
-            titleAr: l.lecture_title_ar || l.title_ar,
-            titleEn: (l.lecture_title_en || l.title_en || l.lecture_title_ar || l.title_ar || '').trim() || `Lecture ${l.order_index ?? idx + 1}`,
-            durationMinutes: durMinutes,
-            videoDurationSec: durSec,
-            encryptedVideoId: hasVideo ? (l.youtube_video_id || l.youtube_encrypted_id || l.encryptedVideoId || '') : '',
-            googleDrivePdfFileId: l.google_drive_pdf_id || l.pdf_materials?.[0]?.storage_file_id || l.pdf_materials?.[0]?._id?.toString() || '',
-            isPrintAllowed: l.is_print_allowed !== undefined ? !!l.is_print_allowed : !!l.pdf_materials?.[0]?.is_print_allowed,
-            watchPercentage: hasVideo ? (l.watchPercentage || 0) : 0,
-            isCompleted: !!l.isCompleted,
-            hasAssessment: !!assessmentId,
-            assessmentId,
-            isAccessible: l.isAccessible !== undefined ? !!l.isAccessible : (isSubscribed || !!l.is_free_trial || !!l.is_free || !!l.isFreeTrial || !!l.isFree),
-            isFreeTrial: !!(l.is_free_trial || l.is_free || l.isFreeTrial || l.isFree)
-          };
-        });
-
-        const mappedAssessments: UnitAssessmentItem[] = rawAssessments.map((a: any) => {
-          const matchedLec = rawLectures.find((l: any) =>
-            (a.lecture_id && (a.lecture_id._id || a.lecture_id).toString() === l._id?.toString()) ||
-            (a.lectureId && a.lectureId.toString() === l._id?.toString())
-          );
-          return {
-            _id: a._id,
-            lectureId: a.lecture_id ? (a.lecture_id._id || a.lecture_id).toString() : (a.lectureId || null),
-            lectureTitle: matchedLec ? (matchedLec.lecture_title_ar || matchedLec.title_ar || matchedLec.title) : (a.lecture_id?.lecture_title_ar || null),
-            titleAr: a.title_ar,
-            titleEn: sanitizeEnglishText(a.title_en, a.title_ar, 'Assessment'),
-            assessmentType: a.assessment_type || 'QUIZ',
-            totalPoints: a.total_points || 0,
-            timeLimitMinutes: a.time_limit_minutes || 30,
-            maxAttempts: a.max_attempts || 1,
-            availableFrom: a.available_from,
-            availableUntil: a.available_until,
-            studentAttemptStatus: a.studentAttemptStatus
-          };
-        });
-
-        const freshWorkspace: UnitWorkspaceData = {
-          unitId: unit?._id || targetUnitId,
-          titleAr: unit?.title_ar || '',
-          titleEn: sanitizeEnglishText(unit?.title_en, unit?.title_ar, 'Study Unit'),
-          curriculum: unit?.curriculum || 'EGYPTIAN',
-          gradeLevel: unit?.grade_level || 'SEC_3',
-          term: unit?.academic_term || 'TERM_1',
-          isSubscribed,
-          accessScope,
-          lectures: mappedLectures,
-          assessments: mappedAssessments
-        };
-        this.workspaceData.set(freshWorkspace);
-        this.swrCache.set(cacheKey, freshWorkspace);
-
-        if (mappedLectures.length > 0) {
+        if (workspace.lectures?.length > 0) {
           const queryLecId = this.route.snapshot.queryParams['lectureId'] || this.fallbackLectureId;
-          const currentId = this.selectedLectureId();
-          const target = (queryLecId ? mappedLectures.find(l => l._id === queryLecId) : null)
-            || (currentId ? mappedLectures.find(l => l._id === currentId) : null)
-            || mappedLectures[0];
-
-          this.selectLecture(target._id, !!queryLecId);
+          const currentId = fromCache ? '' : previousSelectedId;
+          const target =
+            (queryLecId ? workspace.lectures.find(l => l._id === queryLecId) : null) ||
+            (currentId ? workspace.lectures.find(l => l._id === currentId) : null) ||
+            workspace.lectures[0];
+          const sameLectureOnRevalidate = !fromCache && previousSelectedId === target._id;
+          const lockStatusChanged = previousLocked !== (target.isAccessible === false);
+          if (!sameLectureOnRevalidate || lockStatusChanged) {
+            this.selectLecture(target._id, !!queryLecId);
+          }
         }
       },
-      error: () => {
+      onFinally: () => {
         this.isLoading.set(false);
       }
     });
+  }
+
+  private mapWorkspacePayload(res: { success: boolean; data: any }, targetUnitId: string): UnitWorkspaceData {
+    const unit = res?.data?.unit;
+    const isSubscribed = !!res?.data?.isSubscribed;
+    const accessScope = res?.data?.accessScope as ('FULL' | 'ASSESSMENTS_ONLY' | undefined);
+    const rawLectures = res?.data?.lectures || [];
+    const rawAssessments = res?.data?.assessments || [];
+
+    const mappedLectures: LessonLectureItem[] = rawLectures.map((l: any, idx: number) => {
+      const linkedAsm = rawAssessments.find((a: any) =>
+        (a.lecture_id && (a.lecture_id._id || a.lecture_id).toString() === l._id?.toString()) ||
+        (a.lectureId && a.lectureId.toString() === l._id?.toString())
+      );
+      const assessmentId = l.linked_assessment_id || l.assessmentId || (linkedAsm ? (linkedAsm._id || linkedAsm.id) : undefined);
+      const hasVideo = !!(l.youtube_video_id || l.youtube_encrypted_id || l.youtube_url || l.encryptedVideoId || l.youtubeUrl);
+      const durMinutes = hasVideo ? (l.video_duration_sec ? Math.max(1, Math.round(l.video_duration_sec / 60)) : (l.duration_minutes || 0)) : 0;
+      const durSec = hasVideo ? (l.video_duration_sec || (durMinutes ? durMinutes * 60 : 0)) : 0;
+      return {
+        _id: l._id,
+        order: l.order_index ?? idx + 1,
+        titleAr: l.lecture_title_ar || l.title_ar,
+        titleEn: (l.lecture_title_en || l.title_en || l.lecture_title_ar || l.title_ar || '').trim() || `Lecture ${l.order_index ?? idx + 1}`,
+        durationMinutes: durMinutes,
+        videoDurationSec: durSec,
+        encryptedVideoId: hasVideo ? (l.youtube_video_id || l.youtube_encrypted_id || l.encryptedVideoId || '') : '',
+        googleDrivePdfFileId: l.google_drive_pdf_id || l.pdf_materials?.[0]?.storage_file_id || l.pdf_materials?.[0]?._id?.toString() || '',
+        isPrintAllowed: l.is_print_allowed !== undefined ? !!l.is_print_allowed : !!l.pdf_materials?.[0]?.is_print_allowed,
+        watchPercentage: hasVideo ? (l.watchPercentage || 0) : 0,
+        isCompleted: !!l.isCompleted,
+        hasAssessment: !!assessmentId,
+        assessmentId,
+        isAccessible: l.isAccessible !== undefined ? !!l.isAccessible : (isSubscribed || !!l.is_free_trial || !!l.is_free || !!l.isFreeTrial || !!l.isFree),
+        isFreeTrial: !!(l.is_free_trial || l.is_free || l.isFreeTrial || l.isFree)
+      };
+    });
+
+    const mappedAssessments: UnitAssessmentItem[] = rawAssessments.map((a: any) => {
+      const matchedLec = rawLectures.find((l: any) =>
+        (a.lecture_id && (a.lecture_id._id || a.lecture_id).toString() === l._id?.toString()) ||
+        (a.lectureId && a.lectureId.toString() === l._id?.toString())
+      );
+      return {
+        _id: a._id,
+        lectureId: a.lecture_id ? (a.lecture_id._id || a.lecture_id).toString() : (a.lectureId || null),
+        lectureTitle: matchedLec ? (matchedLec.lecture_title_ar || matchedLec.title_ar || matchedLec.title) : (a.lecture_id?.lecture_title_ar || null),
+        titleAr: a.title_ar,
+        titleEn: sanitizeEnglishText(a.title_en, a.title_ar, 'Assessment'),
+        assessmentType: a.assessment_type || 'QUIZ',
+        totalPoints: a.total_points || 0,
+        timeLimitMinutes: a.time_limit_minutes || 30,
+        maxAttempts: a.max_attempts || 1,
+        availableFrom: a.available_from,
+        availableUntil: a.available_until,
+        studentAttemptStatus: a.studentAttemptStatus
+      };
+    });
+
+    return {
+      unitId: unit?._id || targetUnitId,
+      titleAr: unit?.title_ar || '',
+      titleEn: sanitizeEnglishText(unit?.title_en, unit?.title_ar, 'Study Unit'),
+      curriculum: unit?.curriculum || 'EGYPTIAN',
+      gradeLevel: unit?.grade_level || 'SEC_3',
+      term: unit?.academic_term || 'TERM_1',
+      isSubscribed,
+      accessScope,
+      lectures: mappedLectures,
+      assessments: mappedAssessments
+    };
   }
 
   selectLecture(lectureId: string, scrollIntoView: boolean = false): void {
@@ -320,8 +328,10 @@ export class UnitStudyWorkspaceComponent implements OnInit, OnDestroy {
   }
 
   fetchPlaybackToken(lectureId: string): void {
-    this.http.get<{ success: boolean; data: any }>(`/api/v1/lectures/${lectureId}/secure-playback`).subscribe({
+    this.playbackTokenSub?.unsubscribe();
+    this.playbackTokenSub = this.http.get<{ success: boolean; data: any }>(`/api/v1/lectures/${lectureId}/secure-playback`).subscribe({
       next: (res) => {
+        if (this.selectedLectureId() !== lectureId) return;
         this.isLectureLocked.set(false);
         if (res?.data?.videoId) {
           this.playbackToken.set(res.data.videoId);
@@ -330,6 +340,7 @@ export class UnitStudyWorkspaceComponent implements OnInit, OnDestroy {
         }
       },
       error: (err) => {
+        if (this.selectedLectureId() !== lectureId) return;
         this.playbackToken.set('');
         if (err?.status === 403) {
           this.isLectureLocked.set(true);

@@ -93,6 +93,16 @@
             @if (editingSymbolRange() || editingVisualAtom()) {
               <button
                 type="button"
+                data-testid="math-kbd-copy-symbol-btn"
+                (pointerdown)="preventFocusLoss($event)"
+                (click)="copyEditingSymbol()"
+                class="px-2 py-0.5 rounded text-[10px] font-bold text-brand-primary hover:bg-brand-primary/10 border border-brand-primary/30 cursor-pointer flex items-center gap-1"
+              >
+                <app-icon [name]="justCopiedSymbol() ? 'check' : 'copy'" [size]="11" />
+                <span>{{ justCopiedSymbol() ? (langService.isArabic() ? 'تم النسخ' : 'Copied') : (langService.isArabic() ? 'نسخ' : 'Copy') }}</span>
+              </button>
+              <button
+                type="button"
                 (pointerdown)="preventFocusLoss($event)"
                 (click)="deleteEditingSymbol()"
                 class="px-2 py-0.5 rounded text-[10px] font-bold text-rose-500 hover:bg-rose-500/10 border border-rose-500/30 cursor-pointer"

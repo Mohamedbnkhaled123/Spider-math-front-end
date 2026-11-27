@@ -1,0 +1,657 @@
+<div class="space-y-3 text-xs animate-fade-in">
+  <!-- Assessment Type Selection (Create Mode) -->
+  @if (showTypeSelector()) {
+    <div>
+      <label class="font-bold text-text-primary block mb-1.5">
+        {{ langService.isArabic() ? 'نوع التقييم المطلوب إنشاؤه:' : 'Select Assessment Type to Create:' }}
+      </label>
+      <div class="grid grid-cols-3 gap-2">
+        <button
+          type="button"
+          (click)="assessmentTypeSelected.emit('QUIZ')"
+          class="p-3 rounded-2xl border text-center transition-all cursor-pointer flex flex-col items-center gap-1.5"
+          [class.border-amber-500]="formValue().assessmentType === 'QUIZ'"
+          [class.bg-amber-500/10]="formValue().assessmentType === 'QUIZ'"
+          [class.text-amber-600]="formValue().assessmentType === 'QUIZ'"
+          [class.dark:text-amber-400]="formValue().assessmentType === 'QUIZ'"
+          [class.shadow-sm]="formValue().assessmentType === 'QUIZ'"
+          [class.border-surface-border]="formValue().assessmentType !== 'QUIZ'"
+          [class.bg-surface-bg]="formValue().assessmentType !== 'QUIZ'"
+          [class.text-text-secondary]="formValue().assessmentType !== 'QUIZ'"
+        >
+          <app-icon name="target" [size]="18" />
+          <span class="font-black text-xs">{{ langService.isArabic() ? 'كويز تقييمي' : 'Interactive Quiz' }}</span>
+          <span class="text-[10px] text-text-muted leading-tight">{{ langService.isArabic() ? 'اختبار تفاعلي سريع' : 'Fast Quiz' }}</span>
+        </button>
+
+        <button
+          type="button"
+          (click)="assessmentTypeSelected.emit('HOMEWORK')"
+          class="p-3 rounded-2xl border text-center transition-all cursor-pointer flex flex-col items-center gap-1.5"
+          [class.border-purple-500]="formValue().assessmentType === 'HOMEWORK'"
+          [class.bg-purple-500/10]="formValue().assessmentType === 'HOMEWORK'"
+          [class.text-purple-600]="formValue().assessmentType === 'HOMEWORK'"
+          [class.dark:text-purple-400]="formValue().assessmentType === 'HOMEWORK'"
+          [class.shadow-sm]="formValue().assessmentType === 'HOMEWORK'"
+          [class.border-surface-border]="formValue().assessmentType !== 'HOMEWORK'"
+          [class.bg-surface-bg]="formValue().assessmentType !== 'HOMEWORK'"
+          [class.text-text-secondary]="formValue().assessmentType !== 'HOMEWORK'"
+        >
+          <app-icon name="edit" [size]="18" />
+          <span class="font-black text-xs">{{ langService.isArabic() ? 'واجب منزلي' : 'Homework' }}</span>
+          <span class="text-[10px] text-text-muted leading-tight">{{ langService.isArabic() ? 'حل ورفع كشكول' : 'Handwritten Upload' }}</span>
+        </button>
+
+        <button
+          type="button"
+          (click)="assessmentTypeSelected.emit('COMPREHENSIVE_EXAM')"
+          class="p-3 rounded-2xl border text-center transition-all cursor-pointer flex flex-col items-center gap-1.5"
+          [class.border-rose-500]="formValue().assessmentType === 'COMPREHENSIVE_EXAM'"
+          [class.bg-rose-500/10]="formValue().assessmentType === 'COMPREHENSIVE_EXAM'"
+          [class.text-rose-600]="formValue().assessmentType === 'COMPREHENSIVE_EXAM'"
+          [class.dark:text-rose-400]="formValue().assessmentType === 'COMPREHENSIVE_EXAM'"
+          [class.shadow-sm]="formValue().assessmentType === 'COMPREHENSIVE_EXAM'"
+          [class.border-surface-border]="formValue().assessmentType !== 'COMPREHENSIVE_EXAM'"
+          [class.bg-surface-bg]="formValue().assessmentType !== 'COMPREHENSIVE_EXAM'"
+          [class.text-text-secondary]="formValue().assessmentType !== 'COMPREHENSIVE_EXAM'"
+        >
+          <app-icon name="award" [size]="18" />
+          <span class="font-black text-xs">{{ langService.isArabic() ? 'امتحان شامل' : 'Comprehensive Exam' }}</span>
+          <span class="text-[10px] text-text-muted leading-tight">{{ langService.isArabic() ? 'شامل على المنهج' : 'Full Exam' }}</span>
+        </button>
+      </div>
+
+      @if (formValue().assessmentType === 'HOMEWORK') {
+        <div class="mt-2.5 p-2.5 rounded-xl bg-purple-500/10 border border-purple-500/20 text-purple-700 dark:text-purple-300 text-[11px] leading-relaxed flex items-start gap-2 animate-fade-in">
+          <app-icon name="edit" [size]="14" className="shrink-0 mt-0.5" />
+          <span>
+            {{
+              langService.isArabic()
+                ? 'ميزة الواجب المنزلي: يتيح للطلاب كتابة خطوات الحل يدوياً وتصويره ورفعه عبر كاميرا الهاتف، ويصلك في استوديو التصحيح لتصحيحه ووضع الدرجات والملاحظات.'
+                : 'Homework Feature: Allows students to write steps by hand, take a photo via phone camera, and receive manual feedback in your grading studio.'
+            }}
+          </span>
+        </div>
+      }
+    </div>
+  }
+
+  <!-- Title -->
+  <div>
+    <label class="block font-bold text-text-secondary mb-1">
+      {{ langService.isArabic() ? 'إضافة عنوان' : 'Add Title' }}
+    </label>
+    <input
+      type="text"
+      [ngModel]="formValue().titleAr"
+      (ngModelChange)="patchField('titleAr', $event)"
+      [placeholder]="
+        formValue().assessmentType === 'HOMEWORK'
+          ? (langService.isArabic() ? 'أدخلي عنوان الواجب المنزلي...' : 'Enter homework title...')
+          : (langService.isArabic() ? 'أدخلي عنوان الامتحان (عربي أو إنجليزي)...' : 'Enter assessment title (Arabic or English)...')
+      "
+      class="w-full px-3.5 py-2.5 rounded-xl border border-surface-border bg-surface-bg text-text-primary text-xs focus:border-brand-primary outline-none"
+    />
+  </div>
+
+  <!-- Optional Linked Lecture Selector (Curriculum Studio Unit Assessments) -->
+  @if (availableLectures().length > 0) {
+    <div>
+      <label class="block font-bold text-text-secondary mb-1">
+        {{ langService.isArabic() ? 'ربط التقييم بمحاضرة معينة (اختياري):' : 'Link to Specific Lecture (Optional):' }}
+      </label>
+      <div class="relative">
+        <select
+          [ngModel]="formValue().lectureId || ''"
+          (ngModelChange)="patchField('lectureId', $event || null)"
+          class="w-full ps-3.5 pe-10 py-2 rounded-xl border border-surface-border bg-surface-bg text-text-primary text-xs font-bold focus:border-brand-primary outline-none appearance-none cursor-pointer"
+        >
+          <option value="">
+            {{ langService.isArabic() ? 'تقييم عام على الوحدة بالكامل' : 'General Unit Assessment' }}
+          </option>
+          @for (lec of availableLectures(); track lec.id) {
+            <option [value]="lec.id">
+              {{ langService.isArabic() ? ('محاضرة ' + lec.order + ': ' + lec.titleAr) : ('Lecture ' + lec.order + ': ' + lec.titleAr) }}
+            </option>
+          }
+        </select>
+        <div class="absolute end-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-text-muted flex items-center">
+          <app-icon name="chevron-down" [size]="14" />
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- Curriculum & Grade Scope Selectors -->
+  @if (showScopeSelectors()) {
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div>
+        <label class="block font-bold text-text-secondary mb-1">
+          <span>{{ langService.isArabic() ? 'المنهج الدراسي:' : 'Curriculum:' }}</span>
+          @if (isScopeLocked()) {
+            <span class="text-rose-500 text-[10px] mr-1 font-normal">
+              {{ langService.isArabic() ? '(مقفول لوجود تسليمات)' : '(Locked: Submissions Exist)' }}
+            </span>
+          }
+        </label>
+        <div class="relative">
+          <select
+            [ngModel]="formValue().curriculum"
+            (ngModelChange)="curriculumChanged.emit($event)"
+            [disabled]="isScopeLocked()"
+            class="w-full ps-3.5 pe-10 py-2 rounded-xl border border-surface-border bg-surface-bg text-text-primary text-xs focus:border-brand-primary outline-none disabled:opacity-60 appearance-none cursor-pointer"
+          >
+            <option value="EGYPTIAN">{{ getCurriculumTrackName('EGYPTIAN') }}</option>
+            <option value="GULF">{{ getCurriculumTrackName('GULF') }}</option>
+            <option value="INTERNATIONAL">{{ getCurriculumTrackName('INTERNATIONAL') }}</option>
+            <option value="AMERICAN">{{ getCurriculumTrackName('AMERICAN') }}</option>
+          </select>
+          <div class="absolute end-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-text-muted flex items-center">
+            <app-icon name="chevron-down" [size]="14" />
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <label class="block font-bold text-text-secondary mb-1">
+          <span>{{ langService.isArabic() ? 'الصف الدراسي (عزل كامل):' : 'Grade Level (Strict Isolation):' }}</span>
+          @if (isScopeLocked()) {
+            <span class="text-rose-500 text-[10px] mr-1 font-normal">
+              {{ langService.isArabic() ? '(مقفول لوجود تسليمات)' : '(Locked: Submissions Exist)' }}
+            </span>
+          }
+        </label>
+        <div class="relative">
+          <select
+            [ngModel]="formValue().gradeLevel"
+            (ngModelChange)="gradeChanged.emit($event)"
+            [disabled]="isScopeLocked()"
+            class="w-full ps-3.5 pe-10 py-2 rounded-xl border border-surface-border bg-surface-bg text-text-primary text-xs font-bold focus:border-brand-primary outline-none disabled:opacity-60 appearance-none cursor-pointer"
+          >
+            @if (formValue().curriculum === 'GULF') {
+              @for (stage of gulfStages(); track stage.code) {
+                <optgroup [label]="langService.isArabic() ? stage.nameAr : stage.nameEn">
+                  @for (grade of getGradesForGulfStage(stage); track grade.code) {
+                    <option [value]="grade.code">{{ langService.isArabic() ? grade.titleAr : (grade.titleEn || grade.titleAr) }}</option>
+                  }
+                </optgroup>
+              }
+              @if (otherGulfGrades().length > 0) {
+                <optgroup [label]="langService.isArabic() ? 'صفوف أخرى' : 'Other Grades'">
+                  @for (grade of otherGulfGrades(); track grade.code) {
+                    <option [value]="grade.code">{{ langService.isArabic() ? grade.titleAr : (grade.titleEn || grade.titleAr) }}</option>
+                  }
+                </optgroup>
+              }
+            } @else if (formValue().curriculum === 'INTERNATIONAL') {
+              @for (stage of intlStages(); track stage.code) {
+                <optgroup [label]="langService.isArabic() ? stage.nameAr : stage.nameEn">
+                  @for (grade of getGradesForIntlStage(stage); track grade.code) {
+                    <option [value]="grade.code">{{ langService.isArabic() ? grade.titleAr : (grade.titleEn || grade.titleAr) }}</option>
+                  }
+                </optgroup>
+              }
+              @if (otherIntlGrades().length > 0) {
+                <optgroup [label]="langService.isArabic() ? 'صفوف دولية أخرى' : 'Other International Grades'">
+                  @for (grade of otherIntlGrades(); track grade.code) {
+                    <option [value]="grade.code">{{ langService.isArabic() ? grade.titleAr : (grade.titleEn || grade.titleAr) }}</option>
+                  }
+                </optgroup>
+              }
+            } @else {
+              @for (grade of gradeOptions(); track grade.code) {
+                <option [value]="grade.code">{{ langService.isArabic() ? grade.titleAr : (grade.titleEn || grade.titleAr) }}</option>
+              }
+            }
+          </select>
+          <div class="absolute end-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-text-muted flex items-center">
+            <app-icon name="chevron-down" [size]="14" />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    @if (formValue().curriculum === 'GULF') {
+      <div class="flex flex-wrap items-center gap-1.5 p-2.5 rounded-xl bg-surface-bg border border-surface-border">
+        <span class="text-[11px] font-bold text-text-muted me-1">{{ langService.isArabic() ? 'الدولة:' : 'Country:' }}</span>
+        @for (country of gulfCountries; track country.code) {
+          <button
+            type="button"
+            [disabled]="isScopeLocked()"
+            (click)="gulfCountryChanged.emit(country.code)"
+            class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer disabled:opacity-60"
+            [class.bg-brand-primary]="gulfCountry() === country.code"
+            [class.text-white]="gulfCountry() === country.code"
+            [class.bg-surface-card]="gulfCountry() !== country.code"
+            [class.text-text-secondary]="gulfCountry() !== country.code"
+            [class.border]="gulfCountry() !== country.code"
+            [class.border-surface-border]="gulfCountry() !== country.code"
+          >
+            {{ langService.isArabic() ? country.shortNameAr : country.shortNameEn }}
+          </button>
+        }
+      </div>
+    } @else if (formValue().curriculum === 'INTERNATIONAL') {
+      <div class="flex flex-wrap items-center gap-1.5 p-2.5 rounded-xl bg-surface-bg border border-surface-border">
+        <span class="text-[11px] font-bold text-text-muted me-1">{{ langService.isArabic() ? 'القسم الدولي:' : 'Division:' }}</span>
+        @for (div of intlDivisions(); track div.code) {
+          <button
+            type="button"
+            [disabled]="isScopeLocked()"
+            (click)="intlDivisionChanged.emit(div.code)"
+            class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer disabled:opacity-60"
+            [class.bg-brand-primary]="intlDivision() === div.code"
+            [class.text-white]="intlDivision() === div.code"
+            [class.bg-surface-card]="intlDivision() !== div.code"
+            [class.text-text-secondary]="intlDivision() !== div.code"
+            [class.border]="intlDivision() !== div.code"
+            [class.border-surface-border]="intlDivision() !== div.code"
+          >
+            {{ langService.isArabic() ? div.nameAr : (div.nameEn || div.nameAr) }}
+          </button>
+        }
+      </div>
+    }
+  }
+
+  <!-- Term, Duration, Pass Percentage, Optional XP Reward -->
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+    @if (showScopeSelectors() && hasTerms()) {
+      <div>
+        <label class="block font-bold text-text-secondary mb-1">{{ langService.isArabic() ? 'الترم:' : 'Term:' }}</label>
+        <div class="relative">
+          <select
+            [ngModel]="formValue().term"
+            (ngModelChange)="termChanged.emit($event)"
+            class="w-full ps-3.5 pe-10 py-2 rounded-xl border border-surface-border bg-surface-bg text-text-primary text-xs focus:border-brand-primary outline-none appearance-none cursor-pointer"
+          >
+            <option value="TERM_1">{{ langService.isArabic() ? 'الترم الأول' : 'Term 1' }}</option>
+            <option value="TERM_2">{{ langService.isArabic() ? 'الترم الثاني' : 'Term 2' }}</option>
+          </select>
+          <div class="absolute end-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-text-muted flex items-center">
+            <app-icon name="chevron-down" [size]="14" />
+          </div>
+        </div>
+      </div>
+    }
+
+    @if (!formValue().isMultiModule) {
+      <div>
+        <label class="block font-bold text-text-secondary mb-1">{{ langService.isArabic() ? 'المدة (بالدقائق):' : 'Duration (Minutes):' }}</label>
+        <input
+          type="number"
+          [ngModel]="formValue().durationMinutes"
+          (ngModelChange)="patchField('durationMinutes', +$event)"
+          min="5"
+          max="300"
+          class="w-full px-3 py-2 rounded-xl border border-surface-border bg-surface-bg text-text-primary text-xs font-mono focus:border-brand-primary outline-none"
+        />
+      </div>
+    }
+
+    <div>
+      <label class="block font-bold text-text-secondary mb-1">{{ langService.isArabic() ? 'نسبة النجاح %:' : 'Pass Percentage %:' }}</label>
+      <input
+        type="number"
+        [ngModel]="formValue().passPercentage"
+        (ngModelChange)="patchField('passPercentage', +$event)"
+        min="40"
+        max="100"
+        class="w-full px-3 py-2 rounded-xl border border-surface-border bg-surface-bg text-text-primary text-xs font-mono focus:border-brand-primary outline-none"
+      />
+    </div>
+
+    @if (showXpReward()) {
+      <div>
+        <label class="block font-bold text-text-secondary mb-1">
+          {{ langService.isArabic() ? 'نقاط التحدي (XP):' : 'XP Reward:' }}
+        </label>
+        <input
+          type="number"
+          [ngModel]="formValue().xpReward"
+          (ngModelChange)="patchField('xpReward', $event === '' || $event === null ? null : +$event)"
+          min="0"
+          max="5000"
+          [placeholder]="langService.isArabic() ? 'مثال: 50' : 'e.g. 50'"
+          class="w-full px-3 py-2 rounded-xl border border-surface-border bg-surface-bg text-text-primary text-xs font-mono focus:border-brand-primary outline-none"
+        />
+      </div>
+    }
+  </div>
+
+  <!-- Two-Module Toggle -->
+  @if (formValue().assessmentType !== 'HOMEWORK') {
+    <div class="p-3.5 rounded-2xl border border-surface-border bg-surface-bg/60 space-y-3">
+      <div class="flex items-center justify-between">
+        <div>
+          <span class="text-xs font-bold text-text-primary block">
+            {{ langService.isArabic() ? 'امتحان بنظام موديولين (Two-Module Exam):' : 'Two-Module Exam System:' }}
+          </span>
+          <span class="text-[11px] text-text-muted">
+            {{
+              formValue().isMultiModule
+                ? (langService.isArabic() ? 'نظام موديولين منفصلين (SAT / ACT Style)' : 'Two separate modules with lockout')
+                : (langService.isArabic() ? 'امتحان عادي متصل بوحدة واحدة' : 'Single continuous module')
+            }}
+          </span>
+        </div>
+        <button
+          type="button"
+          (click)="multiModuleToggled.emit()"
+          class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none"
+          [attr.data-testid]="mode() === 'create' ? 'create-multi-module-toggle' : 'editor-multi-module-toggle'"
+          [class.bg-brand-primary]="formValue().isMultiModule"
+          [class.bg-surface-border]="!formValue().isMultiModule"
+        >
+          <span
+            class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out"
+            [class.translate-x-5]="formValue().isMultiModule"
+            [class.translate-x-0]="!formValue().isMultiModule"
+          ></span>
+        </button>
+      </div>
+
+      @if (formValue().isMultiModule) {
+        <div class="pt-2 border-t border-surface-border/60 space-y-3 animate-fade-in">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block font-bold text-text-secondary mb-1">
+                {{ langService.isArabic() ? 'وقت الموديول الأول (بالدقائق):' : 'Module 1 Duration (Minutes):' }}
+              </label>
+              <input
+                type="number"
+                [ngModel]="formValue().module1TimeMinutes"
+                (ngModelChange)="patchField('module1TimeMinutes', +$event)"
+                min="1"
+                max="180"
+                class="w-full px-3 py-2 rounded-xl border border-surface-border bg-surface-bg text-text-primary text-xs font-mono focus:border-brand-primary outline-none"
+              />
+            </div>
+            <div>
+              <label class="block font-bold text-text-secondary mb-1">
+                {{ langService.isArabic() ? 'وقت الموديول الثاني (بالدقائق):' : 'Module 2 Duration (Minutes):' }}
+              </label>
+              <input
+                type="number"
+                [ngModel]="formValue().module2TimeMinutes"
+                (ngModelChange)="patchField('module2TimeMinutes', +$event)"
+                min="1"
+                max="180"
+                class="w-full px-3 py-2 rounded-xl border border-surface-border bg-surface-bg text-text-primary text-xs font-mono focus:border-brand-primary outline-none"
+              />
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2 p-2.5 rounded-xl bg-brand-primary/10 border border-brand-primary/20 text-brand-primary text-xs font-bold">
+            <app-icon name="clock" [size]="15" />
+            <span>
+              {{
+                langService.isArabic()
+                  ? ('إجمالي وقت الامتحان: ' + ((formValue().module1TimeMinutes || 0) + (formValue().module2TimeMinutes || 0)) + ' دقيقة (' + (formValue().module1TimeMinutes || 0) + ' د للموديول 1 + ' + (formValue().module2TimeMinutes || 0) + ' د للموديول 2)')
+                  : ('Total Duration: ' + ((formValue().module1TimeMinutes || 0) + (formValue().module2TimeMinutes || 0)) + ' minutes')
+              }}
+            </span>
+          </div>
+        </div>
+      }
+    </div>
+  }
+
+  <!-- Allowed Attempts -->
+  <div>
+    <label class="block font-bold text-text-secondary mb-1">
+      {{ langService.isArabic() ? 'عدد المحاولات المسموح بها للطالب:' : 'Allowed Student Attempts:' }}
+    </label>
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+      @for (opt of attemptOptions; track opt.value) {
+        <button
+          type="button"
+          (click)="patchField('maxAttempts', opt.value)"
+          class="py-2 rounded-xl border text-center transition-all cursor-pointer font-bold text-xs"
+          [class.border-brand-primary]="isAttemptSelected(opt.value)"
+          [class.bg-brand-primary/10]="isAttemptSelected(opt.value)"
+          [class.text-brand-primary]="isAttemptSelected(opt.value)"
+          [class.border-surface-border]="!isAttemptSelected(opt.value)"
+        >
+          {{ langService.isArabic() ? opt.labelAr : opt.labelEn }}
+        </button>
+      }
+    </div>
+  </div>
+
+  <!-- Teacher Review Option -->
+  @if (mode() === 'edit' && hasEssayQuestions()) {
+    <div class="p-3.5 rounded-2xl border border-amber-500/30 bg-amber-500/10 flex items-start gap-2.5">
+      <app-icon name="alert-triangle" [size]="16" className="text-amber-500 shrink-0 mt-0.5" />
+      <div class="text-xs">
+        <span class="font-bold text-text-primary block">{{ langService.isArabic() ? 'تصحيح يدوي إجباري' : 'Manual Grading Required' }}</span>
+        <p class="text-text-secondary mt-0.5 leading-relaxed">
+          {{ langService.isArabic() ? 'يحتوي أسئلة مقالية؛ تنتظر النتيجة تصحيح المعلمة.' : 'Contains essay questions; awaits teacher grading.' }}
+        </p>
+      </div>
+    </div>
+  } @else {
+    <div class="p-3.5 rounded-2xl border border-surface-border bg-surface-card space-y-2">
+      <div class="flex items-center justify-between">
+        <div>
+          <span class="text-xs font-bold text-text-primary block">{{ langService.isArabic() ? 'تصحيح المعلمة:' : 'Teacher Review:' }}</span>
+          <span class="text-[11px] text-text-muted">
+            {{
+              formValue().requiresTeacherReview
+                ? (langService.isArabic() ? 'تنتظر النتيجة اعتماد المعلمة.' : 'Awaits teacher review.')
+                : (langService.isArabic() ? 'إعلان فوري للنتيجة وXP.' : 'Instant results & XP.')
+            }}
+          </span>
+        </div>
+        <button
+          type="button"
+          (click)="patchField('requiresTeacherReview', !formValue().requiresTeacherReview)"
+          class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none"
+          [class.bg-brand-primary]="formValue().requiresTeacherReview"
+          [class.bg-surface-border]="!formValue().requiresTeacherReview"
+        >
+          <span
+            class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out"
+            [class.translate-x-5]="formValue().requiresTeacherReview"
+            [class.translate-x-0]="!formValue().requiresTeacherReview"
+          ></span>
+        </button>
+      </div>
+    </div>
+  }
+
+  <!-- Scheduling Controls -->
+  <div class="p-3.5 rounded-2xl border border-surface-border bg-surface-bg/60 space-y-3">
+    <div class="flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <app-icon name="calendar" [size]="16" className="text-brand-primary" />
+        <span class="font-bold text-text-primary text-xs">
+          {{ langService.isArabic() ? 'جدولة موعد تنزيل وإغلاق الامتحان:' : 'Publish & Closing Schedule:' }}
+        </span>
+      </div>
+      <label class="flex items-center gap-2 cursor-pointer">
+        <input
+          type="checkbox"
+          [ngModel]="formValue().isScheduled"
+          (ngModelChange)="patchField('isScheduled', $event)"
+          class="accent-brand-primary w-4 h-4 cursor-pointer"
+        />
+        <span class="text-xs font-bold text-text-secondary">
+          {{ langService.isArabic() ? 'تفعيل الجدولة' : 'Enable Schedule' }}
+        </span>
+      </label>
+    </div>
+
+    @if (formValue().isScheduled) {
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-surface-border/60">
+        <app-schedule-alarm-picker
+          [label]="langService.isArabic() ? 'موعد البدء:' : 'Start Date:'"
+          [placeholder]="langService.isArabic() ? 'تاريخ وساعة البدء...' : 'Start date and time...'"
+          [ngModel]="formValue().availableFrom"
+          (ngModelChange)="patchField('availableFrom', $event)"
+        />
+        <app-schedule-alarm-picker
+          [label]="langService.isArabic() ? 'موعد الإغلاق:' : 'Deadline:'"
+          [placeholder]="langService.isArabic() ? 'تاريخ وساعة الإغلاق...' : 'Deadline date and time...'"
+          [ngModel]="formValue().availableUntil"
+          (ngModelChange)="patchField('availableUntil', $event)"
+        />
+      </div>
+      <p class="text-[10px] text-text-muted">
+        {{ langService.isArabic() ? '* يُفتح الامتحان في موعد البدء ويُغلق تلقائياً عند الانتهاء.' : '* Opens at start time and closes at deadline.' }}
+      </p>
+    }
+  </div>
+
+  <!-- Desmos Graphing Calculator -->
+  <div>
+    <label class="block font-bold text-text-secondary mb-1">
+      {{ langService.isArabic() ? 'آلة ديسموس البيانية:' : 'Desmos Graphing Calculator Mode:' }}
+    </label>
+    <div class="grid grid-cols-2 gap-2">
+      <button
+        type="button"
+        (click)="patchField('calculatorType', 'NONE')"
+        class="p-2.5 rounded-xl border text-center transition-all cursor-pointer text-xs"
+        [class.border-brand-primary]="formValue().calculatorType === 'NONE'"
+        [class.bg-brand-primary/10]="formValue().calculatorType === 'NONE'"
+        [class.text-brand-primary]="formValue().calculatorType === 'NONE'"
+        [class.border-surface-border]="formValue().calculatorType !== 'NONE'"
+      >
+        {{ langService.isArabic() ? 'معطلة (اختبار جبري أو يدوي)' : 'Disabled (Algebraic / Manual Exam)' }}
+      </button>
+
+      <button
+        type="button"
+        (click)="patchField('calculatorType', 'DESMOS')"
+        class="p-2.5 rounded-xl border text-center transition-all cursor-pointer text-xs"
+        [class.border-cyan-500]="formValue().calculatorType === 'DESMOS'"
+        [class.bg-cyan-500/10]="formValue().calculatorType === 'DESMOS'"
+        [class.text-cyan-600]="formValue().calculatorType === 'DESMOS'"
+        [class.border-surface-border]="formValue().calculatorType !== 'DESMOS'"
+      >
+        {{ langService.isArabic() ? 'مفعلة (ديسموس البيانية)' : 'Enabled (Desmos Graphing)' }}
+      </button>
+    </div>
+  </div>
+
+  <!-- Reference Sheet -->
+  <div>
+    <label class="block font-bold text-text-secondary mb-1">
+      {{ langService.isArabic() ? 'ورقة القوانين والمفاهيم:' : 'Formulas & Reference Sheet:' }}
+    </label>
+    <div class="grid grid-cols-2 gap-2">
+      <button
+        type="button"
+        (click)="refSheetActiveChanged.emit(false)"
+        class="p-2.5 rounded-xl border text-center transition-all cursor-pointer text-xs font-bold"
+        [class.border-brand-primary]="!isRefSheetActive()"
+        [class.bg-brand-primary/10]="!isRefSheetActive()"
+        [class.text-brand-primary]="!isRefSheetActive()"
+        [class.border-surface-border]="isRefSheetActive()"
+      >
+        {{ langService.isArabic() ? 'بدون ورقة قوانين' : 'No Reference Sheet' }}
+      </button>
+
+      <button
+        type="button"
+        (click)="refSheetActiveChanged.emit(true)"
+        class="p-2.5 rounded-xl border text-center transition-all cursor-pointer text-xs font-bold"
+        [class.border-amber-500]="isRefSheetActive()"
+        [class.bg-amber-500/10]="isRefSheetActive()"
+        [class.text-amber-500]="isRefSheetActive()"
+        [class.border-surface-border]="!isRefSheetActive()"
+      >
+        {{ langService.isArabic() ? 'إرفاق ورقة قوانين' : 'Attach Reference Sheet' }}
+      </button>
+    </div>
+
+    @if (isRefSheetActive()) {
+      <div class="mt-3 p-3.5 rounded-2xl border border-amber-500/30 bg-amber-500/5 space-y-3 animate-fade-in">
+        <p class="text-[11px] text-text-secondary leading-relaxed">
+          {{ langService.isArabic() ? 'ورقة قوانين تظهر كزر عائم أثناء الحل.' : 'Reference sheet shown as floating button during exam.' }}
+        </p>
+
+        @if (formValue().referenceSheetUrl) {
+          <div class="flex items-center gap-3 p-3 rounded-xl bg-surface-card border border-surface-border">
+            <img
+              [src]="formValue().referenceSheetUrl"
+              alt="Reference Sheet"
+              width="64"
+              height="64"
+              loading="lazy"
+              decoding="async"
+              class="w-16 h-16 object-contain rounded-lg border border-surface-border bg-black/20"
+            />
+            <div class="flex-1 min-w-0">
+              <span class="text-xs font-bold text-emerald-500 block">
+                {{ langService.isArabic() ? 'تم رفع ورقة القوانين' : 'Reference sheet uploaded' }}
+              </span>
+              <a
+                [href]="formValue().referenceSheetUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="text-[11px] text-brand-primary hover:underline font-mono truncate block"
+              >
+                {{ langService.isArabic() ? 'عرض الصورة بالحجم الكامل' : 'View Full Image' }}
+              </a>
+            </div>
+            <button
+              type="button"
+              (click)="refSheetRemoved.emit()"
+              class="p-2 rounded-xl border border-surface-border hover:border-rose-500 text-text-muted hover:text-rose-500 transition-all cursor-pointer"
+              [title]="langService.isArabic() ? 'حذف ورقة القوانين' : 'Delete reference sheet'"
+            >
+              <app-icon name="trash" [size]="14" />
+            </button>
+          </div>
+        } @else {
+          <app-image-compressor-uploader
+            uploadTarget="question"
+            [buttonLabel]="langService.isArabic() ? 'رفع صورة ورقة القوانين' : 'Upload Reference Sheet Image'"
+            (imageUploaded)="refSheetUploaded.emit($event)"
+          />
+        }
+      </div>
+    }
+  </div>
+
+  <!-- Placement Diagnostic Test Toggle -->
+  @if (showPlacementToggle()) {
+    <div>
+      <label class="block font-bold text-text-secondary mb-1">
+        {{ langService.isArabic() ? 'نوع الاختبار:' : 'Assessment Type:' }}
+      </label>
+      <div class="grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          (click)="patchField('isPlacementTest', false)"
+          class="p-2.5 rounded-xl border text-center transition-all cursor-pointer text-xs font-bold"
+          [class.border-brand-primary]="!formValue().isPlacementTest"
+          [class.bg-brand-primary/10]="!formValue().isPlacementTest"
+          [class.text-brand-primary]="!formValue().isPlacementTest"
+          [class.border-surface-border]="formValue().isPlacementTest"
+        >
+          {{ langService.isArabic() ? 'كويز / امتحان منهجي عادي' : 'Standard Curriculum Quiz / Exam' }}
+        </button>
+
+        <button
+          type="button"
+          (click)="patchField('isPlacementTest', true)"
+          class="p-2.5 rounded-xl border text-center transition-all cursor-pointer text-xs font-bold"
+          [class.border-purple-500]="formValue().isPlacementTest"
+          [class.bg-purple-500/10]="formValue().isPlacementTest"
+          [class.text-purple-600]="formValue().isPlacementTest"
+          [class.border-surface-border]="!formValue().isPlacementTest"
+        >
+          {{ langService.isArabic() ? 'امتحان تحديد مستوى' : 'Placement Diagnostic Test' }}
+        </button>
+      </div>
+      @if (formValue().isPlacementTest) {
+        <p class="text-[11px] text-purple-600 dark:text-purple-400 mt-1.5 font-bold">
+          {{ langService.isArabic() ? '* يُربط بالرئيسية كاختبار تحديد مستوى.' : '* Linked to landing as placement test.' }}
+        </p>
+      }
+    </div>
+  }
+</div>

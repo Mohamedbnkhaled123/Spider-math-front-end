@@ -1,0 +1,210 @@
+import { ISolutionImageItem, IStudentAssessmentQuestion, StudentQuestionType } from '@core/models';
+import { ActiveQuizRecord } from '../../../core/offline-db/quiz-cache.models';
+import { normalizeCachedQuestion, resolveCanonicalQuestionType } from '../../../core/utils/quiz-question-normalizer.util';
+
+export interface IBuiltAssessmentSubmission {
+  readonly mcqAnswers: Array<{ question_id: string; selected_option_index: number }>;
+  readonly textAnswers: Array<{ question_id: string; text_answer: string }>;
+  readonly homeworkImgs: Array<{
+    question_id?: string;
+    image_url: string;
+    size_kb: number;
+    rotation_deg: number;
+  }>;
+  readonly totalElapsedSec: number;
+  readonly clientStartedAt: string;
+  readonly payload: {
+    idempotency_key: string;
+    mcq_answers: Array<{ question_id: string; selected_option_index: number }>;
+    text_answers: Array<{ question_id: string; text_answer: string }>;
+    uploaded_solution_imgs: Array<{
+      question_id?: string;
+      image_url: string;
+      size_kb: number;
+      rotation_deg: number;
+    }>;
+    client_started_at: string;
+    client_submitted_at: string;
+    elapsed_time_sec: number;
+    is_auto_submit: boolean;
+    is_offline_cached: boolean;
+    offline_disconnect_count: number;
+  };
+}
+
+export interface IAssessmentStartErrorAction {
+  readonly redirectFeedbackId?: string;
+  readonly alertMessage?: string;
+}
+
+/**
+ * Maps cached/raw assessment questions to the student runner question contract
+ * using the canonical shared question normalizer.
+ */
+export function mapCachedQuestionsToStudentQuestions(
+  rawQuestions: ReadonlyArray<any> = []
+): IStudentAssessmentQuestion[] {
+  return rawQuestions.map((raw, idx) => {
+    const normalized = normalizeCachedQuestion(raw, idx);
+    return {
+      id: normalized.id || normalized._id,
+      order: normalized.question_order ?? idx + 1,
+      textAr: normalized.question_text_ar,
+      textEn: normalized.question_text_en,
+      questionImageUrl: normalized.question_image_url || null,
+      options: (normalized.options || []).map((opt) => ({
+        optionIndex: opt.option_index,
+        textAr: opt.text_ar,
+        textEn: opt.text_en
+      })),
+      points: normalized.points || 1,
+      requiresDesmos: !!normalized.requires_desmos,
+      type: (normalized.question_type || resolveCanonicalQuestionType(raw)) as StudentQuestionType,
+      moduleIndex: normalized.module_index === 2 ? 2 : 1
+    };
+  });
+}
+
+/**
+ * Merges newly uploaded solution photo URLs into existing per-question images.
+ * MCQ keeps only the latest photo; Essay preserves up to 2 pages.
+ */
+export function mergeUploadedQuestionImages(
+  existingImages: ReadonlyArray<ISolutionImageItem>,
+  questionId: string,
+  urls: ReadonlyArray<string>,
+  isMcq: boolean
+): ISolutionImageItem[] {
+  const newItems: ISolutionImageItem[] = urls.map((url) => ({
+    questionId,
+    imageUrl: url,
+    rotationDeg: 0,
+    sizeKb: 120
+  }));
+
+  if (isMcq) {
+    return newItems.slice(-1);
+  }
+
+  const existingFiltered: ISolutionImageItem[] = existingImages
+    .filter((ex) => !urls.includes(ex.imageUrl))
+    .map((ex) => ({
+      questionId,
+      imageUrl: ex.imageUrl,
+      rotationDeg: ex.rotationDeg ?? (ex as any).rotation ?? 0,
+      sizeKb: ex.sizeKb || 120
+    }));
+
+  return [...existingFiltered, ...newItems].slice(-2);
+}
+
+/**
+ * Constructs the online/offline assessment submission payload from a completed Dexie quiz record.
+ */
+export function buildAssessmentSubmissionPayload(
+  record: ActiveQuizRecord | null | undefined,
+  idempotencyKey: string,
+  isAutoSubmit: boolean
+): IBuiltAssessmentSubmission {
+  const mcqAnswers = Object.entries(record?.selectedAnswers ?? {}).map(
+    ([question_id, selected_option_index]) => ({
+      question_id,
+      selected_option_index: Number(selected_option_index)
+    })
+  );
+
+  const textAnswers = Object.entries(record?.textAnswers ?? {}).map(
+    ([question_id, text_answer]) => ({
+      question_id,
+      text_answer: String(text_answer)
+    })
+  );
+
+  const homeworkImgs = (record?.uploadedImages ?? []).map((img) => ({
+    question_id: img.questionId,
+    image_url: img.imageUrl,
+    size_kb: img.sizeKb ?? 120,
+    rotation_deg: img.rotationDeg ?? (img as any).rotation ?? 0
+  }));
+
+  const totalElapsedSec = (record?.module1ElapsedSeconds || 0) + (record?.elapsedSeconds || 0);
+  const clientStartedAt = record?.clientStartedAt ?? new Date().toISOString();
+
+  return {
+    mcqAnswers,
+    textAnswers,
+    homeworkImgs,
+    totalElapsedSec: totalElapsedSec || 120,
+    clientStartedAt,
+    payload: {
+      idempotency_key: idempotencyKey,
+      mcq_answers: mcqAnswers,
+      text_answers: textAnswers,
+      uploaded_solution_imgs: homeworkImgs,
+      client_started_at: clientStartedAt,
+      client_submitted_at: new Date().toISOString(),
+      elapsed_time_sec: totalElapsedSec || 120,
+      is_auto_submit: isAutoSubmit,
+      is_offline_cached: false,
+      offline_disconnect_count: 0
+    }
+  };
+}
+
+/**
+ * Resolves the user-facing error handling action when starting an assessment fails.
+ */
+export function resolveAssessmentStartError(err: any, isArabic: boolean): IAssessmentStartErrorAction {
+  const errorCode = err?.error?.error?.code;
+  const latestSubId = err?.error?.error?.details?.latestSubmissionId;
+
+  if (errorCode === 'MAX_ATTEMPTS_EXCEEDED' && latestSubId) {
+    return { redirectFeedbackId: latestSubId };
+  }
+
+  if (errorCode === 'NO_ACTIVE_SUBSCRIPTION_403') {
+    return {
+      alertMessage:
+        err?.error?.error?.message ||
+        (isArabic ? 'هذا الاختبار للمشتركين فقط.' : 'Assessment is for subscribers only.')
+    };
+  }
+
+  if (errorCode === 'FORBIDDEN_403') {
+    return {
+      alertMessage:
+        err?.error?.error?.message ||
+        (isArabic ? 'هذا الاختبار غير متاح لصفك.' : 'Not available for your grade.')
+    };
+  }
+
+  if (errorCode === 'ASSESSMENT_NOT_STARTED_YET') {
+    return { alertMessage: isArabic ? 'لم يحن موعد الاختبار.' : 'Not open yet.' };
+  }
+
+  if (errorCode === 'ASSESSMENT_EXPIRED') {
+    return {
+      alertMessage: isArabic
+        ? 'انتهى موعد تسليم هذا الاختبار.'
+        : 'Submission deadline has passed.'
+    };
+  }
+
+  return {
+    alertMessage:
+      err?.error?.error?.message ||
+      err?.error?.message ||
+      (isArabic ? 'تعذر بدء الاختبار حالياً.' : 'Unable to start assessment.')
+  };
+}
+
+/**
+ * Formats the unanswered questions warning message before module transition or submission.
+ */
+export function formatUnansweredQuestionsWarning(
+  unansweredOrders: ReadonlyArray<number>,
+  isArabic: boolean
+): string {
+  const numbersList = unansweredOrders.join('، ');
+  return isArabic ? `أجب عن الأسئلة: (${numbersList})` : `Answer remaining: (${numbersList})`;
+}

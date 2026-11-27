@@ -15,6 +15,7 @@ import {
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { AppIconComponent } from '../app-icon/app-icon.component';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
+import { loadPdfJsLib } from '../../../core/utils/pdfjs-loader.util';
 import { IPdfPageRenderEvent, IPdfThumbnail } from './pdf-page-viewer.models';
 
 @Component({
@@ -100,35 +101,7 @@ export class PdfPageViewerComponent implements OnInit, OnDestroy {
   }
 
   private async getPdfJsLib(): Promise<any> {
-    if (window.pdfjsLib) {
-      return window.pdfjsLib;
-    }
-
-    try {
-      // Dynamic import to prevent SSR server evaluation
-      const pdfjs = await import('pdfjs-dist');
-      const lib = pdfjs.default || pdfjs;
-      if (lib.GlobalWorkerOptions) {
-        lib.GlobalWorkerOptions.workerSrc = '/assets/libs/pdfjs/pdf.worker.min.js';
-      }
-      return lib;
-    } catch {
-      // Fallback to global script loader if bundler worker isn't found
-      return new Promise((resolve, reject) => {
-        const script = document.createElement('script');
-        script.src = '/assets/libs/pdfjs/pdf.min.js';
-        script.onload = () => {
-          if (window.pdfjsLib) {
-            window.pdfjsLib.GlobalWorkerOptions.workerSrc = '/assets/libs/pdfjs/pdf.worker.min.js';
-            resolve(window.pdfjsLib);
-          } else {
-            reject(new Error('pdfjsLib is unavailable after script load'));
-          }
-        };
-        script.onerror = () => reject(new Error('Failed to load local pdf.min.js'));
-        document.head.appendChild(script);
-      });
-    }
+    return loadPdfJsLib({ preferDynamicImport: true });
   }
 
   private readBlobViaFileReader(blob: Blob): Promise<ArrayBuffer> {

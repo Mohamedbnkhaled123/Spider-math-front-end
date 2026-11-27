@@ -457,10 +457,13 @@ describe('CurriculumStudioComponent', () => {
     });
 
     it('should return filter divisions and stage grades for curriculum studio grade dropdown', () => {
-      const divs = component.getIntlDivisionsForFilter();
+      const divs = component.getIntlDivisions();
       expect(divs.length).toBe(2);
 
-      const grades = component.getGradesForIntlStageInFilter('AMERICAN_CURRICULUM', 'ELEMENTARY_SCHOOL');
+      component.selectIntlDivision('AMERICAN_CURRICULUM');
+      const stages = component.getIntlStagesForSelectedDivision();
+      const elemStage = stages.find((s) => s.code === 'ELEMENTARY_SCHOOL')!;
+      const grades = component.getGradesForIntlStageInDivision(elemStage);
       expect(grades.map((g) => g.code)).toEqual([
         'US_GRADE_1', 'US_GRADE_2', 'US_GRADE_3', 'US_GRADE_4', 'US_GRADE_5'
       ]);

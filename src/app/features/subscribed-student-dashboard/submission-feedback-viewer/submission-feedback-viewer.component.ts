@@ -5,6 +5,7 @@ import {
   computed,
   inject,
   OnInit,
+  OnDestroy,
   PLATFORM_ID,
   HostListener
 } from '@angular/core';
@@ -12,20 +13,28 @@ import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
+import { EMPTY, Subscription, finalize, of, switchMap } from 'rxjs';
 import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.component';
 import { MathFormulaComponent } from '../../../shared/components/math-formula/math-formula.component';
 import { CelebrationModalComponent } from '../../../shared/components/celebration-modal/celebration-modal.component';
+import { YoutubeSolutionModalComponent } from '../../../shared/components/youtube-solution-modal/youtube-solution-modal.component';
 import { getRandomCelebrationPhrase } from '../../../shared/components/celebration-modal/celebration-messages.data';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
 import { SwrCacheService } from '../../../core/services/swr-cache.service';
 import { hasArabicChars, pickLocalizedLabel } from '../../../core/utils/bilingual-display.util';
+import {
+  buildYoutubeEmbedUrl,
+  extractYoutubeVideoId,
+  isYoutubeCommunityPost
+} from '../../../core/utils/youtube-url.util';
 import { AuthService } from '../../../core/auth/auth.service';
-import { CustomMistakeItem, SubmissionFeedbackData } from './submission-feedback-viewer.models';
+import { SubmissionFeedbackData } from './submission-feedback-viewer.models';
+import { FeedbackQuestionReviewListComponent } from './feedback-question-review-list/feedback-question-review-list.component';
 
 /**
  * Spider Math Educational Platform (v2.2)
  * Phase 13: Submission Feedback Viewer Component
- * 
+ *
  * - Conditional view depending on result_visibility:
  *   * HIDDEN_PENDING_TEACHER: Reassuring pending card while Eng. Heba grades the essay
  *   * PUBLISHED_TO_STUDENT_AND_PARENT: Full MCQ + Essay score breakdown
@@ -37,12 +46,20 @@ import { CustomMistakeItem, SubmissionFeedbackData } from './submission-feedback
 @Component({
   selector: 'app-submission-feedback-viewer',
   standalone: true,
-  imports: [CommonModule, RouterLink, AppIconComponent, MathFormulaComponent, CelebrationModalComponent],
+  imports: [
+    CommonModule,
+    RouterLink,
+    AppIconComponent,
+    MathFormulaComponent,
+    CelebrationModalComponent,
+    YoutubeSolutionModalComponent,
+    FeedbackQuestionReviewListComponent
+  ],
   templateUrl: './submission-feedback-viewer.component.html',
   styleUrls: ['./submission-feedback-viewer.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class SubmissionFeedbackViewerComponent implements OnInit {
+export class SubmissionFeedbackViewerComponent implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly http = inject(HttpClient);
@@ -51,6 +68,7 @@ export class SubmissionFeedbackViewerComponent implements OnInit {
   private readonly swrCache = inject(SwrCacheService);
   private readonly authService = inject(AuthService);
   private readonly platformId = inject(PLATFORM_ID);
+  private feedbackSub?: Subscription;
 
   readonly isLoading = signal<boolean>(true);
   readonly loadError = signal<string | null>(null);
@@ -202,15 +220,14 @@ export class SubmissionFeedbackViewerComponent implements OnInit {
   ngOnInit(): void {
     const id = this.route.snapshot.paramMap.get('id');
     if (id) {
-      const cached = this.swrCache.get<any>(`sub_feedback_${id}`);
-      if (cached) {
-        this.feedback.set(this.normalizeFeedbackData(cached, id));
-        this.isLoading.set(false);
-      }
       this.fetchFeedback(id);
     } else {
       this.isLoading.set(false);
     }
+  }
+
+  ngOnDestroy(): void {
+    this.feedbackSub?.unsubscribe();
   }
 
   private normalizeFeedbackData(data: any, fallbackId: string): SubmissionFeedbackData {
@@ -311,41 +328,50 @@ export class SubmissionFeedbackViewerComponent implements OnInit {
 
   fetchFeedback(id: string): void {
     const cacheKey = `sub_feedback_${id}`;
-    if (!this.swrCache.has(cacheKey)) {
-      this.isLoading.set(true);
-    }
-    this.http.get<{ success?: boolean; data?: any }>(`/api/v1/assessments/submissions/${id}/feedback`).subscribe({
-      next: (res) => {
-        const data = res?.data || res;
-        if (data) {
-          this.feedback.set(this.normalizeFeedbackData(data, id));
-          this.swrCache.set(cacheKey, this.feedback());
+    this.feedbackSub?.unsubscribe();
+    this.isLoading.set(true);
 
-          // Open Celebration (>= 70%) or Calm Encouragement Card (< 70%, zero celebration) once on first view
-          if (this.isPublished() && isPlatformBrowser(this.platformId)) {
-            const openTierModal = () => {
-              if (this.scorePercentage() >= 70) {
-                this.isCelebrationOpen.set(true);
-              } else {
-                this.isEncouragementOpen.set(true);
-              }
-            };
-            try {
-              const celebrationKey = `sm_celebration_shown_${id}`;
-              if (!sessionStorage.getItem(celebrationKey)) {
-                sessionStorage.setItem(celebrationKey, 'true');
-                openTierModal();
-              }
-            } catch {
+    const fetcher$ = this.http
+      .get<{ success?: boolean; data?: any }>(`/api/v1/assessments/submissions/${id}/feedback`)
+      .pipe(
+        switchMap((res) => {
+          const data = res?.data || res;
+          if (!data) {
+            return EMPTY;
+          }
+          return of(this.normalizeFeedbackData(data, id));
+        }),
+        finalize(() => this.isLoading.set(false))
+      );
+
+    this.feedbackSub = this.swrCache.execute<SubmissionFeedbackData>(cacheKey, fetcher$, {
+      onData: (data, fromCache) => {
+        const normalized = fromCache ? this.normalizeFeedbackData(data, id) : data;
+        this.feedback.set(normalized);
+        this.loadError.set(null);
+        this.isLoading.set(false);
+
+        if (!fromCache && this.isPublished() && isPlatformBrowser(this.platformId)) {
+          const openTierModal = () => {
+            if (this.scorePercentage() >= 70) {
+              this.isCelebrationOpen.set(true);
+            } else {
+              this.isEncouragementOpen.set(true);
+            }
+          };
+          try {
+            const celebrationKey = `sm_celebration_shown_${id}`;
+            if (!sessionStorage.getItem(celebrationKey)) {
+              sessionStorage.setItem(celebrationKey, 'true');
               openTierModal();
             }
+          } catch {
+            openTierModal();
           }
         }
-        this.isLoading.set(false);
       },
-      error: (err) => {
+      onError: (err) => {
         console.warn('Failed to load real submission feedback:', err);
-        this.isLoading.set(false);
         this.loadError.set(err?.error?.error?.message || 'لا يوجد تسليم معتمد.');
       }
     });
@@ -403,23 +429,20 @@ export class SubmissionFeedbackViewerComponent implements OnInit {
   openInPlatformSolution(url: string | null | undefined, title?: string): void {
     if (!url) return;
     const trimmed = url.trim();
-    const videoId = this.extractYoutubeId(trimmed);
+    const videoId = extractYoutubeVideoId(trimmed);
 
     if (videoId) {
-      const embed = this.sanitizer.bypassSecurityTrustResourceUrl(
-        `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&rel=0&modestbranding=1`
-      );
+      const embedStr = buildYoutubeEmbedUrl(videoId, { autoplay: true });
       this.activeInPlatformSolution.set({
         rawUrl: trimmed,
-        embedUrl: embed,
+        embedUrl: embedStr ? this.sanitizer.bypassSecurityTrustResourceUrl(embedStr) : null,
         type: 'VIDEO',
         title: title || (this.langService.isArabic() ? 'فيديو الحل النموذجي' : 'Video Solution')
       });
     } else {
-      const safePostUrl = this.sanitizer.bypassSecurityTrustResourceUrl(trimmed);
       this.activeInPlatformSolution.set({
         rawUrl: trimmed,
-        embedUrl: safePostUrl,
+        embedUrl: this.sanitizer.bypassSecurityTrustResourceUrl(trimmed),
         type: 'POST',
         title: title || (this.langService.isArabic() ? 'منشور الحل النموذجي' : 'Post Solution')
       });
@@ -430,15 +453,8 @@ export class SubmissionFeedbackViewerComponent implements OnInit {
     this.activeInPlatformSolution.set(null);
   }
 
-  private extractYoutubeId(url: string): string | null {
-    if (!url) return null;
-    const match = url.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=|shorts\/))([\w-]{11})/);
-    return match ? match[1] : null;
-  }
-
   isYoutubePost(url?: string | null): boolean {
-    if (!url) return false;
-    return !this.extractYoutubeId(url) && (url.includes('/post/') || url.includes('/community'));
+    return isYoutubeCommunityPost(url);
   }
 
   openSolutionVideo(url: string | null | undefined): void {

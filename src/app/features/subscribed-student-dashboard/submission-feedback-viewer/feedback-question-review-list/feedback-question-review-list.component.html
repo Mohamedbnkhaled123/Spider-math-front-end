@@ -1,0 +1,387 @@
+<!-- ========================================================================= -->
+<!-- Tab 1: Comprehensive Questions & Student Answers Review                   -->
+<!-- ========================================================================= -->
+@if (activeReviewTab() === 'ALL_QUESTIONS') {
+  <div class="space-y-6 animate-fade-in">
+    <div class="flex items-center justify-between pb-3 border-b border-surface-border">
+      <h3 class="text-base font-black text-text-primary flex items-center gap-2">
+        <app-icon name="check-circle" [size]="18" className="text-emerald-500" />
+        <span>{{ langService.isArabic() ? 'الأسئلة والحل النموذجي' : 'Questions & Model Solutions' }}</span>
+      </h3>
+      <span class="text-xs font-bold text-text-muted font-numeric">
+        {{ questionsReview().length }} {{ langService.isArabic() ? 'أسئلة' : 'Questions' }}
+      </span>
+    </div>
+
+    <div class="space-y-6">
+      @for (q of questionsReview(); track q.questionId) {
+        <div class="p-6 rounded-3xl border border-surface-border bg-surface-card shadow-sm space-y-4">
+          <!-- Question Header -->
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-surface-border">
+            <div class="flex items-center gap-2">
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-black bg-brand-primary/10 text-brand-primary">
+                {{ langService.isArabic() ? ('السؤال رقم ' + q.questionOrder) : ('Question #' + q.questionOrder) }}
+              </span>
+              <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-surface-bg border border-surface-border text-text-secondary">
+                {{ q.questionType === 'MCQ' ? (langService.isArabic() ? 'اختيار من متعدد' : 'Multiple Choice') : q.questionType === 'INPUT_TEXT' ? (langService.isArabic() ? 'إدخال نص / إجابة قصيرة' : 'Short Answer') : (langService.isArabic() ? 'مسألة مقالية مصورة' : 'Essay Problem') }}
+              </span>
+            </div>
+
+            <!-- Points & Result Badge -->
+            @if (q.questionType === 'MCQ' || q.questionType === 'INPUT_TEXT') {
+              @if (q.isCorrect) {
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 font-numeric">
+                  <app-icon name="check" [size]="14" />
+                  <span>{{ langService.isArabic() ? ('+' + q.pointsEarned + ' / ' + q.points + ' درجة (إجابة صحيحة)') : ('+' + q.pointsEarned + ' / ' + q.points + ' Pts (Correct)') }}</span>
+                </span>
+              } @else {
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 font-numeric">
+                  <app-icon name="x" [size]="14" />
+                  <span>{{ langService.isArabic() ? ('0 / ' + q.points + ' درجة (إجابة خاطئة)') : ('0 / ' + q.points + ' Pts (Incorrect)') }}</span>
+                </span>
+              }
+            } @else {
+              @if (q.pointsEarned === undefined) {
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 font-numeric">
+                  <app-icon name="clock" [size]="14" />
+                  <span>{{ langService.isArabic() ? 'بانتظار التصحيح اليدوي' : 'Pending Manual Review' }} ({{ q.points }} {{ langService.isArabic() ? 'درجات' : 'Pts' }})</span>
+                </span>
+              } @else if (q.pointsEarned >= q.points) {
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 font-numeric">
+                  <app-icon name="check" [size]="14" />
+                  <span>{{ langService.isArabic() ? ('+' + q.pointsEarned + ' / ' + q.points + ' درجة (درجة كاملة)') : ('+' + q.pointsEarned + ' / ' + q.points + ' Pts (Full)') }}</span>
+                </span>
+              } @else if (q.pointsEarned > 0) {
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 font-numeric">
+                  <app-icon name="check" [size]="14" />
+                  <span>{{ langService.isArabic() ? ('+' + q.pointsEarned + ' / ' + q.points + ' درجة (نصف درجة)') : ('+' + q.pointsEarned + ' / ' + q.points + ' Pts (Half)') }}</span>
+                </span>
+              } @else {
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 font-numeric">
+                  <app-icon name="x" [size]="14" />
+                  <span>{{ langService.isArabic() ? ('0 / ' + q.points + ' درجة (إجابة خاطئة)') : ('0 / ' + q.points + ' Pts (Zero)') }}</span>
+                </span>
+              }
+            }
+          </div>
+
+          <!-- Question Text -->
+          <h4 class="text-xs sm:text-sm font-bold text-text-primary leading-relaxed">
+            <app-math-formula [text]="q.questionText" />
+          </h4>
+
+          <!-- Question Image (if any) -->
+          @if (q.questionImageUrl; as qImg) {
+            <div
+              (click)="requestImagePreview(qImg)"
+              class="rounded-2xl overflow-hidden border border-surface-border max-w-md bg-surface-bg p-2 cursor-pointer group"
+            >
+              <img [src]="qImg" [alt]="langService.isArabic() ? 'صورة السؤال' : 'Question Image'" loading="lazy" decoding="async" class="w-full h-auto object-contain rounded-xl group-hover:scale-[1.02] transition-transform" />
+              <span class="text-[10px] text-text-muted mt-1 block text-center">{{ langService.isArabic() ? 'تكبير الصورة' : 'Zoom' }}</span>
+            </div>
+          }
+
+          <!-- MCQ Options Breakdown -->
+          @if (q.questionType === 'MCQ' && q.options && q.options.length > 0) {
+            <div class="space-y-2.5 pt-2">
+              @for (opt of q.options; track $index) {
+                <div
+                  class="p-3.5 rounded-2xl border-[3px] transition-all flex items-center justify-between text-xs font-bold"
+                  [ngClass]="
+                    $index === q.selectedOptionIndex && q.isCorrect
+                      ? 'bg-emerald-500/10 border-emerald-500/40 text-emerald-700 dark:text-emerald-300 ring-1 ring-emerald-500/20'
+                      : ($index === q.selectedOptionIndex && !q.isCorrect)
+                        ? 'bg-rose-500/10 border-rose-500/40 text-rose-700 dark:text-rose-300 ring-1 ring-rose-500/20'
+                        : ($index === q.correctOptionIndex)
+                          ? 'bg-emerald-500/5 border-emerald-500/30 text-emerald-700 dark:text-emerald-400'
+                          : 'bg-surface-bg border-surface-border text-text-secondary'
+                  "
+                >
+                  <div class="flex items-center gap-3">
+                    <span
+                      class="min-w-[24px] h-6 px-1 rounded-lg flex items-center justify-center text-[11px] font-black font-mono lowercase shrink-0"
+                      [ngClass]="
+                        $index === q.selectedOptionIndex && q.isCorrect
+                          ? 'bg-emerald-500 text-white'
+                          : ($index === q.selectedOptionIndex && !q.isCorrect)
+                            ? 'bg-rose-500 text-white'
+                            : ($index === q.correctOptionIndex)
+                              ? 'bg-emerald-500/20 text-emerald-600'
+                              : 'bg-surface-border text-text-muted'
+                      "
+                    >
+                      {{ ['a:', 'b:', 'c:', 'd:', 'e:'][$index] || (($index + 1) + ':') }}
+                    </span>
+                    <app-math-formula [text]="opt" />
+                  </div>
+
+                  <div>
+                    @if ($index === q.selectedOptionIndex && q.isCorrect) {
+                      <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-emerald-500 text-white shadow-xs">
+                        <app-icon name="check" [size]="12" />
+                        <span>{{ langService.isArabic() ? 'إجابتك (صحيحة)' : 'Your Answer (Correct)' }}</span>
+                      </span>
+                    } @else if ($index === q.selectedOptionIndex && !q.isCorrect) {
+                      <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-rose-500 text-white shadow-xs">
+                        <app-icon name="x" [size]="12" />
+                        <span>{{ langService.isArabic() ? 'إجابتك (خاطئة)' : 'Your Answer (Incorrect)' }}</span>
+                      </span>
+                    } @else if ($index === q.correctOptionIndex) {
+                      <app-icon name="check-circle" [size]="15" className="text-emerald-500 shrink-0" />
+                    }
+                  </div>
+                </div>
+              }
+
+              @if (q.selectedOptionIndex === null || q.selectedOptionIndex === undefined) {
+                <div class="p-3 rounded-2xl bg-amber-500/5 border border-amber-500/20 text-xs text-amber-600 font-bold flex items-center gap-2">
+                  <app-icon name="alert-circle" [size]="14" />
+                  <span>{{ langService.isArabic() ? 'لم تختر إجابة لهذا السؤال.' : 'No answer selected.' }}</span>
+                </div>
+              }
+            </div>
+          }
+
+          <!-- Short Answer / INPUT_TEXT Review Breakdown -->
+          @if (q.questionType === 'INPUT_TEXT') {
+            <div class="space-y-3 pt-2">
+              <div
+                class="p-4 rounded-2xl border-[2px] transition-all"
+                [ngClass]="q.isCorrect ? 'bg-emerald-500/5 border-emerald-500/30' : 'bg-rose-500/5 border-rose-500/30'"
+              >
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <span class="text-[11px] font-bold text-text-muted block mb-1">
+                      {{ langService.isArabic() ? 'إجابتك المسجلة:' : 'Your Recorded Answer:' }}
+                    </span>
+                    <span
+                      class="text-sm font-bold block"
+                      [ngClass]="q.isCorrect ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'"
+                    >
+                      {{ q.studentTextAnswer || (langService.isArabic() ? 'لم تتم الإجابة' : 'No answer') }}
+                    </span>
+                  </div>
+
+                  @if (q.correctAnswerText) {
+                    <div>
+                      <span class="text-[11px] font-bold text-text-muted block mb-1">
+                        {{ langService.isArabic() ? 'الإجابات النموذجية المقبولة:' : 'Accepted Model Answers:' }}
+                      </span>
+                      <span class="text-sm font-bold text-emerald-600 dark:text-emerald-400 block font-mono">
+                        {{ q.correctAnswerText }}
+                      </span>
+                    </div>
+                  }
+                </div>
+              </div>
+            </div>
+          }
+
+          <!-- Essay Solution Images (Strictly per-question) -->
+          @if ((q.studentSolutionImages?.length ?? 0) > 0) {
+            <div class="mt-4 p-4 rounded-2xl bg-surface-bg border border-surface-border space-y-3">
+              <span class="text-xs font-bold text-text-primary block flex items-center gap-1.5">
+                <app-icon name="image" [size]="14" className="text-brand-primary" />
+                <span>{{ langService.isArabic() ? 'صور خطوات الحل:' : 'Solution Steps:' }}</span>
+              </span>
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                @for (img of q.studentSolutionImages; track img.imageUrl) {
+                  <div
+                    (click)="requestImagePreview(img.imageUrl)"
+                    class="group relative aspect-video rounded-xl overflow-hidden border border-surface-border bg-black/5 hover:border-brand-primary transition-all cursor-pointer shadow-sm"
+                  >
+                    <img [src]="img.imageUrl" [alt]="langService.isArabic() ? 'حل الطالب' : 'Student Solution'" loading="lazy" decoding="async" class="w-full h-full object-cover group-hover:scale-105 transition-all" />
+                    <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-xs font-bold gap-1">
+                      <app-icon name="maximize" [size]="14" />
+                      <span>{{ langService.isArabic() ? 'تكبير الصورة' : 'Zoom Image' }}</span>
+                    </div>
+                  </div>
+                }
+              </div>
+            </div>
+          }
+
+          <!-- Teacher Note on Question -->
+          @if (q.teacherNote) {
+            <div class="p-4 rounded-2xl bg-brand-primary/5 border border-brand-primary/20 space-y-1">
+              <span class="text-[11px] font-bold text-brand-primary dark:text-brand-accent flex items-center gap-1.5">
+                <app-icon name="shield" [size]="13" />
+                <span>{{ langService.isArabic() ? 'ملاحظة المعلمة:' : 'Teacher Note:' }}</span>
+              </span>
+              <div class="text-xs text-text-primary leading-relaxed font-medium">
+                <app-math-formula [text]="q.teacherNote" />
+              </div>
+            </div>
+          }
+
+          <!-- YouTube Solution Video or Post Button -->
+          @if (q.youtubeSolutionUrl; as ytUrl) {
+            <button
+              type="button"
+              (click)="requestSolution(ytUrl, q.questionText)"
+              class="px-5 py-2.5 rounded-xl font-bold text-xs text-white shadow-sm transition-all flex items-center gap-2 cursor-pointer active:scale-95"
+              [class.bg-red-600]="!isYoutubePost(ytUrl)"
+              [class.hover:bg-red-700]="!isYoutubePost(ytUrl)"
+              [class.bg-brand-primary]="isYoutubePost(ytUrl)"
+              [class.hover:bg-brand-primary/90]="isYoutubePost(ytUrl)"
+            >
+              <app-icon [name]="isYoutubePost(ytUrl) ? 'file-text' : 'play'" [size]="14" />
+              <span>
+                {{ isYoutubePost(ytUrl)
+                  ? (langService.isArabic() ? 'منشور الحل النموذجي' : 'View Post Solution')
+                  : (langService.isArabic() ? 'فيديو الحل النموذجي' : 'Watch Video Solution') }}
+              </span>
+              <app-icon name="arrow-left" [size]="12" />
+            </button>
+          }
+        </div>
+      }
+    </div>
+
+    <!-- General / Custom Teacher Mistake Cases (Visible right inside All Questions view too) -->
+    @if (unlinkedCustomMistakes().length > 0) {
+      <div class="pt-4 space-y-3">
+        <h4 class="text-sm font-black text-feedback-danger flex items-center gap-2">
+          <app-icon name="alert-circle" [size]="16" />
+          <span>{{ langService.isArabic() ? 'ملاحظات وتوجيهات المعلمة على الأخطاء:' : 'Teacher Mistake Guidance:' }}</span>
+        </h4>
+        @for (mistake of unlinkedCustomMistakes(); track $index) {
+          <div class="p-4 rounded-2xl border border-rose-500/25 bg-rose-500/5 space-y-2">
+            <div class="text-xs font-bold text-text-primary leading-relaxed">
+              <app-math-formula [text]="mistake.errorNote" />
+            </div>
+            @if (mistake.youtubeSolutionUrl; as ytUrl) {
+              <button
+                type="button"
+                (click)="requestSolution(ytUrl, mistake.errorNote)"
+                class="px-4 py-2 rounded-xl font-bold text-xs text-white shadow-sm transition-all inline-flex items-center gap-2 cursor-pointer"
+                [class.bg-red-600]="!isYoutubePost(ytUrl)"
+                [class.hover:bg-red-700]="!isYoutubePost(ytUrl)"
+                [class.bg-brand-primary]="isYoutubePost(ytUrl)"
+                [class.hover:bg-brand-primary/90]="isYoutubePost(ytUrl)"
+              >
+                <app-icon [name]="isYoutubePost(ytUrl) ? 'file-text' : 'play'" [size]="14" />
+                <span>{{ isYoutubePost(ytUrl) ? (langService.isArabic() ? 'منشور الحل النموذجي' : 'View Post Solution') : (langService.isArabic() ? 'فيديو الحل النموذجي' : 'Watch Video Solution') }}</span>
+              </button>
+            }
+          </div>
+        }
+      </div>
+    }
+  </div>
+}
+
+<!-- ========================================================================= -->
+<!-- Tab 2: Mistakes & Guidance Only                                           -->
+<!-- ========================================================================= -->
+@if (activeReviewTab() === 'MISTAKES_ONLY') {
+  <div class="space-y-6 animate-fade-in">
+    @if (customMistakeCases().length > 0) {
+      <div>
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-base font-black text-text-primary flex items-center gap-2">
+            <app-icon name="alert-circle" [size]="18" className="text-feedback-danger" />
+            <span>{{ langService.isArabic() ? 'الأخطاء والحل النموذجي' : 'Mistakes & Model Solutions' }}</span>
+          </h3>
+          <span class="text-xs font-bold text-text-muted font-numeric">
+            {{ customMistakeCases().length }} {{ langService.isArabic() ? 'ملاحظات' : 'Notes' }}
+          </span>
+        </div>
+
+        <div class="space-y-4">
+          @for (mistake of customMistakeCases(); track mistake.questionOrder) {
+            <div class="p-6 rounded-3xl border border-surface-border bg-surface-card shadow-sm space-y-4">
+              <div class="flex items-center justify-between pb-3 border-b border-surface-border">
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-feedback-danger/10 text-feedback-danger">
+                  {{ langService.isArabic() ? ('السؤال رقم ' + mistake.questionOrder) : ('Question #' + mistake.questionOrder) }}
+                </span>
+                <span class="text-xs font-bold text-text-muted">{{ langService.isArabic() ? 'تصحيح الخطأ' : 'Correction' }}</span>
+              </div>
+
+              <!-- Question Prompt Text -->
+              <h4 class="text-xs sm:text-sm font-bold text-text-primary leading-relaxed">
+                <app-math-formula [text]="mistake.questionPromptText" />
+              </h4>
+
+              <!-- Question Image (if any) -->
+              @if (mistake.questionImageUrl; as mImg) {
+                <div
+                  (click)="requestImagePreview(mImg)"
+                  class="rounded-2xl overflow-hidden border border-surface-border max-w-md bg-surface-bg p-2 cursor-pointer group"
+                >
+                  <img [src]="mImg" [alt]="langService.isArabic() ? 'صورة السؤال' : 'Question Image'" loading="lazy" decoding="async" class="w-full h-auto object-contain rounded-xl group-hover:scale-[1.02] transition-transform" />
+                  <span class="text-[10px] text-text-muted mt-1 block text-center">{{ langService.isArabic() ? 'تكبير الصورة' : 'Zoom' }}</span>
+                </div>
+              }
+
+              <!-- Student vs Correct Answer -->
+              @if (mistake.studentTextAnswer || mistake.correctAnswerText) {
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  @if (mistake.studentTextAnswer) {
+                    <div class="p-3 rounded-2xl bg-rose-500/5 border border-rose-500/20">
+                      <span class="text-[10px] font-bold text-rose-500 block mb-0.5">{{ langService.isArabic() ? 'إجابتك المسجلة:' : 'Your Recorded Answer:' }}</span>
+                      <span class="text-xs font-bold text-text-primary">
+                        <app-math-formula [text]="mistake.studentTextAnswer" />
+                      </span>
+                    </div>
+                  }
+                  @if (mistake.correctAnswerText) {
+                    <div class="p-3 rounded-2xl bg-emerald-500/5 border border-emerald-500/20">
+                      <span class="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 block mb-0.5">{{ langService.isArabic() ? 'الإجابة النموذجية الصحيحة:' : 'Model Correct Answer:' }}</span>
+                      <span class="text-xs font-bold text-emerald-700 dark:text-emerald-300">
+                        <app-math-formula [text]="mistake.correctAnswerText" />
+                      </span>
+                    </div>
+                  }
+                </div>
+              }
+
+              <!-- Teacher Note Box -->
+              @if (mistake.errorNote) {
+                <div class="p-4 rounded-2xl bg-surface-bg border border-surface-border">
+                  <span class="text-[11px] font-bold text-brand-secondary block mb-1">
+                    {{ langService.isArabic() ? 'توجيه وملاحظة المعلمة:' : 'Teacher Guidance:' }}
+                  </span>
+                  <div class="text-xs text-text-secondary leading-relaxed">
+                    <app-math-formula [text]="mistake.errorNote" />
+                  </div>
+                </div>
+              }
+
+              <!-- YouTube Solution Video or Post Button -->
+              @if (mistake.youtubeSolutionUrl; as ytUrl) {
+                <button
+                  type="button"
+                  (click)="requestSolution(ytUrl, mistake.errorNote)"
+                  class="px-5 py-2.5 rounded-xl font-bold text-xs text-white shadow-sm transition-all flex items-center gap-2 cursor-pointer active:scale-95"
+                  [class.bg-red-600]="!isYoutubePost(ytUrl)"
+                  [class.hover:bg-red-700]="!isYoutubePost(ytUrl)"
+                  [class.bg-brand-primary]="isYoutubePost(ytUrl)"
+                  [class.hover:bg-brand-primary/90]="isYoutubePost(ytUrl)"
+                >
+                  <app-icon [name]="isYoutubePost(ytUrl) ? 'file-text' : 'play'" [size]="14" />
+                  <span>
+                    {{ isYoutubePost(ytUrl)
+                      ? (langService.isArabic() ? 'منشور شرح الخطأ' : 'View Post')
+                      : (langService.isArabic() ? 'فيديو شرح الخطأ' : 'Watch Video') }}
+                  </span>
+                  <app-icon name="arrow-left" [size]="12" />
+                </button>
+              }
+            </div>
+          }
+        </div>
+      </div>
+    } @else {
+      <div class="p-8 rounded-3xl border border-emerald-500/20 bg-emerald-500/5 text-center space-y-2">
+        <app-icon name="check-circle" [size]="32" className="text-emerald-500 mx-auto" />
+        <h4 class="text-sm font-black text-emerald-600 dark:text-emerald-400">
+          {{ langService.isArabic() ? 'لا توجد أخطاء — ممتاز!' : 'No mistakes — Excellent!' }}
+        </h4>
+        <p class="text-xs text-text-secondary">
+          {{ langService.isArabic() ? 'راجع من تبويب "كل الأسئلة".' : 'Review from "All Questions" tab.' }}
+        </p>
+      </div>
+    }
+  </div>
+}

@@ -82,4 +82,87 @@ describe('VisualMathEditorComponent', () => {
     expect(nodes[0]).toEqual({ kind: 'TEXT', text: 'احسب ' });
     expect(nodes[1].kind).toBe('MATH_RUN');
   });
+
+  it('should allow selecting text with math atoms without opening the math keyboard and copy clean LaTeX', () => {
+    fixture.componentRef.setInput('value', 'أوجد قيمة \\frac{3}{5} + 2');
+    fixture.detectChanges();
+
+    const surface = fixture.nativeElement.querySelector('[data-testid="visual-math-editor"]') as HTMLElement;
+    const atomEl = surface.querySelector('.vme-math-atom') as HTMLElement;
+    expect(atomEl).toBeTruthy();
+
+    let editRequestedCount = 0;
+    component.atomEditRequested.subscribe(() => (editRequestedCount += 1));
+
+    // Simulate drag-selecting across the entire surface (including the math atom)
+    const range = document.createRange();
+    range.selectNodeContents(surface);
+    const sel = window.getSelection()!;
+    sel.removeAllRanges();
+    sel.addRange(range);
+
+    // Click fired at end of drag selection must NOT open the math keyboard
+    atomEl.click();
+    fixture.detectChanges();
+    expect(editRequestedCount).toBe(0);
+
+    // Copy event must place clean text + LaTeX (never garbled KaTeX HTML) onto clipboardData
+    let copiedText = '';
+    const copyEvent = new Event('copy', { bubbles: true, cancelable: true }) as any;
+    copyEvent.clipboardData = {
+      setData: (_type: string, data: string) => {
+        copiedText = data;
+      }
+    };
+    surface.dispatchEvent(copyEvent);
+
+    expect(copyEvent.defaultPrevented).toBeTrue();
+    expect(copiedText).toContain('أوجد قيمة');
+    expect(copiedText).toContain('\\frac{3}{5}');
+
+    sel.removeAllRanges();
+  });
+
+  it('should copy active math atom on Ctrl+C and restore pasted LaTeX/powers as visual atoms', () => {
+    fixture.componentRef.setInput('value', 'أوجد \\frac{3}{5}');
+    fixture.detectChanges();
+
+    const surface = fixture.nativeElement.querySelector('[data-testid="visual-math-editor"]') as HTMLElement;
+    const atomEl = surface.querySelector('.vme-math-atom') as HTMLElement;
+    window.getSelection()?.removeAllRanges();
+
+    // Clicking the atom sets it active
+    atomEl.click();
+    fixture.detectChanges();
+
+    let copiedText = '';
+    const copyEvent = new Event('copy', { bubbles: true, cancelable: true }) as any;
+    copyEvent.clipboardData = {
+      setData: (_type: string, data: string) => {
+        copiedText = data;
+      }
+    };
+    surface.dispatchEvent(copyEvent);
+    expect(copiedText).toBe('\\frac{3}{5}');
+
+    // Paste copied fraction and bare power expression into a fresh editor
+    component.clear();
+    fixture.detectChanges();
+
+    let emitted = '';
+    component.valueChange.subscribe((v) => (emitted = v));
+
+    const pasteFraction = new Event('paste', { bubbles: true, cancelable: true }) as any;
+    pasteFraction.clipboardData = { getData: () => copiedText };
+    surface.dispatchEvent(pasteFraction);
+    expect(surface.querySelectorAll('.vme-math-atom').length).toBe(1);
+    expect(emitted).toContain('\\frac{3}{5}');
+
+    component.clear();
+    const pastePower = new Event('paste', { bubbles: true, cancelable: true }) as any;
+    pastePower.clipboardData = { getData: () => 'x^{2}' };
+    surface.dispatchEvent(pastePower);
+    expect(surface.querySelectorAll('.vme-math-atom').length).toBe(1);
+    expect(emitted).toContain('x^{2}');
+  });
 });

@@ -6,6 +6,7 @@ export interface ConfirmDialogConfig {
   message: string;
   confirmLabel?: string;
   cancelLabel?: string;
+  hideCancel?: boolean;
   isDestructive?: boolean;
   icon?: string;
 }

@@ -1,0 +1,81 @@
+@if (assessments().length > 0) {
+  <div id="assessments-section" class="mt-10 rounded-3xl spider-rim-glass-card p-6 sm:p-8 shadow-sm scroll-mt-24">
+    <div class="flex items-center justify-between pb-4 border-b border-surface-border mb-6">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-2xl bg-brand-primary/10 text-brand-primary flex items-center justify-center">
+          <app-icon name="award" [size]="20" />
+        </div>
+        <div>
+          <h2 class="text-base sm:text-lg font-black text-text-primary">
+            {{ langService.isArabic() ? 'الاختبارات والواجبات' : 'Quizzes & Homework' }}
+          </h2>
+          <p class="text-xs text-text-muted">
+            {{ langService.isArabic() ? (assessments().length + ' تقييمات') : (assessments().length + ' assessments') }}
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      @for (asm of assessments(); track asm._id) {
+        <div class="p-5 rounded-2xl border border-surface-border bg-surface-bg flex flex-col justify-between gap-4 transition-all hover:border-brand-accent/40 shadow-xs">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-brand-primary/10 text-brand-primary">
+                  {{ asm.assessmentType === 'HOMEWORK'
+                    ? (langService.isArabic() ? 'واجب منزلي' : 'Homework')
+                    : asm.assessmentType === 'EXAM'
+                      ? (langService.isArabic() ? 'امتحان شامل' : 'Comprehensive Exam')
+                      : (langService.isArabic() ? 'كويز تفاعلي' : 'Interactive Quiz') }}
+                </span>
+                @if (asm.lectureTitle) {
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/10 text-sky-500 border border-sky-500/20 max-w-[170px] truncate" [title]="asm.lectureTitle">
+                    {{ langService.isArabic() ? ('درس: ' + asm.lectureTitle) : ('Lesson: ' + asm.lectureTitle) }}
+                  </span>
+                }
+              </div>
+
+              @if (asm.studentAttemptStatus?.timeWindowState === 'UPCOMING') {
+                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-600 border border-amber-500/20">
+                  {{ langService.isArabic() ? 'يبدأ قريباً' : 'Starting Soon' }}
+                </span>
+              } @else if (asm.studentAttemptStatus?.timeWindowState === 'EXPIRED') {
+                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/10 text-rose-600 border border-rose-500/20">
+                  {{ langService.isArabic() ? 'انتهت الفترة' : 'Expired' }}
+                </span>
+              } @else {
+                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
+                  {{ langService.isArabic() ? 'متاح الآن' : 'Available' }}
+                </span>
+              }
+            </div>
+
+            <h3 class="text-sm font-black text-text-primary mb-2">
+              {{ pickText(asm.titleAr, asm.titleEn, 'Assessment') }}
+            </h3>
+
+            <div class="flex items-center gap-3 text-[11px] text-text-muted font-numeric">
+              <span>{{ langService.isArabic() ? (asm.totalPoints + ' درجة') : (asm.totalPoints + ' Pts') }}</span>
+              <span>•</span>
+              <span>{{ langService.isArabic() ? (asm.timeLimitMinutes + ' دقيقة') : (asm.timeLimitMinutes + ' Mins') }}</span>
+              <span>•</span>
+              <span>{{ langService.isArabic() ? ('المحاولات: ' + (asm.studentAttemptStatus?.completedAttemptsCount ?? 0) + ' / ' + asm.maxAttempts) : ('Attempts: ' + (asm.studentAttemptStatus?.completedAttemptsCount ?? 0) + ' / ' + asm.maxAttempts) }}</span>
+            </div>
+          </div>
+
+          <div class="pt-3 border-t border-surface-border/60">
+            <app-assessment-action-cta
+              [assessment]="asm"
+              [assessmentId]="asm._id"
+              variant="full"
+              [respectTimeWindow]="true"
+              [returnToHome]="returnToHome()"
+              (startRequested)="onStartRequested($event)"
+            />
+          </div>
+        </div>
+      }
+    </div>
+  </div>
+}

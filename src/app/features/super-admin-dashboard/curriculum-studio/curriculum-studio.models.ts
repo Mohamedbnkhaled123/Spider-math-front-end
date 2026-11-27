@@ -15,6 +15,13 @@ export interface AssessmentAdminItem extends IBaseAdminAssessment {
   unitId: string;
   type?: AssessmentAdminType;
   xpReward?: number | null;
+  passPercentage?: number;
+  maxAttempts?: number;
+  isScheduled?: boolean;
+  availableFrom?: string | null;
+  availableUntil?: string | null;
+  isPublished?: boolean;
+  isPlacementTest?: boolean;
 }
 
 export interface LectureAdminItem {

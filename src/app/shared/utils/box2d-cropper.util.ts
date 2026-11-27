@@ -1,7 +1,6 @@
 import { HttpClient } from '@angular/common/http';
-import { firstValueFrom } from 'rxjs';
 import { optimizeCloudinaryUrl } from '@core/utils/cloudinary-url.util';
-import { CloudinarySignatureResponse } from '../components/image-compressor-uploader/image-compressor-uploader.models';
+import { uploadSignedBlobToCloudinary } from '@core/utils/cloudinary-upload.util';
 
 export { optimizeCloudinaryUrl };
 
@@ -150,44 +149,5 @@ export async function uploadBlobToCloudinary(
   target: 'question' | 'homework',
   http: HttpClient
 ): Promise<string> {
-  const sigResponse = await firstValueFrom(
-    http.get<CloudinarySignatureResponse>(
-      `/api/v1/assessments/upload-signature?target=${target}`
-    )
-  );
-
-  const sigData = sigResponse.data;
-  const formData = new FormData();
-  formData.append('file', blob, `crop_${Date.now()}.webp`);
-  formData.append('api_key', sigData.apiKey);
-  formData.append('timestamp', sigData.timestamp.toString());
-  formData.append('signature', sigData.signature);
-  formData.append('folder', sigData.folder);
-
-  const maxW = target === 'question' ? 960 : 1200;
-
-  try {
-    const res = await fetch(sigData.uploadUrl, {
-      method: 'POST',
-      body: formData
-    });
-
-    if (!res.ok) {
-      const errorText = await res.text();
-      throw new Error(`Cloudinary upload failed (HTTP ${res.status}): ${errorText}`);
-    }
-
-    const result: { secure_url: string } = await res.json();
-    return optimizeCloudinaryUrl(result.secure_url, maxW);
-  } catch (fetchErr) {
-    try {
-      // Fallback to HttpClient (useful in unit test harnesses and restrictive WebViews)
-      const httpResult = await firstValueFrom(
-        http.post<{ secure_url: string }>(sigData.uploadUrl, formData)
-      );
-      return optimizeCloudinaryUrl(httpResult.secure_url, maxW);
-    } catch {
-      throw fetchErr;
-    }
-  }
+  return uploadSignedBlobToCloudinary(blob, target, http);
 }

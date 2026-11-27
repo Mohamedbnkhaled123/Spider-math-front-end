@@ -1,0 +1,170 @@
+// ==============================================================================
+// Z-Index Layering Contract (DRM, Watermarks, Floating Modals & Global Top Navbar)
+// Master rule: Top brand navbar (.z-layer-header) is strictly elevated above all
+// modal backdrops and windows so it remains clearly visible, crisp, interactive,
+// and unblurred across both desktop and mobile screens.
+// ==============================================================================
+.z-layer-grid { z-index: 1; }
+
+.z-layer-content { z-index: 10; }
+
+.z-layer-shield { z-index: 20; }          // .yt-security-shield
+.z-layer-watermark { z-index: 25; }       // <app-anti-tamper-watermark>
+.z-layer-player-controls { z-index: 30; } // Custom video player controls
+
+// Modals, Overlays, Slicers & In-Platform Simulation Previews (< 1100)
+.z-layer-modal { z-index: 800; }          // Base Modals (Forms, Editors, Viewers)
+.z-layer-submodal { z-index: 850; }       // Secondary Submodals (AI Extraction Modal)
+.z-layer-preview { z-index: 900; }        // Student Assessment Simulation Preview Modal
+.z-layer-preview-submodal { z-index: 920; } // Preview Submodals (Formula sheet, video solution)
+.z-layer-slicer { z-index: 940; }         // Manual Image Slicer Modal
+.z-layer-calculator { z-index: 950; }     // Desmos Graphing Calculator Modal
+.z-layer-keyboard { z-index: 960; }       // Math Virtual Keyboard (Above modals & slicers)
+.z-layer-dialog { z-index: 1000; }        // In-modal Confirmation Dialogs (Above modals, below navbar)
+
+// Global Navigation Bar & Elevated Dropdowns (>= 1200)
+app-brand-header {
+  display: block !important;
+  width: 100% !important;
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 1200 !important;
+}
+
+.z-layer-header { z-index: 1200 !important; }        // Sticky Navbar & Sync Banner (Crisp & visible above modal backdrops)
+.z-layer-toast { z-index: 1250 !important; }         // Global Toast Feedback (Always above modals, submodals, dialogs & lightboxes)
+.z-layer-header-dropdown { z-index: 1300 !important; } // Mobile Navigation Menu & Notifications Dropdowns (Above header)
+
+// Highest Lightbox Overlay (Kept below top brand navbar so navbar remains visible & interactive)
+.z-layer-image-lightbox { z-index: 1100 !important; }
+
+// Universal Safe Viewport Clearance for Modal Overlays & Blurred Screen Backdrops
+// Ensures any modal, dialog, preview, slicer or backdrop div that creates screen blur
+// starts strictly BELOW the top brand navbar (top: 4rem / 64px on mobile, top: 5rem / 80px on desktop)
+// so the navbar remains completely visible, crisp, unblurred, and interactive across all screens.
+.modal-safe-clearance,
+.celebration-backdrop,
+.z-layer-modal.fixed.inset-0,
+.z-layer-modal .fixed.inset-0,
+.z-layer-submodal.fixed.inset-0,
+.z-layer-submodal .fixed.inset-0,
+.z-layer-preview.fixed.inset-0,
+.z-layer-preview .fixed.inset-0,
+.z-layer-preview-submodal.fixed.inset-0,
+.z-layer-preview-submodal .fixed.inset-0,
+.z-layer-slicer.fixed.inset-0,
+.z-layer-slicer .fixed.inset-0,
+.z-layer-dialog.fixed.inset-0,
+.z-layer-dialog .fixed.inset-0,
+.z-layer-image-lightbox.fixed.inset-0,
+.z-layer-image-lightbox .fixed.inset-0,
+[role="dialog"].fixed.inset-0,
+.fixed.inset-0[class*="backdrop-blur"],
+.fixed.inset-0[class*="bg-black/"],
+.fixed.inset-0[class*="bg-slate-950/"] {
+  margin: 0 !important;
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+  box-sizing: border-box !important;
+  top: 4rem !important;
+  height: calc(100vh - 4rem) !important;
+  height: calc(100dvh - 4rem) !important;
+  padding-top: 0.5rem !important;
+  padding-bottom: 0.5rem !important;
+
+  @media (min-width: 640px) {
+    top: 5rem !important;
+    height: calc(100vh - 5rem) !important;
+    height: calc(100dvh - 5rem) !important;
+    padding-top: 0.5rem !important;
+    padding-bottom: 0.5rem !important;
+  }
+}
+
+// Prevent any modal card from overflowing its safe-clearance flex container on short laptop screens
+.z-layer-modal.fixed.inset-0 > :not(.fixed),
+.z-layer-submodal.fixed.inset-0 > :not(.fixed),
+.z-layer-preview.fixed.inset-0 > :not(.fixed),
+.z-layer-preview-submodal.fixed.inset-0 > :not(.fixed),
+.z-layer-slicer.fixed.inset-0 > :not(.fixed),
+.z-layer-dialog.fixed.inset-0 > :not(.fixed),
+.z-layer-image-lightbox.fixed.inset-0 > :not(.fixed) {
+  max-height: 100% !important;
+}
+
+// Clean Translucent Frosted Glass Modal Backdrops (Replacing pitch-black heavy curtains)
+.z-layer-modal.fixed.inset-0,
+.z-layer-modal .fixed.inset-0,
+.z-layer-submodal.fixed.inset-0,
+.z-layer-submodal .fixed.inset-0,
+.z-layer-preview.fixed.inset-0,
+.z-layer-preview .fixed.inset-0,
+.z-layer-preview-submodal.fixed.inset-0,
+.z-layer-preview-submodal .fixed.inset-0,
+.z-layer-slicer.fixed.inset-0,
+.z-layer-slicer .fixed.inset-0,
+.z-layer-dialog.fixed.inset-0,
+.z-layer-dialog .fixed.inset-0,
+.modal-backdrop,
+.fixed.inset-0[class*="backdrop-blur"],
+.fixed.inset-0[class*="bg-black/8"],
+.fixed.inset-0[class*="bg-black/9"],
+.fixed.inset-0[class*="bg-black/7"],
+.fixed.inset-0[class*="bg-slate-950/8"],
+.fixed.inset-0[class*="bg-slate-950/9"],
+.fixed.inset-0[class*="bg-slate-950/7"] {
+  background-color: rgba(0, 0, 0, 0.35) !important;
+  backdrop-filter: blur(8px) !important;
+  -webkit-backdrop-filter: blur(8px) !important;
+}
+
+:root[data-theme='dark'] .z-layer-modal.fixed.inset-0,
+[data-theme='dark'] .z-layer-modal.fixed.inset-0,
+.dark .z-layer-modal.fixed.inset-0,
+:root[data-theme='dark'] .fixed.inset-0[class*="backdrop-blur"],
+[data-theme='dark'] .fixed.inset-0[class*="backdrop-blur"],
+.dark .fixed.inset-0[class*="backdrop-blur"] {
+  background-color: rgba(18, 11, 26, 0.40) !important;
+  backdrop-filter: blur(8px) !important;
+  -webkit-backdrop-filter: blur(8px) !important;
+}
+
+// ==============================================================================
+// Admin Studio Compositor & Firefox WebRender Performance Guard
+// Eliminates stacked backdrop-filter blur(22px) + modal blur repaints on scroll
+// ==============================================================================
+.super-admin-studio-root .spider-rim-glass-card,
+.super-admin-studio-root .glass-panel,
+.super-admin-studio-root .backdrop-blur-sm,
+.super-admin-studio-root .backdrop-blur-md,
+.super-admin-studio-root .backdrop-blur-xl {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.super-admin-studio-root .z-layer-modal.fixed.inset-0,
+.super-admin-studio-root .z-layer-submodal.fixed.inset-0,
+.super-admin-studio-root .z-layer-dialog.fixed.inset-0,
+.super-admin-studio-root .fixed.inset-0[class*="backdrop-blur"] {
+  background-color: rgba(15, 10, 24, 0.56) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.light .super-admin-studio-root .z-layer-modal.fixed.inset-0,
+[data-theme='light'] .super-admin-studio-root .z-layer-modal.fixed.inset-0,
+.light .super-admin-studio-root .z-layer-submodal.fixed.inset-0,
+[data-theme='light'] .super-admin-studio-root .z-layer-submodal.fixed.inset-0,
+.light .super-admin-studio-root .z-layer-dialog.fixed.inset-0,
+[data-theme='light'] .super-admin-studio-root .z-layer-dialog.fixed.inset-0,
+.light .super-admin-studio-root .fixed.inset-0[class*="backdrop-blur"],
+[data-theme='light'] .super-admin-studio-root .fixed.inset-0[class*="backdrop-blur"] {
+  background-color: rgba(17, 22, 41, 0.42) !important;
+}
+
+@supports (-moz-appearance: none) {
+  body .spider-rim-glass-card {
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+}

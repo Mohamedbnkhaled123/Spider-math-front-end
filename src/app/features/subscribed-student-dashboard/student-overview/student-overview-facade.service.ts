@@ -1,0 +1,424 @@
+import { Injectable, OnDestroy, computed, inject, signal } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { EMPTY, Subscription, finalize, map, of, switchMap } from 'rxjs';
+import { AuthService } from '../../../core/auth/auth.service';
+import { PublicDiscoveryService } from '../../../core/services/public-discovery.service';
+import { SwrCacheService } from '../../../core/services/swr-cache.service';
+import {
+  AcademicTermCode,
+  curriculumHasTerms
+} from '../../../core/constants/curriculum-tree.constant';
+import {
+  EnrolledUnitSummary,
+  LeaderboardRankEntry,
+  StudentCompletedGradeItem,
+  StudentDueQuizItem,
+  StudentLectureItem
+} from './student-overview.models';
+import {
+  buildDueQuizzesList,
+  isInProgressSubmission,
+  mapApiUnitsToSummaries,
+  mapUnitLecturesFromContents
+} from './student-overview.mappers';
+
+@Injectable()
+export class StudentOverviewFacadeService implements OnDestroy {
+  private readonly http = inject(HttpClient);
+  private readonly authService = inject(AuthService);
+  private readonly discoveryService = inject(PublicDiscoveryService, { optional: true });
+  private readonly swrCache = inject(SwrCacheService);
+
+  private landingSub?: Subscription;
+  private activeGradesSub?: Subscription;
+  private unitsSubs: Subscription[] = [];
+  private lectureHydrationSubs: Subscription[] = [];
+  private assessmentsSubs: Subscription[] = [];
+  private gradesSub?: Subscription;
+  private leaderboardSub?: Subscription;
+  private unitsGeneration = 0;
+
+  readonly selectedTerm = signal<AcademicTermCode>(
+    (this.authService.currentUser()?.academic_term as AcademicTermCode) || 'TERM_1'
+  );
+  readonly isLoadingLeaderboard = signal<boolean>(false);
+  readonly isLoadingActiveGrades = signal<boolean>(true);
+  readonly activeGrades = signal<string[]>([]);
+  readonly isLoadingUnits = signal<boolean>(true);
+  readonly units = signal<EnrolledUnitSummary[]>([]);
+  readonly lectures = signal<StudentLectureItem[]>([]);
+  readonly dueQuizzes = signal<StudentDueQuizItem[]>([]);
+  readonly rawAssessmentsList = signal<any[]>([]);
+  readonly allMySubmissions = signal<StudentCompletedGradeItem[]>([]);
+  readonly isSubmissionsSynced = signal<boolean>(false);
+  readonly completedGrades = signal<StudentCompletedGradeItem[]>([]);
+  readonly leaderboard = signal<LeaderboardRankEntry[]>([]);
+
+  readonly currentUserGrade = computed(() => this.authService.currentUser()?.grade_level || 'SEC_3');
+  readonly currentUserCurriculum = computed(() => this.authService.currentUser()?.curriculum || 'EGYPTIAN');
+  readonly hasAcademicTerms = computed<boolean>(() => curriculumHasTerms(this.currentUserCurriculum()));
+  readonly isCurrentGradeActive = computed(() => this.activeGrades().includes(this.currentUserGrade()));
+
+  readonly filteredUnits = computed(() => {
+    if (!this.hasAcademicTerms()) return this.units();
+    const term = this.selectedTerm();
+    return this.units().filter(u => u.term === term);
+  });
+
+  readonly overallWatchPercentage = computed(() => {
+    const list = this.filteredUnits();
+    if (list.length === 0) return 0;
+    const totalLectures = list.reduce((acc, u) => acc + u.totalLectures, 0);
+    const completedLectures = list.reduce((acc, u) => acc + u.completedLectures, 0);
+    return totalLectures > 0 ? Math.round((completedLectures / totalLectures) * 100) : 0;
+  });
+
+  readonly gradedCompletedGrades = computed(() =>
+    this.completedGrades().filter(
+      g => g.score !== null && g.score !== undefined && g.status !== 'PENDING_REVIEW' && !(g as any).isPending
+    )
+  );
+
+  readonly gradedCompletedCount = computed(() => this.gradedCompletedGrades().length);
+
+  readonly averageScorePercentage = computed(() => {
+    const list = this.gradedCompletedGrades();
+    if (list.length === 0) return 0;
+    const totalAchieved = list.reduce((acc, g) => acc + (g.score || 0), 0);
+    const totalPossible = list.reduce((acc, g) => acc + (g.maxScore || 0), 0);
+    return totalPossible > 0 ? Math.min(100, Math.round((totalAchieved / totalPossible) * 100)) : 0;
+  });
+
+  readonly averageScoreRating = computed(() => {
+    if (this.gradedCompletedCount() === 0) {
+      return { ar: 'بانتظار التصحيح', en: 'Pending Review', colorClass: 'text-amber-500' };
+    }
+    const pct = this.averageScorePercentage();
+    if (pct >= 85) return { ar: 'ممتاز', en: 'Excellent', colorClass: 'text-emerald-500' };
+    if (pct >= 75) return { ar: 'جيد جداً', en: 'Very Good', colorClass: 'text-cyan-500' };
+    if (pct >= 65) return { ar: 'جيد', en: 'Good', colorClass: 'text-blue-500' };
+    if (pct >= 50) return { ar: 'مقبول', en: 'Fair', colorClass: 'text-amber-500' };
+    return { ar: 'يحتاج لتحسين', en: 'Needs Improvement', colorClass: 'text-rose-500' };
+  });
+
+  readonly topThreePodium = computed(() =>
+    this.leaderboard().filter(e => e.rank <= 3).sort((a, b) => a.rank - b.rank)
+  );
+  readonly currentUserRank = computed(() => this.leaderboard().find(e => e.isCurrentUser));
+
+  ngOnDestroy(): void {
+    this.landingSub?.unsubscribe();
+    this.activeGradesSub?.unsubscribe();
+    this.clearTermSubscriptions();
+    this.gradesSub?.unsubscribe();
+    this.leaderboardSub?.unsubscribe();
+  }
+
+  private clearTermSubscriptions(): void {
+    this.unitsSubs.forEach((sub) => sub.unsubscribe());
+    this.unitsSubs = [];
+    this.lectureHydrationSubs.forEach((sub) => sub.unsubscribe());
+    this.lectureHydrationSubs = [];
+    this.assessmentsSubs.forEach((sub) => sub.unsubscribe());
+    this.assessmentsSubs = [];
+  }
+
+  private extractLecturesFromUnits(mappedUnits: ReadonlyArray<EnrolledUnitSummary>): StudentLectureItem[] {
+    const flattened: StudentLectureItem[] = [];
+    mappedUnits.forEach((u) => {
+      (u.lectures || []).forEach((lec: any) => {
+        flattened.push({
+          id: lec.id,
+          unitId: lec.unitId || u._id,
+          unitTitleAr: lec.unitTitleAr || u.titleAr,
+          unitTitleEn: lec.unitTitleEn || u.titleEn || u.titleAr,
+          titleAr: lec.titleAr,
+          titleEn: lec.titleEn,
+          durationMinutes: lec.durationMinutes ?? 0,
+          videoDurationSec: lec.videoDurationSec ?? 0,
+          isWatched: !!lec.isWatched,
+          watchProgressPercentage: lec.watchProgressPercentage ?? 0,
+          xpReward: lec.xpReward ?? 50,
+          actionUrl: lec.actionUrl || (lec.id ? `/student/units/${u._id}?lectureId=${lec.id}` : `/student/units/${u._id}`)
+        });
+      });
+    });
+    return flattened;
+  }
+
+  initialize(): void {
+    const landingRes: any = this.discoveryService?.getLandingData?.();
+    const activeTerm = landingRes?.activeAcademicTerm;
+    if (activeTerm) {
+      this.selectedTerm.set(activeTerm as AcademicTermCode);
+    } else if (landingRes && typeof landingRes.subscribe === 'function') {
+      this.landingSub?.unsubscribe();
+      this.landingSub = landingRes.subscribe({
+        next: (data: any) => {
+          if (data?.activeAcademicTerm && data.activeAcademicTerm !== this.selectedTerm()) {
+            this.setTerm(data.activeAcademicTerm as AcademicTermCode);
+          }
+        },
+        error: () => {}
+      });
+    }
+
+    this.loadActiveGrades();
+    this.fetchRealStudentData();
+    this.fetchRealAssessments();
+    this.fetchLeaderboard();
+    this.fetchCompletedGrades();
+  }
+
+  setTerm(term: AcademicTermCode): void {
+    this.unitsGeneration++;
+    this.clearTermSubscriptions();
+    this.selectedTerm.set(term);
+    this.lectures.set([]);
+    this.fetchRealStudentData();
+    this.fetchRealAssessments();
+  }
+
+  fetchCompletedGrades(): void {
+    const uid = this.authService.currentUser()?._id || 'me';
+    const cacheKey = `student_submissions_${uid}`;
+    const fetcher$ = this.http
+      .get<{ success: boolean; data: any[] }>('/api/v1/assessments/my-submissions')
+      .pipe(map((res) => res?.data || []));
+
+    this.gradesSub?.unsubscribe();
+    this.gradesSub = this.swrCache.execute<any[]>(cacheKey, fetcher$, {
+      onData: (list, fromCache) => {
+        if (fromCache && list.length === 0) return;
+        this.allMySubmissions.set(list);
+        this.completedGrades.set(list.filter((s) => !isInProgressSubmission(s)));
+        if (!fromCache) {
+          this.isSubmissionsSynced.set(true);
+        }
+        this.processDueQuizzes();
+      },
+      onError: () => {
+        this.allMySubmissions.set([]);
+        this.completedGrades.set([]);
+      },
+      onFinally: () => {
+        this.isSubmissionsSynced.set(true);
+        this.processDueQuizzes();
+      }
+    });
+  }
+
+  loadActiveGrades(): void {
+    if (this.activeGrades().length === 0) {
+      this.isLoadingActiveGrades.set(true);
+    }
+    const fetcher$ = this.http
+      .get<{ success: boolean; data: { activeGrades: string[] } }>('/api/v1/public/active-grades')
+      .pipe(
+        switchMap((res) => {
+          const grades = res?.data?.activeGrades;
+          return Array.isArray(grades) ? of(grades) : EMPTY;
+        }),
+        finalize(() => this.isLoadingActiveGrades.set(false))
+      );
+
+    this.activeGradesSub?.unsubscribe();
+    this.activeGradesSub = this.swrCache.execute<string[]>('active_grades_list', fetcher$, {
+      onData: (grades, fromCache) => {
+        if (fromCache && grades.length === 0) return;
+        this.activeGrades.set(grades);
+        this.isLoadingActiveGrades.set(false);
+      }
+    });
+  }
+
+  fetchRealStudentData(): void {
+    const uid = this.authService.currentUser()?._id || 'me';
+    const curr = this.currentUserCurriculum();
+    const grade = this.currentUserGrade();
+    const term = this.selectedTerm();
+    const unitsKey = `student_units_${uid}_${curr}_${grade}_${term}`;
+    const generation = this.unitsGeneration;
+
+    if (this.filteredUnits().length === 0) {
+      this.isLoadingUnits.set(true);
+    }
+
+    const termQuery = this.hasAcademicTerms() ? `&term=${term}` : '';
+    const fetcher$ = this.http
+      .get<{ success: boolean; data: any[] }>(`/api/v1/units?curriculum=${curr}&gradeLevel=${grade}${termQuery}`)
+      .pipe(map((res) => mapApiUnitsToSummaries(res?.data || [])));
+
+    const sub = this.swrCache.execute<EnrolledUnitSummary[]>(unitsKey, fetcher$, {
+      onData: (mappedUnits, fromCache) => {
+        if (generation !== this.unitsGeneration) return;
+        if (fromCache) {
+          if (mappedUnits.length > 0) {
+            this.units.set(mappedUnits);
+            this.lectures.set(this.extractLecturesFromUnits(mappedUnits));
+            this.isLoadingUnits.set(false);
+          }
+          return;
+        }
+        this.isLoadingUnits.set(false);
+        this.units.set(mappedUnits);
+        if (mappedUnits.length === 0) {
+          this.lectures.set([]);
+          return;
+        }
+        this.hydrateUnitLectures(mappedUnits, unitsKey, generation);
+      },
+      onError: () => {
+        if (generation !== this.unitsGeneration) return;
+        this.units.set([]);
+        this.lectures.set([]);
+      },
+      onFinally: () => {
+        if (generation !== this.unitsGeneration) return;
+        this.isLoadingUnits.set(false);
+      }
+    });
+    this.unitsSubs.push(sub);
+  }
+
+  private hydrateUnitLectures(mappedUnits: EnrolledUnitSummary[], unitsKey: string, generation: number): void {
+    const allLectures: StudentLectureItem[] = [];
+
+    mappedUnits.forEach((u) => {
+      const sub = this.http.get<{ success: boolean; data: any }>(`/api/v1/units/${u._id}/curriculum-contents`).subscribe({
+        next: (cRes) => {
+          if (generation !== this.unitsGeneration || !cRes?.data) return;
+          const unitLectures = mapUnitLecturesFromContents(u, cRes.data.lectures || []);
+          allLectures.push(...unitLectures);
+
+          const completedCount = unitLectures.filter(l => l.isWatched).length;
+          const totalCount = unitLectures.length;
+          const pct = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
+
+          this.units.update(prevUnits =>
+            prevUnits.map(unitItem =>
+              unitItem._id === u._id
+                ? {
+                    ...unitItem,
+                    totalLectures: totalCount,
+                    completedLectures: completedCount,
+                    completionPercentage: pct,
+                    isActive: !!cRes.data.isSubscribed,
+                    subscriptionExpiresAt: cRes.data.subscriptionExpiresAt
+                      ? new Date(cRes.data.subscriptionExpiresAt).toLocaleDateString('ar-EG')
+                      : undefined,
+                    subscriptionExpiresAtIso: cRes.data.subscriptionExpiresAt || undefined,
+                    isExpired: cRes.data.isExpired ?? false,
+                    lectures: unitLectures
+                  }
+                : unitItem
+            )
+          );
+
+          this.lectures.set([...allLectures]);
+          this.swrCache.set(unitsKey, this.units());
+        }
+      });
+      this.lectureHydrationSubs.push(sub);
+    });
+  }
+
+  fetchRealAssessments(): void {
+    const uid = this.authService.currentUser()?._id || 'me';
+    const curr = this.currentUserCurriculum();
+    const grade = this.currentUserGrade();
+    const term = this.selectedTerm();
+    const asmsKey = `student_asms_${uid}_${curr}_${grade}_${term}`;
+    const termQuery = this.hasAcademicTerms() ? `&term=${term}` : '';
+
+    const fetcher$ = this.http
+      .get<{ success: boolean; data: any }>(`/api/v1/assessments?curriculum=${curr}&gradeLevel=${grade}${termQuery}&limit=30`)
+      .pipe(map((res) => (Array.isArray(res?.data) ? res.data : (res?.data?.assessments || []))));
+
+    const sub = this.swrCache.execute<any[]>(asmsKey, fetcher$, {
+      onData: (rawList, fromCache) => {
+        if (fromCache && rawList.length === 0) return;
+        this.rawAssessmentsList.set(rawList);
+        this.processDueQuizzes();
+      },
+      onError: () => {
+        this.rawAssessmentsList.set([]);
+        this.dueQuizzes.set([]);
+      }
+    });
+    this.assessmentsSubs.push(sub);
+  }
+
+  processDueQuizzes(): void {
+    const allSubs = this.allMySubmissions().length > 0 ? this.allMySubmissions() : this.completedGrades();
+    this.dueQuizzes.set(buildDueQuizzesList(this.rawAssessmentsList(), allSubs));
+  }
+
+  fetchLeaderboard(): void {
+    const user = this.authService.currentUser();
+    const curriculum = user?.curriculum || 'EGYPTIAN';
+    const gradeLevel = user?.grade_level || 'SEC_3';
+    const currentCode = user?.student_ha_code || 'HA4920';
+    const lbKey = `student_lb_${curriculum}_${gradeLevel}`;
+
+    this.isLoadingLeaderboard.set(true);
+
+    const fetcher$ = this.http
+      .get<{ success: boolean; data: { leaderboard: any[] } }>('/api/v1/gamification/leaderboard', {
+        params: { curriculum, gradeLevel }
+      })
+      .pipe(
+        switchMap((res) => {
+          const apiList = res?.data?.leaderboard;
+          if (apiList && apiList.length > 0) {
+            const mapped: LeaderboardRankEntry[] = apiList.map((st, idx) => ({
+              rank: st.rank || idx + 1,
+              studentId: st.studentId || st._id,
+              studentName: st.fullName,
+              haCode: st.studentCode,
+              totalXp: st.totalXp,
+              isCurrentUser: st.studentCode === currentCode
+            }));
+            if (!mapped.find(m => m.isCurrentUser) && user) {
+              mapped.push({
+                rank: mapped.length + 1,
+                studentId: user._id,
+                studentName: user.full_name,
+                haCode: currentCode,
+                totalXp: user.total_xp ?? 0,
+                isCurrentUser: true
+              });
+            }
+            const currentUserEntry = mapped.find(m => m.isCurrentUser);
+            if (currentUserEntry && this.authService.currentUser()?.total_xp !== currentUserEntry.totalXp) {
+              this.authService.updateCurrentUser({ total_xp: currentUserEntry.totalXp });
+            }
+            return of(mapped);
+          }
+          if (user) {
+            return of<LeaderboardRankEntry[]>([
+              {
+                rank: 1,
+                studentId: user._id,
+                studentName: user.full_name,
+                haCode: currentCode,
+                totalXp: user.total_xp ?? 0,
+                isCurrentUser: true
+              }
+            ]);
+          }
+          return EMPTY;
+        }),
+        finalize(() => this.isLoadingLeaderboard.set(false))
+      );
+
+    this.leaderboardSub?.unsubscribe();
+    this.leaderboardSub = this.swrCache.execute<LeaderboardRankEntry[]>(lbKey, fetcher$, {
+      onData: (entries, fromCache) => {
+        if (fromCache && entries.length === 0) return;
+        this.leaderboard.set(entries);
+        this.isLoadingLeaderboard.set(false);
+      }
+    });
+  }
+}

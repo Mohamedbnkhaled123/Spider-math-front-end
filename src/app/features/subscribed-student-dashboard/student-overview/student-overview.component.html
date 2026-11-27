@@ -6,7 +6,6 @@
   <!-- ========================================================================= -->
   <header class="flex flex-col lg:flex-row lg:items-center justify-between gap-6 pb-6 border-b border-surface-border">
     <div class="flex items-start sm:items-center gap-4">
-      <!-- Student Avatar Preview with Level Badge -->
       <div class="relative shrink-0">
         <img
           [src]="authService.currentUser()?.avatar_url || authService.currentUser()?.avatarUrl || presetAvatars[0].url"
@@ -62,81 +61,21 @@
       </div>
     </div>
 
-    <!-- Actions Group: Term Switcher & Notifications -->
+    <!-- Actions Group: Active Term Badge (Notifications are handled globally by BrandHeaderComponent) -->
     <div class="flex items-center gap-3 self-end lg:self-center">
-      <!-- Active Academic Term Badge (Non-interactive) -->
       @if (hasAcademicTerms()) {
         <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-surface-card border border-surface-border text-xs font-semibold backdrop-blur-md text-brand-gold shadow-sm select-none">
           <span class="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
           <span>{{ selectedTerm() === 'TERM_1' ? (langService.isArabic() ? 'الترم الأول (نشط)' : 'Term 1 (Active)') : (langService.isArabic() ? 'الترم الثاني (نشط)' : 'Term 2 (Active)') }}</span>
         </div>
       }
-
-      <!-- Notification Bell with Dropdown -->
-      <div
-        class="relative"
-        [appClickOutside]
-        [clickOutsideEnabled]="isNotificationsOpen()"
-        (appClickOutside)="closeNotifications()"
-      >
-        <button
-          type="button"
-          (click)="toggleNotifications()"
-          class="relative p-2.5 rounded-xl border border-surface-border bg-surface-card hover:border-brand-accent text-text-primary transition-all duration-200 shadow-sm cursor-pointer"
-          [title]="langService.isArabic() ? 'الإشعارات والتنبيهات' : 'Notifications'"
-        >
-          <app-icon name="message-circle" [size]="18" />
-          @if (unreadNotificationsCount() > 0) {
-            <span class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-feedback-danger text-white text-[10px] font-black flex items-center justify-center animate-pulse">
-              {{ unreadNotificationsCount() }}
-            </span>
-          }
-        </button>
-
-        <!-- Notification Panel Dropdown -->
-        @if (isNotificationsOpen()) {
-          <div class="notifications-dropdown absolute right-0 rtl:left-0 rtl:right-auto mt-2 w-80 sm:w-96 max-w-[calc(100vw-2rem)] rounded-2xl border border-surface-border glass-panel shadow-glass p-4 z-layer-header-dropdown bg-surface-card">
-            <div class="flex items-center justify-between pb-3 border-b border-surface-border mb-3">
-              <h4 class="text-xs font-black text-text-primary flex items-center gap-1.5">
-                <app-icon name="message-circle" [size]="14" className="text-brand-accent" />
-                <span>{{ langService.isArabic() ? 'الإشعارات' : 'Notifications' }}</span>
-              </h4>
-              <button
-                type="button"
-                (click)="markAllNotificationsAsRead()"
-                class="text-[11px] font-bold text-brand-primary dark:text-brand-accent hover:underline cursor-pointer"
-              >
-                {{ langService.isArabic() ? 'تحديد الكل كمقروء' : 'Mark all as read' }}
-              </button>
-            </div>
-
-            <div class="space-y-2.5 max-h-72 overflow-y-auto">
-              @for (notif of notifications(); track notif.id) {
-                <a
-                  [routerLink]="notif.actionUrl"
-                  (click)="onStudentNotificationClick(notif)"
-                  class="block p-3 rounded-xl border border-surface-border/60 hover:border-brand-accent hover:bg-surface-secondary/40 transition-all text-xs"
-                  [class.bg-brand-primary/5]="!notif.isRead"
-                >
-                  <div class="flex items-center justify-between mb-1">
-                    <span class="font-bold text-text-primary">{{ pickBilingual(notif.titleAr, notif.titleEn, 'Notification') }}</span>
-                    <span class="text-[10px] text-text-muted font-numeric">{{ formatNotificationTime(notif) }}</span>
-                  </div>
-                  <p class="text-[11px] text-text-secondary leading-relaxed">{{ pickBilingual(notif.messageAr, notif.messageEn, '') }}</p>
-                </a>
-              }
-            </div>
-          </div>
-        }
-      </div>
     </div>
   </header>
 
   <!-- ========================================================================= -->
-  <!-- 2. Academic Summary Metrics Bar (4 Responsive Metric Cards)                -->
+  <!-- 2. Academic Summary Metrics Bar (4 Responsive Metric Cards)               -->
   <!-- ========================================================================= -->
   <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-
     <!-- Card 1: Overall Lecture Completion Rate -->
     <div class="spider-rim-glass-card p-5 sm:p-6 rounded-3xl flex flex-col justify-between hover:-translate-y-1 transition-all duration-300">
       <div class="flex items-center justify-between mb-3">
@@ -157,10 +96,7 @@
           <span class="text-[11px] text-text-muted">{{ hasAcademicTerms() ? (langService.isArabic() ? 'من دروس الفصل' : 'of term lessons') : (langService.isArabic() ? 'من إجمالي الدروس' : 'of all lessons') }}</span>
         </div>
         <div class="w-full h-2 rounded-full bg-surface-border overflow-hidden">
-          <div
-            class="h-full bg-gradient-spider transition-all duration-500"
-            [style.width.%]="overallWatchPercentage()"
-          ></div>
+          <div class="h-full bg-gradient-spider transition-all duration-500" [style.width.%]="overallWatchPercentage()"></div>
         </div>
       </div>
     </div>
@@ -221,9 +157,10 @@
             <span class="inline-block skeleton-gold h-8 w-16 rounded-lg"></span>
           } @else {
             <span class="text-2xl sm:text-3xl font-black font-numeric"
-                  [class.text-emerald-600]="gradedCompletedCount() > 0"
-                  [class.dark:text-emerald-400]="gradedCompletedCount() > 0"
-                  [class.text-text-muted]="gradedCompletedCount() === 0">
+              [class.text-emerald-600]="gradedCompletedCount() > 0"
+              [class.dark:text-emerald-400]="gradedCompletedCount() > 0"
+              [class.text-text-muted]="gradedCompletedCount() === 0"
+            >
               {{ gradedCompletedCount() > 0 ? (averageScorePercentage() + '%') : '—' }}
             </span>
             <span class="text-xs font-bold" [class]="averageScoreRating().colorClass">
@@ -273,11 +210,10 @@
         </p>
       </div>
     </div>
-
   </section>
 
   <!-- ========================================================================= -->
-  <!-- Coming Soon Banner or Real Active Academic Tracks                         -->
+  <!-- Coming Soon Banner or Active Units, Lectures, Quizzes, Grades & Catalog   -->
   <!-- ========================================================================= -->
   @if (!isLoadingUnits() && !isLoadingActiveGrades() && !isCurrentGradeActive() && units().length === 0) {
     <div class="coming-soon-card p-8 sm:p-14 rounded-3xl border border-amber-500/30 bg-gradient-to-br from-amber-500/10 via-surface-card to-brand-primary/5 shadow-glass text-center max-w-3xl mx-auto my-8">
@@ -300,762 +236,30 @@
       </div>
     </div>
   } @else {
-
-    <!-- ========================================================================= -->
-    <!-- 2.5 Enrolled Units & Lecture Watch Percentages (متابعة إنجاز الوحدات واشتراكات الفصل) -->
-    <!-- ========================================================================= -->
-    @if (isLoadingUnits()) {
-      <section class="space-y-4">
-        <div class="skeleton-gold h-6 w-48 rounded-xl"></div>
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          @for (i of [1, 2, 3]; track i) {
-            <div class="rounded-3xl border border-surface-border bg-surface-card p-6 space-y-4 animate-pulse shadow-glass">
-              <div class="flex items-center justify-between">
-                <div class="skeleton-gold h-12 w-12 rounded-2xl"></div>
-                <div class="skeleton-shimmer h-6 w-20 rounded-full"></div>
-              </div>
-              <div class="space-y-2">
-                <div class="skeleton-shimmer h-6 w-3/4 rounded-lg"></div>
-                <div class="skeleton-shimmer h-4 w-full rounded-md opacity-60"></div>
-              </div>
-              <div class="pt-4 border-t border-surface-border flex items-center justify-between">
-                <div class="skeleton-shimmer h-4 w-20 rounded-md"></div>
-                <div class="skeleton-gold h-9 w-28 rounded-xl"></div>
-              </div>
-            </div>
-          }
-        </div>
-      </section>
-    } @else if (units().length > 0) {
-      <section class="space-y-4">
-        <div class="flex items-center justify-between">
-          <h3 class="text-lg font-black text-text-primary flex items-center gap-2">
-            <app-icon name="book-open" [size]="20" className="text-brand-primary dark:text-brand-accent" />
-            <span>{{ langService.isArabic() ? 'الوحدات والاشتراكات' : 'Units & Subscriptions' }}</span>
-          </h3>
-          <span class="text-xs font-bold text-text-muted font-numeric">
-            {{ langService.isArabic() ? (units().length + ' وحدات مفعلة') : (units().length + ' Active Units') }}
-          </span>
-        </div>
-
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          @for (unit of units(); track unit._id; let idx = $index) {
-            @let mathTheme = getUnitMathArt(unit, idx);
-            @let isEmpty = isUnitEmpty(unit);
-            <div
-              (click)="handleUnitClick(unit, $event)"
-              class="unit-metric-card rounded-2xl spider-rim-glass-card p-5 shadow-sm hover:border-gold-accent/40 transition-all duration-300 hover:-translate-y-1 relative overflow-hidden cursor-pointer group"
-            >
-              <!-- Atmospheric Math Watermark -->
-              <div class="absolute -bottom-3 -left-3 rtl:-left-auto rtl:-right-3 pointer-events-none select-none opacity-[0.06] group-hover:opacity-[0.14] font-serif text-6xl font-black text-brand-gold transition-opacity flex items-center gap-2" aria-hidden="true">
-                <svg viewBox="0 0 48 48" class="w-14 h-14 stroke-current fill-none shrink-0" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                  <path [attr.d]="mathTheme.svgPath" />
-                </svg>
-                <span>{{ mathTheme.badge }}</span>
-              </div>
-              <div class="absolute top-2 left-3 rtl:left-auto rtl:right-3 pointer-events-none select-none opacity-[0.04] group-hover:opacity-[0.08] font-mono text-[9px] text-brand-accent tracking-wider hidden sm:block" aria-hidden="true">
-                {{ mathTheme.formula }}
-              </div>
-
-              <div class="flex items-start justify-between gap-3 mb-3 relative z-10">
-                <div class="min-w-0">
-                  <h4 class="text-sm font-bold text-text-primary leading-snug group-hover:text-brand-gold transition-colors">
-                    {{ pickBilingual(unit.titleAr, unit.titleEn, 'Course Unit') }}
-                  </h4>
-                </div>
-                <div class="flex items-center gap-1.5 flex-wrap shrink-0">
-                  @if (isEmpty) {
-                    <span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-amber-500/15 text-amber-500 border border-amber-500/30 animate-pulse">
-                      {{ langService.isArabic() ? 'قريباً' : 'Soon' }}
-                    </span>
-                  }
-                  @if (unit.accessScope === 'ASSESSMENTS_ONLY') {
-                    <span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-purple-500/15 text-purple-400 border border-purple-500/30">
-                      {{ langService.isArabic() ? 'كويزات واختبارات فقط' : 'Quizzes & Tests Only' }}
-                    </span>
-                  }
-                  <span
-                    class="px-2.5 py-1 rounded-full text-[10px] font-black shrink-0 font-numeric"
-                    [class.bg-emerald-500/10]="!unit.isExpired"
-                  [class.text-emerald-500]="!unit.isExpired"
-                  [class.bg-rose-500/10]="unit.isExpired"
-                  [class.text-rose-500]="unit.isExpired"
-                >
-                  {{ formatUnitExpiryLabel(unit) }}
-                  </span>
-                </div>
-              </div>
-
-              <!-- Watch Percentage Bar -->
-              <div class="space-y-1.5 mb-4">
-                <div class="flex items-center justify-between text-xs">
-                  <span class="text-text-secondary font-medium">{{ langService.isArabic() ? 'نسبة المشاهدة' : 'Watch Rate' }}</span>
-                  <span class="font-numeric font-black text-brand-primary dark:text-brand-accent">
-                    {{ unit.completionPercentage }}%
-                  </span>
-                </div>
-                <div class="w-full h-2 rounded-full bg-surface-bg overflow-hidden relative">
-                  <div
-                    class="h-full rounded-full transition-all duration-500 bg-gradient-to-r from-brand-primary to-brand-accent"
-                    [style.width.%]="unit.completionPercentage"
-                  ></div>
-                </div>
-              </div>
-
-              <!-- Completed Lectures Stats -->
-              <div class="flex items-center justify-between pt-3 border-t border-surface-border text-xs text-text-secondary">
-                <span class="flex items-center gap-1.5">
-                  <app-icon name="video" [size]="14" className="text-brand-secondary" />
-                  <span>{{ langService.isArabic() ? 'المكتملة' : 'Completed' }}</span>
-                </span>
-                <span class="font-numeric font-bold text-text-primary">
-                  {{ langService.isArabic() ? (unit.completedLectures + ' / ' + unit.totalLectures + ' محاضرة') : (unit.completedLectures + ' / ' + unit.totalLectures + ' Lectures') }}
-                </span>
-              </div>
-
-              @if (unit.lectures && unit.lectures.length > 0) {
-                <div class="mt-3 pt-2.5 border-t border-surface-border/60">
-                  <button
-                    type="button"
-                    (click)="toggleUnitLectures(unit._id)"
-                    class="w-full flex items-center justify-between text-xs font-bold text-brand-primary dark:text-brand-accent hover:opacity-85 transition-opacity cursor-pointer py-1"
-                  >
-                    <span class="flex items-center gap-1.5">
-                      <app-icon [name]="expandedUnitId() === unit._id ? 'chevron-up' : 'chevron-down'" [size]="14" />
-                      <span>{{ expandedUnitId() === unit._id ? (langService.isArabic() ? 'إخفاء المحاضرات' : 'Hide Lectures') : (langService.isArabic() ? ('المحاضرات (' + unit.lectures.length + ')') : ('Lectures (' + unit.lectures.length + ')')) }}</span>
-                    </span>
-                    <span class="text-[10px] font-numeric px-2 py-0.5 rounded-full bg-surface-bg border border-surface-border">
-                      {{ expandedUnitId() === unit._id ? (langService.isArabic() ? 'طي' : 'Collapse') : (langService.isArabic() ? 'تفاصيل' : 'Details') }}
-                    </span>
-                  </button>
-
-                  @if (expandedUnitId() === unit._id) {
-                    <div class="mt-2.5 space-y-2 animate-fade-in">
-                      @for (lec of unit.lectures; track lec.id) {
-                        <div class="p-2.5 rounded-xl bg-surface-bg/70 border border-surface-border flex items-center justify-between gap-2 text-xs">
-                          <div class="flex items-center gap-2.5 min-w-0">
-                            <span class="w-6 h-6 rounded-lg bg-brand-primary/10 text-brand-primary dark:text-brand-accent font-numeric font-bold text-[11px] flex items-center justify-center shrink-0">
-                              {{ lec.order }}
-                            </span>
-                            <div class="min-w-0">
-                              <a [routerLink]="['/student/units', unit._id]" [queryParams]="lec.id ? { lectureId: lec.id } : null" class="font-bold text-text-primary hover:text-brand-accent transition-colors block truncate">
-                                {{ pickBilingual(lec.titleAr, lec.titleEn, 'Lecture') }}
-                              </a>
-                              <span class="text-[10px] text-text-muted font-numeric">{{ formatDuration(lec.videoDurationSec) }}</span>
-                            </div>
-                          </div>
-
-                          <div class="shrink-0 flex items-center gap-2">
-                            @if (lec.isWatched) {
-                              <span class="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-500 text-[10px] font-bold flex items-center gap-1">
-                                <app-icon name="check-circle" [size]="12" />
-                                <span>{{ langService.isArabic() ? 'مكتملة' : 'Completed' }}</span>
-                              </span>
-                            } @else {
-                              <span class="text-[11px] font-numeric font-bold text-text-muted">
-                                {{ lec.watchProgressPercentage }}%
-                              </span>
-                            }
-                            <a
-                              [routerLink]="['/student/units', unit._id]"
-                              [queryParams]="lec.id ? { lectureId: lec.id } : null"
-                              class="p-1.5 rounded-lg bg-brand-primary/10 hover:bg-brand-primary/20 text-brand-primary dark:text-brand-accent transition-colors cursor-pointer"
-                              [title]="langService.isArabic() ? 'الانتقال للمحاضرة' : 'Go to lecture'"
-                            >
-                              <app-icon name="play" [size]="12" />
-                            </a>
-                          </div>
-                        </div>
-                      }
-                    </div>
-                  }
-                </div>
-              }
-            </div>
-          }
-        </div>
-      </section>
-    }
-
-    <!-- ========================================================================= -->
-    <!-- 3. Lectures Progress Tracker (المحاضرات اللي شافها واللي لسه مشافهاش)       -->
-    <!-- ========================================================================= -->
-    <section class="p-6 sm:p-8 rounded-3xl spider-rim-glass-card shadow-sm space-y-6">
-      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand-primary/10 text-brand-primary dark:text-brand-accent text-xs font-bold mb-2">
-            <app-icon name="play" [size]="14" />
-            <span>{{ langService.isArabic() ? 'سجل المحاضرات' : 'Lectures Log' }}</span>
-          </div>
-          <h2 class="text-xl sm:text-2xl font-black text-text-primary">
-            {{ langService.isArabic() ? 'المحاضرات' : 'Lectures' }}
-          </h2>
-          <p class="text-xs text-text-secondary mt-1">
-            {{ langService.isArabic() ? 'مشاهدة 85% تمنحك نقاط تميز وتفتح الكويز.' : 'Watching 85% unlocks quiz & XP.' }}
-          </p>
-        </div>
-
-        <!-- Filter Tabs -->
-        <div class="flex items-center gap-1 p-1 rounded-2xl bg-surface-bg border border-surface-border self-start md:self-center max-w-full overflow-x-auto no-scrollbar">
-          <button
-            type="button"
-            (click)="setLecturesFilter('ALL')"
-            class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0"
-            [class.bg-brand-primary]="lecturesFilter() === 'ALL'"
-            [class.text-white]="lecturesFilter() === 'ALL'"
-            [class.text-text-secondary]="lecturesFilter() !== 'ALL'"
-          >
-            {{ langService.isArabic() ? ('جميع المحاضرات (' + totalLecturesCount() + ')') : ('All Lectures (' + totalLecturesCount() + ')') }}
-          </button>
-
-          <button
-            type="button"
-            (click)="setLecturesFilter('WATCHED')"
-            class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 shrink-0"
-            [class.bg-emerald-600]="lecturesFilter() === 'WATCHED'"
-            [class.text-white]="lecturesFilter() === 'WATCHED'"
-            [class.text-text-secondary]="lecturesFilter() !== 'WATCHED'"
-          >
-            <app-icon name="check-circle" [size]="13" />
-            <span>{{ langService.isArabic() ? ('تمت المشاهدة (' + watchedLecturesCount() + ')') : ('Watched (' + watchedLecturesCount() + ')') }}</span>
-          </button>
-
-          <button
-            type="button"
-            (click)="setLecturesFilter('UNWATCHED')"
-            class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 shrink-0"
-            [class.bg-amber-500]="lecturesFilter() === 'UNWATCHED'"
-            [class.text-white]="lecturesFilter() === 'UNWATCHED'"
-            [class.text-text-secondary]="lecturesFilter() !== 'UNWATCHED'"
-          >
-            <app-icon name="clock" [size]="13" />
-            <span>{{ langService.isArabic() ? ('قيد الانتظار (' + unwatchedLecturesCount() + ')') : ('Pending (' + unwatchedLecturesCount() + ')') }}</span>
-          </button>
-        </div>
-      </div>
-
-      <!-- Lectures Grid -->
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        @for (lec of filteredLectures(); track lec.id) {
-          <div class="p-4 rounded-2xl border transition-all duration-200 flex flex-col justify-between bg-surface-bg"
-            [class.border-emerald-500/30]="lec.isWatched"
-            [class.border-amber-500/30]="!lec.isWatched"
-          >
-            <div>
-              <div class="flex items-center justify-between mb-2">
-                <span class="text-[11px] font-bold text-text-muted truncate max-w-[180px]">
-                  {{ pickBilingual(lec.unitTitleAr, lec.unitTitleEn, 'Course Unit') }}
-                </span>
-
-                @if (lec.isWatched) {
-                  <span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 flex items-center gap-1">
-                    <app-icon name="check-circle" [size]="11" />
-                    <span>{{ langService.isArabic() ? 'تمت المشاهدة' : 'Watched' }}</span>
-                  </span>
-                } @else {
-                  <span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-500/10 text-amber-500 border border-amber-500/20 flex items-center gap-1">
-                    <app-icon name="clock" [size]="11" />
-                    <span>{{ langService.isArabic() ? 'لم تُشاهد بعد' : 'Not Watched' }}</span>
-                  </span>
-                }
-              </div>
-
-              <h4 class="text-xs sm:text-sm font-bold text-text-primary leading-snug mb-3">
-                {{ pickBilingual(lec.titleAr, lec.titleEn, 'Lecture') }}
-              </h4>
-
-              <div class="flex items-center gap-3 text-xs text-text-muted font-numeric mb-4">
-                <span class="flex items-center gap-1">
-                  <app-icon name="clock" [size]="13" />
-                  <span>{{ formatDuration(lec.videoDurationSec) }}</span>
-                </span>
-                <span class="flex items-center gap-1 text-brand-primary dark:text-brand-accent font-bold">
-                  <app-icon name="award" [size]="13" />
-                  <span>+{{ lec.xpReward }} {{ langService.isArabic() ? 'نقطة' : 'XP' }}</span>
-                </span>
-              </div>
-            </div>
-
-            <a
-              [routerLink]="['/student/units', lec.unitId]"
-              [queryParams]="lec.id ? { lectureId: lec.id } : null"
-              class="w-full py-2.5 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-              [class.bg-surface-card]="lec.isWatched"
-              [class.border]="lec.isWatched"
-              [class.border-surface-border]="lec.isWatched"
-              [class.hover:border-brand-primary]="lec.isWatched"
-              [class.text-text-primary]="lec.isWatched"
-              [class.bg-gradient-spider]="!lec.isWatched"
-              [class.text-white]="!lec.isWatched"
-              [class.shadow-brand-glow]="!lec.isWatched"
-            >
-              @if (lec.isWatched) {
-                <app-icon name="play" [size]="14" />
-                <span>{{ langService.isArabic() ? 'إعادة المشاهدة' : 'Rewatch' }}</span>
-              } @else {
-                <app-icon name="play" [size]="14" />
-                <span>{{ langService.isArabic() ? 'مشاهدة المحاضرة' : 'Watch' }}</span>
-              }
-            </a>
-          </div>
-        } @empty {
-          <div class="col-span-full p-8 rounded-2xl border border-surface-border bg-surface-bg text-center">
-            <app-icon name="play" [size]="32" className="text-text-muted mx-auto mb-2" />
-            <h4 class="text-xs sm:text-sm font-bold text-text-primary mb-1">{{ langService.isArabic() ? 'لا توجد محاضرات متاحة حالياً' : 'No lectures available currently' }}</h4>
-            <p class="text-[11px] text-text-secondary">{{ langService.isArabic() ? 'ستتاح المحاضرات فور نشرها.' : 'Lectures appear once published.' }}</p>
-          </div>
-        }
-      </div>
-    </section>
-
-    <!-- ========================================================================= -->
-    <!-- 4. Quizzes & Grades Section (الكويزات اللي عليه ودرجاته)                    -->
-    <!-- ========================================================================= -->
-    <section class="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
-
-      <!-- Column A: Due Quizzes (الكويزات اللي عليه) -->
-      <div class="p-6 rounded-3xl spider-rim-glass-card shadow-sm space-y-4 h-fit">
-        <div>
-          <div class="flex items-center justify-between mb-3 pb-3 border-b border-surface-border">
-            <div class="flex items-center gap-2">
-              <div class="w-8 h-8 rounded-xl bg-amber-500/10 text-amber-500 flex items-center justify-center">
-                <app-icon name="target" [size]="16" />
-              </div>
-              <div>
-                <h3 class="text-sm sm:text-base font-extrabold text-text-primary">
-                  {{ langService.isArabic() ? 'الكويزات المستحقة' : 'Due Quizzes' }}
-                </h3>
-                <p class="text-[11px] text-text-secondary">
-                  {{ langService.isArabic() ? 'تقييمات الفهم والتمارين.' : 'Assessments and practice.' }}
-                </p>
-              </div>
-            </div>
-
-            <span class="px-2.5 py-1 rounded-full text-xs font-black bg-amber-500/15 text-amber-500 font-numeric">
-              @if (isLoadingUnits() && dueQuizzes().length === 0) {
-                <span class="inline-block skeleton-gold h-3 w-12 rounded"></span>
-              } @else {
-                {{ langService.isArabic() ? (dueQuizzes().length + ' مستحقة') : (dueQuizzes().length + ' Due') }}
-              }
-            </span>
-          </div>
-
-          <!-- Filter Tabs / Pills (Responsive wrap, no horizontal scroll) -->
-          <div class="flex flex-wrap items-center gap-1.5 p-1 rounded-2xl bg-surface-bg border border-surface-border mb-3">
-            <button
-              type="button"
-              (click)="setQuizFilter('ALL')"
-              class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5"
-              [class.bg-brand-primary]="activeQuizFilter() === 'ALL'"
-              [class.text-white]="activeQuizFilter() === 'ALL'"
-              [class.text-text-secondary]="activeQuizFilter() !== 'ALL'"
-              [class.hover:text-text-primary]="activeQuizFilter() !== 'ALL'"
-            >
-              <span>{{ langService.isArabic() ? 'الكل' : 'All' }}</span>
-              <span class="px-1.5 py-0.5 rounded-full text-[10px] font-numeric"
-                [class.bg-white/20]="activeQuizFilter() === 'ALL'"
-                [class.bg-surface-card]="activeQuizFilter() !== 'ALL'"
-              >
-                {{ quizCountAll() }}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              (click)="setQuizFilter('GENERAL_QUIZ')"
-              class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5"
-              [class.bg-teal-600]="activeQuizFilter() === 'GENERAL_QUIZ'"
-              [class.text-white]="activeQuizFilter() === 'GENERAL_QUIZ'"
-              [class.text-text-secondary]="activeQuizFilter() !== 'GENERAL_QUIZ'"
-              [class.hover:text-text-primary]="activeQuizFilter() !== 'GENERAL_QUIZ'"
-            >
-              <span>{{ langService.isArabic() ? 'كويزات عامة' : 'General Quizzes' }}</span>
-              <span class="px-1.5 py-0.5 rounded-full text-[10px] font-numeric"
-                [class.bg-white/20]="activeQuizFilter() === 'GENERAL_QUIZ'"
-                [class.bg-surface-card]="activeQuizFilter() !== 'GENERAL_QUIZ'"
-              >
-                {{ quizCountGeneral() }}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              (click)="setQuizFilter('LECTURE_QUIZ')"
-              class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5"
-              [class.bg-amber-500]="activeQuizFilter() === 'LECTURE_QUIZ'"
-              [class.text-white]="activeQuizFilter() === 'LECTURE_QUIZ'"
-              [class.text-text-secondary]="activeQuizFilter() !== 'LECTURE_QUIZ'"
-              [class.hover:text-text-primary]="activeQuizFilter() !== 'LECTURE_QUIZ'"
-            >
-              <span>{{ langService.isArabic() ? 'كويزات الدروس' : 'Lecture Quizzes' }}</span>
-              <span class="px-1.5 py-0.5 rounded-full text-[10px] font-numeric"
-                [class.bg-white/20]="activeQuizFilter() === 'LECTURE_QUIZ'"
-                [class.bg-surface-card]="activeQuizFilter() !== 'LECTURE_QUIZ'"
-              >
-                {{ quizCountLecture() }}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              (click)="setQuizFilter('HOMEWORK')"
-              class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5"
-              [class.bg-blue-600]="activeQuizFilter() === 'HOMEWORK'"
-              [class.text-white]="activeQuizFilter() === 'HOMEWORK'"
-              [class.text-text-secondary]="activeQuizFilter() !== 'HOMEWORK'"
-              [class.hover:text-text-primary]="activeQuizFilter() !== 'HOMEWORK'"
-            >
-              <span>{{ langService.isArabic() ? 'واجبات منزلية' : 'Homework' }}</span>
-              <span class="px-1.5 py-0.5 rounded-full text-[10px] font-numeric"
-                [class.bg-white/20]="activeQuizFilter() === 'HOMEWORK'"
-                [class.bg-surface-card]="activeQuizFilter() !== 'HOMEWORK'"
-              >
-                {{ quizCountHomework() }}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              (click)="setQuizFilter('COMPREHENSIVE_EXAM')"
-              class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5"
-              [class.bg-purple-600]="activeQuizFilter() === 'COMPREHENSIVE_EXAM'"
-              [class.text-white]="activeQuizFilter() === 'COMPREHENSIVE_EXAM'"
-              [class.text-text-secondary]="activeQuizFilter() !== 'COMPREHENSIVE_EXAM'"
-              [class.hover:text-text-primary]="activeQuizFilter() !== 'COMPREHENSIVE_EXAM'"
-            >
-              <span>{{ langService.isArabic() ? 'امتحانات شاملة' : 'Comprehensive Exams' }}</span>
-              <span class="px-1.5 py-0.5 rounded-full text-[10px] font-numeric"
-                [class.bg-white/20]="activeQuizFilter() === 'COMPREHENSIVE_EXAM'"
-                [class.bg-surface-card]="activeQuizFilter() !== 'COMPREHENSIVE_EXAM'"
-              >
-                {{ quizCountComprehensive() }}
-              </span>
-            </button>
-          </div>
-
-          <div class="space-y-3 max-h-[520px] overflow-y-auto pr-1 custom-scrollbar">
-            @for (quiz of filteredDueQuizzes(); track quiz.id) {
-              <div class="p-4 rounded-2xl border border-surface-border bg-surface-bg hover:border-amber-500/40 transition-all">
-                <div class="flex items-center justify-between mb-1.5">
-                  <div class="flex items-center gap-1.5 flex-wrap">
-                    <span
-                      class="px-2 py-0.5 rounded-full text-[10px] font-black border"
-                      [class.bg-teal-500/10]="quiz.categoryType === 'GENERAL_QUIZ'"
-                      [class.text-teal-400]="quiz.categoryType === 'GENERAL_QUIZ'"
-                      [class.border-teal-500/20]="quiz.categoryType === 'GENERAL_QUIZ'"
-                      [class.bg-amber-500/10]="quiz.categoryType === 'LECTURE_QUIZ'"
-                      [class.text-amber-500]="quiz.categoryType === 'LECTURE_QUIZ'"
-                      [class.border-amber-500/20]="quiz.categoryType === 'LECTURE_QUIZ'"
-                      [class.bg-blue-500/10]="quiz.categoryType === 'HOMEWORK'"
-                      [class.text-blue-500]="quiz.categoryType === 'HOMEWORK'"
-                      [class.border-blue-500/20]="quiz.categoryType === 'HOMEWORK'"
-                      [class.bg-purple-500/10]="quiz.categoryType === 'COMPREHENSIVE_EXAM'"
-                      [class.text-purple-500]="quiz.categoryType === 'COMPREHENSIVE_EXAM'"
-                      [class.border-purple-500/20]="quiz.categoryType === 'COMPREHENSIVE_EXAM'"
-                    >
-                      {{ pickBilingual(quiz.categoryLabelAr, quiz.categoryLabelEn, 'Quiz') }}
-                    </span>
-                    @if (pickBilingual(quiz.unitTitleAr, quiz.unitTitleEn, '') && pickBilingual(quiz.unitTitleAr, quiz.unitTitleEn, '') !== pickBilingual(quiz.categoryLabelAr, quiz.categoryLabelEn, 'Quiz')) {
-                      <span class="text-[10px] font-bold text-text-muted">
-                        • {{ pickBilingual(quiz.unitTitleAr, quiz.unitTitleEn, '') }}
-                      </span>
-                    }
-                  </div>
-                  @if (quiz.isUrgent) {
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-500/10 text-rose-500 border border-rose-500/20">
-                      {{ langService.isArabic() ? 'مستعجل' : 'Urgent' }}
-                    </span>
-                  }
-                </div>
-
-                <h4 class="text-xs sm:text-sm font-bold text-text-primary mb-2">
-                  {{ pickBilingual(quiz.titleAr, quiz.titleEn, pickBilingual(quiz.categoryLabelAr, quiz.categoryLabelEn, 'Assessment')) }}
-                </h4>
-
-                <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-numeric text-text-secondary mb-3">
-                  <span>{{ langService.isArabic() ? (quiz.questionsCount + ' أسئلة • ' + quiz.totalPoints + ' درجة') : (quiz.questionsCount + ' Questions • ' + quiz.totalPoints + ' Pts') }}</span>
-                  <span class="text-amber-600 dark:text-amber-400 font-bold">{{ pickBilingual(quiz.dueDateAr, quiz.dueDateEn, quiz.isCompleted ? 'Submitted' : 'Available') }}</span>
-                </div>
-
-                @if (quiz.isInProgress) {
-                  <button
-                    type="button"
-                    (click)="startQuiz(quiz)"
-                    data-testid="resume-quiz-btn"
-                    class="w-full py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs shadow-sm transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-                  >
-                    <app-icon name="play-circle" [size]="14" />
-                    <span>{{ langService.isArabic() ? 'استكمال الاختبار الآن' : 'Resume Assessment' }}</span>
-                  </button>
-                } @else if (quiz.isCompleted) {
-                  @if (quiz.canRetake) {
-                    <div class="flex items-center gap-2">
-                      <a
-                        [routerLink]="quiz.feedbackUrl"
-                        class="flex-1 py-2 px-2.5 rounded-xl bg-surface-card hover:bg-surface-secondary text-text-primary border border-surface-border font-bold text-[11px] shadow-xs transition-all flex items-center justify-center gap-1 cursor-pointer truncate"
-                      >
-                        <app-icon name="check-circle" [size]="13" className="text-emerald-500 shrink-0" />
-                        <span class="truncate">
-                          @if (quiz.score !== null && quiz.score !== undefined && !quiz.isPending) {
-                            {{ langService.isArabic() ? ('النتيجة: ' + quiz.score + ' / ' + quiz.maxScore) : ('Score: ' + quiz.score + ' / ' + quiz.maxScore) }}
-                          } @else {
-                            {{ langService.isArabic() ? 'في انتظار التصحيح اليدوي' : 'Pending Manual Review' }}
-                          }
-                        </span>
-                      </a>
-                      <button
-                        type="button"
-                        (click)="startQuiz(quiz)"
-                        class="flex-1 py-2 px-2.5 rounded-xl btn-gold-metallic font-extrabold text-[11px] shadow-gold-glow transition-all flex items-center justify-center gap-1 cursor-pointer truncate"
-                      >
-                        <app-icon name="rotate-ccw" [size]="13" className="shrink-0" />
-                        <span class="truncate">{{ langService.isArabic() ? ('إعادة (' + ((quiz.completedAttemptsCount ?? 1) + 1) + ' من ' + (quiz.maxAttempts ?? 1) + ')') : ('Retake (' + ((quiz.completedAttemptsCount ?? 1) + 1) + '/' + (quiz.maxAttempts ?? 1) + ')') }}</span>
-                      </button>
-                    </div>
-                  } @else {
-                    <a
-                      [routerLink]="quiz.feedbackUrl"
-                      class="w-full py-2.5 px-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 font-extrabold text-xs shadow-sm transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-                    >
-                      <app-icon name="check-circle" [size]="14" />
-                      <span>
-                        @if (quiz.score !== null && quiz.score !== undefined && !quiz.isPending) {
-                          {{ langService.isArabic() ? ('تم التسليم (' + quiz.score + ' / ' + quiz.maxScore + ') — مراجعة') : ('Submitted (' + quiz.score + ' / ' + quiz.maxScore + ') — Review') }}
-                        } @else {
-                          {{ langService.isArabic() ? 'تم التسليم (في انتظار التصحيح اليدوي) — مراجعة' : 'Submitted (Pending Manual Review) — Review' }}
-                        }
-                      </span>
-                    </a>
-                  }
-                } @else if (!isSubmissionsSynced()) {
-                  <div
-                    class="w-full py-2.5 px-3 rounded-xl bg-surface-border/40 text-text-muted font-bold text-xs flex items-center justify-center gap-1.5 cursor-wait select-none"
-                  >
-                    <app-icon name="loader" [size]="14" className="animate-spin" />
-                    <span>{{ langService.isArabic() ? 'جاري التحقق من الحالة...' : 'Checking status...' }}</span>
-                  </div>
-                } @else if (quiz.canStart !== false) {
-                  <button
-                    type="button"
-                    (click)="startQuiz(quiz)"
-                    class="w-full py-2.5 px-3 rounded-xl btn-gold-metallic font-extrabold text-xs shadow-gold-glow transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-                  >
-                    <app-icon name="award" [size]="14" />
-                    <span>{{ langService.isArabic() ? ('بدء الكويز (+' + quiz.xpReward + ' نقطة)') : ('Start Quiz (+' + quiz.xpReward + ' XP)') }}</span>
-                  </button>
-                } @else {
-                  <div
-                    class="w-full py-2 px-3 rounded-xl bg-surface-border/50 text-text-muted font-bold text-xs flex items-center justify-center gap-1.5 cursor-not-allowed select-none"
-                  >
-                    <app-icon name="clock" [size]="14" />
-                    <span>{{ pickBilingual(quiz.statusNote, quiz.statusNoteEn, 'Not available currently') || (langService.isArabic() ? 'غير متاح حالياً' : 'Not available currently') }}</span>
-                  </div>
-                }
-              </div>
-            } @empty {
-              <div class="p-6 rounded-2xl border border-surface-border bg-surface-bg text-center">
-                <app-icon name="check-circle" [size]="28" className="text-emerald-500 mx-auto mb-2" />
-                <h4 class="text-xs font-bold text-text-primary mb-1">{{ langService.isArabic() ? 'لا توجد كويزات هنا' : 'No quizzes here' }}</h4>
-                <p class="text-[11px] text-text-secondary">{{ langService.isArabic() ? 'راجع باقي التبويبات.' : 'Check other tabs.' }}</p>
-              </div>
-            }
-          </div>
-        </div>
-      </div>
-
-      <!-- Column B: Graded Assessments & Teacher Feedback (درجات الطالب وتقييماته) -->
-      <div class="p-6 rounded-3xl spider-rim-glass-card shadow-sm space-y-4 h-fit">
-        <div>
-          <div class="flex items-center justify-between mb-3 pb-3 border-b border-surface-border">
-            <div class="flex items-center gap-2">
-              <div class="w-8 h-8 rounded-xl bg-emerald-500/10 text-emerald-500 flex items-center justify-center">
-                <app-icon name="check-circle" [size]="16" />
-              </div>
-              <div>
-                <h3 class="text-sm sm:text-base font-extrabold text-text-primary">
-                  {{ langService.isArabic() ? 'سجل الدرجات والتصحيح' : 'Grade Log & Feedback' }}
-                </h3>
-                <p class="text-[11px] text-text-secondary">
-                  {{ langService.isArabic() ? 'الامتحانات المصححة والملاحظات.' : 'Graded exams with feedback' }}
-                </p>
-              </div>
-            </div>
-
-            <span class="px-2.5 py-1 rounded-full text-xs font-black bg-emerald-500/15 text-emerald-500 font-numeric">
-              {{ langService.isArabic() ? (gradedCompletedCount() + ' مصححة') : (gradedCompletedCount() + ' Graded') }}
-            </span>
-          </div>
-
-          <div class="space-y-3 max-h-[520px] overflow-y-auto pr-1 custom-scrollbar">
-            @for (grade of completedGrades(); track grade.id) {
-              <div class="p-4 rounded-2xl border border-surface-border bg-surface-bg hover:border-emerald-500/40 transition-all">
-                <div class="flex items-center justify-between mb-1.5">
-                  <span class="text-[11px] font-bold text-text-muted">{{ pickBilingual(grade.unitTitleAr, grade.unitTitleEn, 'Course Unit') }}</span>
-                  <span
-                    class="px-2 py-0.5 rounded-full text-[10px] font-black border"
-                    [ngClass]="grade.score === null || grade.status === 'PENDING_REVIEW' || (grade && grade.isPending) ? 'bg-amber-500/10 text-amber-600 border-amber-500/20' : 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20'"
-                  >
-                    {{ getGradeBadgeLabel(grade) }}
-                  </span>
-                </div>
-
-                <div class="flex items-baseline justify-between mb-2">
-                  <h4 class="text-xs sm:text-sm font-bold text-text-primary">
-                    {{ pickBilingual(grade.titleAr, grade.titleEn, 'Academic Assessment') }}
-                  </h4>
-                  <div class="text-left font-numeric">
-                    @if (grade.score !== null && grade.score !== undefined && grade.status !== 'PENDING_REVIEW' && !(grade && grade.isPending)) {
-                      <span class="text-base font-black text-emerald-600 dark:text-emerald-400">
-                        {{ grade.score }}
-                      </span>
-                      <span class="text-xs text-text-muted"> / {{ grade.maxScore }}</span>
-                    } @else {
-                      <span class="text-xs font-bold text-amber-600 dark:text-amber-400">
-                        {{ langService.isArabic() ? 'في انتظار التصحيح اليدوي' : 'Pending Manual Review' }}
-                      </span>
-                    }
-                  </div>
-                </div>
-
-                <div class="p-2 rounded-xl bg-surface-card border border-surface-border/60 text-[11px] text-text-secondary flex items-center justify-between mb-3">
-                  <span class="flex items-center gap-1.5 font-bold text-brand-primary dark:text-brand-accent">
-                    <app-icon name="shield" [size]="13" />
-                    <span>{{ getGradedByLabel(grade) }}</span>
-                  </span>
-                  <span class="text-text-muted">{{ getGradedDateLabel(grade) }}</span>
-                </div>
-
-                <a
-                  [routerLink]="grade.feedbackUrl"
-                  class="w-full py-2.5 px-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 hover:border-emerald-500 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 font-extrabold text-xs transition-all flex items-center justify-center gap-2 cursor-pointer shadow-sm"
-                >
-                  <app-icon name="book-open" [size]="14" className="text-emerald-500" />
-                  <span>{{ langService.isArabic() ? 'مراجعة الحل والنتيجة' : 'Review Result' }}</span>
-                </a>
-              </div>
-            } @empty {
-              <div class="p-6 rounded-2xl border border-surface-border bg-surface-bg text-center">
-                <app-icon name="book-open" [size]="28" className="text-text-muted mx-auto mb-2" />
-                <h4 class="text-xs font-bold text-text-primary mb-1">{{ langService.isArabic() ? 'لا توجد اختبارات مصححة بعد' : 'No graded tests yet' }}</h4>
-                <p class="text-[11px] text-text-secondary">{{ langService.isArabic() ? 'ستظهر الدرجات بعد التصحيح.' : 'Grades appear after review.' }}</p>
-              </div>
-            }
-          </div>
-        </div>
-      </div>
-
-    </section>
-
-    <!-- ========================================================================= -->
-    <!-- 5. Active Units & Revisions Catalog                                       -->
-    <!-- ========================================================================= -->
-    <section class="space-y-6">
-      <div class="flex items-center justify-between">
-        <div>
-          <h2 class="text-xl sm:text-2xl font-black text-text-primary">
-            {{ hasAcademicTerms()
-              ? (langService.isArabic() ? ('الوحدات الدراسية المتاحة (' + (selectedTerm() === 'TERM_1' ? 'الفصل الأول' : 'الفصل الثاني') + ')') : ('Available Units (' + (selectedTerm() === 'TERM_1' ? 'Term 1' : 'Term 2') + ')'))
-              : (langService.isArabic() ? 'الوحدات الدراسية المتاحة' : 'Available Study Units') }}
-          </h2>
-          <p class="text-xs text-text-secondary mt-1">
-            {{ langService.isArabic() ? 'اختر الوحدة للمذاكرة.' : 'Select a unit.' }}
-          </p>
-        </div>
-
-        <span class="text-xs font-bold text-text-muted font-numeric">
-          @if (isLoadingUnits() && filteredUnits().length === 0) {
-            <span class="inline-block skeleton-gold h-3 w-16 rounded"></span>
-          } @else {
-            {{ langService.isArabic() ? (filteredUnits().length + ' وحدات مفعلة') : (filteredUnits().length + ' Active Units') }}
-          }
-        </span>
-      </div>
-
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        @for (unit of filteredUnits(); track unit._id; let idx = $index) {
-          @let mathTheme = getUnitMathArt(unit, idx);
-          @let isEmpty = isUnitEmpty(unit);
-          <div
-            (click)="handleUnitClick(unit, $event)"
-            class="unit-card rounded-3xl spider-rim-glass-card p-6 shadow-card hover:border-gold-accent transition-all duration-300 flex flex-col justify-between group relative overflow-hidden cursor-pointer hover:-translate-y-1"
-          >
-            <!-- Atmospheric Mathematical Watermark in Background -->
-            <div class="absolute -bottom-4 -left-4 rtl:-left-auto rtl:-right-4 pointer-events-none select-none opacity-[0.06] group-hover:opacity-[0.14] transition-opacity duration-300 font-serif text-7xl font-black text-brand-gold flex items-center gap-2" aria-hidden="true">
-              <svg viewBox="0 0 48 48" class="w-16 h-16 stroke-current fill-none shrink-0" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <path [attr.d]="mathTheme.svgPath" />
-              </svg>
-              <span>{{ mathTheme.badge }}</span>
-            </div>
-            <div class="absolute top-2 left-3 rtl:left-auto rtl:right-3 pointer-events-none select-none opacity-[0.04] group-hover:opacity-[0.08] font-mono text-[9px] text-brand-accent tracking-wider hidden sm:block" aria-hidden="true">
-              {{ mathTheme.formula }}
-            </div>
-
-            <div class="relative z-10">
-              <div class="flex items-center justify-between mb-3 flex-wrap gap-1.5">
-                <div class="flex items-center gap-1.5 flex-wrap">
-                  <span class="px-2.5 py-1 rounded-full text-[11px] font-bold"
-                    [class.bg-brand-primary/10]="unit.type === 'STUDY_UNIT'"
-                    [class.text-brand-primary]="unit.type === 'STUDY_UNIT'"
-                    [class.bg-brand-magenta/15]="unit.type === 'FINAL_REVISION'"
-                    [class.text-brand-magenta]="unit.type === 'FINAL_REVISION'"
-                  >
-                    {{ unit.type === 'FINAL_REVISION' ? (langService.isArabic() ? 'مراجعة نهائية' : 'Final Revision') : (langService.isArabic() ? 'وحدة دراسية' : 'Study Unit') }}
-                  </span>
-
-                  @if (isEmpty) {
-                    <span class="px-2 py-0.5 rounded-lg bg-amber-500/15 text-amber-500 border border-amber-500/30 text-[10px] font-bold animate-pulse">
-                      {{ langService.isArabic() ? 'قريباً' : 'Coming Soon' }}
-                    </span>
-                  }
-                </div>
-
-                <span class="text-xs font-numeric font-bold text-brand-secondary">
-                  {{ unit.completionPercentage }}% {{ langService.isArabic() ? 'مكتمل' : 'Completed' }}
-                </span>
-              </div>
-
-              <h3 class="text-base font-bold text-text-primary group-hover:text-brand-gold transition-colors leading-snug mb-2">
-                {{ pickBilingual(unit.titleAr, unit.titleEn, 'Course Unit') }}
-              </h3>
-              <p class="text-xs text-text-secondary leading-relaxed mb-6">
-                {{ pickBilingual(unit.descriptionAr, unit.descriptionEn, '') }}
-              </p>
-
-              <div class="grid grid-cols-2 gap-3 p-3 rounded-2xl bg-surface-bg border border-surface-border mb-6 text-xs font-numeric">
-                <div class="flex items-center gap-2">
-                  <app-icon name="play" [size]="14" className="text-brand-primary" />
-                  <span>{{ langService.isArabic() ? (unit.completedLectures + ' / ' + unit.totalLectures + ' محاضرات') : (unit.completedLectures + ' / ' + unit.totalLectures + ' Lectures') }}</span>
-                </div>
-                <div class="flex items-center gap-2">
-                  <app-icon name="check-circle" [size]="14" className="text-emerald-500" />
-                  <span>{{ langService.isArabic() ? (unit.completedQuizzes + ' / ' + unit.totalQuizzes + ' اختبارات') : (unit.completedQuizzes + ' / ' + unit.totalQuizzes + ' Tests') }}</span>
-                </div>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              (click)="handleUnitClick(unit, $event)"
-              class="w-full py-3 rounded-xl font-bold text-xs btn-gold-metallic shadow-gold-glow hover:opacity-95 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer relative z-10"
-            >
-              <app-icon [name]="isEmpty ? 'clock' : 'book-open'" [size]="16" />
-              <span>{{ isEmpty ? (langService.isArabic() ? 'قريباً' : 'Coming Soon') : (langService.isArabic() ? 'دخول الوحدة' : 'Enter Unit') }}</span>
-            </button>
-          </div>
-        } @empty {
-          <div class="col-span-full p-8 rounded-3xl border border-surface-border bg-surface-card text-center">
-            <app-icon name="book-open" [size]="36" className="text-text-muted mx-auto mb-2" />
-            <h4 class="text-sm font-bold text-text-primary mb-1">{{ hasAcademicTerms() ? (langService.isArabic() ? 'لا وحدات لهذا الترم' : 'No units this term') : (langService.isArabic() ? 'لا وحدات حالياً' : 'No units yet') }}</h4>
-            <p class="text-xs text-text-secondary">{{ langService.isArabic() ? 'ستُضاف قريباً.' : 'Added soon.' }}</p>
-          </div>
-        }
-      </div>
-    </section>
-
+    <app-student-units-section
+      [units]="units()"
+      [filteredUnits]="filteredUnits()"
+      [lectures]="lectures()"
+      [isLoadingUnits]="isLoadingUnits()"
+      [hasAcademicTerms]="hasAcademicTerms()"
+      [selectedTerm]="selectedTerm()"
+      [expandedUnitId]="expandedUnitId()"
+      (unitClicked)="handleUnitClick($event.unit, $event.event)"
+      (toggleLectures)="toggleUnitLectures($event)"
+    >
+      <app-student-quizzes-grades-section
+        [dueQuizzes]="dueQuizzes()"
+        [completedGrades]="completedGrades()"
+        [isLoadingUnits]="isLoadingUnits()"
+        [isSubmissionsSynced]="isSubmissionsSynced()"
+        [gradedCompletedCount]="gradedCompletedCount()"
+        (quizStartRequested)="startQuiz($event)"
+      />
+    </app-student-units-section>
   }
 
   <!-- ========================================================================= -->
-  <!-- 6. Animation 4.5: Leaderboard Podiums (لوحة الشرف والأوائل)                -->
+  <!-- 6. Animation 4.5: Leaderboard Podiums                                     -->
   <!-- ========================================================================= -->
   <section class="p-6 sm:p-10 rounded-3xl spider-rim-glass-card shadow-glass">
     <div class="text-center max-w-xl mx-auto mb-8">
@@ -1064,7 +268,10 @@
         <span>{{ langService.isArabic() ? 'لوحة الشرف' : 'Hall of Fame' }}</span>
       </div>
       <h2 class="text-xl sm:text-3xl font-black text-text-primary font-academic-serif">
-        @if (langService.isArabic()) { أوائل الدفعة • <span class="text-gold-accent">لوحة الشرف</span> } @else { Top Scorers • <span class="text-gold-accent">Hall of Fame</span> } <span class="inline-flex items-center text-brand-gold ml-2 align-middle"><svg viewBox="0 0 24 24" class="w-7 h-7 sm:w-8 sm:h-8 stroke-current fill-none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.45 1-1 1H7c-.55 0-1 .45-1 1v1c0 .55.45 1 1 1h10c.55 0 1-.45 1-1v-1c0-.55-.45-1-1-1h-2c-.55 0-1-.45-1-1v-2.34"/><path d="M6 4h12v7a6 6 0 0 1-12 0V4z" fill="currentColor" fill-opacity="0.25"/></svg></span>
+        @if (langService.isArabic()) { أوائل الدفعة • <span class="text-gold-accent">لوحة الشرف</span> } @else { Top Scorers • <span class="text-gold-accent">Hall of Fame</span> }
+        <span class="inline-flex items-center text-brand-gold ml-2 align-middle">
+          <svg viewBox="0 0 24 24" class="w-7 h-7 sm:w-8 sm:h-8 stroke-current fill-none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.45 1-1 1H7c-.55 0-1 .45-1 1v1c0 .55.45 1 1 1h10c.55 0 1-.45 1-1v-1c0-.55-.45-1-1-1h-2c-.55 0-1-.45-1-1v-2.34"/><path d="M6 4h12v7a6 6 0 0 1-12 0V4z" fill="currentColor" fill-opacity="0.25"/></svg>
+        </span>
       </h2>
       <p class="text-xs sm:text-sm text-text-secondary mt-1">
         {{ langService.isArabic() ? 'الترتيب بنقاط التميز.' : 'Rankings by XP.' }}
@@ -1072,83 +279,58 @@
     </div>
 
     @if (topThreePodium().length > 0) {
-      <!-- Olympic 3-Card Podium (Matching Landing Phase 2.5) -->
       <div class="grid grid-cols-1 md:grid-cols-3 gap-6 items-end max-w-4xl mx-auto pt-6 pb-4">
-        
-        <!-- Rank 2 (Silver / Left) -->
         @if (topThreePodium().length >= 2) {
           <div class="order-2 md:order-1 spider-rim-glass-card rounded-3xl p-6 flex flex-col items-center text-center relative border border-slate-300/40 hover:-translate-y-1 transition-all duration-300">
             <span class="absolute top-4 left-4 font-numeric font-black text-slate-400 text-sm">#2</span>
             <span class="absolute top-4 right-4 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-slate-300/20 text-slate-300 border border-slate-300/30">{{ langService.isArabic() ? 'الثاني' : '2nd' }}</span>
-            
             <div class="w-16 h-16 rounded-full border-2 border-slate-300 p-1 mb-3 bg-surface-card shadow-md">
               <div class="w-full h-full rounded-full bg-slate-400/20 flex items-center justify-center font-bold text-slate-300">
                 <app-icon name="user" [size]="24" />
               </div>
             </div>
-            <h4 class="text-sm font-bold text-text-primary truncate max-w-[160px] mb-1">
-              {{ getLeaderboardDisplayName(topThreePodium()[1]) }}
-            </h4>
+            <h4 class="text-sm font-bold text-text-primary truncate max-w-[160px] mb-1">{{ getLeaderboardDisplayName(topThreePodium()[1]) }}</h4>
             <p class="text-[11px] font-mono text-text-muted mb-4">{{ topThreePodium()[1].haCode }}</p>
-            
             <div class="w-full p-2.5 rounded-xl bg-surface-bg/80 border border-surface-border text-center">
-              <span class="text-xs font-numeric font-bold text-slate-300">
-                {{ topThreePodium()[1].totalXp | number }} {{ langService.isArabic() ? 'نقطة' : 'XP' }}
-              </span>
+              <span class="text-xs font-numeric font-bold text-slate-300">{{ topThreePodium()[1].totalXp | number }} {{ langService.isArabic() ? 'نقطة' : 'XP' }}</span>
             </div>
           </div>
         }
 
-        <!-- Rank 1 (Gold Champion / Center & Elevated) -->
         <div class="order-1 md:order-2 spider-rim-glass-card rounded-3xl p-7 flex flex-col items-center text-center relative border-2 border-amber-400/60 shadow-gold-glow md:-translate-y-4 hover:-translate-y-6 transition-all duration-300 z-10">
           <div class="text-2xl mb-1"><span class="inline-flex items-center text-brand-gold filter drop-shadow"><svg viewBox="0 0 24 24" class="w-6 h-6 stroke-current fill-none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m2 4 3 12h14l3-12-6 7-4-7-4 7-6-7zm3 16h14" fill="currentColor" fill-opacity="0.25"/></svg></span></div>
           <span class="absolute top-4 left-4 font-numeric font-black text-amber-400 text-base">#1</span>
           <span class="absolute top-4 right-4 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-amber-400/20 text-amber-400 border border-amber-400/40">{{ langService.isArabic() ? 'الأول' : '1st' }}</span>
-          
           <div class="w-20 h-20 rounded-full border-2 border-amber-400 p-1 mb-3 bg-surface-card shadow-gold-glow">
             <div class="w-full h-full rounded-full bg-amber-400/20 flex items-center justify-center font-bold text-amber-400">
               <app-icon name="award" [size]="32" />
             </div>
           </div>
-          <h4 class="text-base font-extrabold text-text-primary truncate max-w-[180px] mb-1">
-            {{ getLeaderboardDisplayName(topThreePodium()[0]) }}
-          </h4>
+          <h4 class="text-base font-extrabold text-text-primary truncate max-w-[180px] mb-1">{{ getLeaderboardDisplayName(topThreePodium()[0]) }}</h4>
           <p class="text-xs font-mono text-gold-accent mb-4">{{ topThreePodium()[0].haCode }}</p>
-          
           <div class="w-full p-3 rounded-xl bg-amber-400/10 border border-amber-400/30 text-center">
-            <span class="text-sm font-numeric font-black text-gold-accent">
-              {{ topThreePodium()[0].totalXp | number }} {{ langService.isArabic() ? 'نقطة' : 'XP' }}
-            </span>
+            <span class="text-sm font-numeric font-black text-gold-accent">{{ topThreePodium()[0].totalXp | number }} {{ langService.isArabic() ? 'نقطة' : 'XP' }}</span>
           </div>
         </div>
 
-        <!-- Rank 3 (Bronze / Right) -->
         @if (topThreePodium().length >= 3) {
           <div class="order-3 spider-rim-glass-card rounded-3xl p-6 flex flex-col items-center text-center relative border border-amber-700/40 hover:-translate-y-1 transition-all duration-300">
             <span class="absolute top-4 left-4 font-numeric font-black text-amber-700 text-sm">#3</span>
             <span class="absolute top-4 right-4 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-amber-700/20 text-amber-700 border border-amber-700/30">{{ langService.isArabic() ? 'الثالث' : '3rd' }}</span>
-            
             <div class="w-16 h-16 rounded-full border-2 border-amber-700/60 p-1 mb-3 bg-surface-card shadow-md">
               <div class="w-full h-full rounded-full bg-amber-700/20 flex items-center justify-center font-bold text-amber-700">
                 <app-icon name="user" [size]="24" />
               </div>
             </div>
-            <h4 class="text-sm font-bold text-text-primary truncate max-w-[160px] mb-1">
-              {{ getLeaderboardDisplayName(topThreePodium()[2]) }}
-            </h4>
+            <h4 class="text-sm font-bold text-text-primary truncate max-w-[160px] mb-1">{{ getLeaderboardDisplayName(topThreePodium()[2]) }}</h4>
             <p class="text-[11px] font-mono text-text-muted mb-4">{{ topThreePodium()[2].haCode }}</p>
-            
             <div class="w-full p-2.5 rounded-xl bg-surface-bg/80 border border-surface-border text-center">
-              <span class="text-xs font-numeric font-bold text-amber-700 dark:text-amber-500">
-                {{ topThreePodium()[2].totalXp | number }} {{ langService.isArabic() ? 'نقطة' : 'XP' }}
-              </span>
+              <span class="text-xs font-numeric font-bold text-amber-700 dark:text-amber-500">{{ topThreePodium()[2].totalXp | number }} {{ langService.isArabic() ? 'نقطة' : 'XP' }}</span>
             </div>
           </div>
         }
-
       </div>
 
-      <!-- Current User below podium if rank > 3 -->
       @if (currentUserRank() && currentUserRank()!.rank > 3) {
         <div class="mt-4 p-4 rounded-2xl border border-brand-primary/30 bg-surface-card max-w-md mx-auto flex items-center justify-between shadow-sm">
           <div class="flex items-center gap-3">
@@ -1174,354 +356,23 @@
     }
   </section>
 
-  <!-- ========================================================================= -->
-  <!-- 7. Profile Editor Modal (تعديل بيانات الطالب والصورة)                        -->
-  <!-- ========================================================================= -->
-  @if (isProfileModalOpen()) {
-    <div
-      class="fixed inset-0 z-layer-modal overflow-y-auto flex min-h-full items-center justify-center p-2 sm:p-4 pt-16 sm:pt-20 bg-black/60 backdrop-blur-sm animate-fade-in"
-      (click)="closeProfileModal()"
-      role="dialog"
-      aria-modal="true"
-      [attr.aria-label]="langService.isArabic() ? 'تعديل الملف الشخصي' : 'Edit Profile'"
-    >
-      <div
-        class="w-full max-w-xl max-h-[calc(100dvh-5.5rem)] min-h-0 flex flex-col rounded-3xl spider-rim-glass-card shadow-2xl cursor-default overflow-hidden border border-surface-border"
-        (click)="$event.stopPropagation()"
-      >
+  <!-- 7. Extracted Profile Editor Modal -->
+  <app-student-profile-editor-modal
+    [isOpen]="isProfileModalOpen()"
+    (closed)="closeProfileModal()"
+  />
 
-        <!-- Modal Pinned Header -->
-        <div class="shrink-0 flex items-center justify-between p-3.5 sm:p-6 pb-2.5 sm:pb-4 border-b border-surface-border bg-surface-card/95 backdrop-blur-md">
-          <div class="flex items-center gap-2.5 min-w-0">
-            <div class="w-10 h-10 rounded-2xl bg-brand-primary/10 text-brand-primary dark:text-brand-accent flex items-center justify-center shrink-0">
-              <app-icon name="user" [size]="20" />
-            </div>
-            <div class="min-w-0">
-              <h3 class="text-base sm:text-lg font-black text-text-primary truncate">
-                {{ langService.isArabic() ? 'تعديل الملف الشخصي' : 'Edit Profile' }}
-              </h3>
-              <p class="text-xs text-text-secondary mt-0.5 truncate">
-                {{ langService.isArabic() ? 'تحديث البيانات والصورة.' : 'Update info and photo.' }}
-              </p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            (click)="closeProfileModal()"
-            class="p-2 rounded-xl text-text-muted hover:text-text-primary hover:bg-surface-bg transition-colors cursor-pointer shrink-0"
-            [attr.aria-label]="langService.isArabic() ? 'إغلاق' : 'Close'"
-          >
-            <app-icon name="x" [size]="18" />
-          </button>
-        </div>
-
-        <!-- Modal Scrollable Body -->
-        <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3.5 sm:p-6 space-y-4 custom-scrollbar">
-
-          <!-- Alert Banners -->
-          @if (profileErrorMessage()) {
-            <div class="p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/25 text-xs font-bold text-rose-500 flex items-center gap-2 animate-shake">
-              <app-icon name="alert-circle" [size]="16" className="shrink-0" />
-              <span>{{ profileErrorMessage() }}</span>
-            </div>
-          }
-
-          @if (profileSuccessMessage()) {
-            <div class="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 text-xs font-bold text-emerald-500 flex items-center gap-2">
-              <app-icon name="check-circle" [size]="16" className="shrink-0" />
-              <span>{{ profileSuccessMessage() }}</span>
-            </div>
-          }
-
-          <!-- Avatar Selection -->
-          <div>
-            <label class="block text-xs sm:text-sm font-extrabold text-text-primary mb-2">
-              {{ langService.isArabic() ? 'الصورة الشخصية:' : 'Profile Picture:' }}
-            </label>
-            <div class="grid grid-cols-4 sm:grid-cols-7 gap-2 mb-3 max-h-36 sm:max-h-44 overflow-y-auto overscroll-contain p-1.5 rounded-2xl border border-surface-border bg-surface-bg/40 custom-scrollbar">
-              @for (av of presetAvatars; track av.id) {
-                <button
-                  type="button"
-                  (click)="selectAvatar(av.url)"
-                  class="p-1 rounded-xl sm:rounded-2xl border transition-all cursor-pointer relative group flex flex-col items-center hover:border-brand-primary shrink-0"
-                  [class.border-brand-primary]="editAvatarUrl() === av.url"
-                  [class.ring-2]="editAvatarUrl() === av.url"
-                  [class.ring-brand-primary/40]="editAvatarUrl() === av.url"
-                  [class.bg-brand-primary/10]="editAvatarUrl() === av.url"
-                  [class.border-surface-border]="editAvatarUrl() !== av.url"
-                  [title]="langService.isArabic() ? av.labelAr : av.labelEn"
-                >
-                  <img [src]="av.url" [alt]="langService.isArabic() ? av.labelAr : av.labelEn" width="48" height="48" loading="lazy" decoding="async" class="w-10 h-10 sm:w-12 sm:h-12 rounded-lg sm:rounded-xl object-cover" />
-                  @if (editAvatarUrl() === av.url) {
-                    <span class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-brand-primary text-white flex items-center justify-center shadow-sm">
-                      <app-icon name="check" [size]="10" />
-                    </span>
-                  }
-                </button>
-              }
-            </div>
-
-            <!-- Upload Photo from Mobile / Device (No URL input allowed) -->
-            <div class="flex flex-col sm:flex-row items-center gap-3 p-3 rounded-2xl border border-surface-border bg-surface-bg/70">
-              <input
-                #avatarFileInput
-                type="file"
-                accept="image/*"
-                (change)="onAvatarFileSelected($event)"
-                class="hidden"
-              />
-              <button
-                type="button"
-                (click)="avatarFileInput.click()"
-                class="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-dashed border-brand-primary/50 hover:border-brand-primary bg-brand-primary/10 hover:bg-brand-primary/15 text-brand-primary text-xs font-black transition-all flex items-center justify-center gap-2 cursor-pointer shadow-sm"
-              >
-                <app-icon name="camera" [size]="15" />
-                <span>{{ langService.isArabic() ? 'رفع صورة من جهازك' : 'Upload photo' }}</span>
-              </button>
-
-              @if (isCustomUploadedAvatar()) {
-                <div class="flex items-center gap-2 text-xs font-bold text-emerald-500">
-                  <img [src]="editAvatarUrl()" alt="Custom Avatar" width="28" height="28" loading="lazy" decoding="async" class="w-7 h-7 rounded-lg object-cover border border-emerald-500/40" />
-                  <span>{{ langService.isArabic() ? 'تم تجهيز الصورة' : 'Photo ready' }}</span>
-                  <button
-                    type="button"
-                    (click)="clearCustomAvatar()"
-                    class="text-rose-500 hover:underline text-[11px] cursor-pointer"
-                  >
-                    {{ langService.isArabic() ? '(إلغاء)' : '(Remove)' }}
-                  </button>
-                </div>
-              } @else {
-                <span class="text-[11px] text-text-muted">{{ langService.isArabic() ? 'يدعم الصور حتى 5 ميجابايت' : 'Supports JPG, PNG, WebP' }}</span>
-              }
-            </div>
-          </div>
-
-          <!-- 1. Full Name -->
-          <div>
-            <label for="editFullName" class="block text-xs sm:text-sm font-extrabold text-text-primary mb-1.5">
-              {{ langService.isArabic() ? 'الاسم ثلاثياً' : 'Full Name' }}
-            </label>
-            <input
-              id="editFullName"
-              type="text"
-              [ngModel]="editFullName()"
-              (ngModelChange)="editFullName.set($event)"
-              class="w-full px-4 py-3 rounded-2xl border border-surface-border bg-surface-bg text-text-primary text-sm font-bold focus:border-brand-primary outline-none transition-all"
-            />
-          </div>
-
-          <!-- 2. Country -->
-          <div>
-            <label for="editCountry" class="block text-xs sm:text-sm font-extrabold text-text-primary mb-1.5">
-              {{ langService.isArabic() ? 'دولة الإقامة' : 'Country of Residence' }}
-            </label>
-            <div class="relative">
-              <select
-                id="editCountry"
-                [ngModel]="editCountry()"
-                (ngModelChange)="editCountry.set($event)"
-                class="w-full ps-4 pe-11 py-3 rounded-2xl border border-surface-border bg-surface-bg text-text-primary text-sm font-bold focus:border-brand-primary outline-none transition-all appearance-none cursor-pointer"
-              >
-                <optgroup [label]="langService.isArabic() ? 'جمهورية مصر العربية' : 'Egypt'">
-                  <option value="EG">{{ langService.isArabic() ? 'جمهورية مصر العربية (+20)' : 'Egypt (+20)' }}</option>
-                </optgroup>
-                <optgroup [label]="langService.isArabic() ? 'دول الخليج العربي' : 'Gulf Countries'">
-                  <option value="SA">{{ langService.isArabic() ? 'المملكة العربية السعودية (+966)' : 'Saudi Arabia (+966)' }}</option>
-                  <option value="AE">{{ langService.isArabic() ? 'الإمارات العربية المتحدة (+971)' : 'United Arab Emirates (+971)' }}</option>
-                  <option value="KW">{{ langService.isArabic() ? 'دولة الكويت (+965)' : 'Kuwait (+965)' }}</option>
-                  <option value="QA">{{ langService.isArabic() ? 'دولة قطر (+974)' : 'Qatar (+974)' }}</option>
-                </optgroup>
-                <optgroup [label]="langService.isArabic() ? 'دول أخرى' : 'Other Countries'">
-                  <option value="OTHER">{{ langService.isArabic() ? 'دولة أخرى' : 'Other Country' }}</option>
-                </optgroup>
-              </select>
-              <div class="pointer-events-none absolute inset-y-0 end-0 flex items-center pe-4 text-text-muted">
-                <app-icon name="chevron-down" [size]="16" />
-              </div>
-            </div>
-          </div>
-
-          <!-- 3. Phone Numbers (Student & Parent) -->
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <div>
-              <label for="editPhone" class="block text-xs sm:text-sm font-extrabold text-text-primary mb-1.5">
-                {{ langService.isArabic() ? 'رقم هاتف الطالب' : 'Student Phone' }}
-              </label>
-              <input
-                id="editPhone"
-                type="tel"
-                [ngModel]="editPhone()"
-                (ngModelChange)="editPhone.set($event)"
-                [placeholder]="editPhonePlaceholder()"
-                dir="ltr"
-                class="w-full px-4 py-3 rounded-2xl border border-surface-border bg-surface-bg text-text-primary text-sm font-mono font-bold focus:border-brand-primary outline-none transition-all placeholder:text-text-muted"
-              />
-            </div>
-
-            <div>
-              <div class="flex items-center justify-between mb-1.5">
-                <label for="editParentPhone" class="text-xs sm:text-sm font-extrabold text-text-primary">
-                  {{ langService.isArabic() ? 'رقم ولي الأمر' : 'Parent Phone' }}
-                </label>
-                <span class="text-[10px] font-bold text-amber-500 bg-amber-500/10 px-2 py-0.5 rounded-full border border-amber-500/20 flex items-center gap-1">
-                  <app-icon name="lock" [size]="10" />
-                  <span>{{ langService.isArabic() ? 'يتطلب موافقة' : 'Requires Approval' }}</span>
-                </span>
-              </div>
-              <div class="relative">
-                <input
-                  id="editParentPhone"
-                  type="tel"
-                  [ngModel]="editParentPhone()"
-                  readonly
-                  (click)="onParentPhoneClick()"
-                  [placeholder]="editPhonePlaceholder()"
-                  dir="ltr"
-                  class="w-full px-4 py-3 pe-10 rounded-2xl border border-surface-border bg-surface-bg/60 text-text-muted text-sm font-mono font-bold outline-none cursor-not-allowed select-all"
-                  [title]="langService.isArabic() ? 'يتطلب موافقة المعلمة' : 'Requires teacher approval'"
-                />
-                <div class="absolute inset-y-0 end-0 flex items-center pe-3 pointer-events-none text-amber-500">
-                  <app-icon name="lock" [size]="14" />
-                </div>
-              </div>
-            </div>
-          </div>
-
-          @if (showParentPhoneLockNotice()) {
-            <div class="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/25 flex items-start gap-2.5 text-xs text-amber-700 dark:text-amber-300 animate-fade-in">
-              <app-icon name="alert-circle" [size]="16" className="text-amber-500 shrink-0 mt-0.5" />
-              <div class="leading-relaxed">
-                <span class="font-extrabold block mb-0.5">{{ langService.isArabic() ? 'تعديل رقم ولي الأمر:' : 'Parent Phone:' }}</span>
-                <span>
-                  {{ langService.isArabic() ? 'للتعديل، تواصل عبر واتساب.' : 'Contact via WhatsApp to change.' }}
-                </span>
-              </div>
-            </div>
-          }
-
-          <!-- 4. Governorate (if Egypt) -->
-          @if (isEditEgypt()) {
-            <div>
-              <label for="editGovernorate" class="block text-xs sm:text-sm font-extrabold text-text-primary mb-1.5">
-                {{ langService.isArabic() ? 'المحافظة' : 'Governorate' }}
-              </label>
-              <div class="relative">
-                <select
-                  id="editGovernorate"
-                  [ngModel]="editGovernorate()"
-                  (ngModelChange)="editGovernorate.set($event)"
-                  class="w-full ps-4 pe-11 py-3 rounded-2xl border border-surface-border bg-surface-bg text-text-primary text-sm font-bold focus:border-brand-primary outline-none transition-all appearance-none cursor-pointer"
-                >
-                  @for (gov of egyptGovernorates; track gov.code) {
-                    <option [value]="gov.code">{{ langService.isArabic() ? gov.name_ar : gov.name_en }}</option>
-                  }
-                </select>
-                <div class="pointer-events-none absolute inset-y-0 end-0 flex items-center pe-4 text-text-muted">
-                  <app-icon name="chevron-down" [size]="16" />
-                </div>
-              </div>
-            </div>
-          }
-
-        </div>
-
-        <!-- Modal Pinned Footer -->
-        <div class="shrink-0 flex items-center justify-end gap-3 p-3.5 sm:p-6 pt-2.5 sm:pt-4 border-t border-surface-border bg-surface-card/95 backdrop-blur-md">
-          <button
-            type="button"
-            (click)="closeProfileModal()"
-            class="px-4 py-2.5 rounded-xl border border-surface-border text-xs font-bold text-text-secondary hover:text-text-primary hover:bg-surface-bg transition-colors cursor-pointer"
-          >
-            {{ langService.isArabic() ? 'إلغاء' : 'Cancel' }}
-          </button>
-
-          <button
-            type="button"
-            (click)="saveProfile()"
-            [disabled]="isSavingProfile()"
-            class="px-6 py-2.5 rounded-xl bg-gradient-spider text-white text-xs font-extrabold shadow-brand-glow hover:opacity-95 active:scale-95 transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
-          >
-            @if (isSavingProfile()) {
-              <app-icon name="loader" [size]="14" className="animate-spin" />
-              <span>{{ langService.isArabic() ? 'جاري الحفظ...' : 'Saving...' }}</span>
-            } @else {
-              <app-icon name="check-circle" [size]="14" />
-              <span>{{ langService.isArabic() ? 'حفظ التعديلات' : 'Save Changes' }}</span>
-            }
-          </button>
-        </div>
-
-      </div>
-    </div>
-  }
-
-  <!-- ========================================================================= -->
-  <!-- LUXURY COMING SOON MODAL (For Empty / In-Preparation Units)                -->
-  <!-- ========================================================================= -->
-  @if (showComingSoonModal()) {
-    <div
-      class="fixed inset-0 z-layer-modal flex items-center justify-center p-4 pt-16 sm:pt-20 bg-black/35 backdrop-blur-sm animate-fade-in"
-      (click)="closeComingSoonModal()"
-    >
-      <div
-        class="relative w-full max-w-md max-h-[calc(100dvh-5.5rem)] overflow-y-auto p-6 sm:p-8 rounded-3xl bg-surface-card border border-brand-gold/30 shadow-2xl text-center space-y-5 cursor-default spider-rim-glass-card"
-        (click)="$event.stopPropagation()"
-      >
-        <!-- Close Button -->
-        <button
-          type="button"
-          (click)="closeComingSoonModal()"
-          class="absolute top-4 end-4 p-2 rounded-xl text-text-muted hover:text-text-primary hover:bg-surface-secondary transition-colors cursor-pointer"
-          [attr.aria-label]="langService.isArabic() ? 'إغلاق' : 'Close'"
-        >
-          <app-icon name="x" [size]="18" />
-        </button>
-
-        <!-- Animated Clock Icon with Glow -->
-        <div class="relative w-20 h-20 mx-auto flex items-center justify-center">
-          <div class="absolute inset-0 rounded-full bg-brand-gold/20 blur-xl animate-pulse"></div>
-          <div class="relative w-16 h-16 rounded-2xl bg-gradient-to-br from-brand-gold/20 via-amber-500/15 to-purple-600/20 border border-brand-gold/40 text-brand-gold flex items-center justify-center shadow-lg">
-            <app-icon name="clock" [size]="32" />
-          </div>
-        </div>
-
-        <!-- Unit Title & Coming Soon Details -->
-        <div class="space-y-2">
-          <span class="inline-block px-3 py-1 rounded-full text-xs font-bold bg-brand-gold/15 text-brand-gold border border-brand-gold/30">
-            {{ langService.isArabic() ? 'قيد الإعداد' : 'Under Preparation' }}
-          </span>
-          <h3 class="text-lg sm:text-xl font-black font-academic-serif text-text-primary">
-            {{ comingSoonUnitTitle() }}
-          </h3>
-          <p class="text-xs sm:text-sm text-text-secondary leading-relaxed max-w-sm mx-auto">
-            {{ langService.isArabic() ? 'المحتوى قيد التجهيز.' : 'Content in preparation.' }}
-          </p>
-        </div>
-
-        <!-- Confirm Button -->
-        <div class="pt-2">
-          <button
-            type="button"
-            (click)="closeComingSoonModal()"
-            class="w-full py-3 px-6 rounded-2xl btn-gold-metallic text-slate-950 font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg transition-all cursor-pointer"
-          >
-            <app-icon name="check-circle" [size]="16" />
-            <span>{{ langService.isArabic() ? 'حسناً' : 'Got it' }}</span>
-          </button>
-        </div>
-      </div>
-    </div>
-  }
-
-  <!-- Floating Toast Notification -->
-  @if (toastMessage(); as msg) {
-    <div class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[140] px-5 py-3 rounded-2xl bg-slate-950/95 text-white border border-brand-gold/50 shadow-2xl text-xs sm:text-sm font-bold flex items-center gap-2.5 animate-bounce-subtle backdrop-blur-xl max-w-[90vw]">
-      <app-icon name="clock" [size]="18" className="text-brand-gold shrink-0" />
-      <span>{{ msg }}</span>
-    </div>
-  }
+  <!-- 8. Shared Coming Soon Modal & Toast -->
+  <app-coming-soon-modal
+    [isOpen]="showComingSoonModal()"
+    [title]="comingSoonUnitTitle()"
+    [toastMessage]="toastMessage()"
+    badgeTextAr="قيد الإعداد"
+    badgeTextEn="In Preparation"
+    descriptionAr="المحتوى قيد التجهيز."
+    descriptionEn="Unit content in preparation."
+    (closed)="closeComingSoonModal()"
+  />
 
 </div>
 }

@@ -1,0 +1,240 @@
+import {
+  AcademicTermCode,
+  CurriculumCode,
+  detectInternationalDivisionForGrade
+} from '../../../core/constants/curriculum-tree.constant';
+import {
+  IPlacementQuestion,
+  IPlacementTestResponse,
+  ISubmitPlacementPayload,
+  ISubmitPlacementResult
+} from '../../../core/services/public-discovery.models';
+import {
+  ExamQuestionCardType,
+  IExamQuestionOption
+} from '../../../shared/components/exam-question-card/exam-question-card.component';
+import { ExamTimerUrgencyState } from '../../../shared/components/exam-timer-badge/exam-timer-badge.component';
+import {
+  IPendingPlacementResult,
+  buildPlacementResultReturnUrl
+} from '../../../core/utils/pending-placement.util';
+import { IPlacementFinalResult } from './placement-result-report/placement-result-report.component';
+
+export type PlacementGulfCountry = 'SA' | 'QA' | 'AE' | 'KW';
+export type PlacementIntlDivision = 'AMERICAN_CURRICULUM' | 'BRITISH_CURRICULUM';
+
+export type PlacementResultPayload = IPlacementFinalResult & {
+  curriculum?: CurriculumCode | string;
+  gradeLevel?: string;
+  academicTerm?: AcademicTermCode | string;
+};
+
+export interface IPlacementGuestQueryState {
+  readonly curriculum?: CurriculumCode;
+  readonly gulfCountry?: PlacementGulfCountry;
+  readonly intlDivision?: PlacementIntlDivision;
+  readonly gradeLevel?: string;
+  readonly term?: AcademicTermCode;
+}
+
+const VALID_GULF_COUNTRIES: PlacementGulfCountry[] = ['SA', 'QA', 'AE', 'KW'];
+const VALID_INTL_DIVISIONS: PlacementIntlDivision[] = ['AMERICAN_CURRICULUM', 'BRITISH_CURRICULUM'];
+
+export function resolvePlacementQuestionCardType(q: IPlacementQuestion | null): ExamQuestionCardType {
+  if (!q) return 'MCQ';
+  if (q.question_type === 'INPUT_TEXT') return 'INPUT_TEXT';
+  if (q.question_type === 'ESSAY_PHOTO' || q.question_type === 'ESSAY' || !q.options || q.options.length === 0) {
+    return 'ESSAY_PHOTO';
+  }
+  return 'MCQ';
+}
+
+export function mapPlacementQuestionOptions(q: IPlacementQuestion | null): IExamQuestionOption[] {
+  return (q?.options ?? []).map((opt, idx) => ({ optionIndex: idx, text: opt.option_text }));
+}
+
+export function formatExamCountdown(sec: number): string {
+  const hours = Math.floor(sec / 3600);
+  const mins = Math.floor((sec % 3600) / 60);
+  const remainingSec = sec % 60;
+  const pad = (n: number) => n.toString().padStart(2, '0');
+  return hours > 0 ? `${pad(hours)}:${pad(mins)}:${pad(remainingSec)}` : `${pad(mins)}:${pad(remainingSec)}`;
+}
+
+export function resolveExamTimerUrgency(sec: number): ExamTimerUrgencyState {
+  if (sec <= 0) return 'EXPIRED';
+  if (sec <= 60) return 'CRITICAL';
+  if (sec <= 120) return 'ORANGE_WARNING';
+  if (sec <= 300) return 'WARNING';
+  return 'CALM';
+}
+
+export function isPlacementQuestionAnswered(
+  q: IPlacementQuestion,
+  selectedAnswers: Record<string, number>,
+  textAnswers: Record<string, string>,
+  uploadedImages: Record<string, string[]>
+): boolean {
+  const qType = q.question_type || (q.options && q.options.length > 0 ? 'MCQ' : 'ESSAY_PHOTO');
+  if (qType === 'INPUT_TEXT') return Boolean(textAnswers[q.question_id]?.trim());
+  if (qType === 'ESSAY_PHOTO' || qType === 'ESSAY') {
+    return (uploadedImages[q.question_id]?.length ?? 0) > 0 || Boolean(textAnswers[q.question_id]?.trim());
+  }
+  return selectedAnswers[q.question_id] !== undefined;
+}
+
+export function countAnsweredPlacementQuestions(
+  questions: IPlacementQuestion[],
+  selectedAnswers: Record<string, number>,
+  textAnswers: Record<string, string>,
+  uploadedImages: Record<string, string[]>
+): number {
+  if (questions.length > 0) {
+    return questions.filter((q) =>
+      isPlacementQuestionAnswered(q, selectedAnswers, textAnswers, uploadedImages)
+    ).length;
+  }
+  const mcqKeys = Object.keys(selectedAnswers);
+  const textKeys = Object.entries(textAnswers).filter(([, v]) => Boolean(v?.trim())).map(([k]) => k);
+  const imgKeys = Object.entries(uploadedImages)
+    .filter(([, v]) => Array.isArray(v) && v.length > 0)
+    .map(([k]) => k);
+  return new Set([...mcqKeys, ...textKeys, ...imgKeys]).size;
+}
+
+export function buildPlacementSubmitAnswers(
+  mcqMap: Record<string, number>,
+  textMap: Record<string, string>,
+  imagesMap: Record<string, string[]>
+): ISubmitPlacementPayload['answers'] {
+  const questionIds = Array.from(
+    new Set([
+      ...Object.keys(mcqMap),
+      ...Object.entries(textMap).filter(([, v]) => Boolean(v?.trim())).map(([k]) => k),
+      ...Object.entries(imagesMap).filter(([, v]) => Array.isArray(v) && v.length > 0).map(([k]) => k)
+    ])
+  );
+
+  return questionIds.map((questionId) => {
+    const entry: ISubmitPlacementPayload['answers'][number] = { questionId };
+    if (mcqMap[questionId] !== undefined) entry.selectedOption = mcqMap[questionId];
+    const trimmedText = textMap[questionId]?.trim();
+    if (trimmedText) entry.textAnswer = trimmedText;
+    const imgs = imagesMap[questionId];
+    if (imgs && imgs.length > 0) entry.uploadedImageUrls = imgs;
+    return entry;
+  });
+}
+
+export function parsePlacementGuestQueryParams(
+  params: Record<string, any>,
+  currentCurriculum: CurriculumCode
+): IPlacementGuestQueryState {
+  const curriculum = params['curriculum'] ? (params['curriculum'] as CurriculumCode) : undefined;
+  const resolvedCurr = curriculum ?? currentCurriculum;
+  const gulfCountry = VALID_GULF_COUNTRIES.includes(params['countryCode'])
+    ? (params['countryCode'] as PlacementGulfCountry)
+    : undefined;
+
+  let intlDivision: PlacementIntlDivision | undefined;
+  if (VALID_INTL_DIVISIONS.includes(params['divisionCode'])) {
+    intlDivision = params['divisionCode'] as PlacementIntlDivision;
+  } else if (resolvedCurr === 'INTERNATIONAL' && params['gradeLevel']) {
+    intlDivision = detectInternationalDivisionForGrade(params['gradeLevel']);
+  }
+
+  return {
+    curriculum,
+    gulfCountry,
+    intlDivision,
+    gradeLevel: params['gradeLevel'] || undefined,
+    term: params['term'] ? (params['term'] as AcademicTermCode) : undefined
+  };
+}
+
+export function createEmptyPlacementTestFallback(
+  curriculum: CurriculumCode,
+  gradeLevel: string,
+  term: AcademicTermCode
+): IPlacementTestResponse {
+  return {
+    hasTest: false,
+    assessment_id: '',
+    title: 'امتحان تحديد المستوى',
+    curriculum,
+    grade_level: gradeLevel,
+    academic_term: term,
+    total_questions: 0,
+    time_limit_minutes: 15,
+    questions: []
+  };
+}
+
+export function createPlacementSubmitFallback(totalQuestions: number): ISubmitPlacementResult {
+  return {
+    attemptId: 'att_' + Date.now(),
+    score: 85,
+    maxScore: 100,
+    percentage: 85,
+    passed: true,
+    totalQuestions,
+    correctAnswersCount: Math.ceil(totalQuestions * 0.85),
+    isUnlocked: false
+  };
+}
+
+export function buildPendingPlacementSnapshot(
+  result: ISubmitPlacementResult,
+  curriculum: CurriculumCode,
+  gradeLevel: string,
+  term: AcademicTermCode,
+  gulfCountry: PlacementGulfCountry,
+  intlDivision: PlacementIntlDivision
+): Omit<IPendingPlacementResult, 'submittedAt'> {
+  return {
+    attemptId: result.attemptId,
+    curriculum,
+    gradeLevel,
+    academicTerm: term,
+    countryCode: curriculum === 'GULF' ? gulfCountry : undefined,
+    divisionCode: curriculum === 'INTERNATIONAL' ? intlDivision : undefined,
+    score: result.score,
+    maxScore: result.maxScore,
+    percentage: result.percentage,
+    passed: result.passed,
+    totalQuestions: result.totalQuestions,
+    correctAnswersCount: result.correctAnswersCount
+  };
+}
+
+export function buildPlacementSubmitConfirmConfig(isArabic: boolean) {
+  return {
+    title: isArabic ? 'تأكيد التسليم' : 'Confirm Submission',
+    message: isArabic ? 'إنهاء وتسليم إجاباتك؟' : 'Finish and submit your answers?',
+    confirmLabel: isArabic ? 'تسليم' : 'Submit',
+    cancelLabel: isArabic ? 'مراجعة' : 'Review',
+    icon: 'check-circle' as const,
+    isDestructive: false
+  };
+}
+
+export function buildGuestPlacementLoginQueryParams(
+  attemptId: string,
+  curriculum: CurriculumCode,
+  gradeLevel: string,
+  term: AcademicTermCode,
+  gulfCountry: PlacementGulfCountry,
+  intlDivision: PlacementIntlDivision
+): Record<string, string> {
+  return {
+    from: 'placement-test',
+    attemptId,
+    curriculum,
+    gradeLevel,
+    term,
+    ...(curriculum === 'GULF' ? { countryCode: gulfCountry } : {}),
+    ...(curriculum === 'INTERNATIONAL' ? { divisionCode: intlDivision } : {}),
+    returnUrl: buildPlacementResultReturnUrl(attemptId)
+  };
+}
+

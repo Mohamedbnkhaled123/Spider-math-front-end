@@ -1,0 +1,47 @@
+import { Component, ChangeDetectionStrategy, inject, input, output } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
+import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
+import {
+  CANONICAL_CURRICULUM_TREE,
+  GULF_COUNTRIES_DATA,
+  INTERNATIONAL_DIVISIONS_DATA,
+  CurriculumCode,
+  AcademicTermCode,
+  IStageGroupedGrades
+} from '../../../../core/constants/curriculum-tree.constant';
+import { IGradeItemData } from '../../../../core/services/public-discovery.models';
+
+export type PlacementGulfCode = 'SA' | 'QA' | 'AE' | 'KW';
+export type PlacementIntlDivisionCode = 'AMERICAN_CURRICULUM' | 'BRITISH_CURRICULUM';
+
+@Component({
+  selector: 'app-landing-placement-modal',
+  standalone: true,
+  imports: [CommonModule, AppIconComponent],
+  templateUrl: './landing-placement-modal.component.html',
+  changeDetection: ChangeDetectionStrategy.OnPush
+})
+export class LandingPlacementModalComponent {
+  readonly langService = inject(LangService);
+
+  readonly canonicalCurricula = CANONICAL_CURRICULUM_TREE;
+  readonly gulfCountries = GULF_COUNTRIES_DATA;
+  readonly intlDivisions = INTERNATIONAL_DIVISIONS_DATA;
+
+  readonly isOpen = input<boolean>(false);
+  readonly curriculum = input<CurriculumCode>('EGYPTIAN');
+  readonly gulfCountry = input<PlacementGulfCode>('SA');
+  readonly intlDivision = input<PlacementIntlDivisionCode>('AMERICAN_CURRICULUM');
+  readonly grade = input<string>('SEC_3');
+  readonly gradeGroups = input<readonly IStageGroupedGrades<IGradeItemData>[]>([]);
+  readonly hasTerms = input<boolean>(true);
+  readonly activeAcademicTerm = input<AcademicTermCode>('TERM_1');
+
+  readonly closed = output<void>();
+  readonly curriculumSelected = output<CurriculumCode>();
+  readonly gulfCountrySelected = output<PlacementGulfCode>();
+  readonly intlDivisionSelected = output<PlacementIntlDivisionCode>();
+  readonly gradeSelected = output<string>();
+  readonly startPlacement = output<void>();
+}

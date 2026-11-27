@@ -1,0 +1,140 @@
+@if (isOpen()) {
+  <div
+    class="fixed inset-0 z-layer-modal bg-black/50 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 pt-16 sm:pt-20 overflow-y-auto"
+    data-testid="delete-submissions-modal"
+    (click)="closeRequested.emit()"
+  >
+    <div
+      class="w-full max-w-lg rounded-3xl border border-surface-border bg-surface-card p-5 sm:p-6 shadow-2xl space-y-4 text-xs"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="flex items-start justify-between gap-3 pb-3 border-b border-surface-border">
+        <div class="flex items-start gap-3">
+          <span class="w-10 h-10 rounded-2xl bg-rose-500/15 border border-rose-500/30 text-rose-500 flex items-center justify-center shrink-0">
+            <app-icon name="trash" [size]="18" />
+          </span>
+          <div class="space-y-0.5">
+            <h3 class="font-black text-sm sm:text-base text-text-primary">
+              {{ langService.isArabic()
+                ? ('إجراء على التسليمات والواجبات (' + targetCount() + ')')
+                : ('Manage Selected Submissions (' + targetCount() + ')') }}
+            </h3>
+            <p class="text-[11px] text-text-muted">
+              {{ langService.isArabic()
+                ? 'اختاري بين الحذف من لوحتك فقط مع بقاء مراجعة الطالب، أو الحذف النهائي من قاعدة البيانات.'
+                : 'Choose whether to hide from teacher dashboard only (student retains review) or permanently delete.' }}
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          (click)="closeRequested.emit()"
+          class="w-8 h-8 rounded-xl bg-surface-bg border border-surface-border flex items-center justify-center text-text-muted hover:text-text-primary cursor-pointer shrink-0"
+        >
+          <app-icon name="x" [size]="15" />
+        </button>
+      </div>
+
+      <!-- Option 1: Hide from Teacher Only (Student Keeps Review) -->
+      <div class="space-y-2.5">
+        <button
+          type="button"
+          (click)="modeChange.emit('HIDE_FROM_TEACHER')"
+          data-testid="delete-mode-hide"
+          class="w-full p-3.5 rounded-2xl border text-start transition-all cursor-pointer flex items-start gap-3"
+          [class.border-brand-primary]="mode() === 'HIDE_FROM_TEACHER'"
+          [class.bg-brand-primary/10]="mode() === 'HIDE_FROM_TEACHER'"
+          [class.border-surface-border]="mode() !== 'HIDE_FROM_TEACHER'"
+          [class.bg-surface-bg]="mode() !== 'HIDE_FROM_TEACHER'"
+        >
+          <span
+            class="w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5"
+            [class.bg-brand-primary]="mode() === 'HIDE_FROM_TEACHER'"
+            [class.text-white]="mode() === 'HIDE_FROM_TEACHER'"
+            [class.bg-surface-card]="mode() !== 'HIDE_FROM_TEACHER'"
+            [class.text-text-muted]="mode() !== 'HIDE_FROM_TEACHER'"
+          >
+            <app-icon name="eye-off" [size]="15" />
+          </span>
+          <div class="space-y-1">
+            <div class="font-black text-xs sm:text-sm text-text-primary">
+              {{ langService.isArabic()
+                ? 'حذف من لوحة المعلمة فقط (مع بقاء مراجعة الطالب)'
+                : 'Remove from Teacher View Only (Student Keeps Review)' }}
+            </div>
+            <p class="text-[11px] text-text-secondary leading-relaxed">
+              {{ langService.isArabic()
+                ? 'يختفي التسليم من لوحة التصحيح ويمكنكِ إظهاره أو استعادته لاحقاً عبر زر «إظهار المخفيات». يظل الطالب وولي الأمر قادرين على مراجعة الدرجة والإجابات، ولا يمكن للطالب إعادة الحل.'
+                : 'Hides submissions from your grading list (reversible via Show Hidden). Student & parent retain answer/score review and attempt limits stay enforced.' }}
+            </p>
+          </div>
+        </button>
+
+        <!-- Option 2: Permanent Delete -->
+        <button
+          type="button"
+          (click)="modeChange.emit('PERMANENT_DELETE')"
+          data-testid="delete-mode-permanent"
+          class="w-full p-3.5 rounded-2xl border text-start transition-all cursor-pointer flex items-start gap-3"
+          [class.border-rose-500]="mode() === 'PERMANENT_DELETE'"
+          [class.bg-rose-500/10]="mode() === 'PERMANENT_DELETE'"
+          [class.border-surface-border]="mode() !== 'PERMANENT_DELETE'"
+          [class.bg-surface-bg]="mode() !== 'PERMANENT_DELETE'"
+        >
+          <span
+            class="w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5"
+            [class.bg-rose-600]="mode() === 'PERMANENT_DELETE'"
+            [class.text-white]="mode() === 'PERMANENT_DELETE'"
+            [class.bg-surface-card]="mode() !== 'PERMANENT_DELETE'"
+            [class.text-rose-500]="mode() !== 'PERMANENT_DELETE'"
+          >
+            <app-icon name="alert-triangle" [size]="15" />
+          </span>
+          <div class="space-y-1">
+            <div class="font-black text-xs sm:text-sm text-rose-500">
+              {{ langService.isArabic()
+                ? 'حذف نهائي من قاعدة البيانات'
+                : 'Permanently Delete from Database' }}
+            </div>
+            <p class="text-[11px] text-text-secondary leading-relaxed">
+              {{ langService.isArabic()
+                ? 'يمسح التسليم نهائياً من عند المعلمة والطالب وولي الأمر ولا يمكن استعادته (مع تحرير محاولة حل جديدة للطالب).'
+                : 'Irreversibly erases the submission from teacher, student, and parent records.' }}
+            </p>
+          </div>
+        </button>
+      </div>
+
+      <div class="pt-3 border-t border-surface-border flex items-center justify-end gap-2">
+        <button
+          type="button"
+          (click)="closeRequested.emit()"
+          [disabled]="isDeleting()"
+          class="px-4 py-2 rounded-xl border border-surface-border bg-surface-bg font-bold text-text-secondary hover:text-text-primary cursor-pointer"
+        >
+          {{ langService.isArabic() ? 'إلغاء' : 'Cancel' }}
+        </button>
+        <button
+          type="button"
+          (click)="confirmRequested.emit()"
+          data-testid="confirm-delete-submissions-btn"
+          [disabled]="isDeleting()"
+          class="px-5 py-2 rounded-xl font-black text-white shadow-sm flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+          [class.bg-brand-primary]="mode() === 'HIDE_FROM_TEACHER'"
+          [class.bg-rose-600]="mode() === 'PERMANENT_DELETE'"
+        >
+          @if (isDeleting()) {
+            <app-icon name="loader" [size]="14" className="animate-spin" />
+            <span>{{ langService.isArabic() ? 'جاري التنفيذ...' : 'Processing...' }}</span>
+          } @else if (mode() === 'HIDE_FROM_TEACHER') {
+            <app-icon name="eye-off" [size]="14" />
+            <span>{{ langService.isArabic() ? 'إخفاء من لوحتي الآن' : 'Hide from My View' }}</span>
+          } @else {
+            <app-icon name="trash" [size]="14" />
+            <span>{{ langService.isArabic() ? 'تأكيد الحذف النهائي' : 'Confirm Permanent Delete' }}</span>
+          }
+        </button>
+      </div>
+    </div>
+  </div>
+}

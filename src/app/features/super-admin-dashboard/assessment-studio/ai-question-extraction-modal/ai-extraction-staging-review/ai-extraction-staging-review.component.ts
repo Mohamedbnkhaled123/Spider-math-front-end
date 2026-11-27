@@ -1,0 +1,63 @@
+import { ChangeDetectionStrategy, Component, inject, input, output, viewChildren } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { IStagedQuestion } from '@core/models';
+import { AppIconComponent } from '../../../../../shared/components/app-icon/app-icon.component';
+import {
+  IVisualAtomEditRequest,
+  VisualMathEditorComponent
+} from '../../../../../shared/components/visual-math-editor/visual-math-editor.component';
+import { IVisualMathEditorTarget } from '../../../../../shared/components/math-virtual-keyboard/math-virtual-keyboard.models';
+import { LangService } from '../../../../../core/seo-theme-i18n/lang.service';
+import { AiExtractionWizardStore } from '../services/ai-extraction-wizard.store';
+
+@Component({
+  selector: 'app-ai-extraction-staging-review',
+  standalone: true,
+  imports: [CommonModule, AppIconComponent, VisualMathEditorComponent],
+  templateUrl: './ai-extraction-staging-review.component.html',
+  changeDetection: ChangeDetectionStrategy.OnPush
+})
+export class AiExtractionStagingReviewComponent {
+  readonly langService = inject(LangService);
+  readonly store = inject(AiExtractionWizardStore);
+  readonly visualEditors = viewChildren(VisualMathEditorComponent);
+
+  readonly isMultiModule = input<boolean>(false);
+
+  readonly toggleAllRequested = output<boolean>();
+  readonly toggleQuestionRequested = output<string>();
+  readonly setAllModuleRequested = output<1 | 2>();
+  readonly setQuestionModuleRequested = output<{ question: IStagedQuestion; moduleIndex: 1 | 2 }>();
+  readonly toggleMathKeyboardRequested = output<void>();
+  readonly anotherPageRequested = output<void>();
+  readonly pointsChanged = output<{ question: IStagedQuestion; value: string }>();
+  readonly deleteQuestionRequested = output<string>();
+  readonly questionTypeChanged = output<{ question: IStagedQuestion; type: 'MCQ' | 'ESSAY' | 'INPUT_TEXT' }>();
+  readonly questionTextChanged = output<{ question: IStagedQuestion; value: string }>();
+  readonly optionChanged = output<{ question: IStagedQuestion; index: number; value: string }>();
+  readonly correctOptionChanged = output<{ question: IStagedQuestion; index: number }>();
+  readonly addAcceptedAnswerRequested = output<IStagedQuestion>();
+  readonly removeAcceptedAnswerRequested = output<{ question: IStagedQuestion; index: number }>();
+  readonly acceptedAnswerChanged = output<{ question: IStagedQuestion; index: number; value: string }>();
+  readonly openManualSlicerRequested = output<IStagedQuestion>();
+  readonly removeCroppedImageRequested = output<IStagedQuestion>();
+  readonly editorFocused = output<IVisualMathEditorTarget>();
+  readonly keyboardRequested = output<IVisualMathEditorTarget>();
+  readonly atomEditRequested = output<IVisualAtomEditRequest>();
+
+  readonly optionPrefixes = ['a:', 'b:', 'c:', 'd:'];
+
+  getModeLabel(): string {
+    const mode = this.store.extractionMode();
+    if (this.langService.isArabic()) {
+      if (mode === 'SMART_HYBRID') return 'النمط الهجين';
+      if (mode === 'TEXT_LATEX_ONLY') return 'نصوص ومعادلات';
+      if (mode === 'MANUAL_CROP') return 'القص اليدوي';
+      return 'قص كامل';
+    }
+    if (mode === 'SMART_HYBRID') return 'Smart Hybrid';
+    if (mode === 'TEXT_LATEX_ONLY') return 'Text & Formulas';
+    if (mode === 'MANUAL_CROP') return 'Manual Crop';
+    return 'Full Image';
+  }
+}

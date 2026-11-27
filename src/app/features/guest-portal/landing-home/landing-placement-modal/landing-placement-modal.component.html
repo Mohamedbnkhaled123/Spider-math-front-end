@@ -1,0 +1,169 @@
+@if (isOpen()) {
+  <div class="fixed inset-0 z-layer-modal flex items-center justify-center p-4 pt-16 sm:pt-20 overflow-y-auto animate-fade-in">
+    <!-- Backdrop -->
+    <div
+      (click)="closed.emit()"
+      class="fixed inset-0 bg-black/70 backdrop-blur-md transition-opacity"
+    ></div>
+
+    <!-- Modal Card -->
+    <div class="spider-rim-glass-card relative w-full max-w-lg rounded-3xl border border-surface-border bg-surface-modal/95 backdrop-blur-2xl p-6 sm:p-8 shadow-2xl z-10 max-h-[calc(100dvh-5.5rem)] overflow-y-auto">
+      <div class="absolute -top-16 left-1/2 -translate-x-1/2 w-52 h-52 bg-brand-gold/20 rounded-full blur-3xl pointer-events-none"></div>
+
+      <button
+        type="button"
+        (click)="closed.emit()"
+        class="absolute top-5 right-5 rtl:right-auto rtl:left-5 text-text-muted hover:text-text-primary p-2 rounded-xl hover:bg-surface-bg transition-colors cursor-pointer"
+      >
+        <app-icon name="x" [size]="18" />
+      </button>
+
+      <div class="text-center mb-6">
+        <div class="w-14 h-14 rounded-2xl bg-brand-gold/15 border border-brand-gold/30 text-brand-gold mx-auto flex items-center justify-center mb-3">
+          <app-icon name="target" [size]="26" />
+        </div>
+
+        <h3 class="font-academic-serif text-xl sm:text-2xl font-black text-text-primary">
+          {{ langService.isArabic() ? 'مسار الاختبار' : 'Select Track' }}
+        </h3>
+        <p class="text-xs text-text-secondary mt-1">
+          {{ langService.isArabic() ? 'اختر المنهج والصف للبدء:' : 'Select curriculum and grade:' }}
+        </p>
+      </div>
+
+      <!-- Form Selectors -->
+      <div class="space-y-4 text-left rtl:text-right">
+        <!-- 1. Curriculum Dropdown List -->
+        <div>
+          <label class="block text-xs font-black text-text-secondary uppercase tracking-wider mb-1.5">
+            {{ langService.isArabic() ? 'المنهج:' : 'Curriculum:' }}
+          </label>
+          <div class="relative">
+            <select
+              [value]="curriculum()"
+              (change)="curriculumSelected.emit($any($event.target).value)"
+              data-testid="placement-curriculum-select"
+              class="w-full ps-4 pe-10 py-3 rounded-xl border border-surface-border bg-surface-bg text-text-primary text-xs sm:text-sm font-bold focus:border-brand-primary focus:ring-1 focus:ring-brand-primary transition-all cursor-pointer appearance-none"
+            >
+              @for (curr of canonicalCurricula; track curr.code) {
+                <option [value]="curr.code">
+                  {{ langService.isArabic() ? curr.titleAr : curr.titleEn }}
+                </option>
+              }
+            </select>
+            <div
+              data-testid="placement-curriculum-chevron"
+              class="absolute end-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-text-muted flex items-center"
+            >
+              <app-icon name="chevron-down" [size]="16" />
+            </div>
+          </div>
+        </div>
+
+        <!-- 1.5 Gulf Country OR International Division Subdivision -->
+        @if (curriculum() === 'GULF') {
+          <div data-testid="placement-gulf-countries">
+            <label class="block text-xs font-black text-text-secondary uppercase tracking-wider mb-1.5">
+              {{ langService.isArabic() ? 'الدولة الخليجية:' : 'Gulf Country:' }}
+            </label>
+            <div class="grid grid-cols-2 gap-2">
+              @for (country of gulfCountries; track country.code) {
+                <button
+                  type="button"
+                  (click)="gulfCountrySelected.emit(country.code)"
+                  [attr.data-country]="country.code"
+                  class="px-3 py-2.5 rounded-xl border text-xs font-bold transition-all cursor-pointer text-center truncate"
+                  [ngClass]="gulfCountry() === country.code
+                    ? 'bg-brand-gold text-slate-950 border-brand-gold shadow-sm font-black'
+                    : 'bg-surface-bg text-text-secondary border-surface-border hover:border-brand-primary/50 hover:text-text-primary'"
+                >
+                  {{ langService.isArabic() ? country.nameAr : country.nameEn }}
+                </button>
+              }
+            </div>
+          </div>
+        } @else if (curriculum() === 'INTERNATIONAL') {
+          <div data-testid="placement-intl-divisions">
+            <label class="block text-xs font-black text-text-secondary uppercase tracking-wider mb-1.5">
+              {{ langService.isArabic() ? 'القسم الدولي:' : 'International Division:' }}
+            </label>
+            <div class="grid grid-cols-2 gap-2">
+              @for (div of intlDivisions; track div.code) {
+                <button
+                  type="button"
+                  (click)="intlDivisionSelected.emit(div.code)"
+                  [attr.data-division]="div.code"
+                  class="px-3 py-2.5 rounded-xl border text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 text-center truncate"
+                  [ngClass]="intlDivision() === div.code
+                    ? 'bg-brand-gold text-slate-950 border-brand-gold shadow-sm font-black'
+                    : 'bg-surface-bg text-text-secondary border-surface-border hover:border-brand-primary/50 hover:text-text-primary'"
+                >
+                  <app-icon [name]="div.code === 'AMERICAN_CURRICULUM' ? 'award' : 'graduation-cap'" [size]="14" />
+                  <span class="truncate">{{ langService.isArabic() ? div.nameAr : div.nameEn }}</span>
+                </button>
+              }
+            </div>
+          </div>
+        }
+
+        <!-- 2. Grade Level Dropdown List -->
+        <div>
+          <label class="block text-xs font-black text-text-secondary uppercase tracking-wider mb-1.5">
+            {{ langService.isArabic() ? 'الصف:' : 'Grade:' }}
+          </label>
+          <div class="relative">
+            <select
+              [value]="grade()"
+              (change)="gradeSelected.emit($any($event.target).value)"
+              data-testid="placement-grade-select"
+              class="w-full ps-4 pe-10 py-3 rounded-xl border border-surface-border bg-surface-bg text-text-primary text-xs sm:text-sm font-bold focus:border-brand-primary focus:ring-1 focus:ring-brand-primary transition-all cursor-pointer appearance-none"
+            >
+              @for (grp of gradeGroups(); track grp.stageLabel) {
+                <optgroup [label]="grp.stageLabel">
+                  @for (g of grp.grades; track g.code) {
+                    <option [value]="g.code">
+                      {{ langService.isArabic() ? g.titleAr : g.titleEn }}
+                    </option>
+                  }
+                </optgroup>
+              } @empty {
+                <option value="" disabled>
+                  {{ langService.isArabic() ? 'لا توجد صفوف مفعلة في هذا المسار' : 'No active grades for this track' }}
+                </option>
+              }
+            </select>
+            <div
+              data-testid="placement-grade-chevron"
+              class="absolute end-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-text-muted flex items-center"
+            >
+              <app-icon name="chevron-down" [size]="16" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Active Term Notice -->
+        @if (hasTerms()) {
+          <div class="p-3 rounded-xl bg-surface-bg border border-surface-border text-[11px] text-text-secondary flex items-center justify-between">
+            <span class="font-bold text-text-muted">{{ langService.isArabic() ? 'الترم:' : 'Term:' }}</span>
+            <span class="font-extrabold text-brand-primary dark:text-brand-accent">
+              {{ activeAcademicTerm() === 'TERM_1' ? (langService.isArabic() ? 'الترم الأول' : 'Term 1') : (langService.isArabic() ? 'الترم الثاني' : 'Term 2') }}
+            </span>
+          </div>
+        }
+
+        <!-- Action Button -->
+        <div class="pt-2">
+          <button
+            type="button"
+            (click)="startPlacement.emit()"
+            class="btn-gold-metallic w-full py-3.5 sm:py-4 rounded-xl font-black text-xs sm:text-sm text-center flex items-center justify-center gap-2 shadow-lg hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer"
+          >
+            <app-icon name="target" [size]="18" />
+            <span>{{ langService.isArabic() ? 'بدء الاختبار' : 'Start' }}</span>
+            <app-icon [name]="langService.isArabic() ? 'arrow-left' : 'arrow-right'" [size]="16" />
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+}

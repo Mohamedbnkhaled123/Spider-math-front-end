@@ -1,0 +1,202 @@
+<section class="space-y-6">
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div>
+      <h2 class="text-lg sm:text-xl font-black text-text-primary tracking-tight flex items-center gap-2 font-academic-serif">
+        <app-icon name="activity" [size]="20" className="text-brand-primary" />
+        <span>
+          @if (langService.isArabic()) {
+            لوحة الإحصائيات المركزية
+          } @else {
+            Central Analytics
+          }
+        </span>
+      </h2>
+      <p class="text-xs text-text-secondary mt-0.5">
+        {{
+          langService.isArabic()
+            ? 'متابعة الطلاب، طلبات الأجهزة، والتصحيح المعلق.'
+            : 'Student activity, pending devices, and grading.'
+        }}
+      </p>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <a
+        routerLink="/parent"
+        class="px-3 py-1.5 rounded-xl border border-surface-border bg-surface-card hover:border-brand-primary text-text-secondary text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-sm"
+      >
+        <app-icon name="shield" [size]="14" className="text-brand-secondary" />
+        <span>{{ langService.isArabic() ? 'بوابة ولي الأمر' : 'Parent Portal' }}</span>
+      </a>
+
+      <a
+        routerLink="/student"
+        class="px-3 py-1.5 rounded-xl border border-surface-border bg-surface-card hover:border-brand-primary text-text-secondary text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-sm"
+      >
+        <app-icon name="graduation-cap" [size]="14" className="text-brand-primary" />
+        <span>{{ langService.isArabic() ? 'بوابة الطالب' : 'Student Portal' }}</span>
+      </a>
+    </div>
+  </div>
+
+  <!-- Analytics Metric Cards -->
+  <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+    <!-- Pending Devices -->
+    <div
+      role="button"
+      tabindex="0"
+      (click)="tabRequested.emit('students')"
+      (keydown.enter)="tabRequested.emit('students')"
+      class="p-5 rounded-3xl spider-rim-glass-card shadow-glass flex items-center justify-between hover:-translate-y-1 hover:border-amber-500/50 hover:shadow-lg active:scale-[0.99] transition-all duration-300 cursor-pointer group"
+      [title]="langService.isArabic() ? 'عرض الأجهزة بانتظار الاعتماد' : 'View Pending Device Approvals'"
+    >
+      <div>
+        <span class="text-xs font-bold text-text-muted group-hover:text-amber-500 transition-colors block">
+          {{ langService.isArabic() ? 'أجهزة معلقة' : 'Pending Devices' }}
+        </span>
+        @if (isLoading() && snapshot().pendingDevicesCount === 0) {
+          <span class="inline-block skeleton-gold h-7 w-12 rounded-lg mt-1"></span>
+        } @else {
+          <span class="text-2xl font-black text-amber-500 font-mono mt-1 block">
+            {{ snapshot().pendingDevicesCount }}
+          </span>
+        }
+      </div>
+      <div class="w-12 h-12 rounded-2xl bg-amber-500/10 text-amber-500 flex items-center justify-center group-hover:scale-110 transition-transform">
+        <app-icon name="lock" [size]="20" />
+      </div>
+    </div>
+
+    <!-- Pending Grading -->
+    <div
+      role="button"
+      tabindex="0"
+      (click)="tabRequested.emit('grading')"
+      (keydown.enter)="tabRequested.emit('grading')"
+      class="p-5 rounded-3xl spider-rim-glass-card shadow-glass flex items-center justify-between hover:-translate-y-1 hover:border-brand-primary/50 hover:shadow-lg active:scale-[0.99] transition-all duration-300 cursor-pointer group"
+      [title]="langService.isArabic() ? 'عرض الامتحانات بانتظار التصحيح' : 'View Assessments Awaiting Grading'"
+    >
+      <div>
+        <span class="text-xs font-bold text-text-muted group-hover:text-brand-primary transition-colors block">
+          {{ langService.isArabic() ? 'امتحانات بانتظار التصحيح' : 'Assessments Awaiting Grading' }}
+        </span>
+        @if (isLoading() && snapshot().pendingGradingCount === 0) {
+          <span class="inline-block skeleton-gold h-7 w-12 rounded-lg mt-1"></span>
+        } @else {
+          <span class="text-2xl font-black text-gold-accent font-mono mt-1 block">
+            {{ snapshot().pendingGradingCount }}
+          </span>
+        }
+      </div>
+      <div class="w-12 h-12 rounded-2xl bg-brand-primary/10 text-brand-primary flex items-center justify-center group-hover:scale-110 transition-transform">
+        <app-icon name="file-text" [size]="20" />
+      </div>
+    </div>
+
+    <!-- Registered Students -->
+    <div
+      role="button"
+      tabindex="0"
+      (click)="tabRequested.emit('students')"
+      (keydown.enter)="tabRequested.emit('students')"
+      class="p-5 rounded-3xl spider-rim-glass-card shadow-glass flex items-center justify-between hover:-translate-y-1 hover:border-emerald-500/50 hover:shadow-lg active:scale-[0.99] transition-all duration-300 cursor-pointer group"
+      [title]="langService.isArabic() ? 'عرض قائمة الطلاب المسجلين' : 'View Registered Students'"
+    >
+      <div>
+        <span class="text-xs font-bold text-text-muted group-hover:text-emerald-500 transition-colors block">
+          {{ langService.isArabic() ? 'الطلاب المسجلون' : 'Registered Students' }}
+        </span>
+        @if (isLoading() && snapshot().registeredStudents === 0) {
+          <span class="inline-block skeleton-gold h-7 w-12 rounded-lg mt-1"></span>
+        } @else {
+          <span class="text-2xl font-black text-emerald-500 font-mono mt-1 block">
+            {{ snapshot().registeredStudents }}
+          </span>
+        }
+      </div>
+      <div class="w-12 h-12 rounded-2xl bg-emerald-500/10 text-emerald-500 flex items-center justify-center group-hover:scale-110 transition-transform">
+        <app-icon name="user" [size]="20" />
+      </div>
+    </div>
+
+    <!-- Leads CRM -->
+    <div
+      role="button"
+      tabindex="0"
+      (click)="tabRequested.emit('leads_cms')"
+      (keydown.enter)="tabRequested.emit('leads_cms')"
+      class="p-5 rounded-3xl spider-rim-glass-card shadow-glass flex items-center justify-between hover:-translate-y-1 hover:border-brand-secondary/50 hover:shadow-lg active:scale-[0.99] transition-all duration-300 cursor-pointer group"
+      [title]="langService.isArabic() ? 'عرض العملاء والزوار الجدد' : 'View Leads'"
+    >
+      <div>
+        <span class="text-xs font-bold text-text-muted group-hover:text-brand-secondary transition-colors block">
+          {{ langService.isArabic() ? 'العملاء الجدد' : 'New Leads' }}
+        </span>
+        @if (isLoading() && snapshot().newLeadsCount === 0) {
+          <span class="inline-block skeleton-gold h-7 w-12 rounded-lg mt-1"></span>
+        } @else {
+          <span class="text-2xl font-black text-brand-secondary font-mono mt-1 block">
+            {{ snapshot().newLeadsCount }}
+          </span>
+        }
+      </div>
+      <div class="w-12 h-12 rounded-2xl bg-brand-secondary/10 text-brand-secondary flex items-center justify-center group-hover:scale-110 transition-transform">
+        <app-icon name="target" [size]="20" />
+      </div>
+    </div>
+  </div>
+
+  <!-- Urgent Action Center: Pending Device Queue -->
+  <div class="p-6 rounded-3xl spider-rim-glass-card shadow-sm space-y-4">
+    <div class="flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <app-icon name="bell" [size]="16" className="text-brand-accent" />
+        <h3 class="text-sm font-black text-text-primary">
+          {{ langService.isArabic() ? 'الإجراءات العاجلة المعلقة' : 'Urgent Pending Actions' }}
+        </h3>
+      </div>
+    </div>
+
+    <div class="space-y-3">
+      @for (dev of pendingDevices(); track dev.id) {
+        <div class="p-4 rounded-2xl border border-surface-border bg-surface-bg flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs min-w-0">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-8 h-8 rounded-xl bg-amber-500/10 text-amber-500 flex items-center justify-center shrink-0">
+              <app-icon name="lock" [size]="14" />
+            </div>
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <span class="font-bold text-text-primary">{{ dev.studentName }}</span>
+                <span class="font-mono text-[10px] text-brand-primary shrink-0">({{ dev.haCode }})</span>
+              </div>
+              <span class="text-text-muted text-[11px] font-mono break-all line-clamp-2 mt-0.5 block">
+                {{ dev.deviceInfo }} • {{ langService.isArabic() ? 'جهاز جديد' : 'New device' }}
+              </span>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              (click)="deviceApproved.emit(dev)"
+              class="px-4 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-all shadow-sm cursor-pointer"
+            >
+              {{ langService.isArabic() ? 'اعتماد الجهاز' : 'Approve Device' }}
+            </button>
+            <button
+              type="button"
+              (click)="deviceRejected.emit(dev)"
+              class="px-3 py-1.5 rounded-xl text-rose-500 hover:bg-rose-500/10 font-bold text-xs transition-all cursor-pointer"
+            >
+              {{ langService.isArabic() ? 'رفض' : 'Reject' }}
+            </button>
+          </div>
+        </div>
+      } @empty {
+        <div class="p-4 rounded-2xl bg-surface-bg border border-surface-border text-center text-xs text-text-muted">
+          {{ langService.isArabic() ? 'لا توجد طلبات أجهزة معلقة.' : 'No pending device requests.' }}
+        </div>
+      }
+    </div>
+  </div>
+</section>

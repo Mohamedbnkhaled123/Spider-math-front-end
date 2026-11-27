@@ -121,6 +121,49 @@ export class SwrCacheService {
   }
 
   /**
+   * Removes all cached entries whose key starts with the provided prefix.
+   */
+  removeByPrefix(prefix: string): void {
+    const fullPrefix = `${SWR_PREFIX}${prefix}`;
+    for (const k of Array.from(this.memoryCache.keys())) {
+      if (k.startsWith(fullPrefix)) {
+        this.memoryCache.delete(k);
+      }
+    }
+    if (this.isBrowser) {
+      try {
+        const toRemove: string[] = [];
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k && k.startsWith(fullPrefix)) {
+            toRemove.push(k);
+          }
+        }
+        toRemove.forEach((k) => localStorage.removeItem(k));
+      } catch {}
+    }
+  }
+
+  /**
+   * Clears all SWR cache entries from memory and persistent storage (e.g. on logout).
+   */
+  clearAll(): void {
+    this.memoryCache.clear();
+    if (this.isBrowser) {
+      try {
+        const toRemove: string[] = [];
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k && k.startsWith(SWR_PREFIX)) {
+            toRemove.push(k);
+          }
+        }
+        toRemove.forEach((k) => localStorage.removeItem(k));
+      } catch {}
+    }
+  }
+
+  /**
    * Executes Stale-While-Revalidate pattern:
    * 1. Synchronously delivers cached data in 0ms (if available).
    * 2. Silently executes network fetch in the background.

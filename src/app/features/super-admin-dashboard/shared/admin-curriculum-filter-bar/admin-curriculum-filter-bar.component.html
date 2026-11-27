@@ -1,0 +1,258 @@
+<div class="pt-4 border-t border-surface-border space-y-3" [attr.data-testid]="testIdPrefix() + '-category-filter-bar'">
+  @if (showHeader()) {
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <span class="text-xs font-black text-text-primary flex items-center gap-1.5">
+        <app-icon name="filter" [size]="14" className="text-brand-primary" />
+        <span>{{ langService.isArabic() ? headerLabelAr() : headerLabelEn() }}</span>
+      </span>
+
+      @if (allowAll() && hasActiveFilter()) {
+        <button
+          type="button"
+          (click)="resetRequested.emit()"
+          class="px-3 py-1 rounded-xl text-[11px] font-bold border border-surface-border bg-surface-bg text-text-secondary hover:text-brand-primary hover:border-brand-primary transition-all flex items-center gap-1.5 cursor-pointer"
+          [attr.data-testid]="testIdPrefix() + '-reset-category-btn'"
+        >
+          <app-icon name="rotate-ccw" [size]="12" />
+          <span>{{ langService.isArabic() ? 'عرض الكل' : 'Show All' }}</span>
+        </button>
+      }
+    </div>
+  }
+
+  <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
+    <!-- 1. Curriculum Selector -->
+    <div class="sm:col-span-6 flex flex-wrap gap-1.5 p-1 rounded-2xl bg-surface-bg border border-surface-border">
+      @if (allowAll()) {
+        <button
+          type="button"
+          (click)="curriculumChange.emit('ALL')"
+          class="px-3 py-1.5 rounded-xl text-xs font-bold text-center transition-all cursor-pointer"
+          [class.bg-brand-primary]="selectedCurriculum() === 'ALL'"
+          [class.text-white]="selectedCurriculum() === 'ALL'"
+          [class.text-text-secondary]="selectedCurriculum() !== 'ALL'"
+          [attr.data-testid]="testIdPrefix() + '-curr-ALL'"
+        >
+          {{ langService.isArabic() ? 'جميع المناهج' : 'All Curricula' }}
+        </button>
+      }
+
+      @for (currCode of curriculumCodes; track currCode) {
+        <button
+          type="button"
+          (click)="curriculumChange.emit(currCode)"
+          class="flex-1 min-w-[95px] px-2.5 py-1.5 rounded-xl text-xs font-bold text-center transition-all cursor-pointer truncate"
+          [class.bg-brand-primary]="selectedCurriculum() === currCode"
+          [class.text-white]="selectedCurriculum() === currCode"
+          [class.text-text-secondary]="selectedCurriculum() !== currCode"
+          [title]="getCurriculumTrackName(currCode)"
+          [attr.data-testid]="testIdPrefix() + '-curr-' + currCode"
+        >
+          {{ getCurriculumTrackName(currCode) }}
+        </button>
+      }
+    </div>
+
+    <!-- 2. Grade Level Dropdown -->
+    <div [class]="currentCurriculumHasTerms() ? 'sm:col-span-3' : 'sm:col-span-6'">
+      <select
+        [ngModel]="selectedGrade()"
+        (ngModelChange)="gradeChange.emit($event)"
+        class="w-full px-3 py-2 rounded-xl border border-surface-border bg-surface-bg text-xs font-bold text-text-primary focus:outline-none focus:border-brand-primary"
+        [attr.data-testid]="testIdPrefix() + '-grade-select'"
+      >
+        @if (allowAll()) {
+          <option value="ALL">{{ langService.isArabic() ? 'كل الصفوف الدراسية' : 'All Grade Levels' }}</option>
+        }
+
+        @if (selectedCurriculum() === 'ALL') {
+          @for (group of allTrackGradeGroups(); track group.code) {
+            <optgroup [label]="group.label">
+              @for (grade of group.grades; track grade.code) {
+                <option [value]="grade.code">
+                  {{ langService.isArabic() ? grade.titleAr : (grade.titleEn || grade.titleAr) }}
+                </option>
+              }
+            </optgroup>
+          }
+        } @else if (selectedCurriculum() === 'GULF') {
+          @for (stage of gulfStages(); track stage.code) {
+            <optgroup [label]="langService.isArabic() ? stage.nameAr : stage.nameEn">
+              @for (grade of getGradesForGulfStage(stage); track grade.code) {
+                <option [value]="grade.code">
+                  {{ langService.isArabic() ? grade.titleAr : (grade.titleEn || grade.titleAr) }}
+                </option>
+              }
+            </optgroup>
+          }
+          @if (otherGulfGrades().length > 0) {
+            <optgroup [label]="langService.isArabic() ? 'صفوف إضافية' : 'Other Grades'">
+              @for (grade of otherGulfGrades(); track grade.code) {
+                <option [value]="grade.code">
+                  {{ langService.isArabic() ? grade.titleAr : (grade.titleEn || grade.titleAr) }}
+                </option>
+              }
+            </optgroup>
+          }
+        } @else if (selectedCurriculum() === 'INTERNATIONAL') {
+          @for (stage of intlStages(); track stage.code) {
+            <optgroup [label]="langService.isArabic() ? stage.nameAr : stage.nameEn">
+              @for (grade of getGradesForIntlStage(stage); track grade.code) {
+                <option [value]="grade.code">
+                  {{ langService.isArabic() ? grade.titleAr : (grade.titleEn || grade.titleAr) }}
+                </option>
+              }
+            </optgroup>
+          }
+          @if (otherIntlGrades().length > 0) {
+            <optgroup [label]="langService.isArabic() ? 'صفوف دولية إضافية' : 'Additional Intl Grades'">
+              @for (grade of otherIntlGrades(); track grade.code) {
+                <option [value]="grade.code">
+                  {{ langService.isArabic() ? grade.titleAr : (grade.titleEn || grade.titleAr) }}
+                </option>
+              }
+            </optgroup>
+          }
+        } @else {
+          @for (grade of gradeOptions(); track grade.code) {
+            <option [value]="grade.code">
+              {{ langService.isArabic() ? grade.titleAr : (grade.titleEn || grade.titleAr) }}
+            </option>
+          }
+        }
+      </select>
+    </div>
+
+    <!-- 3. Academic Term Switcher (Egyptian & Gulf only) -->
+    @if (currentCurriculumHasTerms()) {
+      <div class="sm:col-span-3 flex items-center p-1 rounded-xl bg-surface-bg border border-surface-border">
+        @if (allowAll()) {
+          <button
+            type="button"
+            (click)="termChange.emit('ALL')"
+            class="px-2.5 py-1.5 rounded-lg text-xs font-bold text-center transition-all cursor-pointer"
+            [class.bg-brand-primary]="selectedTerm() === 'ALL'"
+            [class.text-white]="selectedTerm() === 'ALL'"
+            [class.text-text-secondary]="selectedTerm() !== 'ALL'"
+            [attr.data-testid]="testIdPrefix() + '-term-ALL'"
+          >
+            {{ langService.isArabic() ? 'الكل' : 'All' }}
+          </button>
+        }
+        <button
+          type="button"
+          (click)="termChange.emit('TERM_1')"
+          class="flex-1 py-1.5 rounded-lg text-xs font-bold text-center transition-all cursor-pointer"
+          [class.bg-brand-primary]="selectedTerm() === 'TERM_1'"
+          [class.text-white]="selectedTerm() === 'TERM_1'"
+          [class.text-text-secondary]="selectedTerm() !== 'TERM_1'"
+          [attr.data-testid]="testIdPrefix() + '-term-TERM_1'"
+        >
+          {{ langService.isArabic() ? 'الترم الأول' : 'Term 1' }}
+        </button>
+        <button
+          type="button"
+          (click)="termChange.emit('TERM_2')"
+          class="flex-1 py-1.5 rounded-lg text-xs font-bold text-center transition-all cursor-pointer"
+          [class.bg-brand-primary]="selectedTerm() === 'TERM_2'"
+          [class.text-white]="selectedTerm() === 'TERM_2'"
+          [class.text-text-secondary]="selectedTerm() !== 'TERM_2'"
+          [attr.data-testid]="testIdPrefix() + '-term-TERM_2'"
+        >
+          {{ langService.isArabic() ? 'الترم الثاني' : 'Term 2' }}
+        </button>
+      </div>
+    }
+
+    <!-- 4. Gulf Countries Selector -->
+    @if (selectedCurriculum() === 'GULF') {
+      <div class="sm:col-span-12 flex flex-col sm:flex-row sm:items-center gap-2 p-2.5 rounded-2xl bg-surface-bg border border-surface-border">
+        <span class="text-xs font-bold text-text-muted px-1 flex items-center gap-1.5 shrink-0">
+          <app-icon name="globe" [size]="14" className="text-brand-primary" />
+          <span>{{ langService.isArabic() ? 'الدولة:' : 'Country:' }}</span>
+        </span>
+        <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5 w-full sm:w-auto">
+          @if (allowAll()) {
+            <button
+              type="button"
+              (click)="gulfCountryChange.emit('ALL')"
+              class="px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center justify-center"
+              [class.bg-brand-primary]="selectedGulfCountry() === 'ALL'"
+              [class.text-white]="selectedGulfCountry() === 'ALL'"
+              [class.bg-surface-card]="selectedGulfCountry() !== 'ALL'"
+              [class.text-text-secondary]="selectedGulfCountry() !== 'ALL'"
+              [class.border]="selectedGulfCountry() !== 'ALL'"
+              [class.border-surface-border]="selectedGulfCountry() !== 'ALL'"
+              [attr.data-testid]="testIdPrefix() + '-gulf-ALL'"
+            >
+              <span>{{ langService.isArabic() ? 'كل دول الخليج' : 'All Gulf' }}</span>
+            </button>
+          }
+          @for (country of gulfCountries; track country.code) {
+            <button
+              type="button"
+              (click)="gulfCountryChange.emit(country.code)"
+              class="px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5"
+              [class.bg-brand-primary]="selectedGulfCountry() === country.code"
+              [class.text-white]="selectedGulfCountry() === country.code"
+              [class.shadow-sm]="selectedGulfCountry() === country.code"
+              [class.bg-surface-card]="selectedGulfCountry() !== country.code"
+              [class.text-text-secondary]="selectedGulfCountry() !== country.code"
+              [class.border]="selectedGulfCountry() !== country.code"
+              [class.border-surface-border]="selectedGulfCountry() !== country.code"
+              [attr.data-testid]="testIdPrefix() + '-gulf-' + country.code"
+            >
+              <span class="sm:hidden">{{ langService.isArabic() ? country.shortNameAr : country.shortNameEn }}</span>
+              <span class="hidden sm:inline">{{ langService.isArabic() ? country.nameAr : country.nameEn }}</span>
+            </button>
+          }
+        </div>
+      </div>
+    }
+
+    <!-- 5. International Divisions Selector -->
+    @if (selectedCurriculum() === 'INTERNATIONAL') {
+      <div class="sm:col-span-12 flex flex-col sm:flex-row sm:items-center gap-2 p-2.5 rounded-2xl bg-surface-bg border border-surface-border">
+        <span class="text-xs font-bold text-text-muted px-1 flex items-center gap-1.5 shrink-0">
+          <app-icon name="globe" [size]="14" className="text-brand-primary" />
+          <span>{{ langService.isArabic() ? 'القسم الدولي:' : 'International Division:' }}</span>
+        </span>
+        <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5 w-full sm:w-auto">
+          @if (allowAll()) {
+            <button
+              type="button"
+              (click)="intlDivisionChange.emit('ALL')"
+              class="px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center justify-center"
+              [class.bg-brand-primary]="selectedIntlDivision() === 'ALL'"
+              [class.text-white]="selectedIntlDivision() === 'ALL'"
+              [class.bg-surface-card]="selectedIntlDivision() !== 'ALL'"
+              [class.text-text-secondary]="selectedIntlDivision() !== 'ALL'"
+              [class.border]="selectedIntlDivision() !== 'ALL'"
+              [class.border-surface-border]="selectedIntlDivision() !== 'ALL'"
+              [attr.data-testid]="testIdPrefix() + '-intl-ALL'"
+            >
+              <span>{{ langService.isArabic() ? 'كل الأقسام' : 'All Divisions' }}</span>
+            </button>
+          }
+          @for (div of intlDivisions(); track div.code) {
+            <button
+              type="button"
+              (click)="intlDivisionChange.emit(div.code)"
+              class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-2"
+              [class.bg-brand-primary]="selectedIntlDivision() === div.code"
+              [class.text-white]="selectedIntlDivision() === div.code"
+              [class.shadow-sm]="selectedIntlDivision() === div.code"
+              [class.bg-surface-card]="selectedIntlDivision() !== div.code"
+              [class.text-text-secondary]="selectedIntlDivision() !== div.code"
+              [class.border]="selectedIntlDivision() !== div.code"
+              [class.border-surface-border]="selectedIntlDivision() !== div.code"
+              [attr.data-testid]="testIdPrefix() + '-intl-' + div.code"
+            >
+              <span>{{ langService.isArabic() ? div.nameAr : (div.nameEn || div.nameAr) }}</span>
+            </button>
+          }
+        </div>
+      </div>
+    }
+  </div>
+</div>

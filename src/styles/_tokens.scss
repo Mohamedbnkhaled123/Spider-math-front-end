@@ -1,0 +1,138 @@
+// ==============================================================================
+// Spider Math Educational Platform — Master Luxury Academic Tokens (v2.3)
+// ==============================================================================
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+// Metric-adjusted fallback fonts to prevent Cumulative Layout Shift (CLS) on Web Font swap
+@font-face {
+  font-family: 'Tajawal Fallback';
+  src: local('Arial'), local('Segoe UI'), local('Tahoma');
+  size-adjust: 94%;
+  ascent-override: 92%;
+  descent-override: 32%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'IBM Plex Arabic Fallback';
+  src: local('Segoe UI'), local('Arial'), local('Tahoma');
+  size-adjust: 99%;
+  ascent-override: 100%;
+  descent-override: 35%;
+  line-gap-override: 0%;
+}
+
+:root,
+[data-theme='light'],
+.light {
+  // Master Color Palette — Luxury Academic Parchment (Light Mode 1 - Cream)
+  --surface-bg-primary: #F8F1EB;          // Main Light Cream
+  --surface-bg-secondary: #F4EAE1;        // Secondary Cream Beige
+  --surface-bg-lightest: #FAF3ED;         // Lightest Off-White Cream
+  --surface-bg-edge: #EDE0D6;             // Darkest on edges Light Beige
+  --surface-bg-card: rgba(250, 243, 237, 0.88); // Frosted Glass Card
+  --surface-bg-elevated: #FFFFFF;
+  --surface-bg-modal: rgba(248, 241, 235, 0.96);
+  --surface-glass-header: rgba(250, 243, 237, 0.90);
+  --surface-gradient-bg: linear-gradient(180deg, #FAF3ED 0%, #F8F1EB 50%, #F4EAE1 100%);
+  // Text Hierarchy
+  --text-primary: #111629;                // Deep Academic Slate Ink
+  --text-secondary: #3E4559;              // Balanced Reading Charcoal
+  --text-muted: #6E7587;                  // Calm Editorial Slate
+  // Luxury Metallic Gold & Royal Violet Accents — High Contrast Academic Mode
+  --color-brand-gold: #9E6F18;            // High-Contrast Deep Academic Gold/Bronze
+  --color-brand-gold-light: #B45309;      // Rich Amber Shimmer
+  --color-brand-gold-dark: #78350F;       // Deep Antique Bronze
+  --color-brand-violet: #6B3FA0;          // Royal Amethyst Aura
+  --color-brand-primary: #9E6F18;
+  --color-brand-secondary: #6B3FA0;
+  --color-brand-accent: #B45309;
+  --color-brand-cyan: #0E7490;
+  // Signature Luxury Gradients (Deep Legible Contrast on Parchment)
+  --gradient-gold-btn: linear-gradient(135deg, #D97706 0%, #B45309 50%, #92400E 100%);
+  --gradient-gold-text: linear-gradient(90deg, #92400E 0%, #B45309 50%, #78350F 100%);
+  --gradient-spider-math: linear-gradient(135deg, #D97706 0%, #B45309 50%, #92400E 100%);
+  --gradient-spider-text: linear-gradient(90deg, #92400E 0%, #B45309 50%, #78350F 100%);
+  --gradient-card-border: linear-gradient(135deg, rgba(158, 111, 24, 0.45), rgba(107, 63, 160, 0.25));
+  // Surfaces & Glassmorphism
+  --surface-border: rgba(158, 111, 24, 0.55);
+  --surface-border-glow: rgba(158, 111, 24, 0.85);
+  --surface-glass: rgba(248, 241, 235, 0.90);
+  --math-bg-stroke: rgba(17, 22, 41, 0.06);
+  --grid-pattern-color: rgba(158, 111, 24, 0.05);
+  // Backward compatibility alias tokens
+  --surface-bg: var(--surface-bg-primary);
+  --surface-card: var(--surface-bg-card);
+  // Status & Feedback
+  --color-success: #059669;
+  --color-warning: #D97706;
+  --color-danger: #DC2626;
+  // Shadows & Elevation
+  --shadow-card: 0 10px 30px -10px rgba(17, 22, 41, 0.08);
+  --shadow-brand-glow: 0 12px 28px -6px rgba(196, 154, 69, 0.22), 0 4px 14px -2px rgba(107, 63, 160, 0.15);
+  // Typography Families
+  --font-arabic-heading: 'Tajawal', 'Tajawal Fallback', system-ui, sans-serif;
+  --font-arabic-body: 'IBM Plex Sans Arabic', 'IBM Plex Arabic Fallback', system-ui, sans-serif;
+  --font-english: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-display-serif: 'Tajawal', 'Tajawal Fallback', 'Inter', sans-serif;
+  --font-arabic: 'IBM Plex Sans Arabic', 'IBM Plex Arabic Fallback', 'Tajawal', sans-serif;
+  --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
+}
+
+.dark,
+[data-theme='dark'] {
+  // Master Color Palette — Academic Luxury Purple (Dark Mode 2)
+  --surface-bg-primary: #2A1D37;          // Main Dark Purple
+  --surface-bg-secondary: #211931;        // Secondary Darker Purple
+  --surface-bg-lightest: #342745;         // Lightest (behind spider) Medium Purple
+  --surface-bg-edge: #120B1A;             // Darkest on edges Almost Black
+  --surface-bg-card: rgba(42, 29, 55, 0.78); // Frosted Dark Purple Glass
+  --surface-bg-elevated: #342745;        // Elevated Medium Purple Surface
+  --surface-bg-modal: rgba(26, 17, 35, 0.97);
+  --surface-glass-header: rgba(33, 25, 49, 0.90);
+  --surface-gradient-bg: radial-gradient(circle at center, #342745 0%, #2A1D37 45%, #211931 70%, #120B1A 100%);
+  // Text Hierarchy
+  --text-primary: #F8FAFC;                // Crisp Ivory Starlight
+  --text-secondary: #D4C7E2;              // Soft Lilac Silver
+  --text-muted: #9F8EB5;                  // Muted Editorial Violet
+  // Luxury Metallic Gold & Royal Violet Accents
+  --color-brand-gold: #D4AF6A;            // Luminous Champagne Gold
+  --color-brand-gold-light: #F0D596;      // Bright Radiance Gold
+  --color-brand-gold-dark: #A67E33;       // Antique Gold
+  --color-brand-violet: #A855F7;          // Vibrant Amethyst Accent
+  --color-brand-primary: #D4AF6A;
+  --color-brand-secondary: #9333EA;
+  --color-brand-accent: #E5C378;
+  --color-brand-cyan: #38BDF8;
+  // Signature Luxury Gradients
+  --gradient-gold-btn: linear-gradient(135deg, #E5C47E 0%, #C89F52 55%, #A67B30 100%);
+  --gradient-gold-text: linear-gradient(90deg, #D4AF6A 0%, #F3DC9E 50%, #C49A45 100%);
+  --gradient-spider-math: linear-gradient(135deg, #E5C47E 0%, #C89F52 55%, #A67B30 100%);
+  --gradient-spider-text: linear-gradient(90deg, #D4AF6A 0%, #F3DC9E 50%, #C49A45 100%);
+  --gradient-card-border: linear-gradient(135deg, rgba(212, 175, 106, 0.35), rgba(168, 85, 247, 0.25));
+  // Surfaces & Glassmorphism
+  --surface-border: rgba(212, 175, 106, 0.42);
+  --surface-border-glow: rgba(212, 175, 106, 0.85);
+  --surface-glass: rgba(42, 29, 55, 0.85);
+  --math-bg-stroke: rgba(255, 255, 255, 0.055);
+  --grid-pattern-color: transparent;
+  // Backward compatibility alias tokens
+  --surface-bg: var(--surface-bg-primary);
+  --surface-card: var(--surface-bg-card);
+  // Status & Feedback
+  --color-success: #10B981;
+  --color-warning: #F59E0B;
+  --color-danger: #EF4444;
+  // Shadows & Elevation
+  --shadow-card: 0 16px 36px -12px rgba(18, 11, 26, 0.65);
+  --shadow-brand-glow: 0 12px 32px -4px rgba(212, 175, 106, 0.30), 0 0 20px -2px rgba(168, 85, 247, 0.25);
+  // Typography Families
+  --font-arabic-heading: 'Tajawal', 'Tajawal Fallback', system-ui, sans-serif;
+  --font-arabic-body: 'IBM Plex Sans Arabic', 'IBM Plex Arabic Fallback', system-ui, sans-serif;
+  --font-english: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-display-serif: 'Tajawal', 'Tajawal Fallback', 'Inter', sans-serif;
+  --font-arabic: 'IBM Plex Sans Arabic', 'IBM Plex Arabic Fallback', 'Tajawal', sans-serif;
+  --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
+}

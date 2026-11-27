@@ -1,0 +1,145 @@
+<div class="space-y-4 animate-fade-in text-xs">
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-surface-border">
+    <div>
+      <h4 class="font-black text-text-primary text-sm flex items-center gap-2">
+        <span class="w-2.5 h-2.5 rounded-full bg-cyan-400"></span>
+        <span>{{ langService.isArabic() ? 'الوحدات المعروضة في صفحة الهبوط' : 'Showcased Units' }}</span>
+      </h4>
+      <p class="text-[11px] text-text-secondary mt-0.5">
+        {{
+          langService.isArabic()
+            ? 'حددي الوحدات المعروضة للزوار عند اختيار المنهج.'
+            : 'Select units visible to visitors for each curriculum.'
+        }}
+      </p>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <button
+        type="button"
+        (click)="selectAllForCurriculum()"
+        class="px-3 py-1 rounded-xl border border-surface-border bg-surface-bg hover:border-brand-primary text-[11px] font-bold text-text-secondary hover:text-brand-primary transition-all cursor-pointer"
+      >
+        {{ langService.isArabic() ? 'تحديد كل الوحدات' : 'Select All' }}
+      </button>
+      <button
+        type="button"
+        (click)="deselectAllForCurriculum()"
+        class="px-3 py-1 rounded-xl border border-surface-border bg-surface-bg hover:border-rose-500/40 text-[11px] font-bold text-rose-500 hover:bg-rose-500/10 transition-all cursor-pointer"
+      >
+        {{ langService.isArabic() ? 'إلغاء تحديد الكل' : 'Deselect All' }}
+      </button>
+    </div>
+  </div>
+
+  <!-- Curriculum Filter Tabs -->
+  <div class="flex flex-wrap gap-2">
+    @for (c of curriculumTabs; track c.code) {
+      <button
+        type="button"
+        (click)="selectedCurriculum.set(c.code)"
+        [class.bg-brand-primary]="selectedCurriculum() === c.code"
+        [class.text-white]="selectedCurriculum() === c.code"
+        [class.border-brand-primary]="selectedCurriculum() === c.code"
+        [class.bg-surface-bg]="selectedCurriculum() !== c.code"
+        [class.text-text-secondary]="selectedCurriculum() !== c.code"
+        class="px-3.5 py-1.5 rounded-xl border border-surface-border text-xs font-bold transition-all cursor-pointer flex items-center gap-2"
+      >
+        <span>{{ c.label }}</span>
+        <span
+          class="text-[10px] font-black px-1.5 py-0.5 rounded-full"
+          [class.bg-white/20]="selectedCurriculum() === c.code"
+          [class.bg-surface-card]="selectedCurriculum() !== c.code"
+        >
+          {{ getCurriculumSelectedCount(c.code) }} / {{ getCurriculumTotalCount(c.code) }}
+        </span>
+      </button>
+    }
+  </div>
+
+  <!-- Units Grid -->
+  @if (isLoading()) {
+    <div class="p-8 rounded-2xl border border-surface-border bg-surface-bg text-center text-xs text-text-muted">
+      {{ langService.isArabic() ? 'جاري تحميل الوحدات والمقررات...' : 'Loading units and courses...' }}
+    </div>
+  } @else {
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+      @for (unit of filteredUnits(); track unit._id) {
+        <div
+          (click)="toggleUnit(unit._id)"
+          class="p-3.5 rounded-2xl border transition-all cursor-pointer flex items-center justify-between gap-3 select-none"
+          [class.border-cyan-500]="isUnitSelected(unit._id)"
+          [class.bg-cyan-500/5]="isUnitSelected(unit._id)"
+          [class.ring-1]="isUnitSelected(unit._id)"
+          [class.ring-cyan-500/30]="isUnitSelected(unit._id)"
+          [class.border-surface-border]="!isUnitSelected(unit._id)"
+          [class.bg-surface-card]="!isUnitSelected(unit._id)"
+        >
+          <div class="flex items-center gap-3">
+            <div
+              class="w-5 h-5 rounded-lg border flex items-center justify-center transition-colors shrink-0"
+              [class.bg-brand-primary]="isUnitSelected(unit._id)"
+              [class.border-brand-primary]="isUnitSelected(unit._id)"
+              [class.border-surface-border]="!isUnitSelected(unit._id)"
+            >
+              @if (isUnitSelected(unit._id)) {
+                <svg class="w-3.5 h-3.5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7" />
+                </svg>
+              }
+            </div>
+
+            <div>
+              <h5 class="font-extrabold text-xs text-text-primary">{{ unit.title_ar }}</h5>
+              <div class="flex items-center gap-2 text-[10px] text-text-muted mt-0.5">
+                <span class="font-bold text-text-secondary">{{ unit.grade_level }}</span>
+                <span>•</span>
+                <span>
+                  {{
+                    unit.package_type === 'FINAL_REVISION'
+                      ? (langService.isArabic() ? 'مراجعة نهائية' : 'Final Revision')
+                      : (langService.isArabic() ? 'وحدة دراسية' : 'Study Unit')
+                  }}
+                </span>
+                @if (unit.price_egp) {
+                  <span>•</span>
+                  @if (unit.original_price_egp && unit.original_price_egp > unit.price_egp) {
+                    <span class="unit-discount-luxury-badge text-[9px] py-0 px-1.5">
+                      <span>{{ langService.isArabic() ? 'خصم فعال' : 'Discounted' }}</span>
+                    </span>
+                    <span class="line-through text-text-muted">{{ unit.original_price_egp }}</span>
+                  }
+                  <span class="font-bold text-brand-primary">
+                    {{ unit.price_egp }} {{ langService.isArabic() ? 'ج.م' : 'EGP' }}
+                  </span>
+                }
+              </div>
+            </div>
+          </div>
+
+          <span
+            class="text-[10px] font-bold px-2.5 py-1 rounded-full shrink-0"
+            [class.bg-emerald-500/15]="isUnitSelected(unit._id)"
+            [class.text-emerald-500]="isUnitSelected(unit._id)"
+            [class.bg-surface-bg]="!isUnitSelected(unit._id)"
+            [class.text-text-muted]="!isUnitSelected(unit._id)"
+          >
+            {{
+              isUnitSelected(unit._id)
+                ? (langService.isArabic() ? 'يظهر للزائر ✓' : 'Visible ✓')
+                : (langService.isArabic() ? 'مخفي' : 'Hidden')
+            }}
+          </span>
+        </div>
+      } @empty {
+        <div class="col-span-2 p-8 rounded-2xl border border-dashed border-surface-border text-center text-text-muted text-xs bg-surface-bg/40">
+          {{
+            langService.isArabic()
+              ? 'لا توجد وحدات لهذا المنهج. أنشئ وحدات من استوديو المناهج.'
+              : 'No units yet. Create units in Curriculum Studio.'
+          }}
+        </div>
+      }
+    </div>
+  }
+</div>
