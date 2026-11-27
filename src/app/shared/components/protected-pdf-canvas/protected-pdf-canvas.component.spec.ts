@@ -56,4 +56,64 @@ describe('ProtectedPdfCanvasComponent', () => {
     component.resetZoom();
     expect(component.scale()).toBe(1.25);
   });
+
+  it('should apply responsive fit class at default zoom (<= 1.25) and allow overflow panning when zoomed in (> 1.25)', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+    const viewport = compiled.querySelector('.pdf-canvas-container') as HTMLElement;
+    const sheet = compiled.querySelector('.canvas-sheet') as HTMLElement;
+
+    expect(sheet.classList.contains('pdf-canvas-fit')).toBeTrue();
+    expect(viewport.classList.contains('pdf-pannable')).toBeFalse();
+    expect(sheet.classList.contains('shrink-0')).toBeTrue();
+
+    component.zoomOut();
+    fixture.detectChanges();
+    expect(sheet.classList.contains('pdf-canvas-fit')).toBeTrue();
+
+    component.resetZoom();
+    component.zoomIn();
+    fixture.detectChanges();
+    expect(component.scale()).toBe(1.5);
+    expect(sheet.classList.contains('pdf-canvas-fit')).toBeFalse();
+    expect(viewport.classList.contains('pdf-pannable')).toBeTrue();
+  });
+
+  it('should pan viewport scroll position when dragging with mouse while zoomed in', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+    const viewport = compiled.querySelector('.pdf-canvas-container') as HTMLDivElement;
+    const canvas = compiled.querySelector('canvas') as HTMLCanvasElement;
+
+    component.zoomIn();
+    component.zoomIn();
+    fixture.detectChanges();
+
+    viewport.style.width = '300px';
+    viewport.style.height = '300px';
+    canvas.width = 1200;
+    canvas.height = 1400;
+    viewport.scrollLeft = 200;
+    viewport.scrollTop = 150;
+
+    component.onViewportPointerDown({
+      pointerType: 'mouse',
+      button: 0,
+      pointerId: 1,
+      clientX: 100,
+      clientY: 100,
+      preventDefault: jasmine.createSpy('preventDefault')
+    } as unknown as PointerEvent);
+    expect(component.isPanning()).toBeTrue();
+
+    component.onViewportPointerMove({
+      pointerType: 'mouse',
+      pointerId: 1,
+      clientX: 40,
+      clientY: 50
+    } as unknown as PointerEvent);
+    expect(viewport.scrollLeft).toBe(260);
+    expect(viewport.scrollTop).toBe(200);
+
+    component.onViewportPointerUp({ pointerId: 1 } as unknown as PointerEvent);
+    expect(component.isPanning()).toBeFalse();
+  });
 });

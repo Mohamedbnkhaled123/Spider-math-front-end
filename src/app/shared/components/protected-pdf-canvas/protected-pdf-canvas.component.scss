@@ -1,3 +1,9 @@
+:host {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+}
+
 .pdf-canvas-container,
 .canvas-sheet,
 canvas,
@@ -8,6 +14,32 @@ canvas.pdf-canvas,
   text-align: left;
 }
 
+.pdf-canvas-container {
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+  touch-action: pan-x pan-y;
+}
+
+.pdf-canvas-container.pdf-pannable {
+  cursor: grab;
+}
+
+.pdf-canvas-container.pdf-panning {
+  cursor: grabbing;
+  user-select: none;
+}
+
 .canvas-sheet {
+  flex-shrink: 0;
   box-shadow: 0 12px 30px -10px rgba(0, 0, 0, 0.25);
+}
+
+.canvas-sheet.pdf-canvas-fit {
+  flex-shrink: 1;
+  max-width: 100%;
+}
+
+.canvas-sheet.pdf-canvas-fit canvas {
+  max-width: 100%;
+  height: auto !important;
 }

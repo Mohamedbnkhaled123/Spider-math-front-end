@@ -10,7 +10,8 @@ import { CurriculumGradesStore } from '../services/curriculum-grades.store';
   standalone: true,
   imports: [CommonModule, FormsModule, AppIconComponent],
   templateUrl: './active-grades-manager.component.html',
-  changeDetection: ChangeDetectionStrategy.OnPush
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'block' }
 })
 export class ActiveGradesManagerComponent {
   readonly langService = inject(LangService);

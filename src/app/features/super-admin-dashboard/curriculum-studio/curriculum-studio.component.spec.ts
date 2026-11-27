@@ -1,4 +1,4 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, DeferBlockState, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { CurriculumStudioComponent } from './curriculum-studio.component';
@@ -1335,6 +1335,157 @@ describe('CurriculumStudioComponent', () => {
       expect(component.filteredQuestions().length).toBe(3);
 
       await component.draftService.deleteDraft(asmId);
+    });
+  });
+
+  describe('Grade Student Preview Integration', () => {
+    it('should not render standalone preview buttons on unit assessment cards', () => {
+      const sampleUnit: UnitPackageAdminItem = {
+        id: 'unit_prev_1',
+        order: 1,
+        titleAr: 'الوحدة الأولى',
+        titleEn: 'Unit 1',
+        curriculum: 'EGYPTIAN',
+        gradeLevel: 'SEC_3',
+        term: 'TERM_1',
+        type: 'STUDY_UNIT',
+        isPublished: true,
+        priceEgp: 250,
+        lectures: [],
+        assessments: [
+          {
+            id: 'asm_curr_prev',
+            unitId: 'unit_prev_1',
+            lectureId: null,
+            titleAr: 'كويز معاينة المناهج',
+            titleEn: 'Curriculum Preview Quiz',
+            type: 'QUIZ',
+            calculatorType: 'NONE',
+            durationMinutes: 20,
+            isPublished: true,
+            submissionsCount: 0,
+            questions: []
+          }
+        ]
+      };
+
+      fixture.componentRef.setInput('units', [sampleUnit]);
+      fixture.detectChanges();
+
+      const hostEl: HTMLElement = fixture.nativeElement;
+      expect(hostEl.querySelector('[data-testid="curriculum-assessment-preview-btn"]')).toBeNull();
+    });
+
+    it('should open GradeStudentPreviewModalComponent with activeAcademicTerm when clicking Student Preview button', async () => {
+      const httpTestingController = TestBed.inject(HttpTestingController);
+      httpTestingController.match('/api/v1/public/active-grades').forEach((r) =>
+        r.flush({ success: true, data: { activeGrades: ['SEC_3'], curriculaTracks: [] } })
+      );
+
+      fixture.componentRef.setInput('selectedTerm', 'TERM_1');
+      fixture.componentRef.setInput('activeAcademicTerm', 'TERM_2');
+      fixture.detectChanges();
+
+      const hostEl: HTMLElement = fixture.nativeElement;
+      const studentPreviewBtn: HTMLButtonElement | null = hostEl.querySelector('[data-testid="curriculum-student-preview-btn"]');
+      expect(studentPreviewBtn).toBeTruthy();
+
+      studentPreviewBtn?.click();
+      fixture.detectChanges();
+      expect(component.isStudentPreviewOpen()).toBeTrue();
+
+      const deferBlocks = await fixture.getDeferBlocks();
+      for (const block of deferBlocks) {
+        await block.render(DeferBlockState.Complete);
+      }
+      fixture.detectChanges();
+
+      // Must query TERM_2 (activeAcademicTerm), NOT TERM_1 (selectedTerm in editor filter bar)
+      httpTestingController.match('/api/v1/public/active-grades').forEach((r) =>
+        r.flush({ success: true, data: { activeGrades: ['SEC_3'], curriculaTracks: [] } })
+      );
+      httpTestingController.expectOne('/api/v1/units?curriculum=EGYPTIAN&gradeLevel=SEC_3&term=TERM_2').flush({
+        success: true,
+        data: []
+      });
+      httpTestingController.expectOne('/api/v1/admin/assessments?curriculum=EGYPTIAN&gradeLevel=SEC_3&academicTerm=TERM_2').flush({
+        success: true,
+        data: [
+          {
+            _id: 'asm_term2_preview',
+            title_ar: 'كويز الترم الثاني',
+            title_en: 'Term 2 Quiz',
+            curriculum: 'EGYPTIAN',
+            grade_level: 'SEC_3',
+            academic_term: 'TERM_2',
+            assessment_type: 'QUIZ',
+            time_limit_minutes: 20,
+            is_published: true,
+            questions: [
+              { _id: 'qt2', order: 1, question_type: 'MCQ', question_text: 'سؤال ترم 2', options: ['1', '2', '3', '4'], correct_option_index: 0, points: 5 }
+            ]
+          }
+        ]
+      });
+      fixture.detectChanges();
+
+      const studentModal = hostEl.querySelector('[data-testid="grade-student-preview-modal"]');
+      expect(studentModal).toBeTruthy();
+      expect(hostEl.querySelector('[data-testid="grade-preview-active-term-badge"]')?.textContent?.trim()).toBe('الترم الثاني');
+
+      // Switch to Quizzes tab inside Grade Student Preview and launch AssessmentPreviewModal on top
+      const quizzesTabBtn: HTMLButtonElement | null = hostEl.querySelector('[data-testid="grade-preview-tab-quizzes"]');
+      quizzesTabBtn?.click();
+      fixture.detectChanges();
+
+      const quizOpenBtn: HTMLButtonElement | null = hostEl.querySelector('[data-testid="grade-preview-quiz-open-btn"]');
+      expect(quizOpenBtn).toBeTruthy();
+      quizOpenBtn?.click();
+      fixture.detectChanges();
+
+      const updatedDeferBlocks = await fixture.getDeferBlocks();
+      for (const block of updatedDeferBlocks) {
+        await block.render(DeferBlockState.Complete);
+      }
+      fixture.detectChanges();
+
+      const asmModal = hostEl.querySelector('[data-testid="assessment-preview-modal-container"]');
+      expect(asmModal).toBeTruthy();
+      expect(asmModal?.textContent).toContain('كويز الترم الثاني');
+      expect(component.isStudentPreviewOpen()).toBeTrue();
+
+      // Close AssessmentPreviewModal -> GradeStudentPreviewModal remains open underneath
+      const asmCloseBtn: HTMLButtonElement | null = asmModal?.querySelector('button[title="إغلاق المعاينة"]') || null;
+      asmCloseBtn?.click();
+      fixture.detectChanges();
+      expect(component.isPreviewModalOpen()).toBeFalse();
+      expect(component.isStudentPreviewOpen()).toBeTrue();
+
+      const closeBtn: HTMLButtonElement | null = hostEl.querySelector('[data-testid="grade-preview-close-btn"]');
+      closeBtn?.click();
+      fixture.detectChanges();
+      expect(component.isStudentPreviewOpen()).toBeFalse();
+    });
+
+    it('should render block-level layout hosts and concise Save label on Active Grades panel', () => {
+      const hostEl: HTMLElement = fixture.nativeElement;
+      const filterBarHost = hostEl.querySelector('app-admin-curriculum-filter-bar') as HTMLElement | null;
+      const gradesHost = hostEl.querySelector('app-active-grades-manager') as HTMLElement | null;
+      const saveBtn = hostEl.querySelector('[data-testid="active-grades-save-btn"]') as HTMLButtonElement | null;
+
+      expect(filterBarHost).toBeTruthy();
+      expect(gradesHost).toBeTruthy();
+      expect(getComputedStyle(filterBarHost!).display).toBe('block');
+      expect(getComputedStyle(gradesHost!).display).toBe('block');
+
+      expect(saveBtn?.textContent?.trim()).toBe('حفظ');
+
+      const langSvc = component.langService;
+      langSvc.setLanguage('en');
+      fixture.detectChanges();
+      expect(saveBtn?.textContent?.trim()).toBe('Save');
+      langSvc.setLanguage('ar');
+      fixture.detectChanges();
     });
   });
 });

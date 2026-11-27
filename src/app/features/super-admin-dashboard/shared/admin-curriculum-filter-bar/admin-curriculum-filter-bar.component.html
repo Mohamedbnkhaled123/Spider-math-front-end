@@ -20,9 +20,9 @@
     </div>
   }
 
-  <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
+  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-3 items-center">
     <!-- 1. Curriculum Selector -->
-    <div class="sm:col-span-6 flex flex-wrap gap-1.5 p-1 rounded-2xl bg-surface-bg border border-surface-border">
+    <div class="md:col-span-2 lg:col-span-6 flex flex-wrap gap-1.5 p-1 rounded-2xl bg-surface-bg border border-surface-border">
       @if (allowAll()) {
         <button
           type="button"
@@ -54,7 +54,7 @@
     </div>
 
     <!-- 2. Grade Level Dropdown -->
-    <div [class]="currentCurriculumHasTerms() ? 'sm:col-span-3' : 'sm:col-span-6'">
+    <div [class]="currentCurriculumHasTerms() ? 'md:col-span-1 lg:col-span-3' : 'md:col-span-2 lg:col-span-6'">
       <select
         [ngModel]="selectedGrade()"
         (ngModelChange)="gradeChange.emit($event)"
@@ -125,7 +125,7 @@
 
     <!-- 3. Academic Term Switcher (Egyptian & Gulf only) -->
     @if (currentCurriculumHasTerms()) {
-      <div class="sm:col-span-3 flex items-center p-1 rounded-xl bg-surface-bg border border-surface-border">
+      <div class="md:col-span-1 lg:col-span-3 flex items-center p-1 rounded-xl bg-surface-bg border border-surface-border">
         @if (allowAll()) {
           <button
             type="button"
@@ -166,7 +166,7 @@
 
     <!-- 4. Gulf Countries Selector -->
     @if (selectedCurriculum() === 'GULF') {
-      <div class="sm:col-span-12 flex flex-col sm:flex-row sm:items-center gap-2 p-2.5 rounded-2xl bg-surface-bg border border-surface-border">
+      <div class="md:col-span-2 lg:col-span-12 flex flex-col sm:flex-row sm:items-center gap-2 p-2.5 rounded-2xl bg-surface-bg border border-surface-border">
         <span class="text-xs font-bold text-text-muted px-1 flex items-center gap-1.5 shrink-0">
           <app-icon name="globe" [size]="14" className="text-brand-primary" />
           <span>{{ langService.isArabic() ? 'الدولة:' : 'Country:' }}</span>
@@ -212,7 +212,7 @@
 
     <!-- 5. International Divisions Selector -->
     @if (selectedCurriculum() === 'INTERNATIONAL') {
-      <div class="sm:col-span-12 flex flex-col sm:flex-row sm:items-center gap-2 p-2.5 rounded-2xl bg-surface-bg border border-surface-border">
+      <div class="md:col-span-2 lg:col-span-12 flex flex-col sm:flex-row sm:items-center gap-2 p-2.5 rounded-2xl bg-surface-bg border border-surface-border">
         <span class="text-xs font-bold text-text-muted px-1 flex items-center gap-1.5 shrink-0">
           <app-icon name="globe" [size]="14" className="text-brand-primary" />
           <span>{{ langService.isArabic() ? 'القسم الدولي:' : 'International Division:' }}</span>

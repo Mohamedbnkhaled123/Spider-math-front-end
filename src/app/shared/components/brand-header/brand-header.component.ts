@@ -24,6 +24,7 @@ import { AdminAccessPortalService } from '../../../core/auth/admin-access-portal
 import { RapidClickTracker } from '../../../core/utils/rapid-click-trigger.util';
 import { SeoMetaService } from '../../../core/seo-theme-i18n/seo-meta.service';
 import { ConfirmDialogService } from '../../../core/services/confirm-dialog.service';
+import { ViewTransitionService } from '../../../core/services/view-transition.service';
 
 @Component({
   selector: 'app-brand-header',
@@ -51,6 +52,7 @@ export class BrandHeaderComponent implements OnDestroy {
   private readonly seoMetaService = inject(SeoMetaService);
   private readonly router = inject(Router);
   private readonly platformId = inject(PLATFORM_ID);
+  private readonly viewTransition = inject(ViewTransitionService);
 
   private readonly navLogoTracker = new RapidClickTracker(12);
 
@@ -128,24 +130,28 @@ export class BrandHeaderComponent implements OnDestroy {
   }
 
   toggleLanguage(): void {
-    this.langService.toggleLanguage();
-    const currentUrl = (this.router.url || '').split('#')[0];
-    if (currentUrl === '' || currentUrl === '/' || currentUrl.startsWith('/?') || currentUrl.startsWith('/landing')) {
-      this.seoMetaService.setDefaultPlatformSeo(this.langService.currentLang());
-    }
+    this.langService.toggleLanguage((lang) => {
+      const currentUrl = (this.router.url || '').split('#')[0];
+      if (currentUrl === '' || currentUrl === '/' || currentUrl.startsWith('/?') || currentUrl.startsWith('/landing')) {
+        this.seoMetaService.setDefaultPlatformSeo(lang);
+      }
+    });
   }
 
   toggleMobileMenu(): void {
-    this.isMobileMenuOpen.update(v => !v);
+    this.viewTransition.run(() => this.isMobileMenuOpen.update(v => !v));
   }
 
   closeMobileMenu(): void {
-    this.isMobileMenuOpen.set(false);
+    if (!this.isMobileMenuOpen()) return;
+    this.viewTransition.run(() => this.isMobileMenuOpen.set(false));
   }
 
   openAuthModal(): void {
-    this.isAuthModalOpen.set(true);
-    this.closeMobileMenu();
+    this.viewTransition.run(() => {
+      this.isAuthModalOpen.set(true);
+      this.isMobileMenuOpen.set(false);
+    });
   }
 
   toggleNotifications(): void {

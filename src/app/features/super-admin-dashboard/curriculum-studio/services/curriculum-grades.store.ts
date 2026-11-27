@@ -20,6 +20,7 @@ import {
 } from '../../../../core/constants/curriculum-tree.constant';
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
 import { PublicDiscoveryService } from '../../../../core/services/public-discovery.service';
+import { ViewTransitionService } from '../../../../core/services/view-transition.service';
 import { AppIconName } from '../../../../shared/components/app-icon/app-icon.component';
 import {
   ADMIN_GULF_COUNTRIES,
@@ -78,6 +79,7 @@ export class CurriculumGradesStore {
   readonly langService = inject(LangService);
   private readonly http = inject(HttpClient);
   private readonly discoveryService = inject(PublicDiscoveryService);
+  private readonly viewTransition = inject(ViewTransitionService);
   private callbacks: CurriculumGradesCallbacks | null = null;
 
   readonly canonicalCurriculumTree = CANONICAL_CURRICULUM_TREE;
@@ -170,7 +172,9 @@ export class CurriculumGradesStore {
   // =========================================================================
 
   toggleOverviewTrack(trackCode: string): void {
-    this.expandedOverviewTracks.update((prev) => ({ ...prev, [trackCode]: !prev[trackCode] }));
+    this.viewTransition.run(() => {
+      this.expandedOverviewTracks.update((prev) => ({ ...prev, [trackCode]: !prev[trackCode] }));
+    });
   }
 
   isOverviewTrackExpanded(trackCode: string): boolean {
@@ -193,12 +197,16 @@ export class CurriculumGradesStore {
   }
 
   openGradesModal(): void {
-    this.modalGulfCountry.set(this.selectedGulfCountry());
-    this.isGradesModalOpen.set(true);
+    this.viewTransition.run(() => {
+      this.modalGulfCountry.set(this.selectedGulfCountry());
+      this.isGradesModalOpen.set(true);
+    });
   }
 
   closeGradesModal(): void {
-    this.isGradesModalOpen.set(false);
+    this.viewTransition.run(() => {
+      this.isGradesModalOpen.set(false);
+    });
   }
 
   toggleGradesOverview(): void {

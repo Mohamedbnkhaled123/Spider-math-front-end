@@ -797,5 +797,47 @@ describe('AssessmentPreviewModalComponent', () => {
         expect(optionEl?.textContent).not.toContain(`${letter}:`);
       });
     });
+
+    it('should render clean empty state when previewing an assessment with zero questions', () => {
+      const emptyAssessment: AssessmentItem = {
+        ...pureMcqAssessment,
+        id: 'asm_empty',
+        questions: [],
+        totalPoints: 0
+      };
+
+      componentRef.setInput('assessment', emptyAssessment);
+      componentRef.setInput('isOpen', true);
+      fixture.detectChanges();
+
+      const emptyEl: HTMLElement | null = fixture.nativeElement.querySelector('[data-testid="preview-empty-questions"]');
+      expect(emptyEl).toBeTruthy();
+      expect(emptyEl?.textContent).toContain('لا توجد أسئلة في هذا الامتحان بعد');
+    });
+
+    it('should render localized English title without leaking Arabic in English mode and Arabic Desmos label in Arabic mode', () => {
+      const bilingualAssessment: AssessmentItem = {
+        ...pureMcqAssessment,
+        titleAr: 'اختبار النهايات',
+        titleEn: 'Limits Exam',
+        calculatorType: 'DESMOS'
+      };
+
+      componentRef.setInput('assessment', bilingualAssessment);
+      componentRef.setInput('isOpen', true);
+      fixture.detectChanges();
+
+      const calcBtnAr = fixture.nativeElement.querySelector('button[title*="ديسموس"]');
+      expect(calcBtnAr).toBeTruthy();
+      expect(calcBtnAr?.getAttribute('title')).not.toContain('Desmos');
+
+      const langSvc = TestBed.inject(LangService);
+      spyOn(langSvc, 'isArabic').and.returnValue(false);
+      componentRef.setInput('assessment', { ...bilingualAssessment });
+      fixture.detectChanges();
+
+      const headerTitle = fixture.nativeElement.querySelector('h3')?.textContent?.trim();
+      expect(headerTitle).toBe('Limits Exam');
+    });
   });
 });

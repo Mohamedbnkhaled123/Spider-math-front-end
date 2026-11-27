@@ -45,7 +45,6 @@ import { AssessmentStudioService } from './services/assessment-studio.service';
 import { AssessmentEditorStore } from './services/assessment-editor.store';
 import { AssessmentCreateModalComponent } from './assessment-create-modal/assessment-create-modal.component';
 import { AssessmentEditorModalComponent } from './assessment-editor-modal/assessment-editor-modal.component';
-import { AssessmentPreviewModalComponent } from './assessment-preview-modal/assessment-preview-modal.component';
 
 @Component({
   selector: 'app-assessment-studio',
@@ -58,8 +57,7 @@ import { AssessmentPreviewModalComponent } from './assessment-preview-modal/asse
     AdminPaginationComponent,
     AdminConfirmDialogComponent,
     AssessmentCreateModalComponent,
-    AssessmentEditorModalComponent,
-    AssessmentPreviewModalComponent
+    AssessmentEditorModalComponent
   ],
   providers: [AssessmentEditorStore],
   templateUrl: './assessment-studio.component.html',
@@ -78,7 +76,7 @@ export class AssessmentStudioComponent implements OnInit, OnDestroy {
 
   readonly toastTriggered = output<{ text: string; type: 'success' | 'warning' | 'error' }>();
 
-  // Draft & Preview State
+  // Draft State
   readonly pendingDraft = signal<AssessmentDraft | null>(null);
   readonly pendingDraftSummary = computed<AdminDraftBannerSummary | null>(() => {
     const d = this.pendingDraft();
@@ -92,9 +90,6 @@ export class AssessmentStudioComponent implements OnInit, OnDestroy {
       updatedAt: d.updatedAt
     };
   });
-
-  readonly previewAssessment = signal<AssessmentItem | null>(null);
-  readonly isPreviewModalOpen = signal<boolean>(false);
 
   // Scope Filter State
   readonly selectedCurriculum = signal<CurriculumCode>('EGYPTIAN');
@@ -226,7 +221,6 @@ export class AssessmentStudioComponent implements OnInit, OnDestroy {
           'إلغاء'
         );
       },
-      onPreviewRequested: (asm) => this.openPreviewModal(asm),
       onTriggerDraftAutoSave: (immediate) => this.triggerDraftAutoSave(immediate)
     });
   }
@@ -272,18 +266,8 @@ export class AssessmentStudioComponent implements OnInit, OnDestroy {
   }
 
   // =========================================================================
-  // Preview & Draft Helpers
+  // Draft Helpers
   // =========================================================================
-
-  openPreviewModal(item: AssessmentItem): void {
-    this.previewAssessment.set(item);
-    this.isPreviewModalOpen.set(true);
-  }
-
-  closePreviewModal(): void {
-    this.isPreviewModalOpen.set(false);
-    this.previewAssessment.set(null);
-  }
 
   triggerDraftAutoSave(immediate = false): void {
     this.editorStore.executeDraftAutoSave(immediate);

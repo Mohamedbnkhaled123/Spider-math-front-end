@@ -17,6 +17,7 @@ import { LangService } from '../../core/seo-theme-i18n/lang.service';
 import { SwrCacheService } from '../../core/services/swr-cache.service';
 import { PublicDiscoveryService } from '../../core/services/public-discovery.service';
 import { NotificationsService } from '../../core/services/notifications.service';
+import { ViewTransitionService } from '../../core/services/view-transition.service';
 import {
   CurriculumCode,
   AcademicTermCode,
@@ -87,6 +88,7 @@ export class SuperAdminDashboardComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly viewTransition = inject(ViewTransitionService);
 
   // Active navigation tab (defaults directly to assessments per teacher workflow)
   readonly activeTab = signal<AdminTab>('assessments');
@@ -362,13 +364,15 @@ export class SuperAdminDashboardComponent implements OnInit {
 
   // Navigation & Feedback
   setTab(tab: AdminTab): void {
-    this.activeTab.set(tab);
-    if (isPlatformBrowser(this.platformId)) {
-      try {
-        localStorage.setItem('spider_admin_active_tab', tab);
-        window.scrollTo({ top: 0, behavior: 'instant' });
-      } catch {}
-    }
+    this.viewTransition.run(() => {
+      this.activeTab.set(tab);
+      if (isPlatformBrowser(this.platformId)) {
+        try {
+          localStorage.setItem('spider_admin_active_tab', tab);
+          window.scrollTo({ top: 0, behavior: 'instant' });
+        } catch {}
+      }
+    });
   }
 
   triggerToast(text: string, type: 'success' | 'warning' | 'error' = 'success'): void {
@@ -426,28 +430,37 @@ export class SuperAdminDashboardComponent implements OnInit {
 
   // Desktop Header Flyout Controls
   toggleDesktopTools(): void {
-    this.isDesktopToolsOpen.update((open) => !open);
-    if (this.isDesktopToolsOpen()) {
-      this.isDesktopNotificationsOpen.set(false);
-    }
+    this.viewTransition.run(() => {
+      this.isDesktopToolsOpen.update((open) => !open);
+      if (this.isDesktopToolsOpen()) {
+        this.isDesktopNotificationsOpen.set(false);
+      }
+    });
   }
 
   toggleDesktopNotifications(): void {
-    this.isDesktopNotificationsOpen.update((open) => !open);
-    if (this.isDesktopNotificationsOpen()) {
-      this.isDesktopToolsOpen.set(false);
-      this.notificationsService.fetchNotifications();
-    }
+    this.viewTransition.run(() => {
+      this.isDesktopNotificationsOpen.update((open) => !open);
+      if (this.isDesktopNotificationsOpen()) {
+        this.isDesktopToolsOpen.set(false);
+        this.notificationsService.fetchNotifications();
+      }
+    });
   }
 
   closeDesktopFlyouts(): void {
-    this.isDesktopToolsOpen.set(false);
-    this.isDesktopNotificationsOpen.set(false);
+    if (!this.isDesktopToolsOpen() && !this.isDesktopNotificationsOpen()) return;
+    this.viewTransition.run(() => {
+      this.isDesktopToolsOpen.set(false);
+      this.isDesktopNotificationsOpen.set(false);
+    });
   }
 
   openSecuritySettingsModal(): void {
-    this.isDesktopToolsOpen.set(false);
-    this.isSecuritySettingsModalOpen.set(true);
+    this.viewTransition.run(() => {
+      this.isDesktopToolsOpen.set(false);
+      this.isSecuritySettingsModalOpen.set(true);
+    });
   }
 
   markNotificationAsRead(id: string): void {

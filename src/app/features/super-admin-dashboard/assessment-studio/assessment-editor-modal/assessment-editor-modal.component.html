@@ -68,17 +68,6 @@
           <div class="flex items-center gap-1 shrink-0">
             <button
               type="button"
-              (click)="store.requestPreview()"
-              class="px-2.5 py-1 rounded-xl border border-surface-border hover:border-brand-primary bg-surface-bg hover:bg-brand-primary/5 text-[11px] font-bold text-text-primary transition-all flex items-center gap-1 cursor-pointer shrink-0"
-              [title]="langService.isArabic() ? 'معاينة الامتحان' : 'Preview'"
-              data-testid="drawer-preview-btn"
-            >
-              <app-icon name="eye" [size]="13" className="text-brand-primary" />
-              <span class="hidden sm:inline">{{ langService.isArabic() ? 'معاينة' : 'Preview' }}</span>
-            </button>
-
-            <button
-              type="button"
               (click)="store.closeEditor()"
               class="p-1.5 rounded-xl text-text-muted hover:text-text-primary cursor-pointer shrink-0"
               [title]="langService.isArabic() ? 'إغلاق' : 'Close'"

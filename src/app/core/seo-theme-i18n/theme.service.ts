@@ -1,5 +1,6 @@
 import { Injectable, signal, computed, inject, PLATFORM_ID, DOCUMENT } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
+import { ViewTransitionService } from '../services/view-transition.service';
 
 export type AppTheme = 'light' | 'dark';
 
@@ -9,6 +10,7 @@ export type AppTheme = 'light' | 'dark';
 export class ThemeService {
   private readonly platformId = inject(PLATFORM_ID);
   private readonly document = inject(DOCUMENT);
+  private readonly viewTransition = inject(ViewTransitionService);
   private readonly THEME_STORAGE_KEY = 'spider_math_theme_v3';
 
   // Signals
@@ -40,11 +42,11 @@ export class ThemeService {
   }
 
   /**
-   * Toggles between light and dark themes.
+   * Toggles between light and dark themes with a smooth 0.5s crossfade View Transition.
    */
   toggleTheme(): void {
     const nextTheme: AppTheme = this.currentTheme() === 'light' ? 'dark' : 'light';
-    this.setTheme(nextTheme);
+    this.viewTransition.run(() => this.setTheme(nextTheme));
   }
 
   private initializeTheme(): void {

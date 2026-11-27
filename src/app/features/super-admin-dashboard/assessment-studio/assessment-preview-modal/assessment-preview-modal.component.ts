@@ -20,6 +20,8 @@ import { CelebrationModalComponent } from '../../../../shared/components/celebra
 import { YoutubeSolutionModalComponent } from '../../../../shared/components/youtube-solution-modal/youtube-solution-modal.component';
 import { getRandomCelebrationPhrase } from '../../../../shared/components/celebration-modal/celebration-messages.data';
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
+import { ViewTransitionService } from '../../../../core/services/view-transition.service';
+import { pickLocalizedLabel } from '../../../../core/utils/bilingual-display.util';
 import { extractYoutubeVideoId } from '../../../../core/utils/youtube-url.util';
 import { IAdminAssessmentQuestion } from '@core/models';
 import { AssessmentItem } from '../assessment-studio.models';
@@ -66,6 +68,7 @@ import { AssessmentPreviewResultsComponent } from './assessment-preview-results/
 export class AssessmentPreviewModalComponent implements OnDestroy {
   readonly langService = inject(LangService);
   private readonly platformId = inject(PLATFORM_ID);
+  private readonly viewTransition = inject(ViewTransitionService);
 
   // Inputs & Outputs
   readonly isOpen = input<boolean>(false);
@@ -239,20 +242,20 @@ export class AssessmentPreviewModalComponent implements OnDestroy {
 
   // Navigation & Answers
   selectQuestion(idx: number): void {
-    if (idx >= 0 && idx < this.activeModuleCount()) {
-      this.activeQuestionIndex.set(idx);
+    if (idx >= 0 && idx < this.activeModuleCount() && idx !== this.activeQuestionIndex()) {
+      this.viewTransition.run(() => this.activeQuestionIndex.set(idx));
     }
   }
 
   nextQuestion(): void {
     if (this.activeQuestionIndex() < this.activeModuleCount() - 1) {
-      this.activeQuestionIndex.update((i) => i + 1);
+      this.viewTransition.run(() => this.activeQuestionIndex.update((i) => i + 1));
     }
   }
 
   prevQuestion(): void {
     if (this.activeQuestionIndex() > 0) {
-      this.activeQuestionIndex.update((i) => i - 1);
+      this.viewTransition.run(() => this.activeQuestionIndex.update((i) => i - 1));
     }
   }
 
@@ -260,10 +263,12 @@ export class AssessmentPreviewModalComponent implements OnDestroy {
     if (!this.isMultiModule() || this.currentModule() === 2 || this.module2Questions().length === 0) {
       return;
     }
-    this.currentModule.set(2);
-    this.activeQuestionIndex.set(0);
-    const mod2Duration = this.assessment()?.module2TimeMinutes || 35;
-    this.simulatedSecondsRemaining.set(mod2Duration * 60);
+    this.viewTransition.run(() => {
+      this.currentModule.set(2);
+      this.activeQuestionIndex.set(0);
+      const mod2Duration = this.assessment()?.module2TimeMinutes || 35;
+      this.simulatedSecondsRemaining.set(mod2Duration * 60);
+    });
   }
 
   selectOption(questionId: string, optionIndex: number): void {
@@ -351,17 +356,17 @@ export class AssessmentPreviewModalComponent implements OnDestroy {
 
   // Simulation Lifecycle Actions
   finishPreview(): void {
-    this.isResultsMode.set(true);
     this.stopTimer();
-
-    // Trigger celebration strictly for eligible scores (>= 70%) in the simulation
-    if (this.isCelebrationEligible()) {
-      this.isCelebrationOpen.set(true);
-      this.isEncouragementOpen.set(false);
-    } else {
-      this.isCelebrationOpen.set(false);
-      this.isEncouragementOpen.set(false);
-    }
+    this.viewTransition.run(() => {
+      this.isResultsMode.set(true);
+      if (this.isCelebrationEligible()) {
+        this.isCelebrationOpen.set(true);
+        this.isEncouragementOpen.set(false);
+      } else {
+        this.isCelebrationOpen.set(false);
+        this.isEncouragementOpen.set(false);
+      }
+    });
   }
 
   openCelebrationPreview(): void {
@@ -491,5 +496,11 @@ export class AssessmentPreviewModalComponent implements OnDestroy {
   isYoutubePost(url?: string | null): boolean {
     if (!url) return false;
     return !extractYoutubeVideoId(url) && (url.includes('/post/') || url.includes('/community'));
+  }
+
+  getAssessmentTitle(asm: Pick<AssessmentItem, 'titleAr' | 'titleEn'>): string {
+    const isAr = this.langService.isArabic();
+    const fallback = isAr ? 'معاينة الامتحان' : 'Assessment';
+    return pickLocalizedLabel(isAr, asm.titleAr, asm.titleEn, fallback) || fallback;
   }
 }

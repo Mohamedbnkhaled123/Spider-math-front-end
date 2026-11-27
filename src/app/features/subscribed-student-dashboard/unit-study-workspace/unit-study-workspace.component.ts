@@ -27,6 +27,7 @@ import {
 } from '../../../core/utils/bilingual-display.util';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
 import { ConfirmDialogService } from '../../../core/services/confirm-dialog.service';
+import { ViewTransitionService } from '../../../core/services/view-transition.service';
 import { LessonLectureItem, UnitWorkspaceData, UnitAssessmentItem } from './unit-study-workspace.models';
 import { IPlaybackProgress } from '../../../shared/components/protected-youtube-player/protected-youtube-player.models';
 import { getUnitMathTheme } from '../../../core/utils/unit-math-art.util';
@@ -67,6 +68,7 @@ export class UnitStudyWorkspaceComponent implements OnInit, OnDestroy {
   readonly langService = inject(LangService);
   readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly swrCache = inject(SwrCacheService);
+  private readonly viewTransition = inject(ViewTransitionService);
   private querySub?: Subscription;
   private curriculumSub?: Subscription;
   private playbackTokenSub?: Subscription;
@@ -284,25 +286,29 @@ export class UnitStudyWorkspaceComponent implements OnInit, OnDestroy {
   }
 
   selectLecture(lectureId: string, scrollIntoView: boolean = false): void {
-    this.selectedLectureId.set(lectureId);
     const targetLecture = this.workspaceData().lectures.find(l => l._id === lectureId);
-    if (targetLecture && targetLecture.isAccessible === false) {
-      this.isLectureLocked.set(true);
-      this.playbackToken.set('');
-      if (scrollIntoView) {
-        this.scrollPlayerIntoView();
+    const shouldFetchPlayback = !(targetLecture && targetLecture.isAccessible === false) && !(!targetLecture?.encryptedVideoId && targetLecture?.googleDrivePdfFileId);
+
+    this.viewTransition.run(() => {
+      this.selectedLectureId.set(lectureId);
+      if (targetLecture && targetLecture.isAccessible === false) {
+        this.isLectureLocked.set(true);
+        this.playbackToken.set('');
+        return;
       }
-      return;
-    }
-    this.isLectureLocked.set(false);
-    if (!targetLecture?.encryptedVideoId && targetLecture?.googleDrivePdfFileId) {
-      this.activeTab.set('pdf');
-      this.playbackToken.set('');
-    } else {
-      this.activeTab.set('video');
-      if (targetLecture?.encryptedVideoId) {
-        this.playbackToken.set(targetLecture.encryptedVideoId);
+      this.isLectureLocked.set(false);
+      if (!targetLecture?.encryptedVideoId && targetLecture?.googleDrivePdfFileId) {
+        this.activeTab.set('pdf');
+        this.playbackToken.set('');
+      } else {
+        this.activeTab.set('video');
+        if (targetLecture?.encryptedVideoId) {
+          this.playbackToken.set(targetLecture.encryptedVideoId);
+        }
       }
+    });
+
+    if (shouldFetchPlayback) {
       this.fetchPlaybackToken(lectureId);
     }
     if (scrollIntoView) {
@@ -350,7 +356,8 @@ export class UnitStudyWorkspaceComponent implements OnInit, OnDestroy {
   }
 
   setTab(tab: 'video' | 'pdf'): void {
-    this.activeTab.set(tab);
+    if (this.activeTab() === tab) return;
+    this.viewTransition.run(() => this.activeTab.set(tab));
   }
 
   onChunkWatched(chunkIndex: number): void {

@@ -77,41 +77,47 @@
 }
 
 // ==============================================================================
-// Global Page & Route Navigation View Transitions (0.5s Smooth Easing - R6)
+// Global Page, Language & Element Crossfade View Transitions (0.5s Smooth Easing - R6)
 // ==============================================================================
 ::view-transition-group(root) {
   animation-duration: 0.5s;
-  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  mix-blend-mode: normal;
 }
 
 ::view-transition-old(root) {
-  animation: 0.5s cubic-bezier(0.16, 1, 0.3, 1) both fadeOutPage;
+  animation: 0.5s cubic-bezier(0.22, 1, 0.36, 1) both fadeOutPage;
 }
 
 ::view-transition-new(root) {
-  animation: 0.5s cubic-bezier(0.16, 1, 0.3, 1) both fadeInPage;
+  animation: 0.5s cubic-bezier(0.22, 1, 0.36, 1) both fadeInPage;
 }
 
 @keyframes fadeOutPage {
   from {
     opacity: 1;
-    transform: scale(1);
   }
   to {
     opacity: 0;
-    transform: scale(0.99);
   }
 }
 
 @keyframes fadeInPage {
   from {
     opacity: 0;
-    transform: scale(1.01) translateY(4px);
   }
   to {
     opacity: 1;
-    transform: scale(1) translateY(0);
   }
+}
+
+// Fallback smooth 0.5s crossfade for browsers without View Transitions API
+.spider-view-fade-fallback {
+  animation: fadeIn05 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 // Router Outlet Container Page Mount Animation (Clean static container to avoid trapping position:fixed modal descendants)
@@ -135,7 +141,7 @@
 
 .fadeIn05,
 .animate-fade-in {
-  animation: fadeIn05 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: fadeIn05 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @keyframes fadeSlideUp05 {
@@ -150,13 +156,13 @@
 }
 
 .animate-fade-slide-up {
-  animation: fadeSlideUp05 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: fadeSlideUp05 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @keyframes modalScaleIn05 {
   from {
     opacity: 0;
-    transform: scale(0.96) translateY(10px);
+    transform: scale(0.97) translateY(8px);
   }
   to {
     opacity: 1;
@@ -167,7 +173,17 @@
 .modalScaleIn05,
 .animate-scale-up,
 .animate-modal-in {
-  animation: modalScaleIn05 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: modalScaleIn05 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+// Smooth 0.5s fade-in for all modal, dialog, and preview backdrops
+.z-layer-modal.fixed.inset-0,
+.z-layer-submodal.fixed.inset-0,
+.z-layer-preview.fixed.inset-0,
+.z-layer-preview-submodal.fixed.inset-0,
+.z-layer-dialog.fixed.inset-0,
+.z-layer-image-lightbox.fixed.inset-0 {
+  animation: fadeIn05 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 // 0.5s Smooth Step & View Transition Physics (Enter & Return)
@@ -183,7 +199,7 @@
 }
 
 .animate-step-transition {
-  animation: stepTransition05 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: stepTransition05 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @keyframes stepBack05 {
@@ -198,14 +214,31 @@
 }
 
 .animate-step-back {
-  animation: stepBack05 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: stepBack05 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+// Standardized 0.5s fluid state transitions for interactive UI elements (excluding drag/canvas/spinners)
+.transition,
+.transition-all,
+.transition-colors,
+.transition-opacity,
+.transition-shadow,
+.transition-transform {
+  transition-duration: 0.5s;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pdf-canvas-container canvas,
+.pdf-panning,
+.cropper-container * {
+  transition-duration: 150ms;
 }
 
 // Universal 0.5s Transition Utility Classes
 .transition-smooth,
 .transition-smooth-500,
 .transition-all-500 {
-  transition: all 0.5s cubic-bezier(0.16, 1, 0.3, 1) !important;
+  transition: all 0.5s cubic-bezier(0.22, 1, 0.36, 1) !important;
 }
 
 // ==============================================================================

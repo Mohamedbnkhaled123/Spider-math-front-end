@@ -704,34 +704,8 @@ describe('AssessmentStudioComponent', () => {
     });
   });
 
-  describe('Milestone 3: Teacher Student-Simulation Preview (R3 & R4)', () => {
-    it('should open preview modal with selected assessment item from the bank', () => {
-      component.openPreviewModal(sampleAssessment);
-      expect(component.isPreviewModalOpen()).toBeTrue();
-      expect(component.previewAssessment()?.id).toBe(sampleAssessment.id);
-    });
-
-    it('should open preview modal from question editor drawer with working draft questions', () => {
-      component.openEditor(sampleAssessment, 'QUESTIONS');
-      expect(component.isEditorOpen()).toBeTrue();
-
-      const workingCopy = component.activeAssessment()!;
-      component.openPreviewModal(workingCopy);
-
-      expect(component.isPreviewModalOpen()).toBeTrue();
-      expect(component.previewAssessment()?.id).toBe(sampleAssessment.id);
-    });
-
-    it('should close preview modal and reset preview assessment', () => {
-      component.openPreviewModal(sampleAssessment);
-      expect(component.isPreviewModalOpen()).toBeTrue();
-
-      component.closePreviewModal();
-      expect(component.isPreviewModalOpen()).toBeFalse();
-      expect(component.previewAssessment()).toBeNull();
-    });
-
-    it('should render preview button on assessment card and trigger openPreviewModal on click', () => {
+  describe('Assessment Preview Removal (Unified in Curriculum Studio)', () => {
+    it('should not render standalone preview buttons on assessment cards or inside the editor drawer', () => {
       component.assessmentsList.set([sampleAssessment]);
       component.selectedCurriculum.set(sampleAssessment.curriculum);
       component.selectedGrade.set(sampleAssessment.gradeLevel);
@@ -739,25 +713,11 @@ describe('AssessmentStudioComponent', () => {
       fixture.detectChanges();
 
       const hostEl: HTMLElement = fixture.nativeElement;
-      const previewBtn: HTMLButtonElement | null = hostEl.querySelector('[data-testid="card-preview-btn"]');
-      expect(previewBtn).toBeTruthy();
+      expect(hostEl.querySelector('[data-testid="card-preview-btn"]')).toBeNull();
 
-      spyOn(component, 'openPreviewModal');
-      previewBtn?.click();
-      expect(component.openPreviewModal).toHaveBeenCalledWith(sampleAssessment);
-    });
-
-    it('should render preview button in editor drawer header and trigger openPreviewModal on click', () => {
       component.openEditor(sampleAssessment, 'QUESTIONS');
       fixture.detectChanges();
-
-      const hostEl: HTMLElement = fixture.nativeElement;
-      const drawerPreviewBtn: HTMLButtonElement | null = hostEl.querySelector('[data-testid="drawer-preview-btn"]');
-      expect(drawerPreviewBtn).toBeTruthy();
-
-      spyOn(component, 'openPreviewModal');
-      drawerPreviewBtn?.click();
-      expect(component.openPreviewModal).toHaveBeenCalled();
+      expect(hostEl.querySelector('[data-testid="drawer-preview-btn"]')).toBeNull();
     });
   });
 

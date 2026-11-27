@@ -34,7 +34,8 @@ import {
   standalone: true,
   imports: [CommonModule, FormsModule, AppIconComponent],
   templateUrl: './admin-curriculum-filter-bar.component.html',
-  changeDetection: ChangeDetectionStrategy.OnPush
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'block' }
 })
 export class AdminCurriculumFilterBarComponent {
   readonly langService = inject(LangService);

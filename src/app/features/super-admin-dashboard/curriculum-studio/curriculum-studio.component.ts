@@ -33,6 +33,7 @@ import {
   sortGradesDescending
 } from '../../../core/constants/curriculum-tree.constant';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
+import { ViewTransitionService } from '../../../core/services/view-transition.service';
 import { AssessmentDraftService } from '../../../core/offline-db/assessment-draft.service';
 import { AssessmentDraft } from '../../../core/offline-db/assessment-draft.models';
 import { AiExtractionSessionService } from '../../../core/offline-db/ai-extraction-session.service';
@@ -72,6 +73,7 @@ import {
   UnitAndLectureModalsComponent,
   UnitFormValue
 } from './unit-and-lecture-modals/unit-and-lecture-modals.component';
+import { GradeStudentPreviewModalComponent } from './grade-student-preview-modal/grade-student-preview-modal.component';
 
 export { sortGradesDescending };
 
@@ -88,7 +90,8 @@ export { sortGradesDescending };
     UnitAndLectureModalsComponent,
     AssessmentCreateModalComponent,
     AssessmentEditorModalComponent,
-    AssessmentPreviewModalComponent
+    AssessmentPreviewModalComponent,
+    GradeStudentPreviewModalComponent
   ],
   providers: [CurriculumGradesStore, AssessmentEditorStore],
   templateUrl: './curriculum-studio.component.html',
@@ -103,6 +106,7 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
   private readonly assessmentStudioService = inject(AssessmentStudioService);
   readonly gradesStore = inject(CurriculumGradesStore);
   readonly editorStore = inject(AssessmentEditorStore);
+  private readonly viewTransition = inject(ViewTransitionService);
 
   readonly editorModalRef = viewChild(AssessmentEditorModalComponent);
 
@@ -111,6 +115,7 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
   readonly selectedCurriculum = input.required<CurriculumCode>();
   readonly selectedGrade = input.required<string>();
   readonly selectedTerm = input.required<AcademicTermCode>();
+  readonly activeAcademicTerm = input<AcademicTermCode>('TERM_1');
   readonly isLoading = input<boolean>(false);
 
   // Outputs
@@ -131,6 +136,7 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
   // Preview Modal State (Section 7 #1 unified preview in curriculum-studio)
   readonly previewAssessment = signal<AssessmentItem | null>(null);
   readonly isPreviewModalOpen = signal<boolean>(false);
+  readonly isStudentPreviewOpen = signal<boolean>(false);
 
   // Draft Banner State
   readonly pendingDraft = signal<AssessmentDraft | null>(null);
@@ -363,7 +369,6 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
           'إلغاء'
         );
       },
-      onPreviewRequested: (asm) => this.openPreviewModal(asm),
       onTriggerDraftAutoSave: (immediate) => this.triggerDraftAutoSave(immediate)
     });
   }
@@ -390,15 +395,30 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
   // Preview Modal
   // =========================================================================
 
-  openPreviewModal(asm: AssessmentItem | AssessmentAdminItem): void {
-    const item = 'curriculum' in asm ? asm : this.toAssessmentItem(asm);
-    this.previewAssessment.set(item);
-    this.isPreviewModalOpen.set(true);
+  openPreviewModal(asm: AssessmentItem): void {
+    this.viewTransition.run(() => {
+      this.previewAssessment.set(asm);
+      this.isPreviewModalOpen.set(true);
+    });
   }
 
   closePreviewModal(): void {
-    this.isPreviewModalOpen.set(false);
-    this.previewAssessment.set(null);
+    this.viewTransition.run(() => {
+      this.isPreviewModalOpen.set(false);
+      this.previewAssessment.set(null);
+    });
+  }
+
+  openStudentPreview(): void {
+    this.viewTransition.run(() => {
+      this.isStudentPreviewOpen.set(true);
+    });
+  }
+
+  closeStudentPreview(): void {
+    this.viewTransition.run(() => {
+      this.isStudentPreviewOpen.set(false);
+    });
   }
 
   // =========================================================================

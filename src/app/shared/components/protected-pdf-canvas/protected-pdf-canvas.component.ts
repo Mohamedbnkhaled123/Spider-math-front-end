@@ -1,6 +1,7 @@
 import {
   Component,
   ChangeDetectionStrategy,
+  computed,
   signal,
   input,
   output,
@@ -45,20 +46,28 @@ export class ProtectedPdfCanvasComponent implements OnInit, OnDestroy {
   readonly pageRendered = output<{ currentPage: number; totalPages: number }>();
   readonly printAttempted = output<IPdfPrintEvent>();
 
-  // Canvas ViewChild
+  // Canvas & Viewport ViewChildren
   readonly pdfCanvas = viewChild<ElementRef<HTMLCanvasElement>>('pdfCanvas');
+  readonly pdfViewport = viewChild<ElementRef<HTMLDivElement>>('pdfViewport');
 
   // Signals
   readonly currentPage = signal<number>(1);
   readonly totalPages = signal<number>(1);
   readonly zoomScale = signal<number>(1.25);
   readonly scale = this.zoomScale;
+  readonly isZoomedIn = computed<boolean>(() => this.zoomScale() > 1.25);
+  readonly isPanning = signal<boolean>(false);
   readonly isLoading = signal<boolean>(true);
   readonly errorMessage = signal<string | null>(null);
 
   private pdfDoc: any = null;
   private currentRenderingTask: any = null;
   private isDestroyed = false;
+  private activePanPointerId: number | null = null;
+  private panStartX = 0;
+  private panStartY = 0;
+  private panStartScrollLeft = 0;
+  private panStartScrollTop = 0;
 
   constructor() {
     effect(() => {
@@ -86,23 +95,64 @@ export class ProtectedPdfCanvasComponent implements OnInit, OnDestroy {
 
   zoomIn(): void {
     if (this.zoomScale() < 2.5) {
+      const center = this.captureViewportCenter();
       this.zoomScale.update(s => Math.min(2.5, Math.round((s + 0.25) * 100) / 100));
-      this.renderCurrentPage();
+      this.renderCurrentPage(center);
     }
   }
 
   zoomOut(): void {
     if (this.zoomScale() > 0.75) {
+      const center = this.captureViewportCenter();
       this.zoomScale.update(s => Math.max(0.75, Math.round((s - 0.25) * 100) / 100));
-      this.renderCurrentPage();
+      this.renderCurrentPage(center);
     }
   }
 
   resetZoom(): void {
     if (this.zoomScale() !== 1.25) {
       this.zoomScale.set(1.25);
-      this.renderCurrentPage();
+      this.renderCurrentPage({ ratioX: 0.5, ratioY: 0 });
     }
+  }
+
+  onViewportPointerDown(event: PointerEvent): void {
+    if (event.pointerType !== 'mouse' || event.button !== 0) return;
+    const el = this.pdfViewport()?.nativeElement;
+    if (!el) return;
+    const canScroll = el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1;
+    if (!canScroll) return;
+
+    this.activePanPointerId = event.pointerId;
+    this.panStartX = event.clientX;
+    this.panStartY = event.clientY;
+    this.panStartScrollLeft = el.scrollLeft;
+    this.panStartScrollTop = el.scrollTop;
+    this.isPanning.set(true);
+    try {
+      el.setPointerCapture?.(event.pointerId);
+    } catch {}
+    event.preventDefault();
+  }
+
+  onViewportPointerMove(event: PointerEvent): void {
+    if (this.activePanPointerId !== event.pointerId) return;
+    const el = this.pdfViewport()?.nativeElement;
+    if (!el) return;
+    const dx = event.clientX - this.panStartX;
+    const dy = event.clientY - this.panStartY;
+    el.scrollLeft = this.panStartScrollLeft - dx;
+    el.scrollTop = this.panStartScrollTop - dy;
+  }
+
+  onViewportPointerUp(event: PointerEvent): void {
+    if (this.activePanPointerId !== event.pointerId) return;
+    const el = this.pdfViewport()?.nativeElement;
+    try {
+      el?.releasePointerCapture?.(event.pointerId);
+    } catch {}
+    this.activePanPointerId = null;
+    this.isPanning.set(false);
   }
 
   nextPage(): void {
@@ -338,7 +388,46 @@ export class ProtectedPdfCanvasComponent implements OnInit, OnDestroy {
     });
   }
 
-  private async renderCurrentPage(): Promise<void> {
+  private captureViewportCenter(): { ratioX: number; ratioY: number } | null {
+    const el = this.pdfViewport()?.nativeElement;
+    if (!el || el.scrollWidth <= 0 || el.scrollHeight <= 0) return null;
+    const isHorizontallyScrollable = el.scrollWidth > el.clientWidth + 1;
+    const isVerticallyScrollable = el.scrollHeight > el.clientHeight + 1;
+    const ratioX = isHorizontallyScrollable
+      ? (el.scrollLeft + el.clientWidth / 2) / el.scrollWidth
+      : 0.5;
+    const ratioY = isVerticallyScrollable
+      ? (el.scrollTop + el.clientHeight / 2) / el.scrollHeight
+      : 0;
+    return {
+      ratioX: Math.min(1, Math.max(0, ratioX)),
+      ratioY: Math.min(1, Math.max(0, ratioY))
+    };
+  }
+
+  private restoreViewportCenter(center: { ratioX: number; ratioY: number } | null): void {
+    if (!center) return;
+    const apply = () => {
+      const el = this.pdfViewport()?.nativeElement;
+      if (!el) return;
+      const targetLeft = Math.max(0, Math.round(center.ratioX * el.scrollWidth - el.clientWidth / 2));
+      const targetTop =
+        center.ratioY === 0
+          ? 0
+          : Math.max(0, Math.round(center.ratioY * el.scrollHeight - el.clientHeight / 2));
+      el.scrollLeft = targetLeft;
+      el.scrollTop = targetTop;
+    };
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => apply());
+    } else {
+      apply();
+    }
+  }
+
+  private async renderCurrentPage(
+    preserveCenter: { ratioX: number; ratioY: number } | null = null
+  ): Promise<void> {
     const canvas = this.pdfCanvas()?.nativeElement;
     if (!canvas || !this.pdfDoc) return;
 
@@ -360,6 +449,8 @@ export class ProtectedPdfCanvasComponent implements OnInit, OnDestroy {
       canvas.height = viewport.height;
       canvas.width = viewport.width;
 
+      this.restoreViewportCenter(preserveCenter);
+
       (context as CanvasRenderingContext2D).direction = 'ltr';
 
       this.currentRenderingTask = page.render({
@@ -371,6 +462,7 @@ export class ProtectedPdfCanvasComponent implements OnInit, OnDestroy {
       this.currentRenderingTask = null;
 
       this.stampCanvasWatermark(context, canvas.width, canvas.height);
+      this.restoreViewportCenter(preserveCenter);
       this.pageRendered.emit({
         currentPage: this.currentPage(),
         totalPages: this.totalPages()

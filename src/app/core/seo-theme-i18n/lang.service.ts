@@ -1,5 +1,6 @@
 import { Injectable, signal, computed, inject, PLATFORM_ID, DOCUMENT } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
+import { ViewTransitionService } from '../services/view-transition.service';
 
 export type SupportedLanguage = 'en' | 'ar';
 
@@ -12,6 +13,7 @@ const INTER_FONT_HREF = 'https://fonts.googleapis.com/css2?family=Inter:wght@400
 export class LangService {
   private readonly platformId = inject(PLATFORM_ID);
   private readonly document = inject(DOCUMENT);
+  private readonly viewTransition = inject(ViewTransitionService);
 
   private readonly LANG_STORAGE_KEY = 'spider_math_lang';
 
@@ -46,11 +48,14 @@ export class LangService {
   }
 
   /**
-   * Toggles between English and Arabic.
+   * Toggles between English and Arabic with a smooth 0.5s crossfade View Transition.
    */
-  toggleLanguage(): void {
+  toggleLanguage(onApplied?: (lang: SupportedLanguage) => void): void {
     const nextLang: SupportedLanguage = this.currentLang() === 'en' ? 'ar' : 'en';
-    this.setLanguage(nextLang);
+    this.viewTransition.run(() => {
+      this.setLanguage(nextLang);
+      onApplied?.(nextLang);
+    });
   }
 
   private initializeLang(): void {

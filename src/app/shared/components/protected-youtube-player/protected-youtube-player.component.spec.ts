@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { By } from '@angular/platform-browser';
 import { ProtectedYoutubePlayerComponent } from './protected-youtube-player.component';
 import { AppIconComponent } from '../app-icon/app-icon.component';
@@ -475,6 +475,29 @@ describe('ProtectedYoutubePlayerComponent', () => {
         expect(el.querySelector('[data-testid="skip-back-btn"]')).toBeTruthy();
         expect(el.querySelector('[data-testid="skip-forward-btn"]')).toBeTruthy();
       }
+    });
+
+    it('should suppress watch-heartbeat HTTP requests when isPreviewMode is true', () => {
+      const httpMock = TestBed.inject(HttpTestingController);
+      fixture.componentRef.setInput('isPreviewMode', true);
+      component.duration.set(100);
+      component.currentTimeSec.set(90);
+      fixture.detectChanges();
+
+      component.dispatchHeartbeat(true);
+      httpMock.expectNone('/api/v1/lectures/lec_123/watch-heartbeat');
+      expect(component.isCelebrationVisible()).toBeFalse();
+    });
+
+    it('should pause playback cleanly when pauseVideo() is invoked', () => {
+      const mockYt = { pauseVideo: jasmine.createSpy('pauseVideo') };
+      (component as any).ytPlayer = mockYt;
+      component.isPlaying.set(true);
+
+      component.pauseVideo();
+
+      expect(mockYt.pauseVideo).toHaveBeenCalled();
+      expect(component.isPlaying()).toBeFalse();
     });
   });
 });

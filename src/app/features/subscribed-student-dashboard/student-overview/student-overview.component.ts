@@ -16,6 +16,7 @@ import { ConfirmDialogService } from '../../../core/services/confirm-dialog.serv
 import { AuthService } from '../../../core/auth/auth.service';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
 import { SwrCacheService } from '../../../core/services/swr-cache.service';
+import { ViewTransitionService } from '../../../core/services/view-transition.service';
 import { pickLocalizedLabel } from '../../../core/utils/bilingual-display.util';
 import {
   AcademicTermCode,
@@ -63,6 +64,7 @@ export class StudentOverviewComponent implements OnInit {
   readonly authService = inject(AuthService);
   readonly langService = inject(LangService);
   readonly confirmDialogService = inject(ConfirmDialogService);
+  private readonly viewTransition = inject(ViewTransitionService);
 
   readonly profileModal = viewChild(StudentProfileEditorModalComponent);
 
@@ -180,11 +182,13 @@ export class StudentOverviewComponent implements OnInit {
   }
 
   closeComingSoonModal(): void {
-    this.showComingSoonModal.set(false);
+    this.viewTransition.run(() => this.showComingSoonModal.set(false));
   }
 
   toggleUnitLectures(unitId: string): void {
-    this.expandedUnitId.set(this.expandedUnitId() === unitId ? null : unitId);
+    this.viewTransition.run(() => {
+      this.expandedUnitId.set(this.expandedUnitId() === unitId ? null : unitId);
+    });
   }
 
   setTerm(term: AcademicTermCode): void {
@@ -243,12 +247,14 @@ export class StudentOverviewComponent implements OnInit {
   }
 
   openProfileModal(): void {
-    this.profileModal()?.initializeFromCurrentUser();
-    this.isProfileModalOpen.set(true);
+    this.viewTransition.run(() => {
+      this.profileModal()?.initializeFromCurrentUser();
+      this.isProfileModalOpen.set(true);
+    });
   }
 
   closeProfileModal(): void {
-    this.isProfileModalOpen.set(false);
+    this.viewTransition.run(() => this.isProfileModalOpen.set(false));
   }
 
   selectAvatar(url: string): void {

@@ -23,6 +23,7 @@ import { isUnitContentEmpty } from '../../../core/utils/unit-math-art.util';
 import { buildWhatsAppLink } from '../../../core/utils/whatsapp-link.util';
 import { TestimonialsService, TestimonialItem } from '../../../core/services/testimonials.service';
 import { SwrCacheService } from '../../../core/services/swr-cache.service';
+import { ViewTransitionService } from '../../../core/services/view-transition.service';
 import { DEFAULT_TOP_THREE, DEFAULT_HONOR_LIST } from './landing-honor-board.defaults';
 import {
   splitHeadlineLines, resolveAnnouncementCopy, resolveTeacherProfileCopy,
@@ -61,6 +62,7 @@ export class LandingHomeComponent implements OnInit, AfterViewInit, OnDestroy {
   readonly authService = inject(AuthService);
   private readonly testimonialsService = inject(TestimonialsService);
   private readonly swrCache = inject(SwrCacheService);
+  private readonly viewTransition = inject(ViewTransitionService);
 
   private testimonialsObserver?: IntersectionObserver;
   private hasRequestedTestimonials = false;
@@ -359,17 +361,19 @@ export class LandingHomeComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   closeComingSoonModal(): void {
-    this.showComingSoonModal.set(false);
+    this.viewTransition.run(() => this.showComingSoonModal.set(false));
   }
 
   openPlacementModal(): void {
-    this.isPlacementModalOpen.set(true);
+    this.viewTransition.run(() => {
+      this.isPlacementModalOpen.set(true);
+      this.syncPlacementGradeSelection();
+    });
     this.discoveryService.loadActiveGradesAndTracks().subscribe(() => this.syncPlacementGradeSelection());
-    this.syncPlacementGradeSelection();
   }
 
   closePlacementModal(): void {
-    this.isPlacementModalOpen.set(false);
+    this.viewTransition.run(() => this.isPlacementModalOpen.set(false));
   }
 
   startPlacementExam(): void {
@@ -428,7 +432,7 @@ export class LandingHomeComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   toggleFullCurriculumExplorer(): void {
-    this.showFullCurriculumExplorer.update((v) => !v);
+    this.viewTransition.run(() => this.showFullCurriculumExplorer.update((v) => !v));
   }
 
   onCurriculumSelectionChanged(selection: ICurriculumSelection): void {
@@ -438,7 +442,8 @@ export class LandingHomeComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   setUnitTab(tab: 'STUDY_UNIT' | 'FINAL_REVISION'): void {
-    this.activeUnitTab.set(tab);
+    if (this.activeUnitTab() === tab) return;
+    this.viewTransition.run(() => this.activeUnitTab.set(tab));
   }
 
   scrollToSection(sectionId: string): void {

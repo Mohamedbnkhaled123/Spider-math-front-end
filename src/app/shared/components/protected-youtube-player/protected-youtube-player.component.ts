@@ -34,6 +34,7 @@ export class ProtectedYoutubePlayerComponent implements OnInit, OnDestroy {
 
   readonly lectureId = input<string>('hero-promo');
   readonly isPublicHeroPromo = input<boolean>(false);
+  readonly isPreviewMode = input<boolean>(false);
   readonly encryptedVideoId = input<string>('');
   readonly videoDurationSec = input<number>(0);
   readonly resumePositionSec = input<number>(0);
@@ -180,6 +181,15 @@ export class ProtectedYoutubePlayerComponent implements OnInit, OnDestroy {
     });
   }
 
+  pauseVideo(): void {
+    this.pendingPlay = false;
+    this.ytPlayer?.pauseVideo?.();
+    if (this.isPlaying()) {
+      this.isPlaying.set(false);
+    }
+    this.watchTracker.stop();
+  }
+
   seek(event: MouseEvent): void {
     const target = event.currentTarget as HTMLElement | null;
     if (target) this.applyScrubPosition(event.clientX, target, true);
@@ -320,7 +330,7 @@ export class ProtectedYoutubePlayerComponent implements OnInit, OnDestroy {
   }
 
   onTamperDetected(event: ITamperEvent): void {
-    if (this.isPublicHeroPromo()) return;
+    if (this.isPublicHeroPromo() || this.isPreviewMode()) return;
     if (this.ytPlayer) {
       this.ytPlayer.pauseVideo?.();
       this.isPlaying.set(false);
@@ -329,7 +339,14 @@ export class ProtectedYoutubePlayerComponent implements OnInit, OnDestroy {
   }
 
   public dispatchHeartbeat(forceCompleted?: boolean): void {
-    if (this.isPublicHeroPromo() || !this.lectureId() || !isPlatformBrowser(this.platformId)) return;
+    if (
+      this.isPublicHeroPromo() ||
+      this.isPreviewMode() ||
+      !this.lectureId() ||
+      !isPlatformBrowser(this.platformId)
+    ) {
+      return;
+    }
     const currentPlaybackSec = this.currentTimeSec();
     const isCompleted = forceCompleted ?? this.watchPercentage() >= this.completionThresholdPct();
 
@@ -430,6 +447,7 @@ export class ProtectedYoutubePlayerComponent implements OnInit, OnDestroy {
   }
 
   private triggerXpCelebration(): void {
+    if (this.isPublicHeroPromo() || this.isPreviewMode()) return;
     this.xpAwarded.set(true);
     this.isCelebrationVisible.set(true);
     this.thresholdReached.emit(50);

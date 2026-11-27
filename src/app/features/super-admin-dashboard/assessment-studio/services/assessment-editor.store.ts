@@ -13,6 +13,7 @@ import { AssessmentDraftService } from '../../../../core/offline-db/assessment-d
 import { AssessmentDraft } from '../../../../core/offline-db/assessment-draft.models';
 import { AiExtractionSessionService } from '../../../../core/offline-db/ai-extraction-session.service';
 import { ModalNavigationService } from '../../../../core/services/modal-navigation.service';
+import { ViewTransitionService } from '../../../../core/services/view-transition.service';
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
 import {
   IVisualMathEditorTarget,
@@ -46,7 +47,6 @@ export interface AssessmentEditorCallbacks {
   onSavedSuccess: (savedAsm: AssessmentItem, wasRegrade: boolean) => void;
   onClosed: () => void;
   onConfirmDeleteQuestion: (order: number, confirmFn: () => void) => void;
-  onPreviewRequested: (asm: AssessmentItem) => void;
   onTriggerDraftAutoSave?: (immediate: boolean) => void;
 }
 
@@ -57,6 +57,7 @@ export class AssessmentEditorStore {
   readonly draftService = inject(AssessmentDraftService);
   private readonly aiExtractionSessionService = inject(AiExtractionSessionService);
   private readonly modalNav = inject(ModalNavigationService);
+  private readonly viewTransition = inject(ViewTransitionService);
   readonly catalog = inject(AdminCurriculumCatalogService);
   readonly api = inject(AssessmentStudioService);
 
@@ -261,12 +262,14 @@ export class AssessmentEditorStore {
         ? this.catalog.detectIntlDivisionForGrade(copy.gradeLevel) || defaultIntlDiv
         : defaultIntlDiv
     );
-    this.activeAssessment.set(copy);
-    this.isRefSheetActiveInEditor.set(Boolean(copy.referenceSheetUrl));
-    this.editorActiveTab.set(initialTab);
-    this.editorErrorMessage.set(null);
-    this.autoRegradeWarning.set(false);
-    this.isEditorOpen.set(true);
+    this.viewTransition.run(() => {
+      this.activeAssessment.set(copy);
+      this.isRefSheetActiveInEditor.set(Boolean(copy.referenceSheetUrl));
+      this.editorActiveTab.set(initialTab);
+      this.editorErrorMessage.set(null);
+      this.autoRegradeWarning.set(false);
+      this.isEditorOpen.set(true);
+    });
 
     const navId = this.callbacks?.modalNavId || 'assessment-studio-editor';
     this.modalNav.registerModal({
@@ -304,14 +307,16 @@ export class AssessmentEditorStore {
         }
       }
     }
-    this.isQuestionDrawerOpen.set(false);
-    this.isExamOptionsOpen.set(false);
-    this.isMathKeyboardOpen.set(false);
-    this.mathKeyboardTarget.set(null);
-    this.editorErrorMessage.set(null);
-    this.isEditorOpen.set(false);
+    this.viewTransition.run(() => {
+      this.isQuestionDrawerOpen.set(false);
+      this.isExamOptionsOpen.set(false);
+      this.isMathKeyboardOpen.set(false);
+      this.mathKeyboardTarget.set(null);
+      this.editorErrorMessage.set(null);
+      this.isEditorOpen.set(false);
+      this.activeAssessment.set(null);
+    });
     this.modalNav.dismissModal(this.callbacks?.modalNavId || 'assessment-studio-editor');
-    this.activeAssessment.set(null);
     this.resetQuestionForm();
     this.callbacks?.onClosed();
   }
@@ -1042,11 +1047,6 @@ export class AssessmentEditorStore {
       copy[idx] = val;
       return copy;
     });
-  }
-
-  requestPreview(): void {
-    const asm = this.activeAssessment();
-    if (asm) this.callbacks?.onPreviewRequested(asm);
   }
 
   hydrateExtractionSessionForAssessment(asm: AssessmentItem): void {

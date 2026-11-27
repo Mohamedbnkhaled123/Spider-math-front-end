@@ -28,6 +28,7 @@ import { hasItemDiscount, getItemDiscountPercentage, getItemOriginalPriceEgp } f
 import { buildWhatsAppLink } from '../../../core/utils/whatsapp-link.util';
 import { AuthService } from '../../../core/auth/auth.service';
 import { ConfirmDialogService } from '../../../core/services/confirm-dialog.service';
+import { ViewTransitionService } from '../../../core/services/view-transition.service';
 import { CurriculumSilkCanvasEngine } from './curriculum-silk-canvas.engine';
 import {
   StageFilterType, matchesStageFilter, buildCurriculumUiCards, buildInternationalDivisions,
@@ -53,6 +54,7 @@ export class CurriculumSelectorCardsComponent implements OnInit, AfterViewInit, 
   private readonly discoveryService = inject(PublicDiscoveryService);
   private readonly router = inject(Router);
   private readonly confirmDialogService = inject(ConfirmDialogService);
+  private readonly viewTransition = inject(ViewTransitionService);
   private readonly platformId = inject(PLATFORM_ID);
   private readonly ngZone = inject(NgZone);
   readonly langService = inject(LangService);
@@ -337,11 +339,13 @@ export class CurriculumSelectorCardsComponent implements OnInit, AfterViewInit, 
   }
 
   toggleUnitAccordion(unitId: string): void {
-    this.expandedUnitAccordions.update((set) => {
-      const next = new Set(set);
-      if (next.has(unitId)) next.delete(unitId);
-      else next.add(unitId);
-      return next;
+    this.viewTransition.run(() => {
+      this.expandedUnitAccordions.update((set) => {
+        const next = new Set(set);
+        if (next.has(unitId)) next.delete(unitId);
+        else next.add(unitId);
+        return next;
+      });
     });
   }
 
@@ -379,8 +383,8 @@ export class CurriculumSelectorCardsComponent implements OnInit, AfterViewInit, 
     }
   }
 
-  openLockedContentModal(title: string): void { this.lockedContentTitle.set(title); this.showLockedContentModal.set(true); }
-  closeLockedContentModal(): void { this.showLockedContentModal.set(false); }
+  openLockedContentModal(title: string): void { this.viewTransition.run(() => { this.lockedContentTitle.set(title); this.showLockedContentModal.set(true); }); }
+  closeLockedContentModal(): void { this.viewTransition.run(() => this.showLockedContentModal.set(false)); }
   openWhatsAppSubscription(): void { if (isPlatformBrowser(this.platformId)) window.open(this.whatsappSubscriptionUrl(), '_blank'); }
   startPlacementExamForGrade(grade: IGradeLevelAvailability): void { this.selectedGradeCode.set(grade.code); this.startPlacementExamForCurrentGrade(); }
   startPlacementExamForCurrentGrade(): void {
@@ -394,15 +398,17 @@ export class CurriculumSelectorCardsComponent implements OnInit, AfterViewInit, 
     this.silkEngine.stop();
     this.ensureCurriculumTreeLoaded();
     this.ensureActiveGradesLoaded();
-    this.selectedCurriculumCode.set(code);
-    const curr = this.curriculumCards().find((c) => c.code === code);
-    if (curr && curr.availableGrades.length > 0) {
-      const activeGrades = curr.availableGrades.filter((g) => g.isActive ?? this.discoveryService.isGradeActive(g.code));
-      this.selectedGradeCode.set(activeGrades.length > 0 ? activeGrades[0].code : curr.availableGrades[0].code);
-    }
-    this.modalStep.set('GRADES');
-    this.activeStageFilter.set('ALL');
-    this.isTrackModalOpen.set(true);
+    this.viewTransition.run(() => {
+      this.selectedCurriculumCode.set(code);
+      const curr = this.curriculumCards().find((c) => c.code === code);
+      if (curr && curr.availableGrades.length > 0) {
+        const activeGrades = curr.availableGrades.filter((g) => g.isActive ?? this.discoveryService.isGradeActive(g.code));
+        this.selectedGradeCode.set(activeGrades.length > 0 ? activeGrades[0].code : curr.availableGrades[0].code);
+      }
+      this.modalStep.set('GRADES');
+      this.activeStageFilter.set('ALL');
+      this.isTrackModalOpen.set(true);
+    });
     this.emitSelection();
     this.scrollTrackPanelIntoView('.track-panel-glass, #curriculum-section');
   }
@@ -413,42 +419,56 @@ export class CurriculumSelectorCardsComponent implements OnInit, AfterViewInit, 
   }
 
   closeTrackModal(): void {
-    this.isTrackModalOpen.set(false);
-    this.modalStep.set('GRADES');
+    this.viewTransition.run(() => {
+      this.isTrackModalOpen.set(false);
+      this.modalStep.set('GRADES');
+    });
     if (isPlatformBrowser(this.platformId)) {
       this.ngZone.runOutsideAngular(() => this.scheduleTimer('silk', () => this.silkEngine.scheduleRender(), 60));
     }
   }
 
-  setStageFilter(filter: StageFilterType): void { this.activeStageFilter.set(filter); }
-  backToGrades(): void { this.modalStep.set('GRADES'); }
+  setStageFilter(filter: StageFilterType): void { this.viewTransition.run(() => this.activeStageFilter.set(filter)); }
+  backToGrades(): void { this.viewTransition.run(() => this.modalStep.set('GRADES')); }
   selectCurriculum(code: CurriculumCode): void { this.openTrackModal(code); }
   selectGrade(gradeCode: string): void { this.selectedGradeCode.set(gradeCode); this.emitSelection(); this.loadUnitsForSelection(); }
   selectTerm(term: AcademicTermCode): void { this.selectedTermCode.set(term); this.emitSelection(); this.loadUnitsForSelection(); }
-  openGradeUnits(gradeCode: string): void { this.selectedGradeCode.set(gradeCode); this.modalStep.set('UNITS'); this.emitSelection(); this.loadUnitsForSelection(); this.scrollTrackPanelIntoView('.track-panel-glass'); }
+  openGradeUnits(gradeCode: string): void {
+    this.viewTransition.run(() => {
+      this.selectedGradeCode.set(gradeCode);
+      this.modalStep.set('UNITS');
+    });
+    this.emitSelection();
+    this.loadUnitsForSelection();
+    this.scrollTrackPanelIntoView('.track-panel-glass');
+  }
   getUnitMathArt(unit: any, idx: number) { return getUnitMathTheme(unit, idx); }
   isUnitEmpty(unit: any): boolean { return isUnitContentEmpty(unit); }
   hasDiscount(unit: any): boolean { return hasItemDiscount(unit); }
   getDiscountPercentage(unit: any): number { return getItemDiscountPercentage(unit); }
   getOriginalPrice(unit: any): number { return getItemOriginalPriceEgp(unit); }
   handleUnitCardClick(unit: any): void { if (this.isUnitEmpty(unit)) this.triggerComingSoon(unit?.title_ar || unit?.title_en); else this.openUnitPreview(unit); }
-  closeComingSoonModal(): void { this.showComingSoonModal.set(false); }
-  closeUnitPreview(): void { this.selectedUnitForPreview.set(null); this.unitLectures.set([]); }
-  closeAuthGateModal(): void { this.showAuthGateModal.set(false); }
+  closeComingSoonModal(): void { this.viewTransition.run(() => this.showComingSoonModal.set(false)); }
+  closeUnitPreview(): void { this.viewTransition.run(() => { this.selectedUnitForPreview.set(null); this.unitLectures.set([]); }); }
+  closeAuthGateModal(): void { this.viewTransition.run(() => this.showAuthGateModal.set(false)); }
 
   triggerComingSoon(unitTitle?: string): void {
     const title = unitTitle || (this.langService.isArabic() ? 'الوحدة الدراسية' : 'Study Unit');
-    this.comingSoonUnitTitle.set(title);
-    this.showComingSoonModal.set(true);
     const toast = this.langService.isArabic() ? `قريباً — "${title}".` : `Coming Soon — "${title}".`;
-    this.toastMessage.set(toast);
+    this.viewTransition.run(() => {
+      this.comingSoonUnitTitle.set(title);
+      this.showComingSoonModal.set(true);
+      this.toastMessage.set(toast);
+    });
     this.scheduleTimer('toast', () => { if (this.toastMessage() === toast) this.toastMessage.set(null); }, 4500);
   }
 
   openUnitPreview(unit: any): void {
     if (this.isUnitEmpty(unit)) { this.triggerComingSoon(unit?.title_ar || unit?.title_en); return; }
-    this.selectedUnitForPreview.set(unit);
-    this.isLoadingUnitContents.set(true);
+    this.viewTransition.run(() => {
+      this.selectedUnitForPreview.set(unit);
+      this.isLoadingUnitContents.set(true);
+    });
     this.discoveryService.getUnitContents(unit._id).subscribe({
       next: (data) => { this.unitLectures.set(data?.lectures || []); this.isLoadingUnitContents.set(false); },
       error: () => { this.unitLectures.set([]); this.isLoadingUnitContents.set(false); }

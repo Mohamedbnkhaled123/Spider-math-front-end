@@ -101,6 +101,7 @@
               [selectedCurriculum]="selectedCurriculum()"
               [selectedGrade]="selectedGrade()"
               [selectedTerm]="selectedTerm()"
+              [activeAcademicTerm]="cmsConfig().activeAcademicTerm || 'TERM_1'"
               [isLoading]="isLoading()"
               (curriculumChange)="onCurriculumChanged($event)"
               (gradeChange)="onGradeChanged($event)"
