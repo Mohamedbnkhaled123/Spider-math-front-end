@@ -48,7 +48,6 @@ function buildProgressiveBootstrapScript({ stylesHref, fontHref, manifestHref, p
     actions.push(`l('stylesheet',${JSON.stringify(stylesHref)})`);
   }
   if (fontHref) {
-    actions.push(`l('preconnect','https://fonts.gstatic.com',1)`);
     actions.push(`l('stylesheet',${JSON.stringify(fontHref)})`);
   }
   if (manifestHref) {
@@ -64,7 +63,7 @@ function buildProgressiveBootstrapScript({ stylesHref, fontHref, manifestHref, p
   }
 
   const mDecl = mainHref ? `,m=${JSON.stringify(mainHref)}` : '';
-  const body = `(()=>{const d=document,r=requestAnimationFrame${mDecl},e=['pointerdown','touchstart','keydown','scroll'],l=(a,u,c)=>{const x=d.createElement('link');x.rel=a;x.href=u;if(c)x.crossOrigin='';d.head.appendChild(x)},s=(u,f)=>{const x=d.createElement('script');x.type='module';x.src=u;if(f)x.onload=x.onerror=f;d.body.appendChild(x)};let b,t;const g=()=>{if(b)return;b=1;clearTimeout(t);e.forEach(k=>removeEventListener(k,g,!0));${actions.join(';')}};try{const L=localStorage;if(L.getItem('spider_math_jwt')||L.getItem('spider_math_lang')==='en')return g()}catch{}e.forEach(k=>addEventListener(k,g,{capture:!0,once:!0,passive:!0}));t=setTimeout(g,1e3);const i=d.querySelector('img[fetchpriority=high]'),f=()=>r(()=>r(g));!i||i.complete&&i.naturalWidth?f():i.decode?i.decode().then(f,()=>i.complete?f():i.onload=i.onerror=f):i.onload=i.onerror=f})()`;
+  const body = `(()=>{const d=document,r=requestAnimationFrame${mDecl},e=['pointerdown','touchstart','keydown','scroll'],l=(a,u)=>{const x=d.createElement('link');x.rel=a;x.href=u;d.head.appendChild(x)},s=(u,f)=>{const x=d.createElement('script');x.type='module';x.src=u;if(f)x.onload=x.onerror=f;d.body.appendChild(x)};let b,t;const g=()=>{if(b)return;b=1;clearTimeout(t);e.forEach(k=>removeEventListener(k,g,!0));${actions.join(';')}};try{const L=localStorage;if(L.getItem('spider_math_jwt')||L.getItem('spider_math_lang')==='en')return g()}catch{}e.forEach(k=>addEventListener(k,g,{capture:!0,once:!0,passive:!0}));t=setTimeout(g,1e3);const i=d.querySelector('img[fetchpriority=high]'),f=()=>r(()=>r(g));!i||i.complete&&i.naturalWidth?f():i.decode?i.decode().then(f,()=>i.complete?f():i.onload=i.onerror=f):i.onload=i.onerror=f})()`;
 
   return `  <script>${body}</script>`;
 }
