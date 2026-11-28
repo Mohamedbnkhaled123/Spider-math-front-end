@@ -120,6 +120,57 @@
 }
 
 // ------------------------------------------------------------------------------
+// Public Hero Promo — Luxury Gold Bezel, 3D Play Orb & Smooth Reveal
+// ------------------------------------------------------------------------------
+.protected-player-tablet-casing.promo-luxury-casing {
+  border: 1px solid rgba(212, 175, 106, 0.38);
+  box-shadow:
+    0 24px 60px -12px rgba(0, 0, 0, 0.8),
+    0 0 42px rgba(168, 85, 247, 0.24),
+    0 0 22px rgba(212, 175, 106, 0.22),
+    inset 0 1px 0 rgba(245, 215, 127, 0.35);
+
+  .player-screen-chassis {
+    border: 1px solid rgba(212, 175, 106, 0.22);
+  }
+}
+
+.promo-inner-gold-frame {
+  border: 1px solid rgba(212, 175, 106, 0.26);
+  box-shadow: inset 0 1px 0 rgba(245, 215, 127, 0.22);
+}
+
+.promo-gold-play-ring {
+  padding: 8px;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgba(212, 175, 106, 0.28) 0%, rgba(212, 175, 106, 0.06) 65%, transparent 100%);
+  border: 1px solid rgba(245, 215, 127, 0.42);
+  box-shadow: 0 0 32px rgba(212, 175, 106, 0.32);
+}
+
+.promo-gold-play-orb {
+  background: linear-gradient(145deg, #f8e3a1 0%, #d4af6a 48%, #9e7325 100%);
+  border: 1.5px solid rgba(255, 255, 255, 0.65);
+  box-shadow:
+    0 14px 32px rgba(0, 0, 0, 0.6),
+    0 0 24px rgba(212, 175, 106, 0.55),
+    inset 0 2px 4px rgba(255, 255, 255, 0.5);
+}
+
+.promo-iframe-reveal {
+  animation: promoIframeFadeIn 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes promoIframeFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+// ------------------------------------------------------------------------------
 // Compact Container Adaptation (ensures zero overflow down to 320px containers)
 // ------------------------------------------------------------------------------
 .player-controls-bar {

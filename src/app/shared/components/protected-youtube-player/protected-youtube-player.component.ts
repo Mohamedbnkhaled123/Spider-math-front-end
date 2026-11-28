@@ -36,6 +36,7 @@ export class ProtectedYoutubePlayerComponent implements OnInit, OnDestroy {
 
   readonly lectureId = input<string>('hero-promo');
   readonly isPublicHeroPromo = input<boolean>(false);
+  readonly publicChannelUrl = input<string>('');
   readonly isPreviewMode = input<boolean>(false);
   readonly encryptedVideoId = input<string>('');
   readonly videoDurationSec = input<number>(0);
@@ -71,6 +72,7 @@ export class ProtectedYoutubePlayerComponent implements OnInit, OnDestroy {
   readonly showControls = signal<boolean>(true);
   readonly seekFeedback = signal<ISeekFeedbackState | null>(null);
   readonly thumbnailFallbackJpg = signal<boolean>(false);
+  readonly isPromoActivated = signal<boolean>(false);
   readonly isCelebrationVisible = signal<boolean>(false);
   readonly xpAwarded = signal<boolean>(false);
 
@@ -86,8 +88,14 @@ export class ProtectedYoutubePlayerComponent implements OnInit, OnDestroy {
     const videoId = ytApi.resolveProtectedYoutubeVideoId(this.encryptedVideoId());
     if (!videoId) return null;
     return this.sanitizer.bypassSecurityTrustResourceUrl(
-      `https://www.youtube-nocookie.com/embed/${videoId}?rel=0&playsinline=1&controls=1&fs=1`
+      `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&rel=0&playsinline=1&controls=1&fs=1&color=white`
     );
+  });
+  readonly resolvedPublicChannelUrl = computed<string | null>(() => {
+    const explicit = this.publicChannelUrl().trim();
+    if (explicit) return explicit;
+    const videoId = ytApi.resolveProtectedYoutubeVideoId(this.encryptedVideoId());
+    return videoId ? `https://www.youtube.com/watch?v=${videoId}` : null;
   });
   readonly watchPercentage = computed(() => {
     const total = this.duration();
@@ -129,6 +137,7 @@ export class ProtectedYoutubePlayerComponent implements OnInit, OnDestroy {
     effect(() => {
       const token = this.encryptedVideoId();
       this.thumbnailFallbackJpg.set(false);
+      this.isPromoActivated.set(false);
       if (!isPlatformBrowser(this.platformId) || this.isPublicHeroPromo()) return;
       const newVideoId = ytApi.resolveProtectedYoutubeVideoId(token);
       if (!newVideoId) return;
@@ -167,6 +176,12 @@ export class ProtectedYoutubePlayerComponent implements OnInit, OnDestroy {
 
   onThumbnailError(): void {
     if (!this.thumbnailFallbackJpg()) this.thumbnailFallbackJpg.set(true);
+  }
+
+  activatePublicPromo(): void {
+    if (this.isPublicHeroPromo() && this.publicPromoEmbedUrl()) {
+      this.isPromoActivated.set(true);
+    }
   }
 
   togglePlay(): void {

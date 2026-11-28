@@ -5,6 +5,7 @@
   (mousemove)="onMouseMove()"
   (click)="isSpeedMenuOpen.set(false); isQualityMenuOpen.set(false)"
   class="protected-player-tablet-casing relative w-full aspect-video select-none group focus:outline-none"
+  [class.promo-luxury-casing]="isPublicHeroPromo()"
   [class.player-pseudo-fullscreen]="isPseudoFullscreen()"
   appPreventContextCopy
 >
@@ -14,17 +15,78 @@
   <!-- Inner Glass Bezel Screen Frame -->
   <div class="player-screen-chassis relative w-full h-full rounded-[24px] overflow-hidden bg-[#0A0D18]">
     @if (isPublicHeroPromo() && publicPromoEmbedUrl(); as embedUrl) {
-      <!-- Public Homepage Promo: Native YouTube Embed (Full HD Quality + Teacher Channel Link) -->
-      <iframe
-        [src]="embedUrl"
-        [title]="langService.isArabic() ? 'فيديو تعريفي لمنصة سبايدر ماث' : 'Spider Math Introduction Video'"
-        class="w-full h-full border-0"
-        loading="lazy"
-        referrerpolicy="strict-origin-when-cross-origin"
-        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-        allowfullscreen
-        data-testid="public-promo-youtube-iframe"
-      ></iframe>
+      @if (isPromoActivated()) {
+        <!-- Public Homepage Promo: Native YouTube Embed (Full HD Quality + White Bar + Teacher Channel) -->
+        <iframe
+          [src]="embedUrl"
+          [title]="langService.isArabic() ? 'فيديو تعريفي لمنصة سبايدر ماث' : 'Spider Math Introduction Video'"
+          class="promo-iframe-reveal w-full h-full border-0"
+          referrerpolicy="strict-origin-when-cross-origin"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+          allowfullscreen
+          data-testid="public-promo-youtube-iframe"
+        ></iframe>
+      } @else {
+        <!-- Luxury Gold Click-to-Play Cover (Zero YouTube JS/Cookies until Play) -->
+        <div class="promo-luxury-cover relative w-full h-full">
+          <button
+            type="button"
+            (click)="activatePublicPromo()"
+            [attr.aria-label]="langService.isArabic() ? 'تشغيل الفيديو التعريفي' : 'Play Introduction Video'"
+            class="group/promo relative w-full h-full block cursor-pointer focus:outline-none text-start"
+            data-testid="public-promo-play-cover"
+          >
+            @if (thumbnailUrl(); as poster) {
+              <img
+                [src]="poster"
+                (error)="onThumbnailError()"
+                alt=""
+                width="640"
+                height="360"
+                decoding="async"
+                class="w-full h-full object-cover transition-transform duration-700 ease-out group-hover/promo:scale-[1.03]"
+              />
+            }
+            <div class="absolute inset-0 bg-gradient-to-t from-[#0D0815]/90 via-[#0D0815]/30 to-[#0D0815]/45"></div>
+            <div class="promo-inner-gold-frame absolute inset-2.5 sm:inset-3.5 rounded-[18px] pointer-events-none"></div>
+
+            <!-- Center 3D Metallic Gold Play Orb -->
+            <div class="absolute inset-0 flex items-center justify-center">
+              <span class="promo-gold-play-ring flex items-center justify-center">
+                <span class="promo-gold-play-orb w-16 h-16 sm:w-20 sm:h-20 rounded-full flex items-center justify-center transition-transform duration-500 ease-out group-hover/promo:scale-110">
+                  <app-icon name="play" [size]="28" className="text-[#140B1F] ms-1" />
+                </span>
+              </span>
+            </div>
+
+            <!-- Bottom Minimal Luxury Strip -->
+            <div class="absolute inset-x-4 sm:inset-5 bottom-3.5 sm:bottom-4 flex items-center justify-between gap-2 pointer-events-none">
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#140B1F]/80 border border-[#D4AF6A]/40 backdrop-blur-md text-[11px] font-bold text-[#F5D77F] shadow-lg">
+                <span class="w-1.5 h-1.5 rounded-full bg-[#F5D77F]"></span>
+                <span>{{ langService.isArabic() ? 'شاهد الفيديو التعريفي' : 'Watch Intro' }}</span>
+              </span>
+              <span class="px-2 py-0.5 rounded-md bg-[#140B1F]/80 border border-[#D4AF6A]/35 backdrop-blur-md text-[10px] font-extrabold tracking-wider text-[#F5D77F]">
+                HD
+              </span>
+            </div>
+          </button>
+
+          @if (resolvedPublicChannelUrl(); as channelUrl) {
+            <a
+              [href]="channelUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+              (click)="$event.stopPropagation()"
+              data-testid="public-promo-channel-link"
+              class="absolute top-3.5 sm:top-4 start-3.5 sm:start-4 z-10 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#140B1F]/85 hover:bg-[#1E1230] border border-[#D4AF6A]/45 hover:border-[#F5D77F] text-[#F5D77F] text-[11px] sm:text-xs font-bold backdrop-blur-md shadow-[0_6px_20px_rgba(0,0,0,0.55)] transition-all duration-300"
+            >
+              <app-icon name="youtube" [size]="15" className="text-[#F5D77F] shrink-0" />
+              <span>{{ langService.isArabic() ? 'قناة يوتيوب' : 'YouTube Channel' }}</span>
+              <app-icon name="external-link" [size]="11" className="opacity-80 shrink-0" />
+            </a>
+          }
+        </div>
+      }
     } @else {
     <!-- 1. YouTube IFrame Mount Target (Rendered by YouTube IFrame API) -->
     <div class="absolute inset-0 w-full h-full pointer-events-none">
