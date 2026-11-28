@@ -21,13 +21,6 @@
 
         <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6 sm:gap-8 lg:gap-12">
           <div class="w-full lg:max-w-2xl space-y-3 sm:space-y-4 text-start pe-12 sm:pe-14 lg:pe-0">
-            @if (sectionCopy().badge) {
-              <div data-testid="placement-section-badge" class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand-gold/15 border border-brand-gold/30 text-brand-gold text-[11px] font-bold">
-                <app-icon name="target" [size]="13" className="shrink-0" />
-                <span>{{ sectionCopy().badge }}</span>
-              </div>
-            }
-
             <h2 data-testid="placement-section-headline" class="font-academic-serif text-xl sm:text-3xl lg:text-4xl font-black text-text-primary tracking-tight leading-snug sm:leading-tight lg:leading-[1.2]">
               {{ sectionCopy().headline }}
             </h2>

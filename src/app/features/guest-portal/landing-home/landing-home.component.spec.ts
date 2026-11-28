@@ -94,7 +94,7 @@ describe('LandingHomeComponent', () => {
       expect(flexContainer?.classList.contains('md:flex-row')).toBeFalse();
     });
 
-    it('should render corner ribbon, badge, features, and dynamically reflect Placement CMS updates and clears', async () => {
+    it('should render corner ribbon, features, and dynamically reflect Placement CMS updates and clears', async () => {
       component.langService.setLanguage('ar');
       fixture.detectChanges();
       await renderAllDeferBlocks();
@@ -104,14 +104,13 @@ describe('LandingHomeComponent', () => {
       expect(ribbon).toBeTruthy();
       expect(ribbon?.textContent || '').toContain('مجاني');
 
-      expect(placementSec?.querySelector('[data-testid="placement-section-badge"]')).toBeTruthy();
+      expect(placementSec?.querySelector('[data-testid="placement-section-badge"]')).toBeNull();
       expect(placementSec?.querySelector('[data-testid="placement-section-features"]')).toBeTruthy();
 
       const current = component.landingData()!;
       component.landingData.set({
         ...current,
         placementRibbonAr: 'تقييم مجاني',
-        placementBadgeAr: 'تشخيص فوري للمهارات',
         placementHeadlineAr: 'اختبر مستواك المخصص الآن',
         placementSubtitleAr: 'وصف تشخيصي محدث من لوحة التحكم.',
         placementFeature1Ar: 'نتيجة فورية',
@@ -122,18 +121,16 @@ describe('LandingHomeComponent', () => {
       fixture.detectChanges();
 
       expect(placementSec?.querySelector('[data-testid="placement-section-ribbon"]')?.textContent).toContain('تقييم مجاني');
-      expect(placementSec?.querySelector('[data-testid="placement-section-badge"]')?.textContent).toContain('تشخيص فوري للمهارات');
       expect(placementSec?.querySelector('[data-testid="placement-section-headline"]')?.textContent?.trim()).toBe('اختبر مستواك المخصص الآن');
       expect(placementSec?.querySelector('[data-testid="placement-section-subtitle"]')?.textContent?.trim()).toBe('وصف تشخيصي محدث من لوحة التحكم.');
       expect(placementSec?.querySelector('[data-testid="placement-section-cta-text"]')?.textContent?.trim()).toBe('انطلق الآن');
       const featureChips = placementSec?.querySelectorAll('[data-testid="placement-section-features"] > span');
       expect(featureChips?.length).toBe(2);
 
-      // Clearing optional badge, ribbon, and features hides them cleanly
+      // Clearing optional ribbon and features hides them cleanly
       component.landingData.set({
         ...current,
         placementRibbonAr: '',
-        placementBadgeAr: '',
         placementFeature1Ar: '',
         placementFeature2Ar: '',
         placementFeature3Ar: ''
@@ -141,7 +138,6 @@ describe('LandingHomeComponent', () => {
       fixture.detectChanges();
 
       expect(placementSec?.querySelector('[data-testid="placement-section-ribbon"]')).toBeNull();
-      expect(placementSec?.querySelector('[data-testid="placement-section-badge"]')).toBeNull();
       expect(placementSec?.querySelector('[data-testid="placement-section-features"]')).toBeNull();
     });
 

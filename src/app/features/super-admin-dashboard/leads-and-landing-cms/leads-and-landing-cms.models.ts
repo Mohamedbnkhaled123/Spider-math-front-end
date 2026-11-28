@@ -66,8 +66,6 @@ export interface CmsConfigAdminItem {
   // Placement Test Section
   placementRibbonAr?: string;
   placementRibbonEn?: string;
-  placementBadgeAr?: string;
-  placementBadgeEn?: string;
   placementHeadlineAr?: string;
   placementHeadlineEn?: string;
   placementSubtitleAr?: string;

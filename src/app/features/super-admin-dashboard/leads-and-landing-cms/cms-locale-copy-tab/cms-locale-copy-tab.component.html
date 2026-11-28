@@ -359,26 +359,6 @@
         <label class="block font-bold text-text-secondary mb-1">
           {{
             isEn()
-              ? 'Section Badge (English):'
-              : (langService.isArabic() ? 'شارة القسم:' : 'Section Badge (Arabic):')
-          }}
-        </label>
-        <input
-          type="text"
-          [ngModel]="getField('placementBadgeAr', 'placementBadgeEn')"
-          (ngModelChange)="setField('placementBadgeAr', 'placementBadgeEn', $event)"
-          [placeholder]="
-            isEn()
-              ? 'e.g.: Mathematics Placement & Skills Diagnostic'
-              : (langService.isArabic() ? 'مثال: اختبار تحديد المستوى وتشخيص المهارات الرياضية' : 'e.g.: Mathematics Placement & Skills Diagnostic')
-          "
-          class="w-full px-4 py-2.5 rounded-xl border border-surface-border bg-surface-card text-text-primary font-bold"
-        />
-      </div>
-      <div>
-        <label class="block font-bold text-text-secondary mb-1">
-          {{
-            isEn()
               ? 'Corner Gold Ribbon (Optional):'
               : (langService.isArabic() ? 'شريط الزاوية الذهبي (اختياري):' : 'Corner Gold Ribbon (Optional):')
           }}

@@ -23,7 +23,6 @@ export interface ILandingSectionHeaderCopy {
 
 export interface IPlacementSectionCopy {
   readonly ribbon: string;
-  readonly badge: string;
   readonly headline: string;
   readonly subtitle: string;
   readonly feature1: string;
@@ -104,9 +103,6 @@ export function resolvePlacementSectionCopy(data: IPublicLandingData | null, isA
     ribbon: isAr
       ? data?.placementRibbonAr !== undefined ? data.placementRibbonAr.trim() : 'مجاني'
       : data?.placementRibbonEn !== undefined ? data.placementRibbonEn.trim() : 'Free',
-    badge: isAr
-      ? data?.placementBadgeAr !== undefined ? data.placementBadgeAr.trim() : 'اختبار تحديد المستوى وتشخيص المهارات'
-      : data?.placementBadgeEn !== undefined ? data.placementBadgeEn.trim() : 'Diagnostic Skill Assessment',
     headline: isAr
       ? data?.placementHeadlineAr?.trim() || 'اكتشف مستواك في 5 دقائق'
       : data?.placementHeadlineEn?.trim() || 'Discover Your Level in 5 Minutes',

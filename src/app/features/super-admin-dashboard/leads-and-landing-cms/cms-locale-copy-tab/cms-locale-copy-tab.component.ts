@@ -33,8 +33,6 @@ type CmsStringFieldKey =
   | 'teacherBioEn'
   | 'teacherWhatsappCtaAr'
   | 'teacherWhatsappCtaEn'
-  | 'placementBadgeAr'
-  | 'placementBadgeEn'
   | 'placementRibbonAr'
   | 'placementRibbonEn'
   | 'placementCtaAr'

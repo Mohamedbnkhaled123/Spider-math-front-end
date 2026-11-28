@@ -537,16 +537,6 @@ export class AdminDashboardDataService {
         raw.placement_ribbon_en,
         current.placementRibbonEn || ''
       ),
-      placementBadgeAr: pickStr(
-        raw.placementBadgeAr,
-        raw.placement_badge_ar,
-        current.placementBadgeAr || ''
-      ),
-      placementBadgeEn: pickStr(
-        raw.placementBadgeEn,
-        raw.placement_badge_en,
-        current.placementBadgeEn || ''
-      ),
       placementHeadlineAr:
         raw.placementHeadlineAr || raw.placement_headline_ar || current.placementHeadlineAr,
       placementHeadlineEn:

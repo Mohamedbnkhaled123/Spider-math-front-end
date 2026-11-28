@@ -128,10 +128,6 @@ export class LandingHomeComponent implements OnInit, AfterViewInit, OnDestroy {
   readonly heroRawVideoUrl = computed<string>(() =>
     this.landingData()?.heroVideoUrl || 'https://www.youtube.com/watch?v=AOtzdDq7vrI'
   );
-  readonly teacherYoutubeChannelUrl = computed<string>(() => {
-    const ch = this.landingData()?.contactChannels;
-    return ch?.youtube_channel_url?.trim() || ch?.youtube_channel?.trim() || 'https://www.youtube.com/@SpiderMath';
-  });
 
   // Dynamic CMS Computed Copy
   readonly announcement = computed(() => resolveAnnouncementCopy(this.landingData(), this.langService.isArabic()));

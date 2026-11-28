@@ -500,16 +500,13 @@ describe('ProtectedYoutubePlayerComponent', () => {
       expect(component.isPlaying()).toBeFalse();
     });
 
-    it('should show luxury click-to-play cover and mount native YouTube HD iframe on click for public hero promo', () => {
+    it('should show minimal play-only cover and mount native YouTube HD iframe on click for public hero promo', () => {
       fixture.componentRef.setInput('isPublicHeroPromo', true);
-      fixture.componentRef.setInput('publicChannelUrl', 'https://www.youtube.com/@SpiderMath');
       fixture.componentRef.setInput('encryptedVideoId', 'https://www.youtube.com/watch?v=AOtzdDq7vrI');
       fixture.detectChanges();
 
       const coverBtn = fixture.nativeElement.querySelector('[data-testid="public-promo-play-cover"]') as HTMLButtonElement | null;
-      const channelLink = fixture.nativeElement.querySelector('[data-testid="public-promo-channel-link"]') as HTMLAnchorElement | null;
       expect(coverBtn).toBeTruthy();
-      expect(channelLink?.getAttribute('href')).toBe('https://www.youtube.com/@SpiderMath');
       expect(fixture.nativeElement.querySelector('[data-testid="public-promo-youtube-iframe"]')).toBeNull();
       expect(fixture.nativeElement.querySelector('.yt-security-shield')).toBeNull();
       expect(fixture.nativeElement.querySelector('.player-controls-bar')).toBeNull();

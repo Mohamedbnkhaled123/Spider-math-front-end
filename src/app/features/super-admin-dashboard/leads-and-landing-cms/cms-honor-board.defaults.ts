@@ -151,8 +151,6 @@ export function createDefaultEditableCms(): CmsConfigAdminItem {
     curriculumSubtitleEn: '',
     placementRibbonAr: 'مجاني',
     placementRibbonEn: 'Free',
-    placementBadgeAr: '',
-    placementBadgeEn: '',
     placementHeadlineAr: '',
     placementHeadlineEn: '',
     placementSubtitleAr: '',

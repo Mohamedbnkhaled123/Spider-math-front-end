@@ -36,7 +36,6 @@ export class ProtectedYoutubePlayerComponent implements OnInit, OnDestroy {
 
   readonly lectureId = input<string>('hero-promo');
   readonly isPublicHeroPromo = input<boolean>(false);
-  readonly publicChannelUrl = input<string>('');
   readonly isPreviewMode = input<boolean>(false);
   readonly encryptedVideoId = input<string>('');
   readonly videoDurationSec = input<number>(0);
@@ -90,12 +89,6 @@ export class ProtectedYoutubePlayerComponent implements OnInit, OnDestroy {
     return this.sanitizer.bypassSecurityTrustResourceUrl(
       `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&rel=0&playsinline=1&controls=1&fs=1&color=white`
     );
-  });
-  readonly resolvedPublicChannelUrl = computed<string | null>(() => {
-    const explicit = this.publicChannelUrl().trim();
-    if (explicit) return explicit;
-    const videoId = ytApi.resolveProtectedYoutubeVideoId(this.encryptedVideoId());
-    return videoId ? `https://www.youtube.com/watch?v=${videoId}` : null;
   });
   readonly watchPercentage = computed(() => {
     const total = this.duration();

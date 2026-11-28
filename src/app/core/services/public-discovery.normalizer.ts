@@ -118,8 +118,6 @@ export function normalizeLandingCmsPayload(
 
     placementRibbonAr: pickOpt(raw.placementRibbonAr, raw.placement_ribbon_ar, fallback.placementRibbonAr || ''),
     placementRibbonEn: pickOpt(raw.placementRibbonEn, raw.placement_ribbon_en, fallback.placementRibbonEn || ''),
-    placementBadgeAr: pickOpt(raw.placementBadgeAr, raw.placement_badge_ar, fallback.placementBadgeAr || ''),
-    placementBadgeEn: pickOpt(raw.placementBadgeEn, raw.placement_badge_en, fallback.placementBadgeEn || ''),
     placementHeadlineAr: pickReq(raw.placementHeadlineAr, raw.placement_headline_ar, fallback.placementHeadlineAr || ''),
     placementHeadlineEn: pickReq(raw.placementHeadlineEn, raw.placement_headline_en, fallback.placementHeadlineEn || ''),
     placementSubtitleAr: pickReq(raw.placementSubtitleAr, raw.placement_subtitle_ar, fallback.placementSubtitleAr || ''),

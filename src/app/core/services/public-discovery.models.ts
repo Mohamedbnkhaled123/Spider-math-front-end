@@ -146,8 +146,6 @@ export interface IPublicLandingData {
 
   placementRibbonAr?: string;
   placementRibbonEn?: string;
-  placementBadgeAr?: string;
-  placementBadgeEn?: string;
   placementHeadlineAr?: string;
   placementHeadlineEn?: string;
   placementSubtitleAr?: string;

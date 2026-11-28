@@ -79,8 +79,6 @@ export function buildFallbackLandingData(): IPublicLandingData {
     curriculumSubtitleEn: 'Comprehensive educational tracks designed with high engineering standards',
     placementRibbonAr: 'مجاني',
     placementRibbonEn: 'Free',
-    placementBadgeAr: 'اختبار تحديد المستوى وتقييم مستواك الفعلي',
-    placementBadgeEn: 'Free Placement & Diagnostic Assessment',
     placementHeadlineAr: 'اختبار تحديد المستوى واكتشاف نقاط القوة والضعف',
     placementHeadlineEn: 'Smart Diagnostic Skill Assessment',
     placementSubtitleAr:
