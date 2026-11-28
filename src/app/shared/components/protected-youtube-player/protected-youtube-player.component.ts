@@ -4,6 +4,7 @@ import {
 } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
+import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 
 import { AppIconComponent } from '../app-icon/app-icon.component';
 import { AntiTamperWatermarkComponent } from '../anti-tamper-watermark/anti-tamper-watermark.component';
@@ -30,6 +31,7 @@ import {
 export class ProtectedYoutubePlayerComponent implements OnInit, OnDestroy {
   private readonly platformId = inject(PLATFORM_ID);
   private readonly http = inject(HttpClient);
+  private readonly sanitizer = inject(DomSanitizer);
   readonly langService = inject(LangService);
 
   readonly lectureId = input<string>('hero-promo');
@@ -79,6 +81,14 @@ export class ProtectedYoutubePlayerComponent implements OnInit, OnDestroy {
   readonly thumbnailUrl = computed(() =>
     ytApi.resolveYoutubePosterUrl(this.encryptedVideoId(), this.thumbnailFallbackJpg())
   );
+  readonly publicPromoEmbedUrl = computed<SafeResourceUrl | null>(() => {
+    if (!this.isPublicHeroPromo()) return null;
+    const videoId = ytApi.resolveProtectedYoutubeVideoId(this.encryptedVideoId());
+    if (!videoId) return null;
+    return this.sanitizer.bypassSecurityTrustResourceUrl(
+      `https://www.youtube-nocookie.com/embed/${videoId}?rel=0&playsinline=1&controls=1&fs=1`
+    );
+  });
   readonly watchPercentage = computed(() => {
     const total = this.duration();
     return total <= 0 ? 0 : Math.min(100, Math.round((this.currentTimeSec() / total) * 100));
@@ -119,7 +129,7 @@ export class ProtectedYoutubePlayerComponent implements OnInit, OnDestroy {
     effect(() => {
       const token = this.encryptedVideoId();
       this.thumbnailFallbackJpg.set(false);
-      if (!isPlatformBrowser(this.platformId)) return;
+      if (!isPlatformBrowser(this.platformId) || this.isPublicHeroPromo()) return;
       const newVideoId = ytApi.resolveProtectedYoutubeVideoId(token);
       if (!newVideoId) return;
 
@@ -139,7 +149,9 @@ export class ProtectedYoutubePlayerComponent implements OnInit, OnDestroy {
     if (isPlatformBrowser(this.platformId)) {
       document.addEventListener('fullscreenchange', this.handleFullscreenChange);
       document.addEventListener('webkitfullscreenchange', this.handleFullscreenChange);
-      this.initYouTubeIframe(false);
+      if (!this.isPublicHeroPromo()) {
+        this.initYouTubeIframe(false);
+      }
     }
   }
 
