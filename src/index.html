@@ -1,22 +1,7 @@
 <!doctype html>
 <html lang="ar" dir="rtl" class="dark" data-theme="dark">
 <head>
-  <script>
-    (function() {
-      try {
-        var t = localStorage.getItem('spider_math_theme_v3');
-        if (t === 'light') {
-          document.documentElement.classList.remove('dark');
-          document.documentElement.classList.add('light');
-          document.documentElement.setAttribute('data-theme', 'light');
-        } else if (t === 'dark') {
-          document.documentElement.classList.remove('light');
-          document.documentElement.classList.add('dark');
-          document.documentElement.setAttribute('data-theme', 'dark');
-        }
-      } catch (e) {}
-    })();
-  </script>
+  <script>(function(){try{var t=localStorage.getItem('spider_math_theme_v3'),d=document.documentElement;if(t==='light'){d.classList.remove('dark');d.classList.add('light');d.setAttribute('data-theme','light')}else if(t==='dark'){d.classList.remove('light');d.classList.add('dark');d.setAttribute('data-theme','dark')}}catch(e){}})();</script>
   <meta charset="utf-8">
   <title>Spider Math Platform | منصة سبايدر ماث التعليمية — المهندسة هبة عبدالوهاب</title>
   <base href="/">
@@ -70,15 +55,7 @@
   <link
     rel="stylesheet"
     href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;700&family=Tajawal:wght@700&display=swap"
-    media="print"
-    onload="this.media='all'"
   >
-  <noscript>
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;700&family=Tajawal:wght@700&display=swap"
-    >
-  </noscript>
   <link rel="dns-prefetch" href="https://i.ytimg.com">
   <meta name="theme-color" content="#2A1D37">
   <style id="spider-critical-css">

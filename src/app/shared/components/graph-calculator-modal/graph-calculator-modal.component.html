@@ -108,20 +108,24 @@
           }
         </div>
 
-        <!-- Genuine Desmos Graphing API Container (5-Layer English Lock & Translation Immunity) -->
+        <!-- Genuine Desmos Graphing API Container (CSP-Isolated Frame + 5-Layer English Lock) -->
         <div
           class="calculator-embed-container notranslate relative w-full bg-white flex-1 overflow-hidden"
           translate="no"
           lang="en"
           dir="ltr"
         >
-          <div
-            #desmosContainer
-            class="desmos-host notranslate w-full h-full"
+          <iframe
+            #desmosFrame
+            src="/assets/desmos-sandbox.html"
+            title="Desmos Graphing Calculator"
+            class="desmos-host notranslate w-full h-full border-0"
             translate="no"
             lang="en"
             dir="ltr"
-          ></div>
+            sandbox="allow-scripts allow-same-origin"
+            (load)="onDesmosFrameLoad()"
+          ></iframe>
           
           @if (isEngineLoading()) {
             <div class="absolute inset-0 flex items-center justify-center bg-surface-card/95 backdrop-blur-sm z-20">

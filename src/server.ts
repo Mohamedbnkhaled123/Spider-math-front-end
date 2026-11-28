@@ -29,21 +29,38 @@ app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
 
-  const cspDirectives = [
-    "default-src 'self'",
-    "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.youtube.com https://www.youtube-nocookie.com https://s.ytimg.com https://www.desmos.com https://*.desmos.com https://accounts.google.com https://apis.google.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://unpkg.com",
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-    "font-src 'self' data: https://fonts.gstatic.com",
-    "img-src 'self' data: blob: https://i.ytimg.com https://yt3.ggpht.com https://res.cloudinary.com https://lh3.googleusercontent.com https://api.dicebear.com https://www.desmos.com https://*.desmos.com",
-    "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://accounts.google.com https://www.desmos.com https://*.desmos.com",
-    "connect-src 'self' http://localhost:5000 http://localhost:4000 http://localhost:4200 https://accounts.google.com https://www.googleapis.com https://api.cloudinary.com https://res.cloudinary.com https://www.desmos.com https://*.desmos.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net",
-    "media-src 'self' blob: https://res.cloudinary.com",
-    "worker-src 'self' blob: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://www.desmos.com https://*.desmos.com",
-    "child-src 'self' blob: https://cdnjs.cloudflare.com https://www.desmos.com https://*.desmos.com",
-    "object-src 'none'",
-    "base-uri 'self'",
-    "frame-ancestors 'self'"
-  ].join('; ');
+  const cspDirectives =
+    req.path === '/assets/desmos-sandbox.html'
+      ? [
+          "default-src 'none'",
+          "script-src 'self' 'unsafe-eval' https://www.desmos.com https://*.desmos.com",
+          "style-src 'self' 'unsafe-inline' https://www.desmos.com https://*.desmos.com",
+          "font-src 'self' data: https://www.desmos.com https://*.desmos.com",
+          "img-src 'self' data: blob: https://www.desmos.com https://*.desmos.com",
+          "media-src 'self' data: blob: https://www.desmos.com https://*.desmos.com",
+          "connect-src 'self' https://www.desmos.com https://*.desmos.com",
+          "worker-src 'self' blob: https://www.desmos.com https://*.desmos.com",
+          "object-src 'none'",
+          "base-uri 'self'",
+          "form-action 'none'",
+          "frame-ancestors 'self'"
+        ].join('; ')
+      : [
+          "default-src 'none'",
+          "script-src 'self' 'sha256-8Bo1FIztXZMTBgLit+65JuX04bBoLIK78cB9ASBwtP8=' 'sha256-VM2mZqyEQZoLzoTrp5EigFvzQ0+f1wSeBuoOn95WHCg=' 'sha256-8sGKvDKC8crv9OBcqEMvqrNDWlm1/80h7NJpJzqOnLI=' 'sha256-+5QArUPlo9GeseHInpOvJtQw2xXvPxto/NC2kq4/QJg=' 'sha256-WAFInstuijDmkdZL9gTCFeDmZQw9HbGd+IA1OUdNqjo=' https://www.youtube.com https://www.youtube-nocookie.com https://s.ytimg.com https://accounts.google.com https://apis.google.com https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/ https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/",
+          "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com",
+          "font-src 'self' data: https://fonts.gstatic.com",
+          "img-src 'self' data: https: blob:",
+          "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://accounts.google.com https://www.desmos.com https://*.desmos.com",
+          "connect-src 'self' http://localhost:5000 http://localhost:4000 http://localhost:4200 https://accounts.google.com https://www.googleapis.com https://api.cloudinary.com https://*.cloudinary.com https://res.cloudinary.com https://api.dicebear.com https://*.youtube.com https://*.youtube-nocookie.com https://www.desmos.com https://*.desmos.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://vitals.vercel-insights.com",
+          "media-src 'self' https: blob:",
+          "worker-src 'self' blob: https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/ https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/",
+          "manifest-src 'self'",
+          "object-src 'none'",
+          "base-uri 'self'",
+          "form-action 'self'",
+          "frame-ancestors 'self'"
+        ].join('; ');
 
   res.setHeader('Content-Security-Policy', cspDirectives);
   next();

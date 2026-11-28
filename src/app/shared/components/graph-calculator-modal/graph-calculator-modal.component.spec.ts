@@ -89,5 +89,33 @@ describe('GraphCalculatorModalComponent & CalculatorModalFactory', () => {
       const emojiRegex = /[\u{1F300}-\u{1F9FF}]|[\u{2600}-\u{26FF}]|[\u{2700}-\u{27BF}]/u;
       expect(emojiRegex.test(fixture.nativeElement.innerHTML)).toBeFalse();
     });
+
+    it('should mount Desmos inside CSP-isolated sandbox iframe and forward expressions over postMessage', () => {
+      fixture.componentRef.setInput('initialExpression', 'y=x^2');
+      component.isOpen.set(true);
+      fixture.detectChanges();
+
+      const iframe = fixture.nativeElement.querySelector('iframe.desmos-host') as HTMLIFrameElement | null;
+      expect(iframe).toBeTruthy();
+      expect(iframe?.getAttribute('src')).toBe('/assets/desmos-sandbox.html');
+      expect(iframe?.getAttribute('sandbox')).toBe('allow-scripts allow-same-origin');
+
+      const postMessageSpy = jasmine.createSpy('postMessage');
+      Object.defineProperty(iframe, 'contentWindow', {
+        value: { postMessage: postMessageSpy },
+        configurable: true
+      });
+
+      window.dispatchEvent(new MessageEvent('message', {
+        origin: window.location.origin,
+        data: { type: 'desmos:ready' }
+      }));
+
+      expect(component.isEngineLoading()).toBeFalse();
+      expect(postMessageSpy).toHaveBeenCalledWith(
+        { type: 'desmos:setExpression', id: 'initial_expr', latex: 'y=x^2' },
+        window.location.origin
+      );
+    });
   });
 });

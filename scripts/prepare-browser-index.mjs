@@ -37,35 +37,19 @@ const coreOnlyPreloads = collectCriticalModulePreloads(false);
 
 function buildProgressiveBootstrapScript({ stylesHref, fontHref, manifestHref, polyfillsHref, mainHref }) {
   // Progressive post-LCP bootstrapper for prerendered SSG '/' only.
-  // Injects styles, Google Fonts, manifest, polyfills, and main immediately when ANY fires:
-  //  1. 0ms bypass for returning authenticated (spider_math_jwt) or English (spider_math_lang==='en') users
-  //  2. Instant user interaction (pointerdown, touchstart, keydown, scroll — replayed via withEventReplay)
-  //  3. Post-LCP hero img decode() + double rAF (with complete/onload fallback)
-  //  4. 1000ms failsafe timer
-  // Polyfills executes before main (with modulepreload on main for parallel download).
-  const actions = [];
-  if (stylesHref) {
-    actions.push(`l('stylesheet',${JSON.stringify(stylesHref)})`);
-  }
-  if (fontHref) {
-    actions.push(`l('stylesheet',${JSON.stringify(fontHref)})`);
-  }
-  if (manifestHref) {
-    actions.push(`l('manifest',${JSON.stringify(manifestHref)})`);
-  }
-  if (polyfillsHref && mainHref) {
-    actions.push(`l('modulepreload',m)`);
-    actions.push(`s(${JSON.stringify(polyfillsHref)},()=>s(m))`);
-  } else if (mainHref) {
-    actions.push(`s(m)`);
-  } else if (polyfillsHref) {
-    actions.push(`s(${JSON.stringify(polyfillsHref)})`);
-  }
+  // Dynamic bundle URLs live inside a non-executable application/json data block
+  // so the executable inline script stays 100% static with a permanent CSP SHA-256 hash.
+  const cfg = {};
+  if (stylesHref) cfg.s = stylesHref;
+  if (fontHref) cfg.f = fontHref;
+  if (manifestHref) cfg.n = manifestHref;
+  if (polyfillsHref) cfg.p = polyfillsHref;
+  if (mainHref) cfg.m = mainHref;
 
-  const mDecl = mainHref ? `,m=${JSON.stringify(mainHref)}` : '';
-  const body = `(()=>{const d=document,r=requestAnimationFrame${mDecl},e=['pointerdown','touchstart','keydown','scroll'],l=(a,u)=>{const x=d.createElement('link');x.rel=a;x.href=u;d.head.appendChild(x)},s=(u,f)=>{const x=d.createElement('script');x.type='module';x.src=u;if(f)x.onload=x.onerror=f;d.body.appendChild(x)};let b,t;const g=()=>{if(b)return;b=1;clearTimeout(t);e.forEach(k=>removeEventListener(k,g,!0));${actions.join(';')}};try{const L=localStorage;if(L.getItem('spider_math_jwt')||L.getItem('spider_math_lang')==='en')return g()}catch{}e.forEach(k=>addEventListener(k,g,{capture:!0,once:!0,passive:!0}));t=setTimeout(g,1e3);const i=d.querySelector('img[fetchpriority=high]'),f=()=>r(()=>r(g));!i||i.complete&&i.naturalWidth?f():i.decode?i.decode().then(f,()=>i.complete?f():i.onload=i.onerror=f):i.onload=i.onerror=f})()`;
+  const safeJson = JSON.stringify(cfg).replace(/</g, '\\u003c');
+  const body = `(()=>{const d=document,c=d.getElementById('spider-boot-cfg');if(!c)return;const x=JSON.parse(c.textContent||'{}'),r=requestAnimationFrame,e=['pointerdown','touchstart','keydown','scroll'],l=(a,u)=>{if(!u)return;const k=d.createElement('link');k.rel=a;k.href=u;d.head.appendChild(k)},s=(u,f)=>{if(!u)return;const k=d.createElement('script');k.type='module';k.src=u;if(f)k.onload=k.onerror=f;d.body.appendChild(k)};let b,t;const g=()=>{if(b)return;b=1;clearTimeout(t);e.forEach(k=>removeEventListener(k,g,!0));l('stylesheet',x.s);l('stylesheet',x.f);l('manifest',x.n);if(x.p&&x.m){l('modulepreload',x.m);s(x.p,()=>s(x.m))}else if(x.m){s(x.m)}else if(x.p){s(x.p)}};try{const L=localStorage;if(L.getItem('spider_math_jwt')||L.getItem('spider_math_lang')==='en')return g()}catch{}e.forEach(k=>addEventListener(k,g,{capture:!0,once:!0,passive:!0}));t=setTimeout(g,1e3);const i=d.querySelector('img[fetchpriority=high]'),f=()=>r(()=>r(g));!i||i.complete&&i.naturalWidth?f():i.decode?i.decode().then(f,()=>i.complete?f():i.onload=i.onerror=f):i.onload=i.onerror=f})()`;
 
-  return `  <script>${body}</script>`;
+  return `  <script id="spider-boot-cfg" type="application/json">${safeJson}</script>\n  <script>${body}</script>`;
 }
 
 function injectBundles(html, preloads = criticalPreloads, options = {}) {
@@ -119,7 +103,7 @@ function injectBundles(html, preloads = criticalPreloads, options = {}) {
       ''
     );
     updated = updated.replace(
-      /\s*<link\b(?![^>]*<\/noscript)[^>]*href=["']https:\/\/fonts\.googleapis\.com\/css2[^"']*["'][^>]*onload=[^>]*>/gi,
+      /\s*<link\b(?![^>]*<\/noscript)[^>]*href=["']https:\/\/fonts\.googleapis\.com\/css2[^"']*["'][^>]*>/gi,
       ''
     );
     updated = updated.replace(
@@ -211,19 +195,19 @@ function injectBundles(html, preloads = criticalPreloads, options = {}) {
         new RegExp(`\\s*<link[^>]*rel=["']preload["'][^>]*href=["']\\/?${escapedStyles}["'][^>]*>`, 'gi'),
         ''
       );
-      const nonBlockingCss = `  <link rel="stylesheet" href="/${stylesFile}" media="print" onload="this.media='all'">\n  <noscript><link rel="stylesheet" href="/${stylesFile}"></noscript>`;
-      const blockingLinkRe = new RegExp(
+      updated = updated.replace(
+        new RegExp(`\\s*<noscript>\\s*<link[^>]*href=["']\\/?${escapedStyles}["'][^>]*>\\s*<\\/noscript>`, 'gi'),
+        ''
+      );
+      const cleanCssLink = `  <link rel="stylesheet" href="/${stylesFile}">`;
+      const existingStyleLinkRe = new RegExp(
         `<link(?:[^>]*rel=["']stylesheet["'][^>]*href=["']\\/?${escapedStyles}["']|[^>]*href=["']\\/?${escapedStyles}["'][^>]*rel=["']stylesheet["'])[^>]*>`,
         'i'
       );
-      const hasAsyncStyles = new RegExp(
-        `<link[^>]*href=["']\\/?${escapedStyles}["'][^>]*onload=`,
-        'i'
-      ).test(updated);
       if (!updated.includes(stylesFile)) {
-        updated = updated.replace('</head>', `${nonBlockingCss}\n</head>`);
-      } else if (blockingLinkRe.test(updated) && !hasAsyncStyles) {
-        updated = updated.replace(blockingLinkRe, nonBlockingCss.trim());
+        updated = updated.replace('</head>', `${cleanCssLink}\n</head>`);
+      } else if (existingStyleLinkRe.test(updated)) {
+        updated = updated.replace(existingStyleLinkRe, cleanCssLink.trim());
       }
     }
     // Ensure root-relative href for stylesFile (works on nested routes)
@@ -359,3 +343,52 @@ function updateServerChunk(chunkPath, assetKey, preloads = criticalPreloads, opt
 syncPrerenderedHtmlChunk();
 updateServerChunk(csrChunkPath, 'index.csr.html', coreOnlyPreloads, { blockingStyles: true, stripLandingHeroPreload: true });
 updateServerChunk(serverChunkPath, 'index.server.html', criticalPreloads, { blockingStyles: true });
+
+// Verify inline script SHA-256 hashes & zero inline event handlers for strict CSP
+function verifyCspIntegrity() {
+  const vercelConfigPath = path.resolve('vercel.json');
+  const vercelJsonText = fs.existsSync(vercelConfigPath) ? fs.readFileSync(vercelConfigPath, 'utf8') : '';
+  const allHashes = new Set();
+
+  for (const fileName of ['index.html', 'index.csr.html']) {
+    const targetPath = path.join(browserDir, fileName);
+    if (!fs.existsSync(targetPath)) continue;
+    const html = fs.readFileSync(targetPath, 'utf8');
+
+    const inlineEventMatches = html.match(/<[^>]*\s+on[a-z]+\s*=\s*["'][^"']*["'][^>]*>/gi) || [];
+    if (inlineEventMatches.length > 0) {
+      console.error(`[CSP-CHECK] Inline event handlers found in ${fileName}:`, inlineEventMatches);
+      process.exit(1);
+    }
+
+    for (const match of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
+      const attrs = match[1] || '';
+      const body = match[2] || '';
+      if (/\bsrc\s*=/i.test(attrs)) continue;
+      if (/type\s*=\s*["']application\/(ld\+)?json["']/i.test(attrs)) continue;
+      if (!body) continue;
+
+      if (/\r/.test(body)) {
+        console.warn(`[CSP-CHECK] Warning: CRLF detected in inline script in ${fileName}`);
+      }
+
+      const hash = `'sha256-${crypto.createHash('sha256').update(body, 'utf8').digest('base64')}'`;
+      allHashes.add(hash);
+    }
+  }
+
+  const hashList = Array.from(allHashes);
+  console.log(`[CSP-CHECK] Verified ${hashList.length} executable inline script hash(es): ${hashList.join(' ')}`);
+
+  if (vercelJsonText) {
+    const missing = hashList.filter((h) => !vercelJsonText.includes(h));
+    if (missing.length > 0) {
+      console.error(`[CSP-CHECK] Missing inline script hash(es) in vercel.json CSP: ${missing.join(' ')}`);
+      if (process.env.ALLOW_CSP_HASH_MISMATCH !== '1') {
+        process.exit(1);
+      }
+    }
+  }
+}
+
+verifyCspIntegrity();

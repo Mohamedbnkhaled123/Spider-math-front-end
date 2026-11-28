@@ -67,16 +67,21 @@ export class GraphCalculatorModalComponent implements OnInit, OnDestroy {
   private initialPosX = 0;
   private initialPosY = 0;
 
-  // Desmos API Instance
-  private calculatorInstance: any = null;
-  private containerElement: HTMLDivElement | null = null;
+  // Desmos Sandbox Frame Bridge
+  private desmosFrameElement: HTMLIFrameElement | null = null;
+  private isDesmosReady = false;
+  private frameReadyFallbackTimer: ReturnType<typeof setTimeout> | null = null;
 
-  @ViewChild('desmosContainer') set desmosContainer(
-    elementRef: ElementRef<HTMLDivElement> | undefined
+  @ViewChild('desmosFrame') set desmosFrame(
+    elementRef: ElementRef<HTMLIFrameElement> | undefined
   ) {
     if (elementRef && isPlatformBrowser(this.platformId)) {
-      this.containerElement = elementRef.nativeElement;
-      this.initDesmosEngine(elementRef.nativeElement);
+      this.desmosFrameElement = elementRef.nativeElement;
+      this.isDesmosReady = false;
+      this.isEngineLoading.set(true);
+    } else if (!elementRef) {
+      this.desmosFrameElement = null;
+      this.isDesmosReady = false;
     }
   }
 
@@ -112,75 +117,60 @@ export class GraphCalculatorModalComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    if (this.calculatorInstance) {
-      try {
-        this.calculatorInstance.destroy();
-      } catch {}
-      this.calculatorInstance = null;
+    if (this.frameReadyFallbackTimer !== null) {
+      clearTimeout(this.frameReadyFallbackTimer);
+      this.frameReadyFallbackTimer = null;
     }
+    this.desmosFrameElement = null;
+    this.isDesmosReady = false;
   }
 
-  /**
-   * Initializes genuine Desmos Graphing Calculator API with full expressions panel & keypad.
-   */
-  private initDesmosEngine(element: HTMLDivElement): void {
-    if (!isPlatformBrowser(this.platformId) || this.calculatorInstance) return;
+  onDesmosFrameLoad(): void {
+    if (!isPlatformBrowser(this.platformId)) return;
+    if (this.frameReadyFallbackTimer !== null) {
+      clearTimeout(this.frameReadyFallbackTimer);
+    }
+    this.frameReadyFallbackTimer = setTimeout(() => {
+      this.frameReadyFallbackTimer = null;
+      this.isEngineLoading.set(false);
+    }, 3500);
+  }
 
-    const win = window as any;
-    if (win.Desmos && win.Desmos.GraphingCalculator) {
-      this.mountCalculator(win.Desmos, element);
-    } else {
-      this.isEngineLoading.set(true);
-      const scriptId = 'desmos-api-script';
-      let script = document.getElementById(scriptId) as HTMLScriptElement;
+  @HostListener('window:message', ['$event'])
+  onDesmosFrameMessage(event: MessageEvent): void {
+    if (!isPlatformBrowser(this.platformId)) return;
+    if (event.origin !== window.location.origin) return;
+    const data = event.data;
+    if (!data || typeof data !== 'object') return;
 
-      if (!script) {
-        script = document.createElement('script');
-        script.id = scriptId;
-        script.src =
-          'https://www.desmos.com/api/v1.9/calculator.js?apiKey=dcb31709b452b1cf9dc26972add0fda6&lang=en';
-        script.async = true;
-        document.head.appendChild(script);
+    if (data.type === 'desmos:ready') {
+      this.isDesmosReady = true;
+      this.isEngineLoading.set(false);
+      if (this.frameReadyFallbackTimer !== null) {
+        clearTimeout(this.frameReadyFallbackTimer);
+        this.frameReadyFallbackTimer = null;
       }
-
-      script.onload = () => {
-        this.isEngineLoading.set(false);
-        if (win.Desmos && win.Desmos.GraphingCalculator) {
-          this.mountCalculator(win.Desmos, element);
-        }
-      };
-
-      script.onerror = () => {
-        this.isEngineLoading.set(false);
-        console.warn('Failed to load Desmos script from CDN');
-      };
-    }
-  }
-
-  private mountCalculator(desmos: any, element: HTMLDivElement): void {
-    try {
-      element.innerHTML = '';
-      this.calculatorInstance = desmos.GraphingCalculator(element, {
-        keypad: true,
-        expressions: true,
-        settingsMenu: true,
-        zoomButtons: true,
-        pointsOfInterest: true,
-        trace: true,
-        border: false,
-        fontSize: 14,
-        language: 'en'
-      });
-
-      // Plot initial expression if provided
       if (this.initialExpression()) {
-        this.calculatorInstance.setExpression({
+        this.postToDesmosFrame({
+          type: 'desmos:setExpression',
           id: 'initial_expr',
           latex: this.initialExpression()
         });
       }
-    } catch (err) {
-      console.error('Error mounting Desmos calculator instance:', err);
+    } else if (data.type === 'desmos:error') {
+      this.isEngineLoading.set(false);
+    }
+  }
+
+  private postToDesmosFrame(payload: Record<string, unknown>): boolean {
+    if (!isPlatformBrowser(this.platformId) || !this.desmosFrameElement?.contentWindow) {
+      return false;
+    }
+    try {
+      this.desmosFrameElement.contentWindow.postMessage(payload, window.location.origin);
+      return true;
+    } catch {
+      return false;
     }
   }
 
@@ -241,11 +231,9 @@ export class GraphCalculatorModalComponent implements OnInit, OnDestroy {
 
   toggleMaximize(): void {
     this.isMaximized.update(v => !v);
-    if (this.calculatorInstance) {
+    if (this.isDesmosReady) {
       setTimeout(() => {
-        try {
-          this.calculatorInstance.resize();
-        } catch {}
+        this.postToDesmosFrame({ type: 'desmos:resize' });
       }, 100);
     }
   }
@@ -259,11 +247,11 @@ export class GraphCalculatorModalComponent implements OnInit, OnDestroy {
    * Directly plots preset function into Desmos and shows feedback.
    */
   applyPreset(preset: CalculatorPreset): void {
-    if (this.calculatorInstance) {
-      this.calculatorInstance.setExpression({
-        id: `preset_${Date.now()}`,
-        latex: preset.latex
-      });
+    if (this.isDesmosReady && this.postToDesmosFrame({
+      type: 'desmos:setExpression',
+      id: `preset_${Date.now()}`,
+      latex: preset.latex
+    })) {
       this.copiedNotification.set(`تم رسم "${preset.labelAr}" مباشرة!`);
       setTimeout(() => this.copiedNotification.set(null), 3000);
     } else if (isPlatformBrowser(this.platformId)) {
