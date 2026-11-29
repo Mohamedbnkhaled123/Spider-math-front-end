@@ -86,7 +86,7 @@ export function getCustomEgyptianGrades(
   curr: ICurriculumUiCard | undefined,
   isGradeActiveFn: (code: string) => boolean
 ): IGradeLevelAvailability[] {
-  if (!curr || curr.code === 'GULF' || curr.code === 'INTERNATIONAL') return [];
+  if (!curr || curr.code === 'GULF' || curr.code === 'INTERNATIONAL' || curr.code === 'AMERICAN') return [];
   const standardCodes = new Set(
     CANONICAL_CURRICULUM_TREE.find((c) => c.code === curr.code)?.grades.map((g) => g.code) || []
   );

@@ -119,11 +119,19 @@ export function buildCurriculumUiCards(
       let stageAr =
         canonicalMeta?.stageAr ||
         (configuredGrade as any).stageAr ||
-        (node.code === 'INTERNATIONAL' ? 'صفوف دراسية دولية أخرى' : 'صفوف دراسية أخرى');
+        (node.code === 'INTERNATIONAL'
+          ? 'صفوف دراسية دولية أخرى'
+          : node.code === 'AMERICAN'
+            ? 'امتحانات القبول بالدبلومة الأمريكية'
+            : 'صفوف دراسية أخرى');
       let stageEn =
         canonicalMeta?.stageEn ||
         (configuredGrade as any).stageEn ||
-        (node.code === 'INTERNATIONAL' ? 'Other International Grade Levels' : 'Other Grade Levels');
+        (node.code === 'INTERNATIONAL'
+          ? 'Other International Grade Levels'
+          : node.code === 'AMERICAN'
+            ? 'American Diploma (Entrance Exams)'
+            : 'Other Grade Levels');
 
       if (node.code === 'INTERNATIONAL' && configuredTrack?.divisions) {
         for (const div of configuredTrack.divisions) {

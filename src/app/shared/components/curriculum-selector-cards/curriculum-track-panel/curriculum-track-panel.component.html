@@ -189,24 +189,26 @@
             }
 
             <!-- Single Unified Stage Filter Strip -->
-            <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center p-1 rounded-xl bg-surface-card border border-surface-border text-xs font-semibold w-full sm:w-auto backdrop-blur-md gap-1">
-              @for (btn of stageFilterButtons(); track btn.value) {
-                <button
-                  type="button"
-                  (click)="stageFilterChanged.emit(btn.value)"
-                  class="px-2 sm:px-3.5 py-1.5 rounded-lg transition-all duration-500 cursor-pointer text-center w-full sm:w-auto min-w-0 truncate"
-                  [class.bg-brand-gold]="activeStageFilter() === btn.value"
-                  [class.text-slate-950]="activeStageFilter() === btn.value"
-                  [class.font-bold]="activeStageFilter() === btn.value"
-                  [class.shadow-sm]="activeStageFilter() === btn.value"
-                  [class.text-text-secondary]="activeStageFilter() !== btn.value"
-                  [class.hover:text-text-primary]="activeStageFilter() !== btn.value"
-                >
-                  <span class="sm:hidden">{{ btn.mobileLabel }}</span>
-                  <span class="hidden sm:inline">{{ btn.desktopLabel }}</span>
-                </button>
-              }
-            </div>
+            @if (stageFilterButtons().length > 1) {
+              <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center p-1 rounded-xl bg-surface-card border border-surface-border text-xs font-semibold w-full sm:w-auto backdrop-blur-md gap-1">
+                @for (btn of stageFilterButtons(); track btn.value) {
+                  <button
+                    type="button"
+                    (click)="stageFilterChanged.emit(btn.value)"
+                    class="px-2 sm:px-3.5 py-1.5 rounded-lg transition-all duration-500 cursor-pointer text-center w-full sm:w-auto min-w-0 truncate"
+                    [class.bg-brand-gold]="activeStageFilter() === btn.value"
+                    [class.text-slate-950]="activeStageFilter() === btn.value"
+                    [class.font-bold]="activeStageFilter() === btn.value"
+                    [class.shadow-sm]="activeStageFilter() === btn.value"
+                    [class.text-text-secondary]="activeStageFilter() !== btn.value"
+                    [class.hover:text-text-primary]="activeStageFilter() !== btn.value"
+                  >
+                    <span class="sm:hidden">{{ btn.mobileLabel }}</span>
+                    <span class="hidden sm:inline">{{ btn.desktopLabel }}</span>
+                  </button>
+                }
+              </div>
+            }
           </div>
         }
 

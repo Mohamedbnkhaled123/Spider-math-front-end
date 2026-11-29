@@ -111,7 +111,7 @@ export class CurriculumTrackPanelComponent {
         { value: 'PREPARATORY', mobileLabel: isAr ? 'المتوسطة' : 'Intermediate', desktopLabel: isAr ? 'المتوسطة' : 'Intermediate' },
         { value: 'SECONDARY', mobileLabel: isAr ? 'الثانوية' : 'Secondary', desktopLabel: isAr ? 'الثانوية' : 'Secondary' }
       );
-    } else {
+    } else if (curr === 'EGYPTIAN') {
       buttons.push(
         { value: 'PRIMARY', mobileLabel: isAr ? 'الابتدائية' : 'Primary', desktopLabel: isAr ? 'الابتدائية' : 'Primary' },
         { value: 'PREPARATORY', mobileLabel: isAr ? 'الإعدادية' : 'Preparatory', desktopLabel: isAr ? 'الإعدادية' : 'Preparatory' },
@@ -119,7 +119,7 @@ export class CurriculumTrackPanelComponent {
       );
     }
 
-    if (this.hasOtherGrades()) {
+    if (curr !== 'AMERICAN' && this.hasOtherGrades()) {
       const otherLabel = this.otherStageLabel();
       buttons.push({ value: 'OTHER', mobileLabel: otherLabel, desktopLabel: otherLabel });
     }

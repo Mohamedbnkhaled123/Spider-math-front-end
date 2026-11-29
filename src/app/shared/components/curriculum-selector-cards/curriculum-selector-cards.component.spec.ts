@@ -471,5 +471,21 @@ describe('CurriculumSelectorCardsComponent', () => {
       const satImgs = hostEl.querySelectorAll('img.sat-banner-img');
       expect(satImgs.length).toBe(0);
     });
+
+    it('should report hasOtherGradesForActiveTrack as false for AMERICAN (SAT/EST/ACT) even with custom grades', () => {
+      discoveryService.curriculaTracks.set([
+        ...discoveryService.curriculaTracks(),
+        {
+          code: 'AMERICAN',
+          nameAr: 'الدبلومة الأمريكية (SAT • EST • ACT)',
+          nameEn: 'American Diploma (SAT • EST • ACT)',
+          isActive: true,
+          grades: [{ code: 'EST_CUSTOM', titleAr: 'EST تخصصي', titleEn: 'EST Custom', isCustom: true }]
+        } as any
+      ]);
+      discoveryService.activeGrades.set([...discoveryService.activeGrades(), 'SAT', 'EST_CUSTOM']);
+      component.openTrackModal('AMERICAN');
+      expect(component.hasOtherGradesForActiveTrack()).toBeFalse();
+    });
   });
 });

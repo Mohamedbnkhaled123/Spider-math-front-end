@@ -417,6 +417,35 @@ describe('Phase 4 Guest Portal & Auth Extracted Component Contracts', () => {
       expect(fixture.nativeElement.textContent).toContain('قدرات وتحصيلي');
     });
 
+    it('CurriculumTrackPanelComponent omits Primary, Preparatory, Secondary and Other stage filters for AMERICAN (SAT/EST/ACT) track', async () => {
+      await TestBed.configureTestingModule({
+        imports: [CurriculumTrackPanelComponent]
+      }).compileComponents();
+
+      const fixture = TestBed.createComponent(CurriculumTrackPanelComponent);
+      const americanNode = CANONICAL_CURRICULUM_TREE.find((c) => c.code === 'AMERICAN')!;
+      const mockCard: ICurriculumUiCard = {
+        ...americanNode,
+        availableGrades: [],
+        isAvailable: true,
+        publishedUnitsCount: 0
+      };
+
+      fixture.componentRef.setInput('selectedCurriculum', mockCard);
+      fixture.componentRef.setInput('selectedCurriculumCode', 'AMERICAN');
+      fixture.componentRef.setInput('activeGulfCountry', GULF_COUNTRIES_DATA[0]);
+      fixture.componentRef.setInput('hasOtherGrades', true);
+      fixture.componentRef.setInput('otherStageLabel', 'Other Stages');
+      fixture.detectChanges();
+
+      const buttons = fixture.componentInstance.stageFilterButtons();
+      expect(buttons.map((b) => b.value)).toEqual(['ALL']);
+      expect(fixture.nativeElement.textContent).not.toContain('Primary');
+      expect(fixture.nativeElement.textContent).not.toContain('Preparatory');
+      expect(fixture.nativeElement.textContent).not.toContain('Secondary');
+      expect(fixture.nativeElement.textContent).not.toContain('Other Stages');
+    });
+
     it('CurriculumUnitsViewComponent & CurriculumModalsComponent render discounted units and WhatsApp link cleanly', async () => {
       await TestBed.configureTestingModule({
         imports: [CurriculumUnitsViewComponent, CurriculumModalsComponent]
