@@ -35,7 +35,7 @@
           @if (isProcessing()) {
             {{ langService.isArabic() ? 'معالجة...' : 'Processing...' }}
           } @else if (isUploading()) {
-            {{ langService.isArabic() ? 'رفع...' : 'Uploading...' }}
+            {{ langService.isArabic() ? 'جاري الرفع...' : 'Uploading...' }}
           } @else {
             {{ buttonLabel() || (langService.isArabic() ? 'إرفاق صورة' : 'Attach Image') }}
           }
@@ -128,7 +128,7 @@
       <div class="flex items-center justify-between text-xs font-bold mb-2">
         <span class="text-brand-primary dark:text-brand-accent flex items-center gap-1.5">
           <app-icon name="loader" [size]="14" className="animate-spin" />
-          <span>{{ langService.isArabic() ? 'رفع سحابي...' : 'Uploading...' }}</span>
+          <span>{{ langService.isArabic() ? 'جاري الرفع...' : 'Uploading...' }}</span>
         </span>
         <span class="font-numeric">{{ uploadProgress() }}%</span>
       </div>
@@ -178,7 +178,7 @@
                 @case ('UPLOADING') {
                   <span class="text-[10px] font-bold text-brand-accent flex items-center gap-1">
                     <app-icon name="loader" [size]="12" className="animate-spin" />
-                    <span>{{ langService.isArabic() ? 'رفع...' : 'Uploading...' }}</span>
+                    <span>{{ langService.isArabic() ? 'جاري الرفع...' : 'Uploading...' }}</span>
                   </span>
                 }
                 @case ('ERROR') {
@@ -210,19 +210,29 @@
   }
 
   <!-- ========================================================================= -->
-  <!-- Mandatory Homework Clarity Confirmation Modal                              -->
+  <!-- Mandatory Homework Clarity Confirmation Modal (Portaled to document.body)  -->
   <!-- ========================================================================= -->
   @if (showClarityModal()) {
-    <div class="fixed inset-0 z-layer-modal bg-black/35 backdrop-blur-md flex items-center justify-center p-4 pt-16 sm:pt-20">
-      <div class="clarity-modal-content w-full max-w-lg rounded-3xl border border-surface-border glass-panel shadow-glass p-6 bg-surface-card flex flex-col max-h-[calc(100dvh-5.5rem)]">
+    <div
+      #clarityModalOverlay
+      data-testid="clarity-review-modal-overlay"
+      role="dialog"
+      aria-modal="true"
+      class="fixed inset-0 z-layer-dialog bg-black/50 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 overflow-hidden overscroll-contain"
+      (click)="!isUploading() && cancelClarityModal()"
+    >
+      <div
+        class="clarity-modal-content w-full max-w-lg rounded-3xl border border-surface-border glass-panel shadow-glass bg-surface-card flex flex-col max-h-full min-h-0 overflow-hidden"
+        (click)="$event.stopPropagation()"
+      >
         
-        <!-- Modal Header -->
-        <div class="flex items-center justify-between pb-4 border-b border-surface-border">
-          <div class="flex items-center gap-2">
-            <div class="p-2 rounded-xl bg-brand-primary/10 text-brand-primary dark:text-brand-accent">
+        <!-- Sticky Modal Header -->
+        <div class="shrink-0 flex items-center justify-between px-5 py-4 border-b border-surface-border">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="p-2 rounded-xl bg-brand-primary/10 text-brand-primary dark:text-brand-accent shrink-0">
               <app-icon name="check-circle" [size]="20" />
             </div>
-            <div>
+            <div class="min-w-0">
               <h3 class="text-base font-black text-text-primary">
                 {{ langService.isArabic() ? 'مراجعة الوضوح' : 'Review Clarity' }}
               </h3>
@@ -235,90 +245,94 @@
           <button
             type="button"
             (click)="cancelClarityModal()"
-            class="p-1.5 rounded-lg text-text-muted hover:text-text-primary hover:bg-surface-secondary"
+            class="p-1.5 rounded-lg text-text-muted hover:text-text-primary hover:bg-surface-secondary cursor-pointer shrink-0"
+            [title]="langService.isArabic() ? 'إغلاق' : 'Close'"
           >
             <app-icon name="x" [size]="18" />
           </button>
         </div>
 
-        <!-- Image Multi-tab Switcher (if 2 photos) -->
-        @if (items().length > 1) {
-          <div class="flex items-center gap-2 my-3">
-            @for (item of items(); track item.id; let idx = $index) {
-              <button
-                type="button"
-                (click)="selectPreviewTab(idx)"
-                class="px-3 py-1.5 rounded-xl text-xs font-bold border transition-all"
-                [class.border-brand-accent]="activePreviewIndex() === idx"
-                [class.bg-brand-primary/10]="activePreviewIndex() === idx"
-                [class.text-brand-primary]="activePreviewIndex() === idx"
-                [class.border-surface-border]="activePreviewIndex() !== idx"
-              >
-                {{ langService.isArabic() ? ('صورة ' + (idx + 1)) : ('Photo ' + (idx + 1)) }}
-              </button>
-            }
-          </div>
-        }
-
-        <!-- Interactive Preview Box with 90deg Rotation Controls -->
-        @if (activePreviewItem(); as preview) {
-          <div class="preview-box my-4 rounded-2xl border border-surface-border bg-surface-bg flex flex-col items-center justify-center relative overflow-hidden min-h-[260px] p-4">
-            
-            <img
-              [src]="preview.previewUrl"
-              [alt]="langService.isArabic() ? 'معاينة حل الواجب' : 'Homework Preview'"
-              class="max-h-[300px] max-w-full object-contain rounded-lg shadow-sm transition-transform duration-300"
-              [style.transform]="'rotate(' + preview.rotationDeg + 'deg)'"
-            />
-
-            <!-- 90 Degree Rotation Toolbar -->
-            <div class="rotation-bar mt-4 flex items-center gap-2 bg-surface-card/90 px-3 py-1.5 rounded-xl border border-surface-border shadow-sm">
-              <button
-                type="button"
-                (click)="rotateCounterClockwise()"
-                class="px-2.5 py-1 rounded-lg text-xs font-bold text-text-primary hover:bg-surface-secondary transition-colors flex items-center gap-1.5"
-                [title]="langService.isArabic() ? 'تدوير 90 درجة لليسار' : 'Rotate 90 degrees left'"
-              >
-                <app-icon name="rotate-ccw" [size]="14" />
-                <span>{{ langService.isArabic() ? 'يسار' : 'Left' }}</span>
-              </button>
-
-              <span class="text-text-muted">|</span>
-
-              <button
-                type="button"
-                (click)="rotateClockwise()"
-                class="px-2.5 py-1 rounded-lg text-xs font-bold text-text-primary hover:bg-surface-secondary transition-colors flex items-center gap-1.5"
-                [title]="langService.isArabic() ? 'تدوير 90 درجة لليمين' : 'Rotate 90 degrees right'"
-              >
-                <app-icon name="rotate-cw" [size]="14" />
-                <span>{{ langService.isArabic() ? 'يمين' : 'Right' }}</span>
-              </button>
+        <!-- Scrollable Modal Body -->
+        <div class="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-3.5">
+          <!-- Image Multi-tab Switcher (if 2 photos) -->
+          @if (items().length > 1) {
+            <div class="flex items-center gap-2">
+              @for (item of items(); track item.id; let idx = $index) {
+                <button
+                  type="button"
+                  (click)="selectPreviewTab(idx)"
+                  class="px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer"
+                  [class.border-brand-accent]="activePreviewIndex() === idx"
+                  [class.bg-brand-primary/10]="activePreviewIndex() === idx"
+                  [class.text-brand-primary]="activePreviewIndex() === idx"
+                  [class.border-surface-border]="activePreviewIndex() !== idx"
+                >
+                  {{ langService.isArabic() ? ('صورة ' + (idx + 1)) : ('Photo ' + (idx + 1)) }}
+                </button>
+              }
             </div>
-          </div>
-        }
+          }
 
-        <!-- Mandatory Student Clarity Pledge Checkbox -->
-        <div class="mt-2 p-3.5 rounded-xl bg-brand-primary/5 border border-brand-primary/20">
-          <label class="flex items-start gap-2.5 cursor-pointer select-none">
-            <input
-              type="checkbox"
-              [checked]="isClarityConfirmed()"
-              (change)="toggleClarityConfirmation()"
-              class="mt-0.5 rounded border-surface-border text-brand-primary focus:ring-brand-accent cursor-pointer w-4 h-4"
-            />
-            <span class="text-xs font-bold text-text-primary leading-relaxed">
-              {{ langService.isArabic() ? 'الصورة واضحة وبالاتجاه الصحيح.' : 'Image is clear and upright.' }}
-            </span>
-          </label>
+          <!-- Interactive Preview Box with 90deg Rotation Controls -->
+          @if (activePreviewItem(); as preview) {
+            <div class="preview-box rounded-2xl border border-surface-border bg-surface-bg flex flex-col items-center justify-center relative overflow-hidden min-h-[180px] sm:min-h-[220px] p-4">
+              
+              <img
+                [src]="preview.previewUrl"
+                [alt]="langService.isArabic() ? 'معاينة حل الواجب' : 'Homework Preview'"
+                class="max-h-[38dvh] sm:max-h-[280px] max-w-full object-contain rounded-lg shadow-sm transition-transform duration-300"
+                [style.transform]="'rotate(' + preview.rotationDeg + 'deg)'"
+              />
+
+              <!-- 90 Degree Rotation Toolbar -->
+              <div class="rotation-bar mt-4 flex items-center gap-2 bg-surface-card/90 px-3 py-1.5 rounded-xl border border-surface-border shadow-sm">
+                <button
+                  type="button"
+                  (click)="rotateCounterClockwise()"
+                  class="px-2.5 py-1 rounded-lg text-xs font-bold text-text-primary hover:bg-surface-secondary transition-colors flex items-center gap-1.5 cursor-pointer"
+                  [title]="langService.isArabic() ? 'تدوير 90 درجة لليسار' : 'Rotate 90 degrees left'"
+                >
+                  <app-icon name="rotate-ccw" [size]="14" />
+                  <span>{{ langService.isArabic() ? 'يسار' : 'Left' }}</span>
+                </button>
+
+                <span class="text-text-muted">|</span>
+
+                <button
+                  type="button"
+                  (click)="rotateClockwise()"
+                  class="px-2.5 py-1 rounded-lg text-xs font-bold text-text-primary hover:bg-surface-secondary transition-colors flex items-center gap-1.5 cursor-pointer"
+                  [title]="langService.isArabic() ? 'تدوير 90 درجة لليمين' : 'Rotate 90 degrees right'"
+                >
+                  <app-icon name="rotate-cw" [size]="14" />
+                  <span>{{ langService.isArabic() ? 'يمين' : 'Right' }}</span>
+                </button>
+              </div>
+            </div>
+          }
+
+          <!-- Mandatory Student Clarity Pledge Checkbox -->
+          <div class="p-3.5 rounded-xl bg-brand-primary/5 border border-brand-primary/20">
+            <label class="flex items-start gap-2.5 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                [checked]="isClarityConfirmed()"
+                (change)="toggleClarityConfirmation()"
+                class="mt-0.5 rounded border-surface-border text-brand-primary focus:ring-brand-accent cursor-pointer w-4 h-4 shrink-0"
+              />
+              <span class="text-xs font-bold text-text-primary leading-relaxed">
+                {{ langService.isArabic() ? 'الصورة واضحة وبالاتجاه الصحيح.' : 'Image is clear and upright.' }}
+              </span>
+            </label>
+          </div>
         </div>
 
-        <!-- Modal Actions -->
-        <div class="mt-6 flex items-center justify-end gap-3 pt-4 border-t border-surface-border">
+        <!-- Sticky Modal Actions -->
+        <div class="shrink-0 flex items-center justify-end gap-3 px-5 py-3.5 border-t border-surface-border bg-surface-card">
           <button
             type="button"
             (click)="cancelClarityModal()"
-            class="px-4 py-2.5 rounded-xl text-xs font-bold text-text-secondary hover:bg-surface-secondary transition-colors"
+            class="px-4 py-2.5 rounded-xl text-xs font-bold text-text-secondary hover:bg-surface-secondary transition-colors cursor-pointer"
           >
             {{ langService.isArabic() ? 'إلغاء' : 'Cancel' }}
           </button>
@@ -339,11 +353,21 @@
   }
 
   <!-- ========================================================================= -->
-  <!-- Live Camera Viewfinder Modal (HTML5 getUserMedia Video Feed)              -->
+  <!-- Live Camera Viewfinder Modal (HTML5 getUserMedia Video Feed, Portaled)    -->
   <!-- ========================================================================= -->
   @if (isLiveCameraOpen()) {
-    <div class="fixed inset-0 z-layer-modal bg-black/35 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 pt-16 sm:pt-20 animate-fade-in">
-      <div class="w-full max-w-xl rounded-3xl border border-surface-border glass-panel shadow-glass bg-surface-card overflow-hidden flex flex-col max-h-[calc(100dvh-5.5rem)]">
+    <div
+      #liveCameraOverlay
+      data-testid="live-camera-modal-overlay"
+      role="dialog"
+      aria-modal="true"
+      class="fixed inset-0 z-layer-dialog bg-black/50 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 overflow-hidden overscroll-contain animate-fade-in"
+      (click)="closeLiveCamera()"
+    >
+      <div
+        class="w-full max-w-xl rounded-3xl border border-surface-border glass-panel shadow-glass bg-surface-card overflow-hidden flex flex-col max-h-full min-h-0"
+        (click)="$event.stopPropagation()"
+      >
         
         <!-- Live Camera Header -->
         <div class="p-4 border-b border-surface-border flex items-center justify-between bg-surface-card/90">

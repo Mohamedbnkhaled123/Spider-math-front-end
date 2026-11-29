@@ -19,6 +19,7 @@ import {
   UnitPackageAdminItem
 } from '../super-admin-dashboard.models';
 import { isNonAdminStudentRecord } from '../shared/admin-math-answer.util';
+import { LangService } from '../../../core/seo-theme-i18n/lang.service';
 
 export const DEFAULT_ADMIN_CMS_CONFIG: CmsConfigAdminItem = {
   heroHeadlineAr: 'تعلم الرياضيات بأعلى المعايير الهندسية مع المهندسة هبة عبد الوهاب',
@@ -52,6 +53,11 @@ export interface HydratedUnitContents {
 @Injectable({ providedIn: 'root' })
 export class AdminDashboardDataService {
   private readonly http = inject(HttpClient);
+  private readonly langService = inject(LangService);
+
+  private get activeLocale(): string {
+    return this.langService.isArabic() ? 'ar-EG' : 'en-US';
+  }
 
   fetchActiveGrades(): Observable<string[]> {
     return this.http.get<{ success: boolean; data: any }>('/api/v1/public/active-grades').pipe(
@@ -84,7 +90,7 @@ export class AdminDashboardDataService {
           deviceInfo: d.pending_device_req?.device_type || 'Windows PC',
           ipAddress: d.pending_device_req?.ip_address || '127.0.0.1',
           requestedAt: new Date(d.pending_device_req?.requested_at || d.createdAt).toLocaleTimeString(
-            'ar-EG'
+            this.activeLocale
           ),
           status: d.pending_device_req?.status || 'PENDING'
         }));
@@ -273,7 +279,7 @@ export class AdminDashboardDataService {
           governorate: l.governorate || 'القاهرة',
           placementScore: l.placement_score || l.score || 0,
           status: l.status || 'NEW',
-          createdAt: new Date(l.createdAt || Date.now()).toLocaleDateString('ar-EG')
+          createdAt: new Date(l.createdAt || Date.now()).toLocaleDateString(this.activeLocale)
         }));
       }),
       catchError(() => of([]))
@@ -428,7 +434,8 @@ export class AdminDashboardDataService {
         mistakes: [],
         status:
           s.result_visibility === 'PUBLISHED_TO_STUDENT_AND_PARENT' ? 'PUBLISHED' : 'PENDING',
-        submittedAt: new Date(s.createdAt).toLocaleTimeString('ar-EG')
+        submittedAt: new Date(s.createdAt).toLocaleTimeString(this.activeLocale),
+        submittedAtIso: s.createdAt || undefined
       };
     });
   }

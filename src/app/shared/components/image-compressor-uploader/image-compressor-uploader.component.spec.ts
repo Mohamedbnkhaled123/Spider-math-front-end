@@ -163,6 +163,49 @@ describe('ImageCompressorUploaderComponent', () => {
     expect(component.items().length).toBe(0);
   });
 
+  it('should teleport Clarity Review modal directly to document.body to prevent clipping inside glass cards', () => {
+    component.items.set([
+      {
+        id: 'img_portal_1',
+        originalFile: new File([''], 'solution.png'),
+        compressedBlob: new Blob(),
+        previewUrl: 'blob:portal-test',
+        originalSizeKb: 100,
+        compressedSizeKb: 30,
+        rotationDeg: 0,
+        uploadStatus: 'PENDING'
+      }
+    ]);
+    component.activePreviewIndex.set(0);
+    component.showClarityModal.set(true);
+    fixture.detectChanges();
+
+    const overlay = document.body.querySelector('[data-testid="clarity-review-modal-overlay"]') as HTMLElement | null;
+    expect(overlay).toBeTruthy();
+    expect(overlay?.parentElement).toBe(document.body);
+    expect(overlay?.classList.contains('fixed')).toBeTrue();
+    expect(overlay?.classList.contains('inset-0')).toBeTrue();
+    expect(overlay?.classList.contains('z-layer-dialog')).toBeTrue();
+
+    // Pressing Escape dismisses the modal and cleans it from document.body
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
+    expect(component.showClarityModal()).toBeFalse();
+    expect(document.body.querySelector('[data-testid="clarity-review-modal-overlay"]')).toBeNull();
+  });
+
+  it('should clean up portaled Live Camera overlay from document.body on destroy', () => {
+    component.isLiveCameraOpen.set(true);
+    fixture.detectChanges();
+
+    const cameraOverlay = document.body.querySelector('[data-testid="live-camera-modal-overlay"]') as HTMLElement | null;
+    expect(cameraOverlay).toBeTruthy();
+    expect(cameraOverlay?.parentElement).toBe(document.body);
+
+    fixture.destroy();
+    expect(document.body.querySelector('[data-testid="live-camera-modal-overlay"]')).toBeNull();
+  });
+
   it('should contain zero Unicode emojis in rendered template', () => {
     const emojiRegex = /[\u{1F300}-\u{1F9FF}]|[\u{2600}-\u{26FF}]|[\u{2700}-\u{27BF}]/u;
     expect(emojiRegex.test(fixture.nativeElement.innerHTML)).toBeFalse();

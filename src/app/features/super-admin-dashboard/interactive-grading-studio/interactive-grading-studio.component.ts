@@ -145,6 +145,9 @@ export class InteractiveGradingStudioComponent implements OnInit {
   readonly isApprovingId = signal<string | null>(null);
   readonly isSavingTeacherNote = signal<boolean>(false);
   readonly pendingApprovalSubmission = signal<AllQuizSubmissionItem | null>(null);
+  readonly editingFinalScoreSubmission = signal<AllQuizSubmissionItem | null>(null);
+  readonly editedFinalScoreInput = signal<number>(0);
+  readonly isSavingFinalScore = signal<boolean>(false);
   readonly previewImageUrl = signal<string | null>(null);
   readonly previewImageZoom = signal<number>(1);
   readonly previewImageRotation = signal<number>(0);
@@ -535,9 +538,15 @@ export class InteractiveGradingStudioComponent implements OnInit {
     const prevIsCorrect = q.isCorrect;
     const prevEssayManualScore = sub.essayManualScore;
     const prevFinalTotalScore = sub.finalTotalScore;
+    const prevIsFinalScoreOverridden = sub.isFinalScoreOverridden;
     const prevScorePercentage = sub.scorePercentage;
     const prevStatus = sub.status;
     const pointsAwarded = resolveEssayDecisionPoints(q, decision, customScore);
+
+    // Avoid duplicate requests when blur (change) and clicking the Set button fire with the exact same score
+    if (!q.isPendingManualGrading && q.gradingDecision === decision && q.pointsEarned === pointsAwarded) {
+      return;
+    }
 
     q.gradingDecision = decision;
     q.pointsEarned = pointsAwarded;
@@ -551,26 +560,21 @@ export class InteractiveGradingStudioComponent implements OnInit {
       .filter((a) => a.questionType === 'ESSAY_PHOTO' && !a.isPendingManualGrading)
       .reduce((sum, a) => sum + (a.pointsEarned || 0), 0);
 
-    const newFinalScore = autoScore + totalEssayScore;
-    sub.essayManualScore = totalEssayScore;
+    const newFinalScore = Math.round((autoScore + totalEssayScore) * 100) / 100;
+    sub.essayManualScore = Math.round(totalEssayScore * 100) / 100;
     sub.finalTotalScore = newFinalScore;
+    sub.isFinalScoreOverridden = false;
     sub.scorePercentage = sub.totalPoints > 0 ? Math.round((newFinalScore / sub.totalPoints) * 100) : 0;
 
-    const allEssayGraded = !sub.answers.some(
-      (a) => a.questionType === 'ESSAY_PHOTO' && a.isPendingManualGrading
-    );
-    if (allEssayGraded && sub.status === 'PENDING') {
-      sub.status = 'PUBLISHED';
-    }
-
+    // Never auto-publish while grading essay questions — the teacher explicitly clicks "Approve Result" when done.
     this.selectedSubmissionForReview.set({ ...sub });
 
     const payload = {
-      essay_manual_score: totalEssayScore,
+      essay_manual_score: sub.essayManualScore,
       essay_answers: buildGradedEssayAnswersPayload(sub.answers),
       teacher_feedback_notes: sub.teacherFeedbackNotes || '',
       custom_mistake_cases: [],
-      publish: allEssayGraded
+      publish: false
     };
 
     this.gradingApi.gradeSubmission(sub.id, payload).subscribe({
@@ -604,6 +608,7 @@ export class InteractiveGradingStudioComponent implements OnInit {
         q.isCorrect = prevIsCorrect;
         sub.essayManualScore = prevEssayManualScore;
         sub.finalTotalScore = prevFinalTotalScore;
+        sub.isFinalScoreOverridden = prevIsFinalScoreOverridden;
         sub.scorePercentage = prevScorePercentage;
         sub.status = prevStatus;
         this.selectedSubmissionForReview.set({ ...sub });
@@ -705,6 +710,103 @@ export class InteractiveGradingStudioComponent implements OnInit {
     });
   }
 
+  // Post-Approval Final Score Edit Modal (strictly available after approval / PUBLISHED only)
+  openEditFinalScoreModal(sub: AllQuizSubmissionItem): void {
+    if (!sub || sub.status !== 'PUBLISHED') return;
+    this.editingFinalScoreSubmission.set(sub);
+    this.editedFinalScoreInput.set(sub.finalTotalScore);
+  }
+
+  closeEditFinalScoreModal(): void {
+    if (this.isSavingFinalScore()) return;
+    this.editingFinalScoreSubmission.set(null);
+  }
+
+  updateEditedFinalScoreInput(rawValue: string | number): void {
+    const parsed = Number(rawValue);
+    this.editedFinalScoreInput.set(Number.isFinite(parsed) ? parsed : 0);
+  }
+
+  getEditedFinalScorePercentage(sub: AllQuizSubmissionItem): number {
+    const score = this.editedFinalScoreInput();
+    if (!Number.isFinite(score) || sub.totalPoints <= 0) return 0;
+    return Math.max(0, Math.min(100, Math.round((score / sub.totalPoints) * 100)));
+  }
+
+  saveEditedFinalScore(): void {
+    const sub = this.editingFinalScoreSubmission();
+    if (!sub || sub.status !== 'PUBLISHED' || this.isSavingFinalScore()) return;
+
+    const rawScore = Number(this.editedFinalScoreInput());
+    if (!Number.isFinite(rawScore) || rawScore < 0 || (sub.totalPoints > 0 && rawScore > sub.totalPoints)) {
+      this.toastTriggered.emit({
+        text: this.langService.isArabic()
+          ? `الدرجة النهائية يجب أن تكون بين 0 و ${sub.totalPoints}`
+          : `Final score must be between 0 and ${sub.totalPoints}`,
+        type: 'error'
+      });
+      return;
+    }
+
+    const normalizedScore = Math.round(rawScore * 100) / 100;
+    this.isSavingFinalScore.set(true);
+
+    this.gradingApi.updateFinalScore(sub.id, normalizedScore).subscribe({
+      next: () => {
+        this.isSavingFinalScore.set(false);
+        const newPercentage =
+          sub.totalPoints > 0 ? Math.round((normalizedScore / sub.totalPoints) * 100) : 0;
+
+        sub.finalTotalScore = normalizedScore;
+        sub.scorePercentage = newPercentage;
+        sub.isFinalScoreOverridden = true;
+
+        if (this.selectedSubmissionForReview()?.id === sub.id) {
+          this.selectedSubmissionForReview.set({
+            ...sub,
+            finalTotalScore: normalizedScore,
+            scorePercentage: newPercentage,
+            isFinalScoreOverridden: true
+          });
+        }
+
+        this.allSubmissions.update((list) =>
+          list.map((item) =>
+            item.id === sub.id
+              ? {
+                  ...item,
+                  finalTotalScore: normalizedScore,
+                  scorePercentage: newPercentage,
+                  isFinalScoreOverridden: true
+                }
+              : item
+          )
+        );
+        this.gradingApi.updateCachedSubmissions(this.allSubmissions());
+        this.editingFinalScoreSubmission.set(null);
+
+        this.toastTriggered.emit({
+          text: this.langService.isArabic()
+            ? `تم تعديل الدرجة النهائية لـ ${sub.studentName} إلى ${normalizedScore} / ${sub.totalPoints}`
+            : `Final score for ${sub.studentName} updated to ${normalizedScore} / ${sub.totalPoints}`,
+          type: 'success'
+        });
+      },
+      error: (err) => {
+        this.isSavingFinalScore.set(false);
+        this.toastTriggered.emit({
+          text:
+            err?.error?.error?.message ||
+            err?.error?.message ||
+            (this.langService.isArabic()
+              ? 'تعذر تعديل الدرجة النهائية. أعد المحاولة.'
+              : 'Failed to update final score. Please retry.'),
+          type: 'error'
+        });
+      }
+    });
+  }
+
   updateSelectedTeacherNote(note: string): void {
     const sub = this.selectedSubmissionForReview();
     if (sub) sub.teacherFeedbackNotes = note;
@@ -720,7 +822,8 @@ export class InteractiveGradingStudioComponent implements OnInit {
       essay_answers: buildGradedEssayAnswersPayload(sub.answers),
       teacher_feedback_notes: updatedNote,
       custom_mistake_cases: [],
-      publish: sub.status === 'PUBLISHED'
+      publish: false,
+      preserve_final_score: Boolean(sub.isFinalScoreOverridden)
     };
 
     this.gradingApi.gradeSubmission(sub.id, payload).subscribe({
@@ -835,7 +938,8 @@ export class InteractiveGradingStudioComponent implements OnInit {
         question_prompt_text: m.questionPromptText,
         error_note: m.errorNote,
         youtube_solution_url: m.youtubeSolutionUrl || null
-      }))
+      })),
+      publish: true
     };
 
     this.gradingApi.gradeSubmission(item.id, payload).subscribe({

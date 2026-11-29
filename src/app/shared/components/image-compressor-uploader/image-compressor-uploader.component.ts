@@ -1,17 +1,20 @@
 import {
   Component,
   ChangeDetectionStrategy,
+  ElementRef,
+  HostListener,
   input,
   output,
   signal,
   computed,
   effect,
   untracked,
+  viewChild,
   inject,
   PLATFORM_ID,
   OnDestroy
 } from '@angular/core';
-import { CommonModule, isPlatformBrowser } from '@angular/common';
+import { CommonModule, DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { AppIconComponent } from '../app-icon/app-icon.component';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
@@ -40,7 +43,14 @@ import {
 export class ImageCompressorUploaderComponent implements OnDestroy {
   private readonly http = inject(HttpClient);
   private readonly platformId = inject(PLATFORM_ID);
+  private readonly doc = inject(DOCUMENT);
   readonly langService = inject(LangService);
+
+  // Portaled modal overlay refs (teleported to document.body to escape card overflow/backdrop-filter clipping)
+  readonly clarityModalOverlay = viewChild<ElementRef<HTMLElement>>('clarityModalOverlay');
+  readonly liveCameraOverlay = viewChild<ElementRef<HTMLElement>>('liveCameraOverlay');
+  private attachedClarityOverlay: HTMLElement | null = null;
+  private attachedCameraOverlay: HTMLElement | null = null;
 
   // Inputs
   readonly uploadTarget = input.required<UploadTarget>();
@@ -89,11 +99,53 @@ export class ImageCompressorUploaderComponent implements OnDestroy {
         this.lastObservedExistingUrl = existing;
       });
     });
+
+    // Teleport Clarity Review modal directly to document.body so parent cards with
+    // backdrop-filter / transform / overflow:hidden never clip or trap position:fixed.
+    effect(() => {
+      const overlayEl = this.clarityModalOverlay()?.nativeElement ?? null;
+      if (!isPlatformBrowser(this.platformId)) return;
+      if (overlayEl && overlayEl.parentNode !== this.doc.body) {
+        this.doc.body.appendChild(overlayEl);
+        this.attachedClarityOverlay = overlayEl;
+      } else if (!overlayEl) {
+        this.attachedClarityOverlay = null;
+      }
+    });
+
+    // Teleport Live Camera modal directly to document.body for the same reason.
+    effect(() => {
+      const overlayEl = this.liveCameraOverlay()?.nativeElement ?? null;
+      if (!isPlatformBrowser(this.platformId)) return;
+      if (overlayEl && overlayEl.parentNode !== this.doc.body) {
+        this.doc.body.appendChild(overlayEl);
+        this.attachedCameraOverlay = overlayEl;
+      } else if (!overlayEl) {
+        this.attachedCameraOverlay = null;
+      }
+    });
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscapePressed(): void {
+    if (this.isLiveCameraOpen()) {
+      this.closeLiveCamera();
+    } else if (this.showClarityModal() && !this.isUploading()) {
+      this.cancelClarityModal();
+    }
   }
 
   ngOnDestroy(): void {
     this.closeLiveCamera();
     if (isPlatformBrowser(this.platformId)) {
+      if (this.attachedClarityOverlay && this.attachedClarityOverlay.parentNode === this.doc.body) {
+        this.doc.body.removeChild(this.attachedClarityOverlay);
+      }
+      if (this.attachedCameraOverlay && this.attachedCameraOverlay.parentNode === this.doc.body) {
+        this.doc.body.removeChild(this.attachedCameraOverlay);
+      }
+      this.attachedClarityOverlay = null;
+      this.attachedCameraOverlay = null;
       revokeBlobPreviewUrls(this.items());
     }
   }

@@ -227,8 +227,9 @@ describe('Phase 3 Reusable Shared Components (Contract & Behavior Verification)'
       fixture.detectChanges();
     });
 
-    it('renders MCQ options, emits optionSelected/optionCleared, and projects cardFooter', () => {
+    it('renders MCQ options without solution photo uploader, emits optionSelected/optionCleared, and projects cardFooter', () => {
       expect(fixture.nativeElement.querySelector('[data-testid="exam-mcq-section"]')).toBeTruthy();
+      expect(fixture.nativeElement.querySelector('app-image-compressor-uploader')).toBeNull();
       expect(fixture.nativeElement.querySelector('[data-testid="exam-question-desmos-badge"]')).toBeTruthy();
       expect(fixture.nativeElement.querySelector('[data-testid="projected-footer"]')?.textContent)
         .toContain('Footer Actions');

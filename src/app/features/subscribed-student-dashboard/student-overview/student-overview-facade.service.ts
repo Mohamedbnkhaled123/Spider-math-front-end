@@ -2,6 +2,7 @@ import { Injectable, OnDestroy, computed, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { EMPTY, Subscription, finalize, map, of, switchMap } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
+import { LangService } from '../../../core/seo-theme-i18n/lang.service';
 import { PublicDiscoveryService } from '../../../core/services/public-discovery.service';
 import { SwrCacheService } from '../../../core/services/swr-cache.service';
 import {
@@ -26,6 +27,7 @@ import {
 export class StudentOverviewFacadeService implements OnDestroy {
   private readonly http = inject(HttpClient);
   private readonly authService = inject(AuthService);
+  private readonly langService = inject(LangService);
   private readonly discoveryService = inject(PublicDiscoveryService, { optional: true });
   private readonly swrCache = inject(SwrCacheService);
 
@@ -305,7 +307,9 @@ export class StudentOverviewFacadeService implements OnDestroy {
                     completionPercentage: pct,
                     isActive: !!cRes.data.isSubscribed,
                     subscriptionExpiresAt: cRes.data.subscriptionExpiresAt
-                      ? new Date(cRes.data.subscriptionExpiresAt).toLocaleDateString('ar-EG')
+                      ? new Date(cRes.data.subscriptionExpiresAt).toLocaleDateString(
+                          this.langService.isArabic() ? 'ar-EG' : 'en-US'
+                        )
                       : undefined,
                     subscriptionExpiresAtIso: cRes.data.subscriptionExpiresAt || undefined,
                     isExpired: cRes.data.isExpired ?? false,

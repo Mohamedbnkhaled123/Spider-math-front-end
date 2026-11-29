@@ -219,7 +219,9 @@ export class ChildAcademicMonitorComponent implements OnDestroy {
       watchPercentage: u.watchPercentage ?? 0,
       completedLectures: u.completedLectures ?? 0,
       totalLectures: u.totalLectures ?? 0,
-      subscriptionExpiresAt: u.expiresAt ? new Date(u.expiresAt).toLocaleDateString('ar-EG') : (u.subscriptionExpiresAt || ''),
+      subscriptionExpiresAt: u.expiresAt
+        ? new Date(u.expiresAt).toLocaleDateString(this.langService.isArabic() ? 'ar-EG' : 'en-US')
+        : (u.subscriptionExpiresAt || ''),
       subscriptionExpiresAtIso: u.expiresAt || undefined,
       isExpired: u.isExpired ?? (u.daysRemaining !== undefined ? u.daysRemaining <= 0 : false),
       lectures: Array.isArray(u.lectures) ? u.lectures.map((lec: any) => {

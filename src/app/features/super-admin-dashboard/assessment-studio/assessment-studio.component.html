@@ -217,13 +217,13 @@
                     @if (item.availableFrom) {
                       <div class="text-[10px] flex items-center justify-between font-mono">
                         <span>{{ langService.isArabic() ? 'يفتح:' : 'Opens:' }}</span>
-                        <span>{{ item.availableFrom | date:'dd/MM/yyyy, hh:mm a' }}</span>
+                        <span>{{ formatScheduleDateTime(item.availableFrom) }}</span>
                       </div>
                     }
                     @if (item.availableUntil) {
                       <div class="text-[10px] flex items-center justify-between font-mono">
                         <span>{{ langService.isArabic() ? 'يُغلق:' : 'Closes:' }}</span>
-                        <span>{{ item.availableUntil | date:'dd/MM/yyyy, hh:mm a' }}</span>
+                        <span>{{ formatScheduleDateTime(item.availableUntil) }}</span>
                       </div>
                     }
                   </div>

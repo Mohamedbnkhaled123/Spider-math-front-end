@@ -70,6 +70,7 @@ export class AssessmentAttemptViewComponent implements OnInit {
   readonly confirmDialogService = inject(ConfirmDialogService);
 
   // Modal & Calculator State
+  readonly isLoadingQuestions = signal<boolean>(true);
   readonly isDesmosOpen = signal<boolean>(false);
   readonly isReferenceOpen = signal<boolean>(false);
   readonly isTimerVisible = signal<boolean>(true);
@@ -188,58 +189,64 @@ export class AssessmentAttemptViewComponent implements OnInit {
   ngOnInit(): void {
     this.scrollToExamTop(false);
     const assessmentId = this.route.snapshot.paramMap.get('id');
-    if (assessmentId) {
-      this.quizCache.startAndCache(assessmentId).subscribe({
-        next: (record) => {
-          this.scrollToExamTop(false);
-          const isMultiModule = !!(record.isMultiModule ?? (record as any).is_multi_module);
-          const module1TimeMinutes = record.module1DurationMinutes ?? (record as any).module_1_time_minutes ?? 35;
-          const module2TimeMinutes = record.module2DurationMinutes ?? (record as any).module_2_time_minutes ?? 35;
-
-          this.bundle.set({
-            assessmentId: record.assessmentId,
-            unitId: record.unitId || '',
-            titleAr: record.title || 'تقييم تدريبي',
-            titleEn: '',
-            referenceSheetUrl: record.referenceSheetUrl || null,
-            durationMinutes: record.durationMinutes || 30,
-            isMultiModule,
-            module1TimeMinutes,
-            module2TimeMinutes,
-            questions: mapCachedQuestionsToStudentQuestions(record.questions || [])
-          });
-
-          if (isMultiModule) {
-            if (record.currentModule === 2 || record.module1Locked) {
-              this.currentModule.set(2);
-              this.isModule1Locked.set(true);
-            } else {
-              this.currentModule.set(1);
-              this.isModule1Locked.set(false);
-            }
-          }
-        },
-        error: async (err) => {
-          console.error('Failed to load assessment questions', err);
-          const action = resolveAssessmentStartError(err, this.langService.isArabic());
-          if (action.redirectFeedbackId) {
-            this.router.navigate(['/student/submissions', action.redirectFeedbackId, 'feedback']);
-            return;
-          }
-          if (action.alertMessage) {
-            await this.confirmDialogService.confirm({
-              title: this.langService.isArabic() ? 'تنبيه' : 'Notice',
-              message: action.alertMessage,
-              confirmLabel: this.langService.isArabic() ? 'حسناً' : 'OK',
-              hideCancel: true,
-              icon: 'alert-triangle',
-              isDestructive: false
-            });
-          }
-          this.router.navigate(['/student']);
-        }
-      });
+    if (!assessmentId) {
+      this.isLoadingQuestions.set(false);
+      return;
     }
+
+    this.isLoadingQuestions.set(true);
+    this.quizCache.startAndCache(assessmentId).subscribe({
+      next: (record) => {
+        this.scrollToExamTop(false);
+        const isMultiModule = !!(record.isMultiModule ?? (record as any).is_multi_module);
+        const module1TimeMinutes = record.module1DurationMinutes ?? (record as any).module_1_time_minutes ?? 35;
+        const module2TimeMinutes = record.module2DurationMinutes ?? (record as any).module_2_time_minutes ?? 35;
+
+        this.bundle.set({
+          assessmentId: record.assessmentId,
+          unitId: record.unitId || '',
+          titleAr: record.title || 'تقييم تدريبي',
+          titleEn: '',
+          referenceSheetUrl: record.referenceSheetUrl || null,
+          durationMinutes: record.durationMinutes || 30,
+          isMultiModule,
+          module1TimeMinutes,
+          module2TimeMinutes,
+          questions: mapCachedQuestionsToStudentQuestions(record.questions || [])
+        });
+
+        if (isMultiModule) {
+          if (record.currentModule === 2 || record.module1Locked) {
+            this.currentModule.set(2);
+            this.isModule1Locked.set(true);
+          } else {
+            this.currentModule.set(1);
+            this.isModule1Locked.set(false);
+          }
+        }
+        this.isLoadingQuestions.set(false);
+      },
+      error: async (err) => {
+        console.error('Failed to load assessment questions', err);
+        this.isLoadingQuestions.set(false);
+        const action = resolveAssessmentStartError(err, this.langService.isArabic());
+        if (action.redirectFeedbackId) {
+          this.router.navigate(['/student/submissions', action.redirectFeedbackId, 'feedback']);
+          return;
+        }
+        if (action.alertMessage) {
+          await this.confirmDialogService.confirm({
+            title: this.langService.isArabic() ? 'تنبيه' : 'Notice',
+            message: action.alertMessage,
+            confirmLabel: this.langService.isArabic() ? 'حسناً' : 'OK',
+            hideCancel: true,
+            icon: 'alert-triangle',
+            isDestructive: false
+          });
+        }
+        this.router.navigate(['/student']);
+      }
+    });
   }
 
   selectOption(optionIndex: number): void {

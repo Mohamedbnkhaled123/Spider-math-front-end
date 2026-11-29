@@ -78,11 +78,58 @@ describe('AssessmentAttemptViewComponent', () => {
   });
 
   describe('Solution Image Single-Display and Responsive Layout', () => {
-    it('should configure uploader with showItemList=false and clearOnSuccess=true', () => {
+    it('should NOT show solution photo uploader for MCQ questions with choices', () => {
       component.bundle.set({
         ...component.bundle(),
         questions: [
-          { _id: 'q1', textAr: 'سؤال 1', options: [], questionType: 'MCQ', type: 'MCQ', points: 1 } as any
+          {
+            id: 'q_mcq_real',
+            order: 1,
+            textAr: 'سؤال اختر',
+            textEn: 'MCQ Question',
+            options: [
+              { optionIndex: 0, textAr: '2', textEn: '2' },
+              { optionIndex: 1, textAr: '4', textEn: '4' }
+            ],
+            type: 'MCQ',
+            points: 2,
+            requiresDesmos: false
+          }
+        ]
+      });
+      fixture.detectChanges();
+
+      const hostEl: HTMLElement = fixture.nativeElement;
+      expect(hostEl.querySelector('[data-testid="exam-mcq-section"]')).toBeTruthy();
+      expect(hostEl.querySelector('app-image-compressor-uploader')).toBeNull();
+    });
+
+    it('should show skeleton loader while questions are loading instead of flashing empty state', () => {
+      component.isLoadingQuestions.set(true);
+      component.bundle.set({
+        ...component.bundle(),
+        titleAr: '',
+        questions: []
+      });
+      fixture.detectChanges();
+
+      const hostEl: HTMLElement = fixture.nativeElement;
+      expect(hostEl.querySelector('[data-testid="assessment-questions-skeleton"]')).toBeTruthy();
+      expect(hostEl.textContent).not.toContain('لا توجد أسئلة بعد');
+      expect(hostEl.textContent).not.toContain('No questions yet');
+
+      // Once loading finishes with empty questions, empty state displays cleanly
+      component.isLoadingQuestions.set(false);
+      fixture.detectChanges();
+      expect(hostEl.querySelector('[data-testid="assessment-questions-skeleton"]')).toBeNull();
+      expect(hostEl.textContent).toMatch(/لا توجد أسئلة بعد|No questions yet/);
+    });
+
+    it('should configure uploader with showItemList=false and clearOnSuccess=true for ESSAY questions', () => {
+      component.bundle.set({
+        ...component.bundle(),
+        questions: [
+          { id: 'q1', order: 1, textAr: 'سؤال مقالي', textEn: '', options: [], type: 'ESSAY', points: 5, requiresDesmos: false }
         ]
       });
       fixture.detectChanges();
@@ -92,12 +139,12 @@ describe('AssessmentAttemptViewComponent', () => {
       expect(uploaderEl).toBeTruthy();
     });
 
-    it('should display attached solution image with flex-wrap and remove button without duplication', () => {
+    it('should display attached solution image with flex-wrap and remove button without duplication on ESSAY questions', () => {
       const qId = 'q1';
       component.bundle.set({
         ...component.bundle(),
         questions: [
-          { id: qId, order: 1, textAr: 'سؤال 1', textEn: '', options: [], type: 'MCQ', points: 1, requiresDesmos: false }
+          { id: qId, order: 1, textAr: 'سؤال مقالي', textEn: '', options: [], type: 'ESSAY', points: 5, requiresDesmos: false }
         ]
       });
       component.quizCache.activeQuiz.set({

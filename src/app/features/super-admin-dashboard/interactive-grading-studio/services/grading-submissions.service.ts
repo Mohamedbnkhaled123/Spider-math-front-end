@@ -236,7 +236,16 @@ export function mapRawSubmissions(rawList: any[]): AllQuizSubmissionItem[] {
     const effectiveEssayScore = hasGradedEssayAnswer
       ? Math.round(manualEssayFromAnswers * 100) / 100
       : Math.round((Number(s.essay_manual_score) || 0) * 100) / 100;
-    const finalScore = Math.round((autoScore + effectiveEssayScore) * 100) / 100;
+    const computedFinalScore = Math.round((autoScore + effectiveEssayScore) * 100) / 100;
+    const isFinalScoreOverridden = Boolean(s.is_final_score_overridden);
+    const finalScore =
+      status === 'PUBLISHED' &&
+      isFinalScoreOverridden &&
+      s.final_total_score !== undefined &&
+      s.final_total_score !== null &&
+      Number.isFinite(Number(s.final_total_score))
+        ? Math.round(Number(s.final_total_score) * 100) / 100
+        : computedFinalScore;
     const scorePercentage = totalPoints > 0 ? Math.round((finalScore / totalPoints) * 100) : 0;
 
     return {
@@ -259,6 +268,7 @@ export function mapRawSubmissions(rawList: any[]): AllQuizSubmissionItem[] {
       mcqAutoScore: autoScore || s.mcq_auto_score || 0,
       essayManualScore: effectiveEssayScore,
       finalTotalScore: finalScore,
+      isFinalScoreOverridden,
       scorePercentage,
       status,
       hasEssayQuestions:
@@ -271,6 +281,7 @@ export function mapRawSubmissions(rawList: any[]): AllQuizSubmissionItem[] {
           : s.createdAt
             ? new Date(s.createdAt).toLocaleString('ar-EG', { dateStyle: 'short', timeStyle: 'short' })
             : '—',
+      submittedAtIso: s.client_submitted_at || s.server_received_at || s.createdAt || undefined,
       startedAt: s.server_started_at
         ? new Date(s.server_started_at).toLocaleString('ar-EG', { dateStyle: 'short', timeStyle: 'short' })
         : s.client_started_at
@@ -278,6 +289,7 @@ export function mapRawSubmissions(rawList: any[]): AllQuizSubmissionItem[] {
           : s.createdAt
             ? new Date(s.createdAt).toLocaleString('ar-EG', { dateStyle: 'short', timeStyle: 'short' })
             : '—',
+      startedAtIso: s.server_started_at || s.client_started_at || s.createdAt || undefined,
       elapsedTimeSec: s.elapsed_time_sec || 0,
       isSuspiciousFastSolve: !!s.is_suspicious_fast_solve,
       clockTamperDetected: !!s.clock_tamper_detected,
@@ -374,6 +386,16 @@ export class GradingSubmissionsService {
     return this.http.post<{ success: boolean; data?: any; message?: string }>(
       `/api/v1/admin/submissions/${submissionId}/approve`,
       {}
+    );
+  }
+
+  updateFinalScore(
+    submissionId: string,
+    finalTotalScore: number
+  ): Observable<{ success: boolean; data?: any; message?: string }> {
+    return this.http.patch<{ success: boolean; data?: any; message?: string }>(
+      `/api/v1/admin/submissions/${submissionId}/final-score`,
+      { final_total_score: finalTotalScore }
     );
   }
 

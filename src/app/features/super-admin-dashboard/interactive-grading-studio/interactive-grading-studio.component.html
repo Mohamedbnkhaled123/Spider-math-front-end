@@ -317,6 +317,7 @@
     (toggleSubmissionSelectionRequested)="toggleSubmissionSelection($event)"
     (viewStudentGroupRequested)="viewStudentGroup($event)"
     (approveSubmissionRequested)="confirmAndApproveSubmission($event)"
+    (editFinalScoreRequested)="openEditFinalScoreModal($event)"
     (openAnswersInspectorRequested)="openAnswersInspector($event)"
     (restoreSubmissionRequested)="restoreHiddenSubmissions($event)"
     (deleteSubmissionRequested)="openDeleteSubmissionsModal($event)"
@@ -351,6 +352,7 @@
   (teacherNoteChanged)="updateSelectedTeacherNote($event)"
   (saveTeacherNoteRequested)="saveTeacherNoteInModal($event)"
   (approveRequested)="confirmAndApproveSubmission($event)"
+  (editFinalScoreRequested)="openEditFinalScoreModal($event)"
   (previewCloseRequested)="closeImagePreview()"
   (previewZoomInRequested)="zoomInPreview()"
   (previewZoomOutRequested)="zoomOutPreview()"
@@ -411,6 +413,71 @@
       <div class="flex justify-between text-text-secondary">
         <span>{{ langService.isArabic() ? 'الدرجة الكلية:' : 'Total Score:' }}</span>
         <strong class="text-emerald-600 font-mono font-bold">{{ targetSub.finalTotalScore }} / {{ targetSub.totalPoints }}</strong>
+      </div>
+    </div>
+  }
+</app-admin-confirm-dialog>
+
+<app-admin-confirm-dialog
+  [isOpen]="!!editingFinalScoreSubmission()"
+  tone="warning"
+  icon="edit"
+  confirmIcon="check-circle"
+  dialogTestId="edit-final-score-dialog"
+  confirmTestId="edit-final-score-save-btn"
+  cancelTestId="edit-final-score-cancel-btn"
+  [title]="langService.isArabic() ? 'تعديل الدرجة النهائية' : 'Edit Final Grade'"
+  [message]="langService.isArabic()
+    ? 'أدخلي الدرجة النهائية المعتمدة للطالب. سيتم تحديث الدرجة في سجل الطالب وولي الأمر دون إرسال إشعار مكرر.'
+    : 'Enter the final grade for this student. The grade will update across student and parent views without sending duplicate notifications.'"
+  [confirmLabel]="langService.isArabic() ? 'حفظ الدرجة النهائية' : 'Save Final Grade'"
+  [cancelLabel]="langService.isArabic() ? 'إلغاء' : 'Cancel'"
+  [busyLabel]="langService.isArabic() ? 'جاري الحفظ...' : 'Saving...'"
+  [isBusy]="isSavingFinalScore()"
+  (confirmed)="saveEditedFinalScore()"
+  (cancelled)="closeEditFinalScoreModal()"
+>
+  @if (editingFinalScoreSubmission(); as targetSub) {
+    <div class="p-3.5 rounded-2xl bg-surface-bg border border-surface-border text-xs space-y-3">
+      <div class="space-y-1.5">
+        <div class="flex justify-between text-text-secondary">
+          <span>{{ langService.isArabic() ? 'الطالب:' : 'Student:' }}</span>
+          <strong class="text-text-primary font-bold">{{ targetSub.studentName }}</strong>
+        </div>
+        <div class="flex justify-between text-text-secondary">
+          <span>{{ langService.isArabic() ? 'التقييم:' : 'Assessment:' }}</span>
+          <strong class="text-brand-primary">{{ targetSub.assessmentTitle }}</strong>
+        </div>
+        <div class="flex justify-between text-text-secondary">
+          <span>{{ langService.isArabic() ? 'الدرجة الحالية:' : 'Current Score:' }}</span>
+          <strong class="text-emerald-600 font-mono font-bold">{{ targetSub.finalTotalScore }} / {{ targetSub.totalPoints }}</strong>
+        </div>
+      </div>
+
+      <div class="pt-2.5 border-t border-surface-border space-y-1.5">
+        <label for="edit-final-score-input" class="block text-xs font-bold text-text-primary">
+          {{ langService.isArabic() ? 'الدرجة النهائية الجديدة:' : 'New Final Score:' }}
+        </label>
+        <div class="flex items-center gap-2">
+          <input
+            id="edit-final-score-input"
+            data-testid="edit-final-score-input"
+            type="number"
+            min="0"
+            [max]="targetSub.totalPoints"
+            step="0.5"
+            [value]="editedFinalScoreInput()"
+            (input)="updateEditedFinalScoreInput($any($event.target).value)"
+            (keydown.enter)="saveEditedFinalScore()"
+            class="flex-1 px-3 py-2 rounded-xl bg-surface-card border border-surface-border text-center font-mono font-black text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-amber-500/40 focus:border-amber-500"
+          />
+          <span class="text-sm font-mono font-black text-text-secondary whitespace-nowrap">
+            / {{ targetSub.totalPoints }}
+          </span>
+          <span class="px-2.5 py-1.5 rounded-xl bg-amber-500/10 text-amber-700 dark:text-amber-300 font-mono font-bold text-xs whitespace-nowrap">
+            {{ getEditedFinalScorePercentage(targetSub) }}%
+          </span>
+        </div>
       </div>
     </div>
   }

@@ -101,54 +101,16 @@
         }
       </div>
 
-      @if (allowSupplementaryMcqPhoto()) {
-        <div class="mt-6 pt-5 border-t border-surface-border">
-          <div class="flex items-center justify-between mb-3">
-            <span class="text-xs font-bold text-text-secondary flex items-center gap-1.5">
-              <app-icon name="camera" [size]="15" className="text-brand-primary" />
-              <span>{{ langService.isArabic() ? 'أو رفع صورة للحل:' : 'Or upload solution photo:' }}</span>
-            </span>
-
-            @if (selectedOptionIndex() !== undefined && selectedOptionIndex() !== null) {
-              <button
-                type="button"
-                data-testid="exam-clear-option-btn"
-                (click)="onClearOption()"
-                class="text-[11px] font-bold text-text-muted hover:text-feedback-danger transition-colors cursor-pointer"
-              >
-                {{ langService.isArabic() ? 'إلغاء التحديد' : 'Deselect' }}
-              </button>
-            }
-          </div>
-
-          @if (uploadedImageUrls().length > 0) {
-            <div class="mb-4 p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex flex-wrap items-center justify-between gap-3">
-              <div class="flex items-center gap-3 flex-wrap">
-                @for (imgUrl of uploadedImageUrls(); track imgUrl) {
-                  <div class="relative group">
-                    <img [src]="imgUrl" [alt]="langService.isArabic() ? 'صورة إجابة الطالب' : 'Student answer photo'" loading="lazy" decoding="async" class="w-16 h-16 object-cover rounded-xl border border-emerald-500/30" />
-                    <button
-                      type="button"
-                      (click)="onRemovePhoto(imgUrl)"
-                      class="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-feedback-danger text-white flex items-center justify-center text-[10px] shadow cursor-pointer hover:scale-110 transition-transform"
-                      [title]="langService.isArabic() ? 'حذف' : 'Delete'"
-                    >
-                      <app-icon name="x" [size]="16" />
-                    </button>
-                  </div>
-                }
-              </div>
-            </div>
-          }
-
-          <app-image-compressor-uploader
-            uploadTarget="homework"
-            [signatureUrl]="uploadSignatureUrl()"
-            [clearOnSuccess]="true"
-            [showItemList]="false"
-            [buttonLabel]="langService.isArabic() ? 'صورة خطوات الحل' : 'Solution steps photo'"
-            (homeworkUploaded)="onPhotosUploaded($event)"
-          />
+      @if (selectedOptionIndex() !== undefined && selectedOptionIndex() !== null) {
+        <div class="mt-4 flex justify-end">
+          <button
+            type="button"
+            data-testid="exam-clear-option-btn"
+            (click)="onClearOption()"
+            class="text-[11px] font-bold text-text-muted hover:text-feedback-danger transition-colors cursor-pointer"
+          >
+            {{ langService.isArabic() ? 'إلغاء التحديد' : 'Deselect' }}
+          </button>
         </div>
       }
     }

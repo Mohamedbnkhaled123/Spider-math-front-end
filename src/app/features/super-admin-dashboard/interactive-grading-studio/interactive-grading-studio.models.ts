@@ -56,11 +56,14 @@ export interface AllQuizSubmissionItem {
   mcqAutoScore: number;
   essayManualScore: number;
   finalTotalScore: number;
+  isFinalScoreOverridden?: boolean;
   scorePercentage: number;
   status: 'PENDING' | 'PUBLISHED' | 'IN_PROGRESS';
   hasEssayQuestions: boolean;
   submittedAt: string;
+  submittedAtIso?: string;
   startedAt?: string;
+  startedAtIso?: string;
   elapsedTimeSec: number;
   isSuspiciousFastSolve: boolean;
   clockTamperDetected: boolean;
@@ -99,6 +102,7 @@ export interface PendingEssayGrading {
   mistakes: GradingMistake[];
   status: 'PENDING' | 'PUBLISHED';
   submittedAt: string;
+  submittedAtIso?: string;
 }
 
 export interface StudentQuizGroup {

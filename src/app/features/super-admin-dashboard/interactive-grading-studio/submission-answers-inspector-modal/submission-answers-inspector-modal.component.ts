@@ -38,6 +38,7 @@ export class SubmissionAnswersInspectorModalComponent {
   readonly teacherNoteChanged = output<string>();
   readonly saveTeacherNoteRequested = output<AllQuizSubmissionItem>();
   readonly approveRequested = output<AllQuizSubmissionItem>();
+  readonly editFinalScoreRequested = output<AllQuizSubmissionItem>();
 
   readonly previewCloseRequested = output<void>();
   readonly previewZoomInRequested = output<void>();

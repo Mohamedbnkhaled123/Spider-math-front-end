@@ -9,7 +9,6 @@ import {
   output,
   untracked
 } from '@angular/core';
-import { DatePipe } from '@angular/common';
 import { Router } from '@angular/router';
 
 import { AppIconComponent } from '../../app-icon/app-icon.component';
@@ -22,7 +21,7 @@ import { INotificationItem } from '../../../../core/services/notifications.model
 @Component({
   selector: 'app-header-notifications',
   standalone: true,
-  imports: [DatePipe, AppIconComponent, ClickOutsideDirective],
+  imports: [AppIconComponent, ClickOutsideDirective],
   templateUrl: './header-notifications.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
@@ -133,5 +132,15 @@ export class HeaderNotificationsComponent implements OnInit {
       return;
     }
     this.onNotificationClick(notif);
+  }
+
+  formatNotificationTime(iso?: string): string {
+    if (!iso) return '';
+    const parsed = new Date(iso);
+    if (Number.isNaN(parsed.getTime())) return '';
+    return parsed.toLocaleString(this.langService.isArabic() ? 'ar-EG' : 'en-US', {
+      dateStyle: 'short',
+      timeStyle: 'short'
+    });
   }
 }

@@ -143,7 +143,7 @@
                 {{ langService.isArabic() ? notif.body_ar : notif.body_en }}
               </p>
               <span class="text-[10px] text-slate-600 dark:text-slate-400 font-numeric block">
-                {{ notif.created_at | date:'shortTime' }}
+                {{ formatNotificationTime(notif.created_at) }}
               </span>
             </div>
           </div>

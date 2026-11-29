@@ -52,6 +52,7 @@ export class SubmissionsFeedViewsComponent {
   readonly toggleSubmissionSelectionRequested = output<string>();
   readonly viewStudentGroupRequested = output<string>();
   readonly approveSubmissionRequested = output<AllQuizSubmissionItem>();
+  readonly editFinalScoreRequested = output<AllQuizSubmissionItem>();
   readonly openAnswersInspectorRequested = output<AllQuizSubmissionItem>();
   readonly restoreSubmissionRequested = output<string[]>();
   readonly deleteSubmissionRequested = output<string[]>();
@@ -83,5 +84,31 @@ export class SubmissionsFeedViewsComponent {
   getStudentPublishedQuizCount(studentId?: string, haCode?: string, studentName?: string): number {
     const key = studentId || haCode || studentName || '';
     return this.studentQuizSummaryMap().get(key)?.published ?? 0;
+  }
+
+  formatDateTime(iso?: string, fallback?: string): string {
+    if (iso) {
+      const parsed = new Date(iso);
+      if (!Number.isNaN(parsed.getTime())) {
+        return parsed.toLocaleString(this.langService.isArabic() ? 'ar-EG' : 'en-US', {
+          dateStyle: 'short',
+          timeStyle: 'short'
+        });
+      }
+    }
+    return fallback || '—';
+  }
+
+  formatTime(iso?: string, fallback?: string): string {
+    if (iso) {
+      const parsed = new Date(iso);
+      if (!Number.isNaN(parsed.getTime())) {
+        return parsed.toLocaleTimeString(this.langService.isArabic() ? 'ar-EG' : 'en-US', {
+          hour: '2-digit',
+          minute: '2-digit'
+        });
+      }
+    }
+    return fallback || '—';
   }
 }

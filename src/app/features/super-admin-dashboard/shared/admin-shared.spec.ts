@@ -777,12 +777,13 @@ describe('Phase 6 Super-Admin Shared Infrastructure', () => {
       expect(cmp.previewImageUrl()).toBeNull();
       expect(cmp.isAnswersModalOpen()).toBeTrue();
 
-      // 2. Essay grading HTTP error rolls back status & totals completely
+      // 2. Essay grading stays PENDING (no auto-publish) and HTTP error rolls back totals completely
       cmp.gradeEssayQuestionInModal(submission, submission.answers[1], 'FULL');
-      expect(submission.status).toBe('PUBLISHED');
+      expect(submission.status).toBe('PENDING');
       expect(submission.finalTotalScore).toBe(10);
 
       const gradeReq = httpMock.expectOne('/api/v1/admin/submissions/sub_essay_err/grade');
+      expect(gradeReq.request.body.publish).toBeFalse();
       gradeReq.error(new ProgressEvent('network'));
 
       expect(submission.status).toBe('PENDING');

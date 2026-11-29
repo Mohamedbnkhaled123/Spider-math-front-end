@@ -148,7 +148,7 @@ describe('InteractiveGradingStudioComponent', () => {
     expect(isTextAnswerEquivalent('7', '5')).toBe(false);
   });
 
-  it('should keep multi-essay quiz PENDING until all essay questions are graded', () => {
+  it('should keep multi-essay quiz PENDING even after all essay questions are graded until teacher explicitly approves', () => {
     const multiSubmission: any = {
       id: 'sub_multi',
       totalPoints: 15,
@@ -161,17 +161,74 @@ describe('InteractiveGradingStudioComponent', () => {
       ]
     };
 
-    // Grade only Q2
-    component.gradeEssayQuestionInModal(multiSubmission, multiSubmission.answers[1], 'FULL');
+    // Grade Q2 with 1.5 then adjust to 3 — must stay PENDING and send publish: false
+    component.gradeEssayQuestionInModal(multiSubmission, multiSubmission.answers[1], 'CUSTOM', 1.5);
     expect(multiSubmission.answers[1].isPendingManualGrading).toBe(false);
     expect(multiSubmission.answers[2].isPendingManualGrading).toBe(true);
-    expect(multiSubmission.status).toBe('PENDING'); // Must remain PENDING!
+    expect(multiSubmission.status).toBe('PENDING');
 
-    // Grade Q3
+    const req1 = httpMock.expectOne('/api/v1/admin/submissions/sub_multi/grade');
+    expect(req1.request.body.publish).toBe(false);
+    req1.flush({ success: true, data: {} });
+
+    component.gradeEssayQuestionInModal(multiSubmission, multiSubmission.answers[1], 'CUSTOM', 3);
+    expect(multiSubmission.status).toBe('PENDING');
+    const req2 = httpMock.expectOne('/api/v1/admin/submissions/sub_multi/grade');
+    expect(req2.request.body.publish).toBe(false);
+    req2.flush({ success: true, data: {} });
+
+    // Grade Q3 (all essay questions graded) — MUST STILL stay PENDING until teacher clicks Approve Result
     component.gradeEssayQuestionInModal(multiSubmission, multiSubmission.answers[2], 'HALF');
     expect(multiSubmission.answers[2].isPendingManualGrading).toBe(false);
-    expect(multiSubmission.status).toBe('PUBLISHED'); // Now transitions to PUBLISHED
-    expect(multiSubmission.finalTotalScore).toBe(12.5); // 5 + 5 + 2.5
+    expect(multiSubmission.status).toBe('PENDING');
+    expect(multiSubmission.finalTotalScore).toBe(10.5); // 5 + 3 + 2.5
+
+    const req3 = httpMock.expectOne('/api/v1/admin/submissions/sub_multi/grade');
+    expect(req3.request.body.publish).toBe(false);
+    req3.flush({ success: true, data: {} });
+  });
+
+  it('should allow editing final grade ONLY after result approval (PUBLISHED)', () => {
+    const pendingSub: any = {
+      id: 'sub_pending_edit',
+      studentName: 'Omar',
+      assessmentTitle: 'Quiz 1',
+      totalPoints: 35,
+      finalTotalScore: 28,
+      scorePercentage: 80,
+      status: 'PENDING'
+    };
+
+    // Must ignore PENDING submission
+    component.openEditFinalScoreModal(pendingSub);
+    expect(component.editingFinalScoreSubmission()).toBeNull();
+
+    // After approval (PUBLISHED), modal opens and persists override via PATCH /:id/final-score
+    const publishedSub: any = {
+      ...pendingSub,
+      id: 'sub_published_edit',
+      status: 'PUBLISHED'
+    };
+    component.allSubmissions.set([publishedSub]);
+    component.openAnswersInspector(publishedSub);
+
+    component.openEditFinalScoreModal(publishedSub);
+    expect(component.editingFinalScoreSubmission()).toEqual(publishedSub);
+    expect(component.editedFinalScoreInput()).toBe(28);
+
+    component.updateEditedFinalScoreInput('33.5');
+    component.saveEditedFinalScore();
+
+    const patchReq = httpMock.expectOne('/api/v1/admin/submissions/sub_published_edit/final-score');
+    expect(patchReq.request.method).toBe('PATCH');
+    expect(patchReq.request.body).toEqual({ final_total_score: 33.5 });
+    patchReq.flush({ success: true, data: { final_total_score: 33.5, is_final_score_overridden: true } });
+
+    expect(component.editingFinalScoreSubmission()).toBeNull();
+    expect(publishedSub.finalTotalScore).toBe(33.5);
+    expect(publishedSub.scorePercentage).toBe(96);
+    expect(publishedSub.isFinalScoreOverridden).toBe(true);
+    expect(component.selectedSubmissionForReview()?.finalTotalScore).toBe(33.5);
   });
 
   it('should allow teacher to freely set custom grade or presets for essay questions', () => {
