@@ -76,7 +76,7 @@ export interface IPricingPackage {
   curriculum: CurriculumCode;
   gradeLevel: string;
   term: AcademicTermCode;
-  type: 'STUDY_UNIT' | 'FINAL_REVISION';
+  type: 'STUDY_UNIT';
   titleAr: string;
   titleEn: string;
   descriptionAr: string;

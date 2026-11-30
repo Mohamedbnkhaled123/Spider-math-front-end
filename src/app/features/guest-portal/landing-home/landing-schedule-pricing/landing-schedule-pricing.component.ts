@@ -26,13 +26,11 @@ export class LandingSchedulePricingComponent {
   readonly scheduleCopy = input.required<ILandingSectionHeaderCopy>();
   readonly showPricingPackages = input<boolean>(false);
   readonly pricingCopy = input.required<ILandingSectionHeaderCopy>();
-  readonly activeUnitTab = input<'STUDY_UNIT' | 'FINAL_REVISION'>('STUDY_UNIT');
   readonly filteredPackages = input<readonly IPricingPackage[]>([]);
   readonly selectedCurriculum = input<CurriculumCode>('EGYPTIAN');
   readonly selectedGradeLevel = input<string>('SEC_3');
   readonly selectedTerm = input<AcademicTermCode>('TERM_1');
 
-  readonly unitTabChanged = output<'STUDY_UNIT' | 'FINAL_REVISION'>();
   readonly whatsappRequested = output<void>();
 
   hasPackageDiscount(pkg: IPricingPackage): boolean {

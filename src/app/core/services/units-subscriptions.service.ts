@@ -19,7 +19,7 @@ export class UnitsSubscriptionsService {
     curriculum?: string;
     gradeLevel?: string;
     term?: string;
-    type?: 'STUDY_UNIT' | 'FINAL_REVISION';
+    type?: 'STUDY_UNIT';
   }): Observable<IUnitPackageItem[]> {
     let params = new HttpParams();
     if (query.curriculum) params = params.set('curriculum', query.curriculum);

@@ -22,7 +22,7 @@ export type QuestionType = 'MCQ' | 'ESSAY' | 'ESSAY_PHOTO' | 'INPUT_TEXT';
 export type StudentQuestionType = Exclude<QuestionType, 'ESSAY_PHOTO'>;
 export type AssessmentKind = 'QUIZ' | 'HOMEWORK' | 'EXAM' | 'COMPREHENSIVE_EXAM';
 export type AccessScope = 'FULL' | 'ASSESSMENTS_ONLY';
-export type UnitPackageCategory = 'STUDY_UNIT' | 'FINAL_REVISION' | 'REVISION_PACKAGE';
+export type UnitPackageCategory = 'STUDY_UNIT';
 
 export interface IGradeOption {
   code: string;

@@ -80,7 +80,7 @@
             <div class="relative z-10">
               <div class="flex items-center gap-1.5 flex-wrap mb-2">
                 <span class="px-2.5 py-1 rounded-lg bg-brand-primary/10 text-brand-primary dark:text-brand-accent text-[11px] font-black inline-block">
-                  {{ unit.package_type === 'FINAL_REVISION' ? (langService.isArabic() ? 'مراجعة نهائية' : 'Revision') : (langService.isArabic() ? 'وحدة دراسية' : 'Study Unit') }}
+                  {{ langService.isArabic() ? 'وحدة دراسية' : 'Study Unit' }}
                 </span>
                 @if (hasUnitDiscount(unit)) {
                   <span class="unit-discount-luxury-badge">

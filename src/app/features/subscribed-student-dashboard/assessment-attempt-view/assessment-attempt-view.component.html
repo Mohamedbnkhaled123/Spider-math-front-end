@@ -40,7 +40,7 @@
         [routerLink]="returnToHome() ? '/' : (bundle().unitId ? ['/student/units', bundle().unitId] : '/student')"
         class="px-3 py-1.5 rounded-xl border border-surface-border bg-surface-card hover:border-brand-accent text-xs font-bold text-text-primary transition-all flex items-center gap-1.5 shadow-sm shrink-0"
       >
-        <app-icon name="arrow-right" [size]="14" />
+        <app-icon [name]="langService.isArabic() ? 'arrow-right' : 'arrow-left'" [size]="14" />
         <span>{{ returnToHome() ? (langService.isArabic() ? 'الرئيسية' : 'Home') : (langService.isArabic() ? 'مغادرة' : 'Leave') }}</span>
       </a>
 
@@ -212,14 +212,14 @@
           (photoRemoved)="removeQuestionImage(q.id, $event)"
         >
           <!-- Projected Navigation & Submit Footer Actions -->
-          <div cardFooter class="flex flex-col sm:flex-row items-center justify-between gap-4 pt-6 mt-8 border-t border-surface-border">
+          <div cardFooter class="flex flex-wrap items-center justify-between gap-3 pt-6 mt-8 border-t border-surface-border">
             <button
               type="button"
               (click)="prevQuestion()"
               [disabled]="activeQuestionIdx() === 0"
-              class="px-5 py-2.5 rounded-xl border border-surface-border bg-surface-card hover:border-brand-accent text-xs font-bold text-text-primary transition-all disabled:opacity-40 flex items-center gap-2 cursor-pointer"
+              class="px-5 py-2.5 rounded-xl border border-surface-border bg-surface-card hover:border-brand-accent text-xs font-bold text-text-primary transition-all disabled:opacity-40 flex items-center gap-2 cursor-pointer shrink-0"
             >
-              <app-icon name="chevron-right" [size]="14" />
+              <app-icon [name]="langService.isArabic() ? 'chevron-right' : 'chevron-left'" [size]="14" />
               <span>{{ langService.isArabic() ? 'السابق' : 'Previous' }}</span>
             </button>
 
@@ -227,13 +227,13 @@
               <button
                 type="button"
                 (click)="nextQuestion()"
-                class="px-6 py-2.5 rounded-xl font-bold text-xs text-white bg-brand-primary hover:bg-brand-primary-hover shadow-sm transition-all flex items-center gap-2 cursor-pointer"
+                class="ms-auto px-6 py-2.5 rounded-xl font-bold text-xs text-white bg-brand-primary hover:bg-brand-primary-hover shadow-sm transition-all flex items-center gap-2 cursor-pointer shrink-0"
               >
                 <span>{{ langService.isArabic() ? 'التالي' : 'Next' }}</span>
-                <app-icon name="chevron-left" [size]="14" />
+                <app-icon [name]="langService.isArabic() ? 'chevron-left' : 'chevron-right'" [size]="14" />
               </button>
             } @else if (bundle().isMultiModule && currentModule() === 1) {
-              <div class="flex flex-col items-end gap-1.5 w-full sm:w-auto">
+              <div class="ms-auto flex flex-col items-end gap-1.5">
                 @if (unansweredCount() > 0) {
                   <span class="text-[11px] font-bold text-amber-600 dark:text-amber-400 flex items-center gap-1">
                     <app-icon name="alert-circle" [size]="13" />
@@ -245,11 +245,11 @@
                   type="button"
                   (click)="transitionToModule2()"
                   [disabled]="isSubmitting() || unansweredCount() > 0"
-                  class="w-full sm:w-auto px-7 py-3 rounded-xl font-black text-sm text-white bg-brand-primary hover:bg-brand-primary-hover shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                  class="px-7 py-3 rounded-xl font-black text-sm text-white bg-brand-primary hover:bg-brand-primary-hover shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
                   [title]="unansweredCount() > 0 ? (langService.isArabic() ? 'أجب عن جميع الأسئلة' : 'Answer all questions') : (langService.isArabic() ? 'الموديول الثاني' : 'Module 2')"
                 >
                   <span>{{ langService.isArabic() ? 'الموديول الثاني' : 'Module 2' }}</span>
-                  <app-icon name="arrow-left" [size]="16" />
+                  <app-icon [name]="langService.isArabic() ? 'arrow-left' : 'arrow-right'" [size]="16" />
                 </button>
               </div>
             } @else {

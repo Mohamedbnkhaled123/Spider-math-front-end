@@ -147,7 +147,7 @@ export function buildFallbackLandingData(): IPublicLandingData {
         curriculum: 'AMERICAN',
         gradeLevel: 'SAT_1',
         term: 'TERM_1',
-        type: 'FINAL_REVISION',
+        type: 'STUDY_UNIT',
         titleAr: 'معسكر مراجعة الـ Digital SAT Math المكثف',
         titleEn: 'Digital SAT Math Intensive Bootcamp',
         descriptionAr:

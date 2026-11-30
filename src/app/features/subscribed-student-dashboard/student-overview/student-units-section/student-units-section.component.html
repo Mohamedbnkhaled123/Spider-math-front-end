@@ -227,13 +227,8 @@
           <div class="relative z-10">
             <div class="flex items-center justify-between mb-3 flex-wrap gap-1.5">
               <div class="flex items-center gap-1.5 flex-wrap">
-                <span class="px-2.5 py-1 rounded-full text-[11px] font-bold"
-                  [class.bg-brand-primary/10]="unit.type === 'STUDY_UNIT'"
-                  [class.text-brand-primary]="unit.type === 'STUDY_UNIT'"
-                  [class.bg-brand-magenta/15]="unit.type === 'FINAL_REVISION'"
-                  [class.text-brand-magenta]="unit.type === 'FINAL_REVISION'"
-                >
-                  {{ unit.type === 'FINAL_REVISION' ? (langService.isArabic() ? 'مراجعة نهائية' : 'Final Revision') : (langService.isArabic() ? 'وحدة دراسية' : 'Study Unit') }}
+                <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-brand-primary/10 text-brand-primary">
+                  {{ langService.isArabic() ? 'وحدة دراسية' : 'Study Unit' }}
                 </span>
 
                 @if (isEmpty) {

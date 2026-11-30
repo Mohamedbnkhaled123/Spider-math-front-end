@@ -11,7 +11,7 @@ export interface UnitFormValue {
   originalPriceEgp: number | null;
   discountPercentage: number | null;
   isDiscounted: boolean;
-  type: 'STUDY_UNIT' | 'FINAL_REVISION';
+  type: 'STUDY_UNIT';
 }
 
 export interface LectureFormValue {

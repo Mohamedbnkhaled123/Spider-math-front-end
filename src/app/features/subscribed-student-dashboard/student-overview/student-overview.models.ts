@@ -16,7 +16,7 @@ export interface EnrolledUnitSummary {
   titleEn: string;
   descriptionAr: string;
   descriptionEn: string;
-  type: 'STUDY_UNIT' | 'FINAL_REVISION';
+  type: 'STUDY_UNIT';
   curriculum: CurriculumCode;
   gradeLevel: string;
   term: AcademicTermCode;

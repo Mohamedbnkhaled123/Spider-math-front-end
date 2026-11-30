@@ -99,7 +99,6 @@ export class LandingHomeComponent implements OnInit, AfterViewInit, OnDestroy {
   readonly selectedCurriculum = signal<CurriculumCode>('EGYPTIAN');
   readonly selectedGradeLevel = signal<string>('SEC_3');
   readonly selectedTerm = signal<AcademicTermCode>('TERM_1');
-  readonly activeUnitTab = signal<'STUDY_UNIT' | 'FINAL_REVISION'>('STUDY_UNIT');
 
   // Synchronous default landing data prevents LCP/CLS delay during SSR & initial paint
   readonly landingData = signal<IPublicLandingData | null>(this.discoveryService.getDefaultLandingData());
@@ -181,11 +180,8 @@ export class LandingHomeComponent implements OnInit, AfterViewInit, OnDestroy {
     const data = this.landingData();
     if (!data || !Array.isArray(data.pricingPackages)) return [];
     const curr = this.selectedCurriculum();
-    const tab = this.activeUnitTab();
-    const list = data.pricingPackages.filter((p) => p.curriculum === curr && p.type === tab);
-    if (list.length > 0) return list;
-    const tabList = data.pricingPackages.filter((p) => p.type === tab);
-    return tabList.length > 0 ? tabList : data.pricingPackages.filter((p) => p.curriculum === curr);
+    const list = data.pricingPackages.filter((p) => p.curriculum === curr);
+    return list.length > 0 ? list : data.pricingPackages;
   });
 
   // Honor Board (CMS with fallback defaults)
@@ -439,11 +435,6 @@ export class LandingHomeComponent implements OnInit, AfterViewInit, OnDestroy {
     this.selectedCurriculum.set(selection.curriculum);
     this.selectedGradeLevel.set(selection.gradeLevel);
     this.selectedTerm.set(selection.academicTerm);
-  }
-
-  setUnitTab(tab: 'STUDY_UNIT' | 'FINAL_REVISION'): void {
-    if (this.activeUnitTab() === tab) return;
-    this.viewTransition.run(() => this.activeUnitTab.set(tab));
   }
 
   scrollToSection(sectionId: string): void {

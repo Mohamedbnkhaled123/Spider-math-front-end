@@ -95,11 +95,7 @@
                 <span class="font-bold text-text-secondary">{{ unit.grade_level }}</span>
                 <span>•</span>
                 <span>
-                  {{
-                    unit.package_type === 'FINAL_REVISION'
-                      ? (langService.isArabic() ? 'مراجعة نهائية' : 'Final Revision')
-                      : (langService.isArabic() ? 'وحدة دراسية' : 'Study Unit')
-                  }}
+                  {{ langService.isArabic() ? 'وحدة دراسية' : 'Study Unit' }}
                 </span>
                 @if (unit.price_egp) {
                   <span>•</span>

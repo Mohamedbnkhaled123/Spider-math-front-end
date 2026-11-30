@@ -53,7 +53,7 @@
                 <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
                   <div class="flex items-center gap-1.5 flex-wrap">
                     <span class="px-2.5 py-1 rounded-lg bg-brand-gold/15 text-brand-gold border border-brand-gold/30 text-[11px] font-bold">
-                      {{ unit.package_type === 'FINAL_REVISION' ? (langService.isArabic() ? 'مراجعة نهائية' : 'Revision') : (langService.isArabic() ? 'وحدة دراسية' : 'Study Unit') }}
+                      {{ langService.isArabic() ? 'وحدة دراسية' : 'Study Unit' }}
                     </span>
                     @if (hasDiscount(unit)) {
                       <span class="unit-discount-luxury-badge">

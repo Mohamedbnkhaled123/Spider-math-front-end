@@ -3,7 +3,7 @@ export interface IUnitPackageItem {
   readonly curriculum: string;
   readonly grade_level: string;
   readonly academic_term: string;
-  readonly type: 'STUDY_UNIT' | 'FINAL_REVISION';
+  readonly type: 'STUDY_UNIT';
   readonly title_ar: string;
   readonly title_en: string;
   readonly description_ar: string;

@@ -67,7 +67,7 @@
   </section>
 }
 
-<!-- TEMPORARILY HIDDEN SECTION: Study Units & Final Revisions Pricing Showcase (Preserved per Section 7 deferral) -->
+<!-- TEMPORARILY HIDDEN SECTION: Study Units Pricing Showcase (Preserved per Section 7 deferral) -->
 @if (showPricingPackages()) {
   <section id="pricing-packages" class="w-full min-w-0 max-w-full py-16 sm:py-24 border-b border-surface-border relative overflow-hidden">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -82,27 +82,6 @@
       </div>
 
       @defer (on viewport; prefetch on idle) {
-        <div class="flex items-center justify-center gap-4 mb-10">
-          <button
-            type="button"
-            (click)="unitTabChanged.emit('STUDY_UNIT')"
-            class="spider-tab-btn"
-            [class.active]="activeUnitTab() === 'STUDY_UNIT'"
-          >
-            <app-icon name="book-open" [size]="18" />
-            <span>{{ langService.isArabic() ? 'الوحدات الدراسية' : 'Study Units' }}</span>
-          </button>
-          <button
-            type="button"
-            (click)="unitTabChanged.emit('FINAL_REVISION')"
-            class="spider-tab-btn"
-            [class.active]="activeUnitTab() === 'FINAL_REVISION'"
-          >
-            <app-icon name="award" [size]="18" />
-            <span>{{ langService.isArabic() ? 'المراجعات النهائية' : 'Final Revisions' }}</span>
-          </button>
-        </div>
-
         <div class="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl mx-auto">
           @for (pkg of filteredPackages(); track pkg._id) {
             <div class="p-8 spider-card flex flex-col justify-between relative overflow-hidden group">
@@ -115,7 +94,7 @@
               <div>
                 <div class="mb-4 flex items-center gap-2 flex-wrap">
                   <span class="text-xs font-bold px-3 py-1 rounded-full bg-cyan-500/15 text-cyan-800 dark:text-cyan-300">
-                    {{ pkg.type === 'FINAL_REVISION' ? (langService.isArabic() ? 'مراجعة نهائية' : 'Final Revision') : (langService.isArabic() ? 'وحدة دراسية' : 'Study Unit') }}
+                    {{ langService.isArabic() ? 'وحدة دراسية' : 'Study Unit' }}
                   </span>
                   @if (hasPackageDiscount(pkg)) {
                     <span class="unit-discount-luxury-badge">
