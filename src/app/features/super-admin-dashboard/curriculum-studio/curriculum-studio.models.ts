@@ -49,7 +49,7 @@ export interface UnitPackageAdminItem {
   curriculum: CurriculumCode;
   gradeLevel: string;
   term: AcademicTermCode;
-  type: 'STUDY_UNIT' | 'REVISION_PACKAGE';
+  type: 'STUDY_UNIT' | 'FINAL_REVISION';
   isPublished: boolean;
   priceEgp: number;
   originalPriceEgp?: number | null;
