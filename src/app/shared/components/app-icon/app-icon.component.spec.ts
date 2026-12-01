@@ -34,7 +34,7 @@ describe('AppIconComponent', () => {
   it('should render SVG primitives for every registered icon and preserve whatsapp/telegram fill and stroke', async () => {
     const fixture = TestBed.createComponent(AppIconComponent);
     const iconNames = Object.keys(APP_ICON_REGISTRY) as AppIconName[];
-    expect(iconNames.length).toBe(78);
+    expect(iconNames.length).toBe(79);
 
     await loadExtendedIcons();
 

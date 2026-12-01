@@ -221,5 +221,10 @@ export const APP_ICON_UI_REGISTRY = {
   },
   'filter': {
     polygons: ['22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3']
+  },
+  'printer': {
+    polylines: ['6 9 6 2 18 2 18 9'],
+    paths: [{ d: 'M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2' }],
+    rects: [{ width: 12, height: 8, x: 6, y: 14 }]
   }
 } as const satisfies Record<string, AppIconDefinition>;

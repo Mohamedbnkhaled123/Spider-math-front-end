@@ -671,6 +671,7 @@ export class SuperAdminDashboardComponent implements OnInit {
     this.leadsList.update((list) =>
       list.map((l) => (l.id === update.leadId ? { ...l, status: update.status } : l))
     );
+    this.swrCache.set('admin_leads', this.leadsList());
   }
 
   onCmsConfigSaved(saved: CmsConfigAdminItem): void {

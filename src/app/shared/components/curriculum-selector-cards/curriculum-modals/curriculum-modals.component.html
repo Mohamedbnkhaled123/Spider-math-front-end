@@ -1,7 +1,8 @@
 <!-- Unit Syllabus Preview Modal -->
 @if (selectedUnitForPreview(); as previewUnit) {
   <div
-    class="fixed inset-0 z-layer-modal flex items-center justify-center p-4 pt-16 sm:pt-20 bg-black/35 backdrop-blur-sm animate-fade-in cursor-pointer"
+    #unitPreviewOverlay
+    class="fixed inset-0 z-layer-modal flex items-center justify-center p-4 bg-black/50 backdrop-blur-md animate-fade-in cursor-pointer overscroll-contain"
     (click)="closeUnitPreview.emit()"
   >
     <div
@@ -71,7 +72,8 @@
 <!-- Locked Content WhatsApp Modal -->
 @if (showLockedContentModal()) {
   <div
-    class="fixed inset-0 z-layer-modal flex items-center justify-center p-4 pt-16 sm:pt-20 bg-black/35 backdrop-blur-sm animate-fade-in cursor-pointer"
+    #lockedModalOverlay
+    class="fixed inset-0 z-layer-modal flex items-center justify-center p-4 bg-black/50 backdrop-blur-md animate-fade-in cursor-pointer overscroll-contain"
     (click)="closeLockedModal.emit()"
   >
     <div
@@ -132,7 +134,8 @@
 <!-- Auth Gate Modal for Free Content -->
 @if (showAuthGateModal()) {
   <div
-    class="fixed inset-0 z-layer-modal flex items-center justify-center p-4 pt-16 sm:pt-20 bg-black/35 backdrop-blur-sm animate-fade-in cursor-pointer"
+    #authGateOverlay
+    class="fixed inset-0 z-layer-modal flex items-center justify-center p-4 bg-black/50 backdrop-blur-md animate-fade-in cursor-pointer overscroll-contain"
     (click)="closeAuthGateModal.emit()"
   >
     <div

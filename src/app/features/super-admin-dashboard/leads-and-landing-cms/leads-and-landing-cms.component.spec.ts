@@ -3,6 +3,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { LeadsAndLandingCmsComponent } from './leads-and-landing-cms.component';
 import { PublicDiscoveryService } from '../../../core/services/public-discovery.service';
+import { AdminDashboardDataService } from '../services/admin-dashboard-data.service';
+import { LeadAdminItem } from './leads-and-landing-cms.models';
 
 describe('LeadsAndLandingCmsComponent', () => {
   let component: LeadsAndLandingCmsComponent;
@@ -167,5 +169,110 @@ describe('LeadsAndLandingCmsComponent', () => {
     expect(invalidateSpy).toHaveBeenCalled();
     expect(emittedConfigs.length).toBe(1);
     expect(emittedConfigs[0].placementHeadlineAr).toBe('اختبر مستواك الآن');
+  });
+
+  it('should map backend LeadModel phone, placement_score_pct, and lead_status in AdminDashboardDataService.fetchLeads()', () => {
+    const dataService = TestBed.inject(AdminDashboardDataService);
+    let mappedLeads: LeadAdminItem[] = [];
+
+    dataService.fetchLeads().subscribe((leads) => {
+      mappedLeads = leads;
+    });
+
+    const req = httpMock.expectOne('/api/v1/admin/leads');
+    expect(req.request.method).toBe('GET');
+    req.flush({
+      success: true,
+      data: [
+        {
+          _id: 'lead_1',
+          full_name: 'أحمد محمود',
+          phone: '01099887766',
+          curriculum: 'EGYPTIAN',
+          grade_level: 'PREP_3',
+          placement_score_pct: 85,
+          lead_status: 'NEW',
+          createdAt: '2026-12-01T10:00:00.000Z'
+        },
+        {
+          _id: 'lead_2',
+          full_name: 'سارة علي',
+          phone: '+201122334455',
+          curriculum: 'GULF',
+          grade_level: 'GRADE_10',
+          placement_score_pct: 92,
+          lead_status: 'CONTACTED_WHATSAPP',
+          createdAt: '2026-12-01T11:00:00.000Z'
+        },
+        {
+          _id: 'lead_3',
+          full_name: 'عمر حسن',
+          phone: '01234567890',
+          curriculum: 'INTERNATIONAL',
+          grade_level: 'IGCSE',
+          placement_score_pct: 78,
+          lead_status: 'CONVERTED_SUBSCRIBER',
+          createdAt: '2026-12-01T12:00:00.000Z'
+        }
+      ]
+    });
+
+    expect(mappedLeads.length).toBe(3);
+    expect(mappedLeads[0].studentPhone).toBe('01099887766');
+    expect(mappedLeads[0].placementScore).toBe(85);
+    expect(mappedLeads[0].status).toBe('NEW');
+
+    expect(mappedLeads[1].studentPhone).toBe('+201122334455');
+    expect(mappedLeads[1].placementScore).toBe(92);
+    expect(mappedLeads[1].status).toBe('CONTACTED');
+
+    expect(mappedLeads[2].studentPhone).toBe('01234567890');
+    expect(mappedLeads[2].status).toBe('REGISTERED');
+  });
+
+  it('should display lead phone number in dashboard, open WhatsApp with student phone, and patch CONTACTED_WHATSAPP status', () => {
+    const lead: LeadAdminItem = {
+      id: 'lead_crm_1',
+      fullName: 'يوسف خالد',
+      studentPhone: '01099887766',
+      parentPhone: '',
+      curriculum: 'EGYPTIAN',
+      gradeLevel: 'PREP_3',
+      governorate: 'القاهرة',
+      placementScore: 88,
+      status: 'NEW',
+      createdAt: '2026-12-01'
+    };
+
+    fixture.componentRef.setInput('leadsList', [lead]);
+    fixture.detectChanges();
+
+    const hostEl = fixture.nativeElement as HTMLElement;
+    expect(hostEl.textContent).toContain('01099887766');
+    expect(hostEl.textContent).toContain('88%');
+
+    const openSpy = spyOn(window, 'open');
+    const whatsappBtn = hostEl.querySelector('tbody button.bg-emerald-600') as HTMLButtonElement | null;
+    expect(whatsappBtn).toBeTruthy();
+    whatsappBtn?.click();
+    expect(openSpy).toHaveBeenCalledWith(
+      jasmine.stringMatching(/^https:\/\/wa\.me\/201099887766\?text=/),
+      '_blank',
+      'noopener,noreferrer'
+    );
+
+    const statusEvents: Array<{ leadId: string; status: string }> = [];
+    component.leadStatusUpdated.subscribe((e) => statusEvents.push(e));
+
+    const markContactedBtn = hostEl.querySelector('tbody button[title]') as HTMLButtonElement | null;
+    expect(markContactedBtn).toBeTruthy();
+    markContactedBtn?.click();
+
+    const patchReq = httpMock.expectOne('/api/v1/admin/leads/lead_crm_1/status');
+    expect(patchReq.request.method).toBe('PATCH');
+    expect(patchReq.request.body).toEqual({ status: 'CONTACTED_WHATSAPP' });
+    patchReq.flush({ success: true, data: { _id: 'lead_crm_1', lead_status: 'CONTACTED_WHATSAPP' } });
+
+    expect(statusEvents).toEqual([{ leadId: 'lead_crm_1', status: 'CONTACTED' }]);
   });
 });

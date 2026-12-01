@@ -272,18 +272,30 @@ export class AdminDashboardDataService {
         return rawLeads.map((l: any) => ({
           id: l._id,
           fullName: l.full_name || 'طالب جديد',
-          studentPhone: l.student_phone || l.phone_number || '',
+          studentPhone: l.phone || l.student_phone || l.phone_number || '',
           parentPhone: l.parent_phone || '',
           curriculum: l.curriculum || 'EGYPTIAN',
           gradeLevel: l.grade_level || '—',
           governorate: l.governorate || 'القاهرة',
-          placementScore: l.placement_score || l.score || 0,
-          status: l.status || 'NEW',
+          placementScore:
+            l.placement_score_pct ??
+            l.placement_test_attempt_id?.score_percentage ??
+            l.placement_score ??
+            l.score ??
+            0,
+          status: this.normalizeLeadStatus(l.lead_status || l.status),
           createdAt: new Date(l.createdAt || Date.now()).toLocaleDateString(this.activeLocale)
         }));
       }),
       catchError(() => of([]))
     );
+  }
+
+  private normalizeLeadStatus(raw: unknown): 'NEW' | 'CONTACTED' | 'REGISTERED' {
+    const val = String(raw || '').toUpperCase();
+    if (val === 'CONTACTED_WHATSAPP' || val === 'CONTACTED') return 'CONTACTED';
+    if (val === 'CONVERTED_SUBSCRIBER' || val === 'REGISTERED') return 'REGISTERED';
+    return 'NEW';
   }
 
   fetchCmsConfig(current: CmsConfigAdminItem): Observable<CmsConfigAdminItem | null> {

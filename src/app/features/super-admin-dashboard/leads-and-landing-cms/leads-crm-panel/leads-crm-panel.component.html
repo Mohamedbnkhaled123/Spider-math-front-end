@@ -34,8 +34,8 @@
               <td class="p-4 font-bold text-text-primary">{{ lead.fullName }}</td>
               <td class="p-4 text-text-secondary">{{ lead.curriculum }} • {{ lead.gradeLevel }}</td>
               <td class="p-4 font-mono font-bold text-brand-primary">{{ lead.placementScore ?? '—' }}%</td>
-              <td class="p-4 font-mono">{{ lead.studentPhone }}</td>
-              <td class="p-4 font-mono">{{ lead.parentPhone }}</td>
+              <td class="p-4 font-mono" dir="ltr">{{ lead.studentPhone || '—' }}</td>
+              <td class="p-4 font-mono" dir="ltr">{{ lead.parentPhone || '—' }}</td>
               <td class="p-4">
                 <span
                   class="px-2.5 py-0.5 rounded-full text-[10px] font-bold"

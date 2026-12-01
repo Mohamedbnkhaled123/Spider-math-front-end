@@ -102,7 +102,8 @@ export type AppIconName =
   | 'send'
   | 'volume'
   | 'volume-2'
-  | 'volume-x';
+  | 'volume-x'
+  | 'printer';
 
 @Component({
   selector: 'app-icon',

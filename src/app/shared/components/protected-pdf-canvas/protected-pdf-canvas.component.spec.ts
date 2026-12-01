@@ -1,11 +1,16 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { ProtectedPdfCanvasComponent } from './protected-pdf-canvas.component';
+import { AppIconComponent, loadExtendedIcons } from '../app-icon/app-icon.component';
+import { LangService } from '../../../core/seo-theme-i18n/lang.service';
 
 describe('ProtectedPdfCanvasComponent', () => {
   let component: ProtectedPdfCanvasComponent;
   let fixture: ComponentFixture<ProtectedPdfCanvasComponent>;
+  let httpMock: HttpTestingController;
+  let langService: LangService;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -18,13 +23,140 @@ describe('ProtectedPdfCanvasComponent', () => {
 
     fixture = TestBed.createComponent(ProtectedPdfCanvasComponent);
     component = fixture.componentInstance;
+    httpMock = TestBed.inject(HttpTestingController);
+    langService = TestBed.inject(LangService);
     fixture.componentRef.setInput('lectureId', 'lec_123');
     fixture.componentRef.setInput('fileId', 'pdf_456');
     fixture.detectChanges();
   });
 
+  afterEach(() => {
+    httpMock.match(() => true).forEach((req) => {
+      if (!req.cancelled) {
+        try {
+          req.flush(new ArrayBuffer(0));
+        } catch {}
+      }
+    });
+  });
+
   it('should create the ProtectedPdfCanvasComponent', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('should render printer icon when print is allowed and lock icon when disallowed', async () => {
+    await loadExtendedIcons();
+    fixture.detectChanges();
+
+    const getPrintIconName = () => {
+      const iconDe = fixture.debugElement.query(By.css('[data-testid="pdf-print-btn"] app-icon'));
+      return (iconDe?.componentInstance as AppIconComponent | undefined)?.name();
+    };
+
+    expect(getPrintIconName()).toBe('lock');
+
+    fixture.componentRef.setInput('isPrintAllowed', true);
+    fixture.detectChanges();
+
+    expect(getPrintIconName()).toBe('printer');
+    const printerSvg = fixture.nativeElement.querySelector('[data-testid="pdf-print-btn"] svg');
+    expect(printerSvg?.querySelectorAll('polyline, path, rect').length).toBe(3);
+  });
+
+  it('should render language-appropriate directional chevron icons for prev and next page arrows', () => {
+    const prevIcon = () => {
+      const iconDe = fixture.debugElement.query(By.css('[data-testid="pdf-prev-page-btn"] app-icon'));
+      return (iconDe?.componentInstance as AppIconComponent | undefined)?.name();
+    };
+    const nextIcon = () => {
+      const iconDe = fixture.debugElement.query(By.css('[data-testid="pdf-next-page-btn"] app-icon'));
+      return (iconDe?.componentInstance as AppIconComponent | undefined)?.name();
+    };
+
+    if (langService.isArabic()) {
+      expect(prevIcon()).toBe('chevron-right');
+      expect(nextIcon()).toBe('chevron-left');
+    } else {
+      expect(prevIcon()).toBe('chevron-left');
+      expect(nextIcon()).toBe('chevron-right');
+    }
+
+    langService.setLanguage('en');
+    fixture.detectChanges();
+    expect(prevIcon()).toBe('chevron-left');
+    expect(nextIcon()).toBe('chevron-right');
+
+    langService.setLanguage('ar');
+    fixture.detectChanges();
+    expect(prevIcon()).toBe('chevron-right');
+    expect(nextIcon()).toBe('chevron-left');
+  });
+
+  it('should render stacked vertical sheets for multi-page documents and sync page indicator on scroll and arrow click', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+    const viewport = compiled.querySelector('.pdf-canvas-container') as HTMLDivElement;
+
+    // Simulate a loaded 4-page PDF stack
+    component.totalPages.set(4);
+    component.hasLoadedDoc.set(true);
+    component.isLoading.set(false);
+    fixture.detectChanges();
+
+    const sheets = Array.from(compiled.querySelectorAll('.canvas-sheet')) as HTMLDivElement[];
+    expect(sheets.length).toBe(4);
+    expect(sheets.map((s) => s.getAttribute('data-page'))).toEqual(['1', '2', '3', '4']);
+    expect(compiled.querySelector('[data-testid="pdf-page-indicator"]')?.textContent?.trim()).toBe('1 / 4');
+
+    // Constrain viewport geometry and mock bounding rects to simulate vertical scrolling to page 3
+    Object.defineProperty(viewport, 'clientHeight', { configurable: true, value: 400 });
+    Object.defineProperty(viewport, 'scrollHeight', { configurable: true, value: 3200 });
+    spyOn(viewport, 'getBoundingClientRect').and.returnValue({
+      top: 100,
+      bottom: 500,
+      left: 0,
+      right: 400,
+      width: 400,
+      height: 400,
+      x: 0,
+      y: 100,
+      toJSON: () => ({})
+    } as DOMRect);
+
+    const sheetTops = [-1500, -700, 120, 920];
+    sheets.forEach((sheet, idx) => {
+      spyOn(sheet, 'getBoundingClientRect').and.returnValue({
+        top: sheetTops[idx],
+        bottom: sheetTops[idx] + 750,
+        left: 0,
+        right: 400,
+        width: 400,
+        height: 750,
+        x: 0,
+        y: sheetTops[idx],
+        toJSON: () => ({})
+      } as DOMRect);
+    });
+
+    viewport.scrollTop = 1600;
+    component.syncFromViewportScroll();
+    fixture.detectChanges();
+
+    expect(component.currentPage()).toBe(3);
+    expect(compiled.querySelector('[data-testid="pdf-page-indicator"]')?.textContent?.trim()).toBe('3 / 4');
+
+    // Clicking Next arrow scrolls viewport smoothly toward page 4 while preserving arrows
+    const scrollToSpy = spyOn(viewport, 'scrollTo');
+    component.nextPage();
+    fixture.detectChanges();
+
+    expect(component.currentPage()).toBe(4);
+    expect(compiled.querySelector('[data-testid="pdf-page-indicator"]')?.textContent?.trim()).toBe('4 / 4');
+    expect(scrollToSpy).toHaveBeenCalled();
+
+    // Clicking Prev arrow steps back to page 3 and scrolls cleanly
+    component.prevPage();
+    fixture.detectChanges();
+    expect(component.currentPage()).toBe(3);
   });
 
   it('should adjust zoom scale on zoomIn and zoomOut', () => {

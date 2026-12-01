@@ -29,7 +29,14 @@ export class LeadsCrmPanelComponent {
   readonly toastTriggered = output<{ text: string; type: 'success' | 'warning' | 'error' }>();
 
   openWhatsAppLead(phone: string): void {
-    let clean = phone.replace(/\D/g, '');
+    let clean = (phone || '').replace(/\D/g, '');
+    if (!clean) {
+      this.toastTriggered.emit({
+        text: this.langService.isArabic() ? 'لا يوجد رقم هاتف مسجل لهذا الطالب.' : 'No phone number registered for this lead.',
+        type: 'warning'
+      });
+      return;
+    }
     if (clean.startsWith('0')) {
       clean = '2' + clean;
     }
@@ -40,10 +47,19 @@ export class LeadsCrmPanelComponent {
   }
 
   setLeadStatus(lead: LeadAdminItem, status: 'NEW' | 'CONTACTED' | 'REGISTERED'): void {
-    this.http.patch(`/api/v1/admin/leads/${lead.id}/status`, { status }).subscribe({
+    const backendStatus =
+      status === 'CONTACTED'
+        ? 'CONTACTED_WHATSAPP'
+        : status === 'REGISTERED'
+          ? 'CONVERTED_SUBSCRIBER'
+          : 'NEW';
+    this.http.patch(`/api/v1/admin/leads/${lead.id}/status`, { status: backendStatus }).subscribe({
       next: () => {
         this.leadStatusUpdated.emit({ leadId: lead.id, status });
-        this.toastTriggered.emit({ text: `تم تحديث حالة العميل إلى ${status}!`, type: 'success' });
+        this.toastTriggered.emit({
+          text: this.langService.isArabic() ? 'تم تحديث حالة العميل بنجاح.' : `Lead status updated to ${status}.`,
+          type: 'success'
+        });
       },
       error: (err) => {
         this.toastTriggered.emit({

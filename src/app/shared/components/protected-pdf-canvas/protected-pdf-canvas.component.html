@@ -1,8 +1,8 @@
 <div class="protected-pdf-wrapper w-full max-w-full rounded-2xl sm:rounded-3xl border border-surface-border bg-surface-card overflow-hidden shadow-card flex flex-col">
-  
+
   <!-- PDF Header Toolbar -->
   <div class="pdf-toolbar px-2.5 py-2 sm:px-4 sm:py-3 bg-surface-bg border-b border-surface-border flex flex-wrap items-center justify-between gap-2 sm:gap-3 select-none">
-    
+
     <!-- Title -->
     <div class="flex items-center gap-2 min-w-0 flex-1 basis-36">
       <app-icon name="file-text" [size]="18" className="text-brand-primary dark:text-brand-accent shrink-0" />
@@ -13,20 +13,22 @@
 
     <!-- Page Controls & Zoom Controls -->
     <div class="flex flex-wrap items-center gap-1.5 sm:gap-3">
-      
-      <!-- Page Navigation -->
+
+      <!-- Page Navigation (kept in sync with continuous vertical scroll) -->
       <div class="flex items-center gap-1 bg-surface-card border border-surface-border rounded-xl px-1.5 sm:px-2 py-1 text-xs font-numeric font-bold">
         <button
           type="button"
           (click)="prevPage()"
           [disabled]="currentPage() <= 1"
           class="p-1 rounded hover:bg-surface-bg disabled:opacity-40 transition-colors cursor-pointer"
-          aria-label="Previous Page"
+          [title]="langService.isArabic() ? 'الصفحة السابقة' : 'Previous Page'"
+          [attr.aria-label]="langService.isArabic() ? 'الصفحة السابقة' : 'Previous Page'"
+          data-testid="pdf-prev-page-btn"
         >
-          <app-icon name="chevron-left" [size]="14" />
+          <app-icon [name]="langService.isArabic() ? 'chevron-right' : 'chevron-left'" [size]="14" />
         </button>
 
-        <span class="text-text-primary px-1 whitespace-nowrap">
+        <span dir="ltr" class="text-text-primary px-1 whitespace-nowrap" data-testid="pdf-page-indicator">
           {{ currentPage() }} / {{ totalPages() }}
         </span>
 
@@ -35,9 +37,11 @@
           (click)="nextPage()"
           [disabled]="currentPage() >= totalPages()"
           class="p-1 rounded hover:bg-surface-bg disabled:opacity-40 transition-colors cursor-pointer"
-          aria-label="Next Page"
+          [title]="langService.isArabic() ? 'الصفحة التالية' : 'Next Page'"
+          [attr.aria-label]="langService.isArabic() ? 'الصفحة التالية' : 'Next Page'"
+          data-testid="pdf-next-page-btn"
         >
-          <app-icon name="chevron-right" [size]="14" />
+          <app-icon [name]="langService.isArabic() ? 'chevron-left' : 'chevron-right'" [size]="14" />
         </button>
       </div>
 
@@ -48,7 +52,7 @@
           (click)="zoomOut()"
           [disabled]="zoomScale() <= 0.75"
           class="p-1 rounded hover:bg-surface-bg disabled:opacity-40 transition-colors cursor-pointer"
-          title="Zoom Out"
+          [title]="langService.isArabic() ? 'تصغير' : 'Zoom Out'"
         >
           -
         </button>
@@ -66,7 +70,7 @@
           (click)="zoomIn()"
           [disabled]="zoomScale() >= 2.5"
           class="p-1 rounded hover:bg-surface-bg disabled:opacity-40 transition-colors cursor-pointer"
-          title="Zoom In"
+          [title]="langService.isArabic() ? 'تكبير' : 'Zoom In'"
         >
           +
         </button>
@@ -84,6 +88,7 @@
           'bg-surface-card border border-surface-border text-text-muted opacity-60 cursor-not-allowed': !isPrintAllowed()
         }"
         [title]="isPrintAllowed() ? (langService.isArabic() ? 'طباعة' : 'Print') : (langService.isArabic() ? 'مقفلة' : 'Locked')"
+        data-testid="pdf-print-btn"
       >
         @if (isPrinting()) {
           <app-icon name="refresh" [size]="13" className="animate-spin text-white" />
@@ -91,7 +96,7 @@
             {{ langService.isArabic() ? ('تجهيز (' + printProgress()?.current + '/' + printProgress()?.total + ')...') : ('Preparing (' + printProgress()?.current + '/' + printProgress()?.total + ')...') }}
           </span>
         } @else {
-          <app-icon [name]="isPrintAllowed() ? 'award' : 'lock'" [size]="14" />
+          <app-icon [name]="isPrintAllowed() ? 'printer' : 'lock'" [size]="14" />
           <span class="hidden sm:inline">
             {{ isPrintAllowed() ? (langService.isArabic() ? 'طباعة' : 'Print') : (langService.isArabic() ? 'مقفلة' : 'Locked') }}
           </span>
@@ -100,19 +105,8 @@
     </div>
   </div>
 
-  <!-- PDF Canvas Viewport with appPreventContextCopy -->
-  <div
-    #pdfViewport
-    dir="ltr"
-    class="pdf-canvas-container relative flex-1 p-2 sm:p-5 overflow-auto flex bg-surface-secondary/40 min-h-[260px] sm:min-h-[420px] max-h-[68dvh] sm:max-h-[72dvh]"
-    [class.pdf-pannable]="isZoomedIn()"
-    [class.pdf-panning]="isPanning()"
-    (pointerdown)="onViewportPointerDown($event)"
-    (pointermove)="onViewportPointerMove($event)"
-    (pointerup)="onViewportPointerUp($event)"
-    (pointercancel)="onViewportPointerUp($event)"
-    appPreventContextCopy
-  >
+  <!-- Viewport Frame (keeps loading/error overlays stationary over scrollable pages) -->
+  <div class="relative flex-1 flex flex-col min-h-[260px] sm:min-h-[420px] max-h-[68dvh] sm:max-h-[72dvh] bg-surface-secondary/40">
     @if (isLoading()) {
       <div class="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-surface-card/80 backdrop-blur-sm z-10">
         <app-icon name="refresh" [size]="32" className="animate-spin text-brand-primary" />
@@ -139,15 +133,58 @@
       </div>
     }
 
-    <!-- HTML5 Native Canvas Page -->
+    <!-- Continuous Vertical Scroll PDF Viewport with appPreventContextCopy -->
     <div
+      #pdfViewport
       dir="ltr"
-      class="canvas-sheet shrink-0 m-auto shadow-2xl rounded-lg overflow-hidden border border-surface-border bg-white"
-      [class.pdf-canvas-fit]="!isZoomedIn()"
-      [class.hidden]="errorMessage()"
+      class="pdf-canvas-container flex-1 min-h-0 p-2 sm:p-5 overflow-auto"
+      [class.pdf-pannable]="isZoomedIn()"
+      [class.pdf-panning]="isPanning()"
+      (scroll)="onViewportScroll()"
+      (wheel)="onUserManualScrollIntent()"
+      (touchstart)="onUserManualScrollIntent()"
+      (pointerdown)="onViewportPointerDown($event)"
+      (pointermove)="onViewportPointerMove($event)"
+      (pointerup)="onViewportPointerUp($event)"
+      (pointercancel)="onViewportPointerUp($event)"
+      appPreventContextCopy
     >
-      <canvas #pdfCanvas dir="ltr" class="block h-auto transition-all duration-150"></canvas>
+      <div
+        dir="ltr"
+        class="pdf-pages-stack flex flex-col items-center gap-3 sm:gap-5 mx-auto"
+        [class.pdf-pages-stack-zoomed]="isZoomedIn()"
+        [class.hidden]="errorMessage()"
+      >
+        @for (pageNum of pageNumbers(); track pageNum) {
+          <div
+            #pageSheet
+            [attr.data-page]="pageNum"
+            dir="ltr"
+            class="canvas-sheet relative shrink-0 shadow-2xl rounded-lg overflow-hidden border border-surface-border bg-white"
+            [class.pdf-canvas-fit]="!isZoomedIn()"
+            [style.width.px]="getSheetWidthPx(pageNum)"
+            [style.max-width]="getSheetMaxWidthCss()"
+            [style.aspect-ratio]="getSheetAspectRatio(pageNum)"
+          >
+            @if (hasLoadedDoc() && !isPageRendered(pageNum)) {
+              <div class="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-white text-slate-400 pointer-events-none select-none">
+                <app-icon name="loader" [size]="20" className="animate-spin text-brand-primary/60" />
+                <span class="text-[11px] font-numeric font-semibold">{{ pageNum }} / {{ totalPages() }}</span>
+              </div>
+            }
+
+            <canvas
+              #pageCanvas
+              [attr.data-page]="pageNum"
+              dir="ltr"
+              class="block h-auto transition-opacity duration-150"
+              [class.pdf-canvas-rendered]="isPageRendered(pageNum)"
+              [class.opacity-0]="hasLoadedDoc() && !isPageRendered(pageNum)"
+              [class.opacity-100]="!hasLoadedDoc() || isPageRendered(pageNum)"
+            ></canvas>
+          </div>
+        }
+      </div>
     </div>
   </div>
-
 </div>

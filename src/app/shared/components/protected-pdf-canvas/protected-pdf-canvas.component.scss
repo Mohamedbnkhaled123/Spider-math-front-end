@@ -5,6 +5,7 @@
 }
 
 .pdf-canvas-container,
+.pdf-pages-stack,
 .canvas-sheet,
 canvas,
 canvas.pdf-canvas,
@@ -15,6 +16,7 @@ canvas.pdf-canvas,
 }
 
 .pdf-canvas-container {
+  display: block;
   scrollbar-width: thin;
   overscroll-behavior: contain;
   touch-action: pan-x pan-y;
@@ -27,6 +29,16 @@ canvas.pdf-canvas,
 .pdf-canvas-container.pdf-panning {
   cursor: grabbing;
   user-select: none;
+}
+
+.pdf-pages-stack {
+  width: 100%;
+  min-height: 100%;
+}
+
+.pdf-pages-stack.pdf-pages-stack-zoomed {
+  width: max-content;
+  min-width: 100%;
 }
 
 .canvas-sheet {
@@ -42,4 +54,11 @@ canvas.pdf-canvas,
 .canvas-sheet.pdf-canvas-fit canvas {
   max-width: 100%;
   height: auto !important;
+}
+
+.canvas-sheet canvas.pdf-canvas-rendered,
+.canvas-sheet.pdf-canvas-fit canvas.pdf-canvas-rendered {
+  width: 100%;
+  max-width: 100%;
+  height: 100% !important;
 }

@@ -464,9 +464,13 @@ describe('Phase 4 Guest Portal & Auth Extracted Component Contracts', () => {
       modalsFixture.componentRef.setInput('lockedContentTitle', 'وحدة الهندسة');
       modalsFixture.componentRef.setInput('whatsappSubscriptionUrl', 'https://wa.me/201012345678?text=hello');
       modalsFixture.detectChanges();
-      const link = modalsFixture.nativeElement.querySelector('a[href^="https://wa.me/"]') as HTMLAnchorElement;
+      const link = (
+        modalsFixture.nativeElement.querySelector('a[href^="https://wa.me/"]') ||
+        document.body.querySelector('a[href^="https://wa.me/"]')
+      ) as HTMLAnchorElement;
       expect(link).toBeTruthy();
       expect(link.href).toContain('201012345678');
+      modalsFixture.destroy();
     });
 
     it('CurriculumSilkCanvasEngine handles destroy() safely even when never attached (SSR safety)', () => {
