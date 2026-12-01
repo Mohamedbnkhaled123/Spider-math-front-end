@@ -63,7 +63,7 @@
           [title]="langService.isArabic() ? 'إعادة الضبط' : 'Reset Zoom'"
           data-testid="pdf-reset-zoom-btn"
         >
-          {{ (zoomScale() * 100) }}%
+          {{ zoomPercent() }}%
         </button>
         <button
           type="button"
@@ -142,7 +142,10 @@
       [class.pdf-panning]="isPanning()"
       (scroll)="onViewportScroll()"
       (wheel)="onUserManualScrollIntent()"
-      (touchstart)="onUserManualScrollIntent()"
+      (touchstart)="onViewportTouchStart($event)"
+      (touchmove)="onViewportTouchMove($event)"
+      (touchend)="onViewportTouchEnd($event)"
+      (touchcancel)="onViewportTouchEnd($event)"
       (pointerdown)="onViewportPointerDown($event)"
       (pointermove)="onViewportPointerMove($event)"
       (pointerup)="onViewportPointerUp($event)"

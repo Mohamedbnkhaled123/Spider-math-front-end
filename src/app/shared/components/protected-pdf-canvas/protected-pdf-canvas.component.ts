@@ -30,9 +30,11 @@ import {
   applyViewportCenter,
   buildPdfStreamUrl,
   captureViewportCenter,
+  clampPinchZoomScale,
   collectVisiblePages,
   computeTargetPageScrollTop,
   detectActivePage,
+  getTouchPinchMetrics,
   parsePdfStreamError
 } from './protected-pdf-viewport.util';
 
@@ -74,6 +76,7 @@ export class ProtectedPdfCanvasComponent implements OnDestroy {
   readonly hasLoadedDoc = signal<boolean>(false);
   readonly zoomScale = signal<number>(1.25);
   readonly scale = this.zoomScale;
+  readonly zoomPercent = computed<number>(() => Math.round(this.zoomScale() * 100));
   readonly isZoomedIn = computed<boolean>(() => this.zoomScale() > 1.25);
   readonly isPanning = signal<boolean>(false);
   readonly isLoading = signal<boolean>(true);
@@ -107,6 +110,12 @@ export class ProtectedPdfCanvasComponent implements OnDestroy {
 
   private panPointerId: number | null = null;
   private panOrigin = { x: 0, y: 0, scrollLeft: 0, scrollTop: 0 };
+  private pinchState: {
+    startDistance: number;
+    startZoom: number;
+    center: ViewportCenter | null;
+    changed: boolean;
+  } | null = null;
 
   constructor() {
     effect(() => {
@@ -207,6 +216,45 @@ export class ProtectedPdfCanvasComponent implements OnDestroy {
     this.clearScrollLock();
   }
 
+  onViewportTouchStart(event: TouchEvent): void {
+    this.clearScrollLock();
+    const metrics = getTouchPinchMetrics(event.touches);
+    if (!metrics) {
+      this.pinchState = null;
+      return;
+    }
+    this.pinchState = {
+      startDistance: metrics.distance,
+      startZoom: this.zoomScale(),
+      center: captureViewportCenter(this.pdfViewport()?.nativeElement),
+      changed: false
+    };
+  }
+
+  onViewportTouchMove(event: TouchEvent): void {
+    if (!this.pinchState) return;
+    const metrics = getTouchPinchMetrics(event.touches);
+    if (!metrics) return;
+
+    event.preventDefault();
+    const nextZoom = clampPinchZoomScale(this.pinchState.startZoom * (metrics.distance / this.pinchState.startDistance));
+    if (nextZoom === this.zoomScale()) return;
+
+    this.pinchState.changed = true;
+    this.zoomScale.set(nextZoom);
+    this.restoreViewportCenterDeferred(this.pinchState.center);
+  }
+
+  onViewportTouchEnd(event: TouchEvent): void {
+    if (!this.pinchState || (event.touches && event.touches.length >= 2)) return;
+    const didZoomChange = this.pinchState.changed;
+    const center = this.pinchState.center;
+    this.pinchState = null;
+    if (didZoomChange) {
+      this.handleZoomChange(center);
+    }
+  }
+
   onViewportScroll(): void {
     if (!this.hasLoadedDoc() || this.isDestroyed) return;
     if (typeof requestAnimationFrame !== 'function') {
@@ -296,17 +344,7 @@ export class ProtectedPdfCanvasComponent implements OnDestroy {
   }
 
   private handleZoomChange(center: ViewportCenter | null): void {
-    if (center) {
-      const restore = () => {
-        const el = this.pdfViewport()?.nativeElement;
-        if (el && !this.isDestroyed) applyViewportCenter(el, center);
-      };
-      if (typeof requestAnimationFrame === 'function') {
-        requestAnimationFrame(() => requestAnimationFrame(restore));
-      } else {
-        restore();
-      }
-    }
+    this.restoreViewportCenterDeferred(center);
     if (!this.hasLoadedDoc()) return;
 
     this.cancelActiveRenderTask();
@@ -316,6 +354,19 @@ export class ProtectedPdfCanvasComponent implements OnDestroy {
       this.zoomTimer = null;
       if (!this.isDestroyed && this.hasLoadedDoc()) this.syncFromViewportScroll();
     }, 60);
+  }
+
+  private restoreViewportCenterDeferred(center: ViewportCenter | null): void {
+    if (!center) return;
+    const restore = () => {
+      const el = this.pdfViewport()?.nativeElement;
+      if (el && !this.isDestroyed) applyViewportCenter(el, center);
+    };
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => requestAnimationFrame(restore));
+    } else {
+      restore();
+    }
   }
 
   private loadPdfJsAndDocument(): void {

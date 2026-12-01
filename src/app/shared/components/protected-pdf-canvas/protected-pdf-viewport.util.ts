@@ -115,3 +115,29 @@ export function computeTargetPageScrollTop(viewportEl: HTMLElement, sheetEl: HTM
   const offset = sheetEl.getBoundingClientRect().top - viewportEl.getBoundingClientRect().top;
   return Math.max(0, Math.round(viewportEl.scrollTop + offset - paddingTop));
 }
+
+export interface TouchPinchMetrics {
+  distance: number;
+  midX: number;
+  midY: number;
+}
+
+export function getTouchPinchMetrics(
+  touches: ArrayLike<{ clientX: number; clientY: number }> | undefined
+): TouchPinchMetrics | null {
+  if (!touches || touches.length < 2) return null;
+  const a = touches[0];
+  const b = touches[1];
+  const distance = Math.hypot(b.clientX - a.clientX, b.clientY - a.clientY);
+  if (!Number.isFinite(distance) || distance < 10) return null;
+  return {
+    distance,
+    midX: (a.clientX + b.clientX) / 2,
+    midY: (a.clientY + b.clientY) / 2
+  };
+}
+
+export function clampPinchZoomScale(rawScale: number, min = 0.75, max = 2.5): number {
+  const clamped = Math.min(max, Math.max(min, rawScale));
+  return Math.round(clamped * 20) / 20;
+}

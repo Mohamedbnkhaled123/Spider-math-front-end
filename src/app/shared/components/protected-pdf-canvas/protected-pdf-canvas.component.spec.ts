@@ -248,4 +248,37 @@ describe('ProtectedPdfCanvasComponent', () => {
     component.onViewportPointerUp({ pointerId: 1 } as unknown as PointerEvent);
     expect(component.isPanning()).toBeFalse();
   });
+
+  it('should zoom in when spreading two fingers and zoom out when pinching two fingers together', () => {
+    const createTouchEvent = (points: Array<{ clientX: number; clientY: number }>) =>
+      ({
+        touches: points,
+        preventDefault: jasmine.createSpy('preventDefault')
+      }) as unknown as TouchEvent;
+
+    expect(component.zoomScale()).toBe(1.25);
+
+    // Spread two fingers apart (100px -> 160px => ~2.0x)
+    component.onViewportTouchStart(createTouchEvent([{ clientX: 100, clientY: 200 }, { clientX: 200, clientY: 200 }]));
+    const spreadMove = createTouchEvent([{ clientX: 70, clientY: 200 }, { clientX: 230, clientY: 200 }]);
+    component.onViewportTouchMove(spreadMove);
+    expect(spreadMove.preventDefault).toHaveBeenCalled();
+    expect(component.zoomScale()).toBe(2.0);
+    expect(component.zoomPercent()).toBe(200);
+    component.onViewportTouchEnd(createTouchEvent([]));
+
+    // Pinch two fingers together (200px -> 100px => ~1.0x)
+    component.onViewportTouchStart(createTouchEvent([{ clientX: 50, clientY: 200 }, { clientX: 250, clientY: 200 }]));
+    const pinchMove = createTouchEvent([{ clientX: 100, clientY: 200 }, { clientX: 200, clientY: 200 }]);
+    component.onViewportTouchMove(pinchMove);
+    expect(pinchMove.preventDefault).toHaveBeenCalled();
+    expect(component.zoomScale()).toBe(1.0);
+    expect(component.zoomPercent()).toBe(100);
+
+    // Extreme pinch clamps safely at 0.75 (75%)
+    const minMove = createTouchEvent([{ clientX: 140, clientY: 200 }, { clientX: 160, clientY: 200 }]);
+    component.onViewportTouchMove(minMove);
+    expect(component.zoomScale()).toBe(0.75);
+    component.onViewportTouchEnd(createTouchEvent([]));
+  });
 });
