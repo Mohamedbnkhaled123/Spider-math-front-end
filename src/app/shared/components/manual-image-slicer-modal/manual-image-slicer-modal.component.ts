@@ -10,6 +10,7 @@ import {
   PLATFORM_ID,
   viewChild,
   effect,
+  NgZone,
   OnDestroy
 } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
@@ -31,6 +32,7 @@ import { uploadBlobToCloudinary } from '../../utils/box2d-cropper.util';
 export class ManualImageSlicerModalComponent implements OnDestroy {
   private readonly platformId = inject(PLATFORM_ID);
   private readonly http = inject(HttpClient);
+  private readonly ngZone = inject(NgZone);
   readonly langService = inject(LangService);
 
   // Inputs & Two-Way Model
@@ -58,6 +60,7 @@ export class ManualImageSlicerModalComponent implements OnDestroy {
 
   private cropper: Cropper | null = null;
   private objectUrlToRevoke: string | null = null;
+  private initToken = 0;
 
   constructor() {
     effect(() => {
@@ -78,6 +81,7 @@ export class ManualImageSlicerModalComponent implements OnDestroy {
   }
 
   private async prepareAndInitCropper(source: string | HTMLCanvasElement | Blob): Promise<void> {
+    const currentToken = ++this.initToken;
     const stylesReadyPromise = this.ensureCropperStylesLoaded();
     this.cleanupObjectUrl();
     this.destroyCropper();
@@ -86,7 +90,15 @@ export class ManualImageSlicerModalComponent implements OnDestroy {
     this.currentDragMode.set('crop');
 
     if (source instanceof HTMLCanvasElement) {
-      this.imageSrcUrl.set(source.toDataURL('image/png'));
+      const objectUrl = await this.canvasToObjectUrl(source);
+      if (currentToken !== this.initToken || !this.isOpen()) {
+        if (objectUrl.startsWith('blob:')) URL.revokeObjectURL(objectUrl);
+        return;
+      }
+      if (objectUrl.startsWith('blob:')) {
+        this.objectUrlToRevoke = objectUrl;
+      }
+      this.imageSrcUrl.set(objectUrl);
     } else if (source instanceof Blob) {
       this.objectUrlToRevoke = URL.createObjectURL(source);
       this.imageSrcUrl.set(this.objectUrlToRevoke);
@@ -95,76 +107,105 @@ export class ManualImageSlicerModalComponent implements OnDestroy {
     }
 
     await stylesReadyPromise;
-    if (!this.isOpen()) return;
+    if (currentToken !== this.initToken || !this.isOpen()) return;
 
-    // Ensure cropper initializes precisely when image is fully loaded with robust polling
-    let attempts = 0;
-    const maxAttempts = 40; // 2 seconds total
+    // Poll image readiness outside Angular so no unnecessary CD cycles fire while waiting
+    this.ngZone.runOutsideAngular(() => {
+      let attempts = 0;
+      const maxAttempts = 40; // 2 seconds total
 
-    const checkAndInit = () => {
-      if (!this.isOpen()) return;
-      attempts++;
-      const imgEl = this.cropperImage()?.nativeElement;
-      if (!imgEl || !imgEl.complete || imgEl.naturalWidth === 0) {
-        if (attempts < maxAttempts) {
-          setTimeout(checkAndInit, 50);
-        } else if (imgEl && imgEl.naturalWidth > 0) {
-          this.initCropperInstance();
-        } else {
-          this.errorMessage.set(
-            this.langService.isArabic()
-              ? 'تعذر تحميل الصورة. أعد المحاولة.'
-              : 'Failed to load image. Retry.'
-          );
+      const checkAndInit = () => {
+        if (currentToken !== this.initToken || !this.isOpen()) return;
+        attempts++;
+        const imgEl = this.cropperImage()?.nativeElement;
+        if (!imgEl || !imgEl.complete || imgEl.naturalWidth === 0) {
+          if (attempts < maxAttempts) {
+            setTimeout(checkAndInit, 50);
+          } else if (imgEl && imgEl.naturalWidth > 0) {
+            this.initCropperInstance(currentToken);
+          } else {
+            this.ngZone.run(() => {
+              this.errorMessage.set(
+                this.langService.isArabic()
+                  ? 'تعذر تحميل الصورة. أعد المحاولة.'
+                  : 'Failed to load image. Retry.'
+              );
+            });
+          }
+          return;
         }
-        return;
-      }
 
-      this.initCropperInstance();
-    };
+        this.initCropperInstance(currentToken);
+      };
 
-    setTimeout(checkAndInit, 30);
+      setTimeout(checkAndInit, 30);
+    });
   }
 
-  private initCropperInstance(): void {
+  private canvasToObjectUrl(canvas: HTMLCanvasElement): Promise<string> {
+    return new Promise<string>((resolve) => {
+      if (typeof canvas.toBlob !== 'function') {
+        resolve(canvas.toDataURL('image/jpeg', 0.92));
+        return;
+      }
+      canvas.toBlob(
+        (blob) => {
+          if (blob) {
+            resolve(URL.createObjectURL(blob));
+          } else {
+            resolve(canvas.toDataURL('image/jpeg', 0.92));
+          }
+        },
+        'image/webp',
+        0.92
+      );
+    });
+  }
+
+  private initCropperInstance(token = this.initToken): void {
+    if (token !== this.initToken || !this.isOpen()) return;
     const imgEl = this.cropperImage()?.nativeElement;
     if (!imgEl) return;
 
-    try {
-      this.cropper = new Cropper(imgEl, {
-        // viewMode 0 allows free panning & zooming with breathing room around all 4 page edges
-        // so questions at the very top/bottom of a page are never clipped or locked.
-        viewMode: 0,
-        dragMode: this.currentDragMode(),
-        responsive: true,
-        restore: false,
-        checkCrossOrigin: true,
-        rotatable: true,
-        scalable: true,
-        zoomable: true,
-        zoomOnTouch: true,
-        zoomOnWheel: true,
-        autoCropArea: 0.78,
-        minCropBoxWidth: 32,
-        minCropBoxHeight: 24,
-        initialAspectRatio: NaN,
-        ready: () => {
-          this.fitCanvasWithBreathingRoom();
-          this.isCropperReady.set(true);
-          const box = this.initialBox2d();
-          if (box) {
-            this.applyInitialBox2d(box);
+    this.ngZone.runOutsideAngular(() => {
+      try {
+        this.cropper = new Cropper(imgEl, {
+          // viewMode 0 allows free panning & zooming with breathing room around all 4 page edges
+          // so questions at the very top/bottom of a page are never clipped or locked.
+          viewMode: 0,
+          dragMode: this.currentDragMode(),
+          responsive: true,
+          restore: false,
+          checkCrossOrigin: true,
+          rotatable: true,
+          scalable: true,
+          zoomable: true,
+          zoomOnTouch: true,
+          zoomOnWheel: true,
+          autoCropArea: 0.78,
+          minCropBoxWidth: 32,
+          minCropBoxHeight: 24,
+          initialAspectRatio: NaN,
+          ready: () => {
+            if (token !== this.initToken) return;
+            this.fitCanvasWithBreathingRoom();
+            const box = this.initialBox2d();
+            if (box) {
+              this.applyInitialBox2d(box);
+            }
+            this.ngZone.run(() => {
+              this.isCropperReady.set(true);
+              this.updateApproxSize();
+            });
           }
-          this.updateApproxSize();
-        },
-        crop: () => {
-          this.updateApproxSize();
-        }
-      });
-    } catch (err) {
-      console.error('Failed to initialize Cropper.js:', err);
-      this.errorMessage.set('فشل تهيئة أداة القص التفاعلية.');
-    }
+        });
+      } catch (err) {
+        console.error('Failed to initialize Cropper.js:', err);
+        this.ngZone.run(() => {
+          this.errorMessage.set('فشل تهيئة أداة القص التفاعلية.');
+        });
+      }
+    });
   }
 
   /**
@@ -326,19 +367,21 @@ export class ManualImageSlicerModalComponent implements OnDestroy {
         (ctx as CanvasRenderingContext2D).direction = 'ltr';
       }
 
-      // Step-down quality compression to enforce <= 90KB budget
+      // Step-down quality compression to enforce <= 90KB budget (at most 2 encodes)
       let quality = 0.80;
-      let blob: Blob | null = null;
+      let blob: Blob | null = await new Promise<Blob | null>((resolve) => {
+        croppedCanvas.toBlob((b) => resolve(b), 'image/webp', quality);
+      });
 
-      for (let attempt = 0; attempt < 3; attempt++) {
-        blob = await new Promise<Blob | null>((resolve) => {
+      if (blob && blob.size > 90 * 1024) {
+        const ratio = (90 * 1024) / blob.size;
+        quality = Math.max(0.5, Math.min(0.68, Number((quality * ratio).toFixed(2))));
+        const smallerBlob = await new Promise<Blob | null>((resolve) => {
           croppedCanvas.toBlob((b) => resolve(b), 'image/webp', quality);
         });
-
-        if (blob && blob.size <= 90 * 1024) {
-          break;
+        if (smallerBlob) {
+          blob = smallerBlob;
         }
-        quality -= 0.12;
       }
 
       if (!blob) {
@@ -351,8 +394,9 @@ export class ManualImageSlicerModalComponent implements OnDestroy {
         throw new Error('Failed to create image blob');
       }
 
-      const dataUrl = croppedCanvas.toDataURL('image/webp', quality);
+      const dataUrl = await this.blobToDataUrl(blob);
       const sizeKb = Math.round(blob.size / 1024);
+      this.approxSizeKb.set(sizeKb);
       let finalImageUrl = dataUrl;
 
       // Only execute Cloudinary upload if confirmed
@@ -406,7 +450,17 @@ export class ManualImageSlicerModalComponent implements OnDestroy {
     this.cancelCrop();
   }
 
+  private blobToDataUrl(blob: Blob): Promise<string> {
+    return new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ''));
+      reader.onerror = () => reject(reader.error || new Error('Failed to read cropped blob'));
+      reader.readAsDataURL(blob);
+    });
+  }
+
   private destroyCropper(): void {
+    this.initToken++;
     if (this.cropper) {
       try {
         this.cropper.destroy();

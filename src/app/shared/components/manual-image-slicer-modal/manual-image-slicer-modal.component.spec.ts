@@ -147,4 +147,44 @@ describe('ManualImageSlicerModalComponent', () => {
       height: 175
     });
   });
+
+  it('should convert HTMLCanvasElement source via async toBlob ObjectURL without synchronous PNG encoding', async () => {
+    const srcCanvas = document.createElement('canvas');
+    srcCanvas.width = 40;
+    srcCanvas.height = 40;
+    const toDataUrlSpy = spyOn(srcCanvas, 'toDataURL').and.callThrough();
+
+    const url = await (component as any).canvasToObjectUrl(srcCanvas);
+    expect(url.startsWith('blob:')).toBeTrue();
+    expect(toDataUrlSpy).not.toHaveBeenCalled();
+
+    if (url.startsWith('blob:')) {
+      URL.revokeObjectURL(url);
+    }
+  });
+
+  it('should read dataUrl from the already-compressed blob on save without calling croppedCanvas.toDataURL', async () => {
+    const mockCanvas = document.createElement('canvas');
+    mockCanvas.width = 80;
+    mockCanvas.height = 80;
+    const toDataUrlSpy = spyOn(mockCanvas, 'toDataURL').and.callThrough();
+
+    let emittedDataUrl = '';
+    component.sliceSaved.subscribe((res) => {
+      emittedDataUrl = res.dataUrl;
+    });
+
+    (component as any).cropper = {
+      getCroppedCanvas: () => mockCanvas,
+      destroy: () => {}
+    };
+
+    component.isOpen.set(true);
+    fixture.componentRef.setInput('uploadToCloudinary', false);
+
+    await component.saveAndConfirm();
+
+    expect(toDataUrlSpy).not.toHaveBeenCalled();
+    expect(emittedDataUrl.startsWith('data:image/')).toBeTrue();
+  });
 });
