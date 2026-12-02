@@ -51,6 +51,7 @@ export class ManualImageSlicerModalComponent implements OnDestroy {
   readonly isCropperReady = signal<boolean>(false);
   readonly isSaving = signal<boolean>(false);
   readonly currentAspectRatio = signal<CropAspectRatio>('FREE');
+  readonly currentDragMode = signal<'crop' | 'move'>('crop');
   readonly approxSizeKb = signal<number>(0);
   readonly errorMessage = signal<string | null>(null);
   readonly imageSrcUrl = signal<string>('');
@@ -76,12 +77,13 @@ export class ManualImageSlicerModalComponent implements OnDestroy {
     this.destroyCropper();
   }
 
-  private prepareAndInitCropper(source: string | HTMLCanvasElement | Blob): void {
-    this.ensureCropperStylesLoaded();
+  private async prepareAndInitCropper(source: string | HTMLCanvasElement | Blob): Promise<void> {
+    const stylesReadyPromise = this.ensureCropperStylesLoaded();
     this.cleanupObjectUrl();
     this.destroyCropper();
     this.errorMessage.set(null);
     this.isCropperReady.set(false);
+    this.currentDragMode.set('crop');
 
     if (source instanceof HTMLCanvasElement) {
       this.imageSrcUrl.set(source.toDataURL('image/png'));
@@ -91,6 +93,9 @@ export class ManualImageSlicerModalComponent implements OnDestroy {
     } else if (typeof source === 'string') {
       this.imageSrcUrl.set(source);
     }
+
+    await stylesReadyPromise;
+    if (!this.isOpen()) return;
 
     // Ensure cropper initializes precisely when image is fully loaded with robust polling
     let attempts = 0;
@@ -127,8 +132,10 @@ export class ManualImageSlicerModalComponent implements OnDestroy {
 
     try {
       this.cropper = new Cropper(imgEl, {
-        viewMode: 1, // Keep crop box strictly within image boundaries
-        dragMode: 'move',
+        // viewMode 0 allows free panning & zooming with breathing room around all 4 page edges
+        // so questions at the very top/bottom of a page are never clipped or locked.
+        viewMode: 0,
+        dragMode: this.currentDragMode(),
         responsive: true,
         restore: false,
         checkCrossOrigin: true,
@@ -137,11 +144,12 @@ export class ManualImageSlicerModalComponent implements OnDestroy {
         zoomable: true,
         zoomOnTouch: true,
         zoomOnWheel: true,
-        autoCropArea: 0.82,
-        minCropBoxWidth: 40,
-        minCropBoxHeight: 30,
+        autoCropArea: 0.78,
+        minCropBoxWidth: 32,
+        minCropBoxHeight: 24,
         initialAspectRatio: NaN,
         ready: () => {
+          this.fitCanvasWithBreathingRoom();
           this.isCropperReady.set(true);
           const box = this.initialBox2d();
           if (box) {
@@ -157,6 +165,45 @@ export class ManualImageSlicerModalComponent implements OnDestroy {
       console.error('Failed to initialize Cropper.js:', err);
       this.errorMessage.set('فشل تهيئة أداة القص التفاعلية.');
     }
+  }
+
+  /**
+   * Fits the page canvas inside ~88% of the cropper container so top, bottom, left, and right
+   * edges always have clear breathing room and resize handles at y=0 are never clipped.
+   */
+  private fitCanvasWithBreathingRoom(): void {
+    if (!this.cropper) return;
+    if (
+      typeof this.cropper.getContainerData !== 'function' ||
+      typeof this.cropper.getCanvasData !== 'function' ||
+      typeof this.cropper.setCanvasData !== 'function'
+    ) {
+      return;
+    }
+
+    const containerData = this.cropper.getContainerData();
+    const canvasData = this.cropper.getCanvasData();
+    if (
+      !containerData ||
+      !canvasData ||
+      !containerData.width ||
+      !containerData.height ||
+      !canvasData.naturalWidth ||
+      !canvasData.naturalHeight
+    ) {
+      return;
+    }
+
+    const fitRatio = 0.88;
+    const maxWidth = containerData.width * fitRatio;
+    const maxHeight = containerData.height * fitRatio;
+    const scale = Math.min(maxWidth / canvasData.naturalWidth, maxHeight / canvasData.naturalHeight);
+    const width = canvasData.naturalWidth * scale;
+    const height = canvasData.naturalHeight * scale;
+    const left = (containerData.width - width) / 2;
+    const top = (containerData.height - height) / 2;
+
+    this.cropper.setCanvasData({ left, top, width, height });
   }
 
   private applyInitialBox2d(box: [number, number, number, number]): void {
@@ -214,10 +261,16 @@ export class ManualImageSlicerModalComponent implements OnDestroy {
 
   resetCrop(): void {
     this.cropper?.reset();
+    this.fitCanvasWithBreathingRoom();
     const box = this.initialBox2d();
     if (box) {
       this.applyInitialBox2d(box);
     }
+  }
+
+  setDragMode(mode: 'crop' | 'move'): void {
+    this.currentDragMode.set(mode);
+    this.cropper?.setDragMode(mode);
   }
 
   setAspectRatio(ratio: CropAspectRatio): void {
@@ -252,9 +305,12 @@ export class ManualImageSlicerModalComponent implements OnDestroy {
     this.errorMessage.set(null);
 
     try {
+      this.clampCropDataToImageBounds();
+
       const croppedCanvas = this.cropper.getCroppedCanvas({
         maxWidth: 960,
         maxHeight: 960,
+        fillColor: '#ffffff',
         imageSmoothingEnabled: true,
         imageSmoothingQuality: 'high'
       });
@@ -363,14 +419,72 @@ export class ManualImageSlicerModalComponent implements OnDestroy {
     this.cleanupObjectUrl();
   }
 
-  private ensureCropperStylesLoaded(): void {
-    if (typeof document === 'undefined') return;
-    if (document.getElementById('spider-cropper-css')) return;
-    const link = document.createElement('link');
-    link.id = 'spider-cropper-css';
-    link.rel = 'stylesheet';
-    link.href = '/cropper.min.css';
-    document.head.appendChild(link);
+  private clampCropDataToImageBounds(): void {
+    if (
+      !this.cropper ||
+      typeof this.cropper.getImageData !== 'function' ||
+      typeof this.cropper.getData !== 'function' ||
+      typeof this.cropper.setData !== 'function'
+    ) {
+      return;
+    }
+
+    const imgData = this.cropper.getImageData();
+    const rawData = this.cropper.getData();
+    if (
+      !imgData ||
+      !rawData ||
+      imgData.naturalWidth <= 0 ||
+      imgData.naturalHeight <= 0 ||
+      (rawData.rotate || 0) % 360 !== 0
+    ) {
+      return;
+    }
+
+    const clampedX = Math.max(0, Math.min(imgData.naturalWidth - 1, rawData.x));
+    const clampedY = Math.max(0, Math.min(imgData.naturalHeight - 1, rawData.y));
+    const maxW = Math.max(1, imgData.naturalWidth - clampedX);
+    const maxH = Math.max(1, imgData.naturalHeight - clampedY);
+    const clampedW = Math.max(1, Math.min(maxW, rawData.width + Math.min(0, rawData.x)));
+    const clampedH = Math.max(1, Math.min(maxH, rawData.height + Math.min(0, rawData.y)));
+
+    if (
+      clampedX !== rawData.x ||
+      clampedY !== rawData.y ||
+      clampedW !== rawData.width ||
+      clampedH !== rawData.height
+    ) {
+      this.cropper.setData({
+        x: clampedX,
+        y: clampedY,
+        width: clampedW,
+        height: clampedH
+      });
+    }
+  }
+
+  private ensureCropperStylesLoaded(): Promise<void> {
+    if (typeof document === 'undefined') return Promise.resolve();
+    const existing = document.getElementById('spider-cropper-css') as HTMLLinkElement | null;
+    if (existing) {
+      if (existing.sheet) return Promise.resolve();
+      return new Promise<void>((resolve) => {
+        const timer = setTimeout(resolve, 800);
+        existing.addEventListener('load', () => { clearTimeout(timer); resolve(); }, { once: true });
+        existing.addEventListener('error', () => { clearTimeout(timer); resolve(); }, { once: true });
+      });
+    }
+
+    return new Promise<void>((resolve) => {
+      const link = document.createElement('link');
+      link.id = 'spider-cropper-css';
+      link.rel = 'stylesheet';
+      link.href = '/cropper.min.css';
+      const timer = setTimeout(resolve, 1200);
+      link.onload = () => { clearTimeout(timer); resolve(); };
+      link.onerror = () => { clearTimeout(timer); resolve(); };
+      document.head.appendChild(link);
+    });
   }
 
   private cleanupObjectUrl(): void {

@@ -22,6 +22,7 @@
 .cropper-viewport {
   background-image: radial-gradient(rgba(212, 175, 106, 0.12) 1px, transparent 1px);
   background-size: 20px 20px;
+  touch-action: none;
 }
 
 .cropper-stage-wrapper {
@@ -29,7 +30,7 @@
 }
 
 .cropper-image-container {
-  min-height: 320px;
+  min-height: 0;
 }
 
 // Custom Cropper.js Luxury Skin overrides
@@ -41,7 +42,25 @@
   }
 
   .cropper-line {
-    background-color: rgba(245, 158, 11, 0.6);
+    background-color: rgba(245, 158, 11, 0.45);
+  }
+
+  // Generous edge grab zones so top/bottom/side edges are effortless to drag on mouse & touch
+  .cropper-line.line-n {
+    height: 12px;
+    top: -6px;
+  }
+  .cropper-line.line-s {
+    height: 12px;
+    bottom: -6px;
+  }
+  .cropper-line.line-w {
+    width: 12px;
+    left: -6px;
+  }
+  .cropper-line.line-e {
+    width: 12px;
+    right: -6px;
   }
 
   .cropper-point {
@@ -51,76 +70,83 @@
     opacity: 1;
     transition: transform 0.15s ease, background-color 0.15s ease;
 
+    // Invisible expanded hit area for effortless touch & mouse grabbing
+    &::after {
+      content: '';
+      position: absolute;
+      inset: -10px;
+    }
+
     &:hover {
       background-color: #fbbf24;
-      transform: scale(1.25);
+      transform: scale(1.2);
     }
   }
 
   // Corners - prominent circular handles with white ring
   .cropper-point.point-nw {
-    width: 14px;
-    height: 14px;
-    top: -7px;
-    left: -7px;
+    width: 16px;
+    height: 16px;
+    top: -8px;
+    left: -8px;
     border-radius: 9999px;
   }
   .cropper-point.point-ne {
-    width: 14px;
-    height: 14px;
-    top: -7px;
-    right: -7px;
+    width: 16px;
+    height: 16px;
+    top: -8px;
+    right: -8px;
     border-radius: 9999px;
   }
   .cropper-point.point-se {
-    width: 14px;
-    height: 14px;
-    bottom: -7px;
-    right: -7px;
+    width: 16px;
+    height: 16px;
+    bottom: -8px;
+    right: -8px;
     border-radius: 9999px;
   }
   .cropper-point.point-sw {
-    width: 14px;
-    height: 14px;
-    bottom: -7px;
-    left: -7px;
+    width: 16px;
+    height: 16px;
+    bottom: -8px;
+    left: -8px;
     border-radius: 9999px;
   }
 
   // Edge middles - prominent wide pill handles for easy top/bottom/left/right grabbing
   .cropper-point.point-n {
-    width: 32px;
-    height: 10px;
-    top: -5px;
+    width: 38px;
+    height: 12px;
+    top: -6px;
     left: 50%;
-    margin-left: -16px;
+    margin-left: -19px;
     border-radius: 9999px;
     cursor: ns-resize;
   }
   .cropper-point.point-s {
-    width: 32px;
-    height: 10px;
-    bottom: -5px;
+    width: 38px;
+    height: 12px;
+    bottom: -6px;
     left: 50%;
-    margin-left: -16px;
+    margin-left: -19px;
     border-radius: 9999px;
     cursor: ns-resize;
   }
   .cropper-point.point-w {
-    width: 10px;
-    height: 32px;
-    left: -5px;
+    width: 12px;
+    height: 38px;
+    left: -6px;
     top: 50%;
-    margin-top: -16px;
+    margin-top: -19px;
     border-radius: 9999px;
     cursor: ew-resize;
   }
   .cropper-point.point-e {
-    width: 10px;
-    height: 32px;
-    right: -5px;
+    width: 12px;
+    height: 38px;
+    right: -6px;
     top: 50%;
-    margin-top: -16px;
+    margin-top: -19px;
     border-radius: 9999px;
     cursor: ew-resize;
   }

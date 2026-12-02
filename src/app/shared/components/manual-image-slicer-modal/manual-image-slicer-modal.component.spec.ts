@@ -88,4 +88,63 @@ describe('ManualImageSlicerModalComponent', () => {
     expect(cancelledEmitted).toBe(false); // CRITICAL: cancelled must NOT be emitted on save!
     expect(component.isOpen()).toBe(false);
   });
+
+  it('should default to crop drag mode and switch drag mode on cropper instance', () => {
+    expect(component.currentDragMode()).toBe('crop');
+
+    const setDragModeSpy = jasmine.createSpy('setDragMode');
+    (component as any).cropper = { setDragMode: setDragModeSpy };
+
+    component.setDragMode('move');
+    expect(component.currentDragMode()).toBe('move');
+    expect(setDragModeSpy).toHaveBeenCalledWith('move');
+
+    component.setDragMode('crop');
+    expect(component.currentDragMode()).toBe('crop');
+    expect(setDragModeSpy).toHaveBeenCalledWith('crop');
+  });
+
+  it('should fit portrait canvas with breathing margin around all edges so top handles are not clipped', () => {
+    const setCanvasDataSpy = jasmine.createSpy('setCanvasData');
+    (component as any).cropper = {
+      getContainerData: () => ({ width: 800, height: 500 }),
+      getCanvasData: () => ({ naturalWidth: 1000, naturalHeight: 1400 }),
+      setCanvasData: setCanvasDataSpy
+    };
+
+    (component as any).fitCanvasWithBreathingRoom();
+
+    expect(setCanvasDataSpy).toHaveBeenCalled();
+    const arg = setCanvasDataSpy.calls.mostRecent().args[0];
+    expect(arg.height).toBeCloseTo(440, 1); // 88% of 500
+    expect(arg.top).toBeCloseTo(30, 1);     // 30px breathing room at top & bottom
+    expect(arg.left).toBeGreaterThan(0);
+  });
+
+  it('should clamp out-of-bounds top-of-page crop coordinates before saving', async () => {
+    const setDataSpy = jasmine.createSpy('setData');
+    const mockCanvas = document.createElement('canvas');
+    mockCanvas.width = 100;
+    mockCanvas.height = 100;
+
+    (component as any).cropper = {
+      getImageData: () => ({ naturalWidth: 1000, naturalHeight: 1400 }),
+      getData: () => ({ x: -15, y: -25, width: 300, height: 200, rotate: 0 }),
+      setData: setDataSpy,
+      getCroppedCanvas: () => mockCanvas,
+      destroy: () => {}
+    };
+
+    component.isOpen.set(true);
+    fixture.componentRef.setInput('uploadToCloudinary', false);
+
+    await component.saveAndConfirm();
+
+    expect(setDataSpy).toHaveBeenCalledWith({
+      x: 0,
+      y: 0,
+      width: 285,
+      height: 175
+    });
+  });
 });

@@ -6,10 +6,10 @@
     [attr.aria-label]="modalTitle()"
   >
     <div
-      class="modal-window flex flex-col w-full max-w-5xl max-h-[calc(100dvh-5.5rem)] sm:max-h-[calc(100dvh-6.5rem)] rounded-3xl bg-[#1C1228] border border-amber-500/35 shadow-2xl overflow-hidden animate-scale-up"
+      class="modal-window flex flex-col w-full max-w-5xl h-[calc(100dvh-5rem)] sm:h-[calc(100dvh-6rem)] max-h-full rounded-3xl bg-[#1C1228] border border-amber-500/35 shadow-2xl overflow-hidden animate-scale-up"
     >
       <!-- Modal Header -->
-      <header class="flex items-center justify-between px-5 py-3.5 bg-[#160D20]/95 border-b border-amber-500/25 text-slate-100">
+      <header class="shrink-0 flex items-center justify-between px-5 py-3 bg-[#160D20]/95 border-b border-amber-500/25 text-slate-100">
         <div class="flex items-center gap-2.5">
           <div class="w-8 h-8 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-400 flex items-center justify-center">
             <app-icon name="image" [size]="18" />
@@ -31,9 +31,33 @@
       </header>
 
       <!-- Interactive Toolbar -->
-      <section class="flex flex-wrap items-center justify-between gap-2.5 px-4 py-2.5 bg-[#130A1B]/95 border-b border-amber-500/15 text-xs text-slate-300">
-        <!-- Rotation & Reset -->
+      <section class="shrink-0 flex flex-wrap items-center justify-between gap-2 px-4 py-2 bg-[#130A1B]/95 border-b border-amber-500/15 text-xs text-slate-300">
+        <!-- Rotation, Mode & Reset -->
         <div class="flex items-center gap-1.5">
+          <div class="flex items-center gap-0.5 bg-[#241734] rounded-lg p-0.5 border border-amber-500/20">
+            <button
+              type="button"
+              (click)="setDragMode('crop')"
+              class="px-2.5 py-1 rounded text-[11px] font-semibold transition-colors"
+              [class.bg-amber-500]="currentDragMode() === 'crop'"
+              [class.text-slate-950]="currentDragMode() === 'crop'"
+              [class.text-slate-300]="currentDragMode() !== 'crop'"
+              title="وضع تحديد القص"
+            >
+              تحديد
+            </button>
+            <button
+              type="button"
+              (click)="setDragMode('move')"
+              class="px-2.5 py-1 rounded text-[11px] font-semibold transition-colors"
+              [class.bg-amber-500]="currentDragMode() === 'move'"
+              [class.text-slate-950]="currentDragMode() === 'move'"
+              [class.text-slate-300]="currentDragMode() !== 'move'"
+              title="وضع تحريك الصفحة"
+            >
+              تحريك
+            </button>
+          </div>
           <button
             type="button"
             (click)="rotateLeft()"
@@ -133,8 +157,8 @@
         </div>
       </section>
 
-      <!-- Cropper Viewport with Generous Padding to Never Clip Top or Bottom -->
-      <main dir="ltr" class="cropper-viewport relative flex-1 w-full min-h-[380px] h-[66vh] sm:h-[72vh] overflow-hidden bg-[#0F0717] flex items-center justify-center p-3 sm:p-5">
+      <!-- Cropper Viewport: min-h-0 prevents flex overflow from clipping top handles -->
+      <main dir="ltr" class="cropper-viewport relative flex-1 min-h-0 w-full overflow-hidden bg-[#0F0717] flex items-center justify-center p-2.5 sm:p-4">
         @if (!isCropperReady()) {
           <div class="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#0F0717]/85 backdrop-blur-sm">
             <div class="w-8 h-8 border-3 border-amber-400/30 border-t-amber-400 rounded-full animate-spin mb-2"></div>
@@ -150,8 +174,8 @@
         }
 
         <!-- Padded Stage Wrapper: Provides clear breathing margin around all document edges -->
-        <div dir="ltr" class="cropper-stage-wrapper w-full h-full flex items-center justify-center p-2.5 sm:p-4 rounded-2xl border border-amber-500/20 bg-[#160D21]/60 shadow-inner overflow-hidden">
-          <div dir="ltr" class="cropper-image-container w-full h-full relative flex items-center justify-center">
+        <div dir="ltr" class="cropper-stage-wrapper w-full h-full min-h-0 flex items-center justify-center p-2 sm:p-3 rounded-2xl border border-amber-500/20 bg-[#160D21]/60 shadow-inner overflow-hidden">
+          <div dir="ltr" class="cropper-image-container w-full h-full min-h-0 relative flex items-center justify-center">
             <img
               #cropperImage
               dir="ltr"
@@ -166,7 +190,7 @@
       </main>
 
       <!-- Modal Footer -->
-      <footer class="flex items-center justify-end px-5 py-3.5 bg-[#160D20]/95 border-t border-amber-500/25">
+      <footer class="shrink-0 flex items-center justify-end px-5 py-3 bg-[#160D20]/95 border-t border-amber-500/25">
         <div class="flex items-center gap-2.5">
           <button
             type="button"
