@@ -187,4 +187,50 @@ describe('ManualImageSlicerModalComponent', () => {
     expect(toDataUrlSpy).not.toHaveBeenCalled();
     expect(emittedDataUrl.startsWith('data:image/')).toBeTrue();
   });
+
+  it('should end-to-end initialize Cropper.js and transition isCropperReady to true when opened with a canvas source (including repeat opens)', async () => {
+    const srcCanvas = document.createElement('canvas');
+    srcCanvas.width = 120;
+    srcCanvas.height = 160;
+    const ctx = srcCanvas.getContext('2d');
+    if (ctx) {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, 120, 160);
+      ctx.fillStyle = '#111111';
+      ctx.fillRect(10, 10, 80, 30);
+    }
+
+    const waitUntilReady = async (): Promise<void> => {
+      const deadline = Date.now() + 2500;
+      while (!component.isCropperReady() && Date.now() < deadline) {
+        await new Promise((r) => setTimeout(r, 40));
+        fixture.detectChanges();
+      }
+    };
+
+    // First open
+    fixture.componentRef.setInput('imageSource', srcCanvas);
+    component.isOpen.set(true);
+    fixture.detectChanges();
+
+    await waitUntilReady();
+
+    expect(component.errorMessage()).toBeNull();
+    expect(component.isCropperReady()).toBeTrue();
+    expect(fixture.nativeElement.querySelector('.cropper-container')).toBeTruthy();
+
+    // Close and reopen to verify initToken lifecycle across multiple sessions
+    component.cancelCrop();
+    fixture.detectChanges();
+    expect(component.isCropperReady()).toBeFalse();
+
+    component.isOpen.set(true);
+    fixture.detectChanges();
+
+    await waitUntilReady();
+
+    expect(component.errorMessage()).toBeNull();
+    expect(component.isCropperReady()).toBeTrue();
+    expect(fixture.nativeElement.querySelector('.cropper-container')).toBeTruthy();
+  });
 });

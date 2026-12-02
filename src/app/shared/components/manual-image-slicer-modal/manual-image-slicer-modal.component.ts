@@ -1,6 +1,7 @@
 import {
   Component,
   ChangeDetectionStrategy,
+  ChangeDetectorRef,
   signal,
   input,
   output,
@@ -33,6 +34,7 @@ export class ManualImageSlicerModalComponent implements OnDestroy {
   private readonly platformId = inject(PLATFORM_ID);
   private readonly http = inject(HttpClient);
   private readonly ngZone = inject(NgZone);
+  private readonly cdr = inject(ChangeDetectorRef);
   readonly langService = inject(LangService);
 
   // Inputs & Two-Way Model
@@ -81,14 +83,18 @@ export class ManualImageSlicerModalComponent implements OnDestroy {
   }
 
   private async prepareAndInitCropper(source: string | HTMLCanvasElement | Blob): Promise<void> {
-    const currentToken = ++this.initToken;
-    const stylesReadyPromise = this.ensureCropperStylesLoaded();
     this.cleanupObjectUrl();
     this.destroyCropper();
+    // Capture token AFTER destroyCropper() (which increments initToken to cancel prior runs)
+    const currentToken = ++this.initToken;
+
+    const stylesReadyPromise = this.ensureCropperStylesLoaded();
     this.errorMessage.set(null);
     this.isCropperReady.set(false);
     this.currentDragMode.set('crop');
+    this.imageSrcUrl.set('');
 
+    let resolvedUrl = '';
     if (source instanceof HTMLCanvasElement) {
       const objectUrl = await this.canvasToObjectUrl(source);
       if (currentToken !== this.initToken || !this.isOpen()) {
@@ -98,12 +104,27 @@ export class ManualImageSlicerModalComponent implements OnDestroy {
       if (objectUrl.startsWith('blob:')) {
         this.objectUrlToRevoke = objectUrl;
       }
-      this.imageSrcUrl.set(objectUrl);
+      resolvedUrl = objectUrl;
     } else if (source instanceof Blob) {
       this.objectUrlToRevoke = URL.createObjectURL(source);
-      this.imageSrcUrl.set(this.objectUrlToRevoke);
+      resolvedUrl = this.objectUrlToRevoke;
     } else if (typeof source === 'string') {
-      this.imageSrcUrl.set(source);
+      resolvedUrl = source;
+    }
+
+    this.ngZone.run(() => {
+      this.imageSrcUrl.set(resolvedUrl);
+      this.cdr.markForCheck();
+    });
+
+    const immediateImgEl = this.cropperImage()?.nativeElement;
+    if (immediateImgEl && resolvedUrl && immediateImgEl.getAttribute('src') !== resolvedUrl) {
+      if (resolvedUrl.startsWith('http')) {
+        immediateImgEl.crossOrigin = 'anonymous';
+      } else {
+        immediateImgEl.removeAttribute('crossorigin');
+      }
+      immediateImgEl.src = resolvedUrl;
     }
 
     await stylesReadyPromise;
@@ -112,12 +133,18 @@ export class ManualImageSlicerModalComponent implements OnDestroy {
     // Poll image readiness outside Angular so no unnecessary CD cycles fire while waiting
     this.ngZone.runOutsideAngular(() => {
       let attempts = 0;
-      const maxAttempts = 40; // 2 seconds total
+      const maxAttempts = 60; // 3 seconds total
 
       const checkAndInit = () => {
         if (currentToken !== this.initToken || !this.isOpen()) return;
         attempts++;
         const imgEl = this.cropperImage()?.nativeElement;
+        if (imgEl && resolvedUrl && !imgEl.getAttribute('src')) {
+          if (resolvedUrl.startsWith('http')) {
+            imgEl.crossOrigin = 'anonymous';
+          }
+          imgEl.src = resolvedUrl;
+        }
         if (!imgEl || !imgEl.complete || imgEl.naturalWidth === 0) {
           if (attempts < maxAttempts) {
             setTimeout(checkAndInit, 50);
@@ -130,6 +157,7 @@ export class ManualImageSlicerModalComponent implements OnDestroy {
                   ? 'تعذر تحميل الصورة. أعد المحاولة.'
                   : 'Failed to load image. Retry.'
               );
+              this.cdr.markForCheck();
             });
           }
           return;
@@ -138,7 +166,7 @@ export class ManualImageSlicerModalComponent implements OnDestroy {
         this.initCropperInstance(currentToken);
       };
 
-      setTimeout(checkAndInit, 30);
+      setTimeout(checkAndInit, 20);
     });
   }
 
@@ -196,6 +224,7 @@ export class ManualImageSlicerModalComponent implements OnDestroy {
             this.ngZone.run(() => {
               this.isCropperReady.set(true);
               this.updateApproxSize();
+              this.cdr.markForCheck();
             });
           }
         });
@@ -203,6 +232,7 @@ export class ManualImageSlicerModalComponent implements OnDestroy {
         console.error('Failed to initialize Cropper.js:', err);
         this.ngZone.run(() => {
           this.errorMessage.set('فشل تهيئة أداة القص التفاعلية.');
+          this.cdr.markForCheck();
         });
       }
     });
@@ -521,11 +551,16 @@ export class ManualImageSlicerModalComponent implements OnDestroy {
     if (typeof document === 'undefined') return Promise.resolve();
     const existing = document.getElementById('spider-cropper-css') as HTMLLinkElement | null;
     if (existing) {
-      if (existing.sheet) return Promise.resolve();
+      if (existing.sheet || existing.dataset['settled'] === '1') return Promise.resolve();
       return new Promise<void>((resolve) => {
-        const timer = setTimeout(resolve, 800);
-        existing.addEventListener('load', () => { clearTimeout(timer); resolve(); }, { once: true });
-        existing.addEventListener('error', () => { clearTimeout(timer); resolve(); }, { once: true });
+        const settle = () => {
+          clearTimeout(timer);
+          existing.dataset['settled'] = '1';
+          resolve();
+        };
+        const timer = setTimeout(settle, 600);
+        existing.addEventListener('load', settle, { once: true });
+        existing.addEventListener('error', settle, { once: true });
       });
     }
 
@@ -534,9 +569,14 @@ export class ManualImageSlicerModalComponent implements OnDestroy {
       link.id = 'spider-cropper-css';
       link.rel = 'stylesheet';
       link.href = '/cropper.min.css';
-      const timer = setTimeout(resolve, 1200);
-      link.onload = () => { clearTimeout(timer); resolve(); };
-      link.onerror = () => { clearTimeout(timer); resolve(); };
+      const settle = () => {
+        clearTimeout(timer);
+        link.dataset['settled'] = '1';
+        resolve();
+      };
+      const timer = setTimeout(settle, 800);
+      link.onload = settle;
+      link.onerror = settle;
       document.head.appendChild(link);
     });
   }
