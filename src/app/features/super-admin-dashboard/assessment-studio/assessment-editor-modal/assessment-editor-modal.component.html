@@ -370,7 +370,7 @@
                       <app-admin-question-composer
                         mode="inline-edit"
                         [draft]="store.composerDraft()"
-                        [questionNumber]="q.order || (idx + 1)"
+                        [questionNumber]="editingQuestionOrder() ?? (q.order || (idx + 1))"
                         [isMultiModule]="!!asm.isMultiModule"
                         [cachedFilePageNumber]="store.cachedFileSession()?.pageNumber ?? null"
                         [showTypeSwitcher]="true"

@@ -72,13 +72,19 @@
 
           <!-- Question Image (if any) -->
           @if (q.questionImageUrl; as qImg) {
-            <div
+            <button
+              type="button"
               (click)="requestImagePreview(qImg)"
-              class="rounded-2xl overflow-hidden border border-surface-border max-w-md bg-surface-bg p-2 cursor-pointer group"
+              class="group block rounded-2xl overflow-hidden border border-surface-border hover:border-brand-primary/60 max-w-md bg-surface-bg p-2 cursor-zoom-in transition-all text-start focus:outline-none focus:ring-2 focus:ring-brand-primary/40"
+              [title]="langService.isArabic() ? 'انقر لتكبير صورة السؤال' : 'Click to enlarge question image'"
+              data-testid="feedback-review-question-image-trigger"
             >
               <img [src]="qImg" [alt]="langService.isArabic() ? 'صورة السؤال' : 'Question Image'" loading="lazy" decoding="async" class="w-full h-auto object-contain rounded-xl group-hover:scale-[1.02] transition-transform" />
-              <span class="text-[10px] text-text-muted mt-1 block text-center">{{ langService.isArabic() ? 'تكبير الصورة' : 'Zoom' }}</span>
-            </div>
+              <span class="mt-1 inline-flex items-center justify-center gap-1 w-full text-[10px] font-bold text-text-muted group-hover:text-brand-primary transition-colors">
+                <app-icon name="maximize" [size]="11" />
+                <span>{{ langService.isArabic() ? 'انقر لتكبير الصورة' : 'Click to enlarge' }}</span>
+              </span>
+            </button>
           }
 
           <!-- MCQ Options Breakdown -->
@@ -305,13 +311,19 @@
 
               <!-- Question Image (if any) -->
               @if (mistake.questionImageUrl; as mImg) {
-                <div
+                <button
+                  type="button"
                   (click)="requestImagePreview(mImg)"
-                  class="rounded-2xl overflow-hidden border border-surface-border max-w-md bg-surface-bg p-2 cursor-pointer group"
+                  class="group block rounded-2xl overflow-hidden border border-surface-border hover:border-brand-primary/60 max-w-md bg-surface-bg p-2 cursor-zoom-in transition-all text-start focus:outline-none focus:ring-2 focus:ring-brand-primary/40"
+                  [title]="langService.isArabic() ? 'انقر لتكبير صورة السؤال' : 'Click to enlarge question image'"
+                  data-testid="feedback-mistake-question-image-trigger"
                 >
                   <img [src]="mImg" [alt]="langService.isArabic() ? 'صورة السؤال' : 'Question Image'" loading="lazy" decoding="async" class="w-full h-auto object-contain rounded-xl group-hover:scale-[1.02] transition-transform" />
-                  <span class="text-[10px] text-text-muted mt-1 block text-center">{{ langService.isArabic() ? 'تكبير الصورة' : 'Zoom' }}</span>
-                </div>
+                  <span class="mt-1 inline-flex items-center justify-center gap-1 w-full text-[10px] font-bold text-text-muted group-hover:text-brand-primary transition-colors">
+                    <app-icon name="maximize" [size]="11" />
+                    <span>{{ langService.isArabic() ? 'انقر لتكبير الصورة' : 'Click to enlarge' }}</span>
+                  </span>
+                </button>
               }
 
               <!-- Student vs Correct Answer -->

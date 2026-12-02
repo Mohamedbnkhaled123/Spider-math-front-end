@@ -427,37 +427,11 @@
   <!-- ========================================================================= -->
   <!-- Image Lightbox Modal for Solutions and Question Images                    -->
   <!-- ========================================================================= -->
-  @if (previewImageUrl(); as pUrl) {
-    <div
-      (click)="closeImagePreview()"
-      class="fixed inset-0 z-layer-image-lightbox bg-black/35 backdrop-blur-sm flex items-center justify-center p-4 pt-16 sm:pt-20 animate-fade-in"
-      role="dialog"
-      aria-modal="true"
-    >
-      <div
-        (click)="$event.stopPropagation()"
-        class="relative max-w-4xl max-h-[calc(100dvh-5.5rem)] bg-surface-card rounded-3xl overflow-hidden shadow-2xl border border-surface-border flex flex-col"
-      >
-        <div class="p-4 bg-surface-bg border-b border-surface-border flex items-center justify-between">
-          <span class="text-xs font-bold text-text-primary flex items-center gap-2">
-            <app-icon name="image" [size]="16" className="text-brand-primary" />
-            <span>{{ langService.isArabic() ? 'معاينة صورة الحل' : 'Solution Image Preview' }}</span>
-          </span>
-          <button
-            type="button"
-            (click)="closeImagePreview()"
-            class="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-bold text-xs flex items-center gap-1.5 shadow-md transition-all cursor-pointer"
-          >
-            <app-icon name="x" [size]="15" />
-            <span>{{ langService.isArabic() ? 'إلغاء / إغلاق' : 'Close / Cancel' }}</span>
-          </button>
-        </div>
-        <div class="p-4 overflow-auto flex items-center justify-center bg-black/30">
-          <img [src]="pUrl" [alt]="langService.isArabic() ? 'معاينة الصورة' : 'Image Preview'" class="max-w-full max-h-[75vh] object-contain rounded-xl shadow-md" />
-        </div>
-      </div>
-    </div>
-  }
+  <app-image-lightbox-modal
+    [imageUrl]="previewImageUrl()"
+    [title]="langService.isArabic() ? 'معاينة الصورة' : 'Image Preview'"
+    (closed)="closeImagePreview()"
+  />
 
   <!-- Shared In-Platform Embedded YouTube Solution Modal (Video or Community Post) -->
   <app-youtube-solution-modal

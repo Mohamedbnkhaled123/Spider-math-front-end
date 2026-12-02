@@ -308,4 +308,32 @@ describe('Requirement: In-Place Question Editing & a:, b:, c:, d: MCQ Lettering'
     expect(updatedQ2.textAr).toBe('السؤال الثاني المعدل في مكانه تماماً');
     expect(currComponent.activeAssessment()!.questions.length).toBe(2);
   });
+
+  it('REQ-7: should preserve true question number when editing inside a filtered Module 2 view even if q.order is missing', () => {
+    const multiAsm: AssessmentItem = {
+      ...JSON.parse(JSON.stringify(mockAssessment)),
+      id: 'asm_multimod_num_test',
+      isMultiModule: true,
+      questions: [
+        { ...mockAssessment.questions[0], id: 'm1_q1', order: 1, moduleIndex: 1 },
+        { ...mockAssessment.questions[1], id: 'm1_q2', order: 2, moduleIndex: 1 },
+        { ...mockAssessment.questions[2], id: 'm2_q3', order: 0 as any, moduleIndex: 2 }
+      ]
+    };
+
+    component.openEditor(multiAsm, 'QUESTIONS');
+    component.editorStore.selectModuleFilterTab(2);
+    fixture.detectChanges();
+
+    const m2Question = component.activeAssessment()!.questions[2];
+    component.editQuestion(m2Question);
+    fixture.detectChanges();
+
+    const hostEl: HTMLElement = fixture.nativeElement;
+    const inlineBadge = hostEl.querySelector('[data-testid="editing-question-number-badge"]');
+    const topBadge = hostEl.querySelector('[data-testid="top-banner-editing-question-number"]');
+
+    expect(inlineBadge?.textContent?.trim()).toBe('3');
+    expect(topBadge?.textContent?.trim()).toBe('3');
+  });
 });

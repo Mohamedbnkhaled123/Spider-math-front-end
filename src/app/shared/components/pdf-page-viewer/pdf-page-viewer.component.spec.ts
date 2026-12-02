@@ -272,4 +272,83 @@ describe('PdfPageViewerComponent', () => {
     fixture.detectChanges();
     expect(component.currentPage()).toBe(3);
   });
+
+  it('should cancel in-flight thumbnail render on main page navigation and retry that thumbnail later', async () => {
+    let thumb1Cancelled = false;
+    let thumb1RenderAttempts = 0;
+
+    (component as any).pdfDoc = {
+      numPages: 2,
+      getPage: (pageNum: number) =>
+        Promise.resolve({
+          getViewport: ({ scale }: { scale: number }) => ({
+            width: Math.round(100 * scale),
+            height: Math.round(140 * scale)
+          }),
+          render: ({ viewport }: { viewport: { width: number } }) => {
+            // Thumbnail render uses scale 0.25 -> width 25; main render uses scale 2.0 -> width 200
+            if (viewport.width <= 30 && pageNum === 1) {
+              thumb1RenderAttempts++;
+              if (thumb1RenderAttempts === 1) {
+                let rejectFn!: (err: any) => void;
+                const promise = new Promise<void>((_res, rej) => {
+                  rejectFn = rej;
+                });
+                return {
+                  promise,
+                  cancel: () => {
+                    thumb1Cancelled = true;
+                    const err = new Error('Thumb cancelled');
+                    err.name = 'RenderingCancelledException';
+                    rejectFn(err);
+                  }
+                };
+              }
+            }
+            return { promise: Promise.resolve(), cancel: () => undefined };
+          }
+        })
+    };
+
+    component.totalPages.set(2);
+    component.currentPage.set(1);
+    (component as any).lastAppliedInitialPage = 1;
+    (component as any).lastNavigationAt = 0;
+    const genId = ++(component as any).currentThumbnailGenId;
+
+    // Start background thumbnail generation
+    const thumbPromise = (component as any).generateThumbnails(genId);
+
+    // Wait until thumbnail 1 render task is active
+    await new Promise((r) => setTimeout(r, 40));
+    expect((component as any).currentThumbnailRenderTask).toBeTruthy();
+
+    // User clicks Next -> must immediately cancel in-flight thumbnail task
+    component.nextPage();
+    expect(thumb1Cancelled).toBeTrue();
+
+    // Wait for main page render + quiet window + thumbnail retry to finish
+    await new Promise((r) => setTimeout(r, 550));
+    await thumbPromise;
+
+    expect(thumb1RenderAttempts).toBe(2);
+    expect(component.thumbnails().map((t) => t.pageNumber)).toEqual([1, 2]);
+  });
+
+  it('should not let a stale cached page drawDataUrlToCanvas overwrite the live canvas', async () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 123;
+    canvas.height = 456;
+
+    const svgDataUrl =
+      'data:image/svg+xml;charset=utf-8,' +
+      encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="50" height="50"></svg>');
+
+    // Simulate a superseded render where isStale() returns true
+    const drawn = await (component as any).drawDataUrlToCanvas(canvas, svgDataUrl, 50, 50, () => true);
+
+    expect(drawn).toBeFalse();
+    expect(canvas.width).toBe(123);
+    expect(canvas.height).toBe(456);
+  });
 });

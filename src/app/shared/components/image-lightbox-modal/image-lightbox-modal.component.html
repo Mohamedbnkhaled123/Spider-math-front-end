@@ -68,23 +68,28 @@
       </div>
 
       <!-- Scrollable Zoomable Image Viewport -->
-      <div class="flex-1 min-h-0 overflow-auto bg-slate-950/85 p-3 sm:p-5 flex">
+      <div
+        dir="ltr"
+        class="flex-1 min-h-0 overflow-auto bg-slate-950/85 p-3 sm:p-5 flex"
+        data-testid="lightbox-viewport"
+      >
         <div
-          class="m-auto flex items-center justify-center transition-all duration-200"
-          [style.width.%]="zoomLevel() > 1 ? zoomLevel() * 100 : null"
+          class="m-auto shrink-0 flex items-center justify-center"
+          [class.max-w-full]="zoomLevel() === 1"
+          [style.width.%]="zoomLevel() !== 1 ? zoomLevel() * 100 : null"
+          data-testid="lightbox-zoom-wrapper"
         >
           <img
             [src]="url"
             [alt]="alt() || title() || (langService.isArabic() ? 'صورة السؤال مكبرة' : 'Enlarged question image')"
             (click)="toggleQuickZoom()"
-            class="rounded-xl shadow-2xl object-contain bg-white transition-all duration-200 select-none"
+            class="rounded-xl shadow-2xl object-contain bg-white select-none"
             [class.cursor-zoom-in]="zoomLevel() <= 1"
             [class.cursor-zoom-out]="zoomLevel() > 1"
             [class.max-w-full]="zoomLevel() <= 1"
-            [class.max-h-[75vh]]="zoomLevel() <= 1"
+            [class.max-h-[70dvh]]="zoomLevel() <= 1"
             [class.w-full]="zoomLevel() > 1"
             [class.h-auto]="zoomLevel() > 1"
-            [style.maxWidth.%]="zoomLevel() < 1 ? zoomLevel() * 100 : null"
             data-testid="lightbox-image"
           />
         </div>

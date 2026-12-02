@@ -278,6 +278,7 @@ export class AiQuestionExtractionModalComponent implements OnDestroy {
     }
 
     if (justOpened) {
+      this.pendingPdfPageNavigation = null;
       const memoryStaged = this.store.stagedByAssessment.get(effId);
       if (!this.stagedQuestions().length && memoryStaged?.length) this.stagedQuestions.set(memoryStaged);
       const effectiveSession =
@@ -327,6 +328,7 @@ export class AiQuestionExtractionModalComponent implements OnDestroy {
       this.stagedQuestions().length === 0 &&
       this.currentStep() === 'UPLOAD_AND_SELECT'
     ) {
+      this.pendingPdfPageNavigation = null;
       this.store.restoreCachedSession(session);
       const staged = session.stagedQuestions || [];
       if (staged.length > 0) {
@@ -456,9 +458,11 @@ export class AiQuestionExtractionModalComponent implements OnDestroy {
   onPdfPageChanged(page: number): void {
     this.pendingPdfPageNavigation = page;
     this.currentPageNumber.set(page);
+    // Invalidate previous page snapshot immediately so Extract/Crop buttons cannot
+    // operate on the prior page while the newly selected page is rendering or encoding.
+    this.currentDataUrl.set(null);
+    this.currentCanvas = null;
     this.persistPageToSessionStorage(this.getEffectiveAssessmentId(), this.fileName(), page);
-    this.emitFileSession();
-    this.persistCurrentExtractionState();
     this.store.scheduleRemotePageSync();
   }
 
@@ -1143,6 +1147,9 @@ export class AiQuestionExtractionModalComponent implements OnDestroy {
 
   goToStep(step: 'UPLOAD_AND_SELECT' | 'PREVIEW_AND_PAGE' | 'STAGING_REVIEW'): void {
     this.errorMessage.set(null);
+    if (step !== 'PREVIEW_AND_PAGE') {
+      this.pendingPdfPageNavigation = null;
+    }
     this.currentStep.set(step);
     this.persistCurrentExtractionState();
   }
@@ -1155,6 +1162,7 @@ export class AiQuestionExtractionModalComponent implements OnDestroy {
   }
 
   close(): void {
+    this.pendingPdfPageNavigation = null;
     if (
       this.uploadedFile() ||
       this.fileName() ||

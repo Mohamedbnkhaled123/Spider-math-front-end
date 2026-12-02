@@ -1811,4 +1811,76 @@ describe('AiQuestionExtractionModalComponent', () => {
       await sessionService.deleteSession(validMongoId);
     });
   });
+
+  describe('Rapid PDF Page Change Guard & Stale Snapshot Prevention', () => {
+    it('should invalidate stale currentDataUrl/currentCanvas on rapid onPdfPageChanged without hammering IndexedDB, drop stale renders, and reset pending navigation on close', () => {
+      const saveSpy = spyOn(component.store.fileCloud, 'saveExtractionState').and.callThrough();
+      const canvas1 = document.createElement('canvas');
+      const canvas5 = document.createElement('canvas');
+
+      component.fileType.set('pdf');
+      component.fileName.set('algebra_19pages.pdf');
+      component.totalPages.set(19);
+      component.currentPageNumber.set(1);
+      component.currentDataUrl.set('data:image/webp;base64,PAGE_1_DATA');
+      component.currentCanvas = canvas1;
+      saveSpy.calls.reset();
+
+      // Rapidly click Next 4 times (pages 2 -> 3 -> 4 -> 5)
+      component.onPdfPageChanged(2);
+      component.onPdfPageChanged(3);
+      component.onPdfPageChanged(4);
+      component.onPdfPageChanged(5);
+
+      expect(component.currentPageNumber()).toBe(5);
+      // Stale page 1 image/canvas must be cleared immediately so Extract/Crop cannot use Page 1 as Page 5
+      expect(component.currentDataUrl()).toBeNull();
+      expect(component.currentCanvas).toBeNull();
+      // Rapid page clicks must NOT hammer IndexedDB with multi-MB writes on every click
+      expect(saveSpy).not.toHaveBeenCalled();
+
+      // Stale late render event for page 2 must be ignored
+      component.onPdfPageRendered({
+        pageNumber: 2,
+        totalPages: 19,
+        canvas: canvas1,
+        blob: new Blob(),
+        dataUrl: 'data:image/webp;base64,PAGE_2_STALE',
+        width: 200,
+        height: 280
+      });
+      expect(component.currentPageNumber()).toBe(5);
+      expect(component.currentDataUrl()).toBeNull();
+
+      // Target page 5 render event is accepted and persisted once
+      component.onPdfPageRendered({
+        pageNumber: 5,
+        totalPages: 19,
+        canvas: canvas5,
+        blob: new Blob(),
+        dataUrl: 'data:image/webp;base64,PAGE_5_READY',
+        width: 200,
+        height: 280
+      });
+      expect(component.currentPageNumber()).toBe(5);
+      expect(component.currentDataUrl()).toBe('data:image/webp;base64,PAGE_5_READY');
+      expect(component.currentCanvas).toBe(canvas5);
+      expect(saveSpy).toHaveBeenCalledTimes(1);
+
+      // Closing mid-navigation clears pendingPdfPageNavigation so subsequent renders are never dropped
+      component.onPdfPageChanged(9);
+      component.close();
+      component.onPdfPageRendered({
+        pageNumber: 1,
+        totalPages: 19,
+        canvas: canvas1,
+        blob: new Blob(),
+        dataUrl: 'data:image/webp;base64,PAGE_1_REOPENED',
+        width: 200,
+        height: 280
+      });
+      expect(component.currentPageNumber()).toBe(1);
+      expect(component.currentDataUrl()).toBe('data:image/webp;base64,PAGE_1_REOPENED');
+    });
+  });
 });

@@ -18,6 +18,7 @@ import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.c
 import { MathFormulaComponent } from '../../../shared/components/math-formula/math-formula.component';
 import { CelebrationModalComponent } from '../../../shared/components/celebration-modal/celebration-modal.component';
 import { YoutubeSolutionModalComponent } from '../../../shared/components/youtube-solution-modal/youtube-solution-modal.component';
+import { ImageLightboxModalComponent } from '../../../shared/components/image-lightbox-modal/image-lightbox-modal.component';
 import { getRandomCelebrationPhrase } from '../../../shared/components/celebration-modal/celebration-messages.data';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
 import { SwrCacheService } from '../../../core/services/swr-cache.service';
@@ -53,6 +54,7 @@ import { FeedbackQuestionReviewListComponent } from './feedback-question-review-
     MathFormulaComponent,
     CelebrationModalComponent,
     YoutubeSolutionModalComponent,
+    ImageLightboxModalComponent,
     FeedbackQuestionReviewListComponent
   ],
   templateUrl: './submission-feedback-viewer.component.html',
