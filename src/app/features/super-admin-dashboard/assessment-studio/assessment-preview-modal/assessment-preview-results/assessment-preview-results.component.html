@@ -212,10 +212,20 @@
         </div>
 
         <!-- Optional Image -->
-        @if (q.questionImageUrl) {
-          <div class="max-w-xs rounded-xl overflow-hidden border border-surface-border p-1 bg-surface-bg">
-            <img [src]="q.questionImageUrl" alt="Question" loading="lazy" decoding="async" class="w-full h-auto rounded-lg object-contain max-h-48" />
-          </div>
+        @if (q.questionImageUrl; as qImgUrl) {
+          <button
+            type="button"
+            (click)="imagePreviewRequested.emit(qImgUrl)"
+            class="group max-w-xs rounded-xl overflow-hidden border border-surface-border hover:border-brand-primary/60 p-1.5 bg-surface-bg cursor-zoom-in transition-all text-start focus:outline-none focus:ring-2 focus:ring-brand-primary/40"
+            [title]="langService.isArabic() ? 'انقر لتكبير صورة السؤال' : 'Click to enlarge question image'"
+            data-testid="preview-result-question-image-trigger"
+          >
+            <img [src]="qImgUrl" alt="Question" loading="lazy" decoding="async" class="w-full h-auto rounded-lg object-contain max-h-48 transition-transform duration-200 group-hover:scale-[1.02]" />
+            <span class="mt-1 inline-flex items-center justify-center gap-1 w-full text-[10px] font-bold text-text-muted group-hover:text-brand-primary transition-colors">
+              <app-icon name="maximize" [size]="11" />
+              <span>{{ langService.isArabic() ? 'انقر لتكبير الصورة' : 'Click to enlarge' }}</span>
+            </span>
+          </button>
         }
 
         <!-- 1. MCQ Option Review -->

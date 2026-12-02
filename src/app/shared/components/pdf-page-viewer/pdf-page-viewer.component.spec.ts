@@ -174,4 +174,102 @@ describe('PdfPageViewerComponent', () => {
       hostEl.remove();
     }
   });
+
+  it('should coalesce rapid nextPage clicks without hanging, cancelling stale renders and emitting only the final page', async () => {
+    const renderedPages: number[] = [];
+    const cancelledPages: number[] = [];
+    const getPageCalls: number[] = [];
+    const pendingTasks = new Map<
+      number,
+      { resolve: () => void; reject: (err: any) => void }
+    >();
+
+    component.pageRendered.subscribe((ev) => renderedPages.push(ev.pageNumber));
+
+    // Inject mock PDF document with controllable async page renders
+    (component as any).pdfDoc = {
+      numPages: 19,
+      getPage: (pageNum: number) => {
+        getPageCalls.push(pageNum);
+        return Promise.resolve({
+          getViewport: () => ({ width: 200, height: 280 }),
+          render: () => {
+            let resolveFn!: () => void;
+            let rejectFn!: (err: any) => void;
+            const promise = new Promise<void>((res, rej) => {
+              resolveFn = res;
+              rejectFn = rej;
+            });
+            pendingTasks.set(pageNum, { resolve: resolveFn, reject: rejectFn });
+            return {
+              promise,
+              cancel: () => {
+                cancelledPages.push(pageNum);
+                const err = new Error('Cancelled');
+                err.name = 'RenderingCancelledException';
+                rejectFn(err);
+              }
+            };
+          }
+        });
+      }
+    };
+    component.totalPages.set(19);
+    component.currentPage.set(1);
+    (component as any).lastAppliedInitialPage = 1;
+
+    // Simulate rapid clicking of Next 5 times (pages 2 -> 3 -> 4 -> 5 -> 6)
+    component.nextPage(); // page 2 starts immediately
+    await Promise.resolve();
+    component.nextPage(); // page 3 (rapid -> cancels page 2 & debounces)
+    component.nextPage(); // page 4 (resets debounce)
+    component.nextPage(); // page 5 (resets debounce)
+    component.nextPage(); // page 6 (resets debounce)
+
+    // UI counter immediately reflects target page 6 without bouncing back
+    expect(component.currentPage()).toBe(6);
+
+    // Even if host input echoes initialPage back to 6 (or lags behind), currentPage stays 6
+    fixture.componentRef.setInput('initialPage', 6);
+    fixture.detectChanges();
+    expect(component.currentPage()).toBe(6);
+
+    // Wait for trailing rapid-navigation debounce (85ms) + async getPage
+    await new Promise((r) => setTimeout(r, 130));
+
+    // Only page 2 (initial immediate click) and page 6 (final landing page) should have requested PDF pages
+    expect(getPageCalls).not.toContain(3);
+    expect(getPageCalls).not.toContain(4);
+    expect(getPageCalls).not.toContain(5);
+    expect(getPageCalls).toContain(6);
+
+    // Resolve page 6 render
+    const page6Task = pendingTasks.get(6);
+    expect(page6Task).toBeTruthy();
+    page6Task!.resolve();
+
+    // Wait for toBlob + FileReader emission
+    await new Promise((r) => setTimeout(r, 80));
+
+    expect(component.isRendering()).toBeFalse();
+    expect(component.currentPage()).toBe(6);
+    expect(renderedPages).toEqual([6]);
+  });
+
+  it('should not bounce back to an older initialPage when navigating forward via nextPage()', () => {
+    (component as any).pdfDoc = { numPages: 10, getPage: () => new Promise(() => {}) };
+    component.totalPages.set(10);
+    component.currentPage.set(1);
+    (component as any).lastAppliedInitialPage = 1;
+    fixture.componentRef.setInput('initialPage', 1);
+    fixture.detectChanges();
+
+    component.nextPage();
+    fixture.detectChanges();
+    expect(component.currentPage()).toBe(2);
+
+    component.nextPage();
+    fixture.detectChanges();
+    expect(component.currentPage()).toBe(3);
+  });
 });

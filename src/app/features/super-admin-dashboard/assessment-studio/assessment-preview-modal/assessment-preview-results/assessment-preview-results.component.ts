@@ -44,6 +44,7 @@ export class AssessmentPreviewResultsComponent {
   readonly retryRequested = output<void>();
   readonly closeRequested = output<void>();
   readonly openSolutionRequested = output<{ url: string; title: string }>();
+  readonly imagePreviewRequested = output<string>();
 
   readonly optionLetters = ['a', 'b', 'c', 'd'];
 

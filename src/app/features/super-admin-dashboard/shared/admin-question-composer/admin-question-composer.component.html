@@ -8,6 +8,14 @@
   <!-- Composer Header -->
   <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5">
     <div class="flex items-center gap-2 flex-wrap">
+      @if (mode() === 'inline-edit' && questionNumber() !== null) {
+        <span
+          class="min-w-7 h-7 px-2 rounded-lg bg-amber-500 text-white font-mono font-black text-xs flex items-center justify-center shrink-0 shadow-xs"
+          data-testid="editing-question-number-badge"
+        >
+          {{ questionNumber() }}
+        </span>
+      }
       <h4
         class="font-black flex items-center gap-1.5 text-xs sm:text-sm text-text-primary"
         [class.text-amber-500]="mode() === 'inline-edit'"
@@ -26,8 +34,12 @@
       </h4>
 
       @if (mode() === 'inline-edit') {
-        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-500 border border-amber-500/40">
-          {{ langService.isArabic() ? 'وضع التعديل النشط' : 'Active Edit Mode' }}
+        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/40">
+          @if (questionNumber() !== null) {
+            {{ langService.isArabic() ? ('السؤال رقم ' + questionNumber()) : ('Question #' + questionNumber()) }}
+          } @else {
+            {{ langService.isArabic() ? 'وضع التعديل النشط' : 'Active Edit Mode' }}
+          }
         </span>
       } @else {
         <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 dark:bg-amber-400/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 flex items-center gap-1">
@@ -164,25 +176,33 @@
       [existingImageUrl]="draft().imageUrl"
       (imageUploaded)="updateField('imageUrl', $event)"
     />
-    @if (draft().imageUrl) {
+    @if (draft().imageUrl; as attachedImageUrl) {
       <div class="relative mt-2 inline-flex items-center gap-2.5 p-2 pr-2.5 rounded-xl border border-surface-border bg-surface-card shadow-sm animate-fade-in">
-        <img
-          [src]="draft().imageUrl"
-          [alt]="langService.isArabic() ? 'صورة المسألة المرفقة' : 'Question image preview'"
-          class="h-10 w-10 sm:h-12 sm:w-12 rounded-lg border border-surface-border object-contain bg-surface-bg p-0.5"
-        />
+        <button
+          type="button"
+          (click)="onPreviewAttachedImage(attachedImageUrl)"
+          class="group relative shrink-0 rounded-lg border border-surface-border hover:border-brand-primary bg-surface-bg p-0.5 cursor-zoom-in transition-colors focus:outline-none focus:ring-2 focus:ring-brand-primary/40"
+          [title]="langService.isArabic() ? 'انقر لتكبير صورة المسألة' : 'Click to enlarge question image'"
+          data-testid="composer-question-image-trigger"
+        >
+          <img
+            [src]="attachedImageUrl"
+            [alt]="langService.isArabic() ? 'صورة المسألة المرفقة' : 'Question image preview'"
+            class="h-10 w-10 sm:h-12 sm:w-12 rounded-md object-contain transition-transform group-hover:scale-105"
+          />
+        </button>
         <div class="min-w-0 pr-1">
           <span class="text-xs font-bold text-text-primary block truncate max-w-[160px] sm:max-w-xs">
             {{ langService.isArabic() ? 'صورة المسألة مرفقة' : 'Question image attached' }}
           </span>
-          <a
-            [href]="draft().imageUrl"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="text-[10px] text-brand-primary hover:underline block truncate font-mono"
+          <button
+            type="button"
+            (click)="onPreviewAttachedImage(attachedImageUrl)"
+            class="text-[10px] text-brand-primary hover:underline inline-flex items-center gap-1 font-bold cursor-pointer"
           >
-            {{ langService.isArabic() ? 'عرض بحجم كامل' : 'View full image' }}
-          </a>
+            <app-icon name="maximize" [size]="10" />
+            <span>{{ langService.isArabic() ? 'تكبير ومعاينة الصورة' : 'Enlarge image preview' }}</span>
+          </button>
         </div>
         <button
           type="button"
@@ -396,3 +416,10 @@
     </div>
   </div>
 </div>
+
+@if (!useExternalLightbox()) {
+  <app-image-lightbox-modal
+    [imageUrl]="localLightboxUrl()"
+    (closed)="localLightboxUrl.set(null)"
+  />
+}

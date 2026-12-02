@@ -41,6 +41,7 @@ export class AiExtractionStagingReviewComponent {
   readonly acceptedAnswerChanged = output<{ question: IStagedQuestion; index: number; value: string }>();
   readonly openManualSlicerRequested = output<IStagedQuestion>();
   readonly removeCroppedImageRequested = output<IStagedQuestion>();
+  readonly imagePreviewRequested = output<string>();
   readonly editorFocused = output<IVisualMathEditorTarget>();
   readonly keyboardRequested = output<IVisualMathEditorTarget>();
   readonly atomEditRequested = output<IVisualAtomEditRequest>();

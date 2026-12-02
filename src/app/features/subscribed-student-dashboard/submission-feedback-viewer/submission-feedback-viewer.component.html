@@ -155,10 +155,20 @@
                     <app-math-formula [text]="q.questionText" />
                   </h4>
 
-                  @if (q.questionImageUrl) {
-                    <div class="rounded-xl overflow-hidden border border-surface-border max-w-sm">
-                      <img [src]="q.questionImageUrl" [alt]="langService.isArabic() ? 'صورة السؤال' : 'Question Image'" loading="lazy" decoding="async" class="w-full h-auto object-contain" />
-                    </div>
+                  @if (q.questionImageUrl; as qImg) {
+                    <button
+                      type="button"
+                      (click)="openImagePreview(qImg)"
+                      class="group block rounded-xl overflow-hidden border border-surface-border hover:border-brand-primary/60 bg-surface-bg p-1.5 max-w-sm cursor-zoom-in transition-all text-start focus:outline-none focus:ring-2 focus:ring-brand-primary/40"
+                      [title]="langService.isArabic() ? 'انقر لتكبير صورة السؤال' : 'Click to enlarge question image'"
+                      data-testid="feedback-pending-question-image-trigger"
+                    >
+                      <img [src]="qImg" [alt]="langService.isArabic() ? 'صورة السؤال' : 'Question Image'" loading="lazy" decoding="async" class="w-full h-auto object-contain rounded-lg transition-transform duration-200 group-hover:scale-[1.02]" />
+                      <span class="mt-1 inline-flex items-center justify-center gap-1 w-full text-[10px] font-bold text-text-muted group-hover:text-brand-primary transition-colors">
+                        <app-icon name="maximize" [size]="11" />
+                        <span>{{ langService.isArabic() ? 'انقر لتكبير الصورة' : 'Click to enlarge' }}</span>
+                      </span>
+                    </button>
                   }
 
                   @if (q.questionType === 'MCQ' || q.questionType === 'INPUT_TEXT') {

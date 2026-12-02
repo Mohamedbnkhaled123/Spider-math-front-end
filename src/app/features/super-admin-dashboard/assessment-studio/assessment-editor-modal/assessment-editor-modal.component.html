@@ -252,9 +252,19 @@
                       <app-icon name="edit" [size]="15" />
                     </div>
                     <div>
-                      <h4 class="font-black text-xs sm:text-sm text-amber-600 dark:text-amber-400">
-                        {{ langService.isArabic() ? 'تعديل السؤال الحالي بالامتحان يتم في مكانه' : 'Edit Question in Assessment (In-Place)' }}
-                      </h4>
+                      <div class="flex flex-wrap items-center gap-2">
+                        @if (editingQuestionOrder(); as editOrder) {
+                          <span
+                            class="min-w-6 h-6 px-1.5 rounded-lg bg-amber-500 text-white font-mono font-black text-xs flex items-center justify-center shrink-0 shadow-xs"
+                            data-testid="top-banner-editing-question-number"
+                          >
+                            {{ editOrder }}
+                          </span>
+                        }
+                        <h4 class="font-black text-xs sm:text-sm text-amber-600 dark:text-amber-400">
+                          {{ langService.isArabic() ? 'تعديل السؤال الحالي بالامتحان يتم في مكانه' : 'Edit Question in Assessment (In-Place)' }}
+                        </h4>
+                      </div>
                       <p class="text-[11px] text-text-muted">
                         {{ langService.isArabic() ? 'يتم تعديل السؤال في مكانه بالأسفل مباشرة داخل بطاقة السؤال دون الانتقال لأعلى.' : 'The question is being edited in-place inside its card below.' }}
                       </p>
@@ -278,6 +288,7 @@
                   [isMultiModule]="!!asm.isMultiModule"
                   [cachedFilePageNumber]="store.cachedFileSession()?.pageNumber ?? null"
                   [showTypeSwitcher]="testIdVariant() === 'curriculum'"
+                  [useExternalLightbox]="true"
                   radioGroupName="correctChoice"
                   (draftChange)="store.applyComposerDraft($event)"
                   (saveRequested)="saveQuestion()"
@@ -287,6 +298,7 @@
                   (editorFocused)="store.mathKeyboardTarget.set($event)"
                   (keyboardRequested)="openMathKeyboard($event)"
                   (atomEditRequested)="onVisualAtomEditRequest($event)"
+                  (imagePreviewRequested)="openImageLightbox($event)"
                 />
               </div>
             }
@@ -344,7 +356,7 @@
                 }
               </div>
 
-              @for (q of store.editorFilteredQuestions(); track q.id) {
+              @for (q of store.editorFilteredQuestions(); track q.id; let idx = $index) {
                 <div
                   [id]="cardIdPrefix + q.id"
                   class="p-4 rounded-2xl border-[2.5px] bg-surface-card space-y-3 transition-all shadow-xs"
@@ -358,9 +370,11 @@
                       <app-admin-question-composer
                         mode="inline-edit"
                         [draft]="store.composerDraft()"
+                        [questionNumber]="q.order || (idx + 1)"
                         [isMultiModule]="!!asm.isMultiModule"
                         [cachedFilePageNumber]="store.cachedFileSession()?.pageNumber ?? null"
                         [showTypeSwitcher]="true"
+                        [useExternalLightbox]="true"
                         [radioGroupName]="'inlineCorrectChoice_' + q.id"
                         (draftChange)="store.applyComposerDraft($event)"
                         (saveRequested)="saveQuestion()"
@@ -371,6 +385,7 @@
                         (editorFocused)="store.mathKeyboardTarget.set($event)"
                         (keyboardRequested)="openMathKeyboard($event)"
                         (atomEditRequested)="onVisualAtomEditRequest($event)"
+                        (imagePreviewRequested)="openImageLightbox($event)"
                       />
                     </div>
                   } @else {
@@ -459,8 +474,26 @@
                       <app-math-formula [text]="q.textAr" />
                     </div>
 
-                    @if (q.questionImageUrl) {
-                      <img [src]="q.questionImageUrl" [alt]="langService.isArabic() ? 'صورة المسألة' : 'Question image'" loading="lazy" decoding="async" class="max-h-48 rounded-xl border border-surface-border object-contain" />
+                    @if (q.questionImageUrl; as qImgUrl) {
+                      <button
+                        type="button"
+                        (click)="openImageLightbox(qImgUrl)"
+                        class="group inline-flex flex-col items-start rounded-xl border border-surface-border hover:border-brand-primary/60 bg-surface-bg/60 p-1.5 cursor-zoom-in transition-all focus:outline-none focus:ring-2 focus:ring-brand-primary/40"
+                        [title]="langService.isArabic() ? 'انقر لتكبير صورة المسألة' : 'Click to enlarge question image'"
+                        data-testid="editor-question-image-trigger"
+                      >
+                        <img
+                          [src]="qImgUrl"
+                          [alt]="langService.isArabic() ? 'صورة المسألة' : 'Question image'"
+                          loading="lazy"
+                          decoding="async"
+                          class="max-h-48 rounded-lg object-contain transition-transform duration-200 group-hover:scale-[1.02]"
+                        />
+                        <span class="mt-1 inline-flex items-center gap-1 text-[10px] font-bold text-text-muted group-hover:text-brand-primary transition-colors">
+                          <app-icon name="maximize" [size]="11" />
+                          <span>{{ langService.isArabic() ? 'انقر لتكبير الصورة' : 'Click to enlarge' }}</span>
+                        </span>
+                      </button>
                     }
 
                     @if (q.type === 'MCQ') {
@@ -655,6 +688,12 @@
     (cancelled)="store.isAiExtractionModalOpen.set(false)"
   />
 }
+
+<!-- Question Image Lightbox Modal -->
+<app-image-lightbox-modal
+  [imageUrl]="lightboxImageUrl()"
+  (closed)="closeImageLightbox()"
+/>
 
 <!-- Manual Image Slicer Modal -->
 @if (store.cachedFileSession()) {

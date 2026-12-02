@@ -18,6 +18,7 @@ import { MathFormulaComponent } from '../../../../shared/components/math-formula
 import { GraphCalculatorModalComponent } from '../../../../shared/components/graph-calculator-modal/graph-calculator-modal.component';
 import { CelebrationModalComponent } from '../../../../shared/components/celebration-modal/celebration-modal.component';
 import { YoutubeSolutionModalComponent } from '../../../../shared/components/youtube-solution-modal/youtube-solution-modal.component';
+import { ImageLightboxModalComponent } from '../../../../shared/components/image-lightbox-modal/image-lightbox-modal.component';
 import { getRandomCelebrationPhrase } from '../../../../shared/components/celebration-modal/celebration-messages.data';
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
 import { ViewTransitionService } from '../../../../core/services/view-transition.service';
@@ -59,6 +60,7 @@ import { AssessmentPreviewResultsComponent } from './assessment-preview-results/
     GraphCalculatorModalComponent,
     CelebrationModalComponent,
     YoutubeSolutionModalComponent,
+    ImageLightboxModalComponent,
     AssessmentPreviewResultsComponent
   ],
   templateUrl: './assessment-preview-modal.component.html',
@@ -398,6 +400,7 @@ export class AssessmentPreviewModalComponent implements OnDestroy {
     this.isCalculatorOpen.set(false);
     this.isRefSheetOpen.set(false);
     this.closeInPlatformSolution();
+    this.closeImageLightbox();
 
     const asm = this.assessment();
     if (asm?.isMultiModule) {
@@ -422,6 +425,7 @@ export class AssessmentPreviewModalComponent implements OnDestroy {
     this.isCelebrationOpen.set(false);
     this.isEncouragementOpen.set(false);
     this.closeInPlatformSolution();
+    this.closeImageLightbox();
     this.stopTimer();
     this.close.emit();
   }
@@ -476,6 +480,16 @@ export class AssessmentPreviewModalComponent implements OnDestroy {
 
   readonly activeSolutionUrl = signal<string | null>(null);
   readonly activeSolutionTitle = signal<string | null>(null);
+  readonly lightboxImageUrl = signal<string | null>(null);
+
+  openImageLightbox(url: string | null | undefined): void {
+    if (!url) return;
+    this.lightboxImageUrl.set(url);
+  }
+
+  closeImageLightbox(): void {
+    this.lightboxImageUrl.set(null);
+  }
 
   openInPlatformSolution(url?: string | null, title?: string): void {
     const trimmed = url?.trim();

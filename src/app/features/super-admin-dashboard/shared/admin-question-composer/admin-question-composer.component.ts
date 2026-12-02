@@ -4,12 +4,14 @@ import {
   inject,
   input,
   output,
+  signal,
   viewChildren
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
 import { ImageCompressorUploaderComponent } from '../../../../shared/components/image-compressor-uploader/image-compressor-uploader.component';
+import { ImageLightboxModalComponent } from '../../../../shared/components/image-lightbox-modal/image-lightbox-modal.component';
 import {
   IVisualAtomEditRequest,
   VisualMathEditorComponent
@@ -42,7 +44,8 @@ export interface AdminQuestionComposerDraft {
     FormsModule,
     AppIconComponent,
     VisualMathEditorComponent,
-    ImageCompressorUploaderComponent
+    ImageCompressorUploaderComponent,
+    ImageLightboxModalComponent
   ],
   templateUrl: './admin-question-composer.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -52,10 +55,12 @@ export class AdminQuestionComposerComponent {
 
   readonly mode = input<AdminQuestionComposerMode>('create');
   readonly draft = input.required<AdminQuestionComposerDraft>();
+  readonly questionNumber = input<number | null>(null);
   readonly isMultiModule = input<boolean>(false);
   readonly cachedFilePageNumber = input<number | null>(null);
   readonly showTypeSwitcher = input<boolean>(false);
   readonly radioGroupName = input<string>('correctChoice');
+  readonly useExternalLightbox = input<boolean>(false);
 
   readonly draftChange = output<AdminQuestionComposerDraft>();
   readonly saveRequested = output<void>();
@@ -66,6 +71,9 @@ export class AdminQuestionComposerComponent {
   readonly editorFocused = output<IVisualMathEditorTarget>();
   readonly keyboardRequested = output<IVisualMathEditorTarget>();
   readonly atomEditRequested = output<IVisualAtomEditRequest>();
+  readonly imagePreviewRequested = output<string>();
+
+  readonly localLightboxUrl = signal<string | null>(null);
 
   readonly visualEditors = viewChildren(VisualMathEditorComponent);
   readonly optionLetters = ['a', 'b', 'c', 'd'];
@@ -124,5 +132,14 @@ export class AdminQuestionComposerComponent {
   getOptionPlaceholder(index: number): string {
     const label = this.optionLetters[index] || String(index + 1);
     return this.langService.isArabic() ? `الخيار (${label})` : `Option (${label})`;
+  }
+
+  onPreviewAttachedImage(url: string | null | undefined): void {
+    if (!url) return;
+    if (this.useExternalLightbox()) {
+      this.imagePreviewRequested.emit(url);
+    } else {
+      this.localLightboxUrl.set(url);
+    }
   }
 }

@@ -4,12 +4,14 @@ import {
   computed,
   input,
   output,
-  inject
+  inject,
+  signal
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { AppIconComponent } from '../app-icon/app-icon.component';
 import { MathFormulaComponent } from '../math-formula/math-formula.component';
 import { ImageCompressorUploaderComponent } from '../image-compressor-uploader/image-compressor-uploader.component';
+import { ImageLightboxModalComponent } from '../image-lightbox-modal/image-lightbox-modal.component';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
 
 export type ExamQuestionCardType = 'MCQ' | 'INPUT_TEXT' | 'ESSAY' | 'ESSAY_PHOTO';
@@ -26,7 +28,8 @@ export interface IExamQuestionOption {
     CommonModule,
     AppIconComponent,
     MathFormulaComponent,
-    ImageCompressorUploaderComponent
+    ImageCompressorUploaderComponent,
+    ImageLightboxModalComponent
   ],
   templateUrl: './exam-question-card.component.html',
   styles: [`
@@ -41,7 +44,7 @@ export interface IExamQuestionOption {
       }
       to {
         opacity: 1;
-        transform: translateY(0);
+        transform: none;
       }
     }
 
@@ -87,6 +90,8 @@ export class ExamQuestionCardComponent {
   readonly photosUploaded = output<string[]>();
   readonly photoRemoved = output<string>();
 
+  readonly enlargedImageUrl = signal<string | null>(null);
+
   readonly normalizedType = computed<'MCQ' | 'INPUT_TEXT' | 'ESSAY'>(() => {
     const raw = this.questionType();
     if (raw === 'INPUT_TEXT') return 'INPUT_TEXT';
@@ -121,5 +126,13 @@ export class ExamQuestionCardComponent {
 
   onRemovePhoto(url: string): void {
     this.photoRemoved.emit(url);
+  }
+
+  openImageLightbox(url: string): void {
+    this.enlargedImageUrl.set(url);
+  }
+
+  closeImageLightbox(): void {
+    this.enlargedImageUrl.set(null);
   }
 }

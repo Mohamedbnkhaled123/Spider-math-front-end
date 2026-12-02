@@ -23,6 +23,7 @@ import { IVisualAtomEditRequest } from '../../../../shared/components/visual-mat
 import { PdfPageViewerComponent } from '../../../../shared/components/pdf-page-viewer/pdf-page-viewer.component';
 import { IPdfPageRenderEvent } from '../../../../shared/components/pdf-page-viewer/pdf-page-viewer.models';
 import { ManualImageSlicerModalComponent } from '../../../../shared/components/manual-image-slicer-modal/manual-image-slicer-modal.component';
+import { ImageLightboxModalComponent } from '../../../../shared/components/image-lightbox-modal/image-lightbox-modal.component';
 import { ISliceResult } from '../../../../shared/components/manual-image-slicer-modal/manual-image-slicer-modal.models';
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
 import { ModalNavigationService } from '../../../../core/services/modal-navigation.service';
@@ -50,6 +51,7 @@ import { AiExtractionStagingReviewComponent } from './ai-extraction-staging-revi
     AppIconComponent,
     MathVirtualKeyboardComponent,
     ManualImageSlicerModalComponent,
+    ImageLightboxModalComponent,
     AdminConfirmDialogComponent,
     AiExtractionUploadStepComponent,
     AiExtractionPreviewStepComponent,
@@ -141,11 +143,13 @@ export class AiQuestionExtractionModalComponent implements OnDestroy {
   readonly isSlicerOpen = signal<boolean>(false);
   readonly activeSlicingQuestion = signal<IStagedQuestion | null>(null);
   readonly slicerInitialBox2d = signal<[number, number, number, number] | null>(null);
+  readonly lightboxImageUrl = signal<string | null>(null);
   readonly activeMathKeyboardInput = signal<HTMLInputElement | HTMLTextAreaElement | IVisualMathEditorTarget | null>(null);
 
   private lastAssessmentId: string | null = null;
   private wasOpen = false;
   private activeHydrationToken = 0;
+  private pendingPdfPageNavigation: number | null = null;
 
   constructor() {
     this.store.bindCallbacks({
@@ -243,6 +247,7 @@ export class AiQuestionExtractionModalComponent implements OnDestroy {
 
     if (this.lastAssessmentId !== currentId) {
       this.lastAssessmentId = currentId;
+      this.pendingPdfPageNavigation = null;
       this.activeHydrationToken++;
       this.store.bumpCloudDownloadToken();
       this.store.clearPendingPageSync();
@@ -449,6 +454,7 @@ export class AiQuestionExtractionModalComponent implements OnDestroy {
   }
 
   onPdfPageChanged(page: number): void {
+    this.pendingPdfPageNavigation = page;
     this.currentPageNumber.set(page);
     this.persistPageToSessionStorage(this.getEffectiveAssessmentId(), this.fileName(), page);
     this.emitFileSession();
@@ -552,6 +558,7 @@ export class AiQuestionExtractionModalComponent implements OnDestroy {
     const isImg = lowerType.startsWith('image/') || /\.(png|jpe?g|webp|bmp|gif)$/i.test(file.name);
 
     if (isPdf) {
+      this.pendingPdfPageNavigation = null;
       this.store.nextUploadTokenFor(this.getEffectiveAssessmentId());
       this.store.bumpCloudDownloadToken();
       this.store.resetCloudState('raw');
@@ -660,6 +667,15 @@ export class AiQuestionExtractionModalComponent implements OnDestroy {
   }
 
   onPdfPageRendered(event: IPdfPageRenderEvent): void {
+    if (
+      this.pendingPdfPageNavigation !== null &&
+      event.pageNumber !== this.pendingPdfPageNavigation
+    ) {
+      return;
+    }
+    if (event.pageNumber === this.pendingPdfPageNavigation) {
+      this.pendingPdfPageNavigation = null;
+    }
     this.currentCanvas = event.canvas;
     this.currentDataUrl.set(event.dataUrl);
     this.currentPageNumber.set(event.pageNumber);

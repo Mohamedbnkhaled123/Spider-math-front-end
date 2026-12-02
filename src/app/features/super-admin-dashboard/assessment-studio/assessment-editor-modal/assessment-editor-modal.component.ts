@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, viewChild, viewChildren } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal, viewChild, viewChildren } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { AcademicTermCode, CurriculumCode, IAdminAssessmentQuestion } from '@core/models';
 import { curriculumHasTerms } from '../../../../core/constants/curriculum-tree.constant';
@@ -12,6 +12,7 @@ import {
   VisualMathEditorComponent
 } from '../../../../shared/components/visual-math-editor/visual-math-editor.component';
 import { ManualImageSlicerModalComponent } from '../../../../shared/components/manual-image-slicer-modal/manual-image-slicer-modal.component';
+import { ImageLightboxModalComponent } from '../../../../shared/components/image-lightbox-modal/image-lightbox-modal.component';
 import { cleanOptionText } from '../../../../shared/utils/option-formatter.util';
 import {
   AdminCurriculumCatalogService,
@@ -33,6 +34,7 @@ import { AiQuestionExtractionModalComponent } from '../ai-question-extraction-mo
     MathFormulaComponent,
     MathVirtualKeyboardComponent,
     ManualImageSlicerModalComponent,
+    ImageLightboxModalComponent,
     AdminQuestionComposerComponent,
     AssessmentSettingsFormComponent,
     AiQuestionExtractionModalComponent
@@ -59,6 +61,16 @@ export class AssessmentEditorModalComponent {
 
   readonly cleanOptionText = cleanOptionText;
   readonly optionPrefixes = ['a:', 'b:', 'c:', 'd:'];
+  readonly lightboxImageUrl = signal<string | null>(null);
+
+  readonly editingQuestionOrder = computed<number | null>(() => {
+    const editId = this.store.editingQuestionId();
+    const questions = this.store.activeAssessment()?.questions || [];
+    if (!editId) return null;
+    const idx = questions.findIndex((q) => q.id === editId);
+    if (idx === -1) return null;
+    return questions[idx].order || idx + 1;
+  });
 
   get cardIdPrefix(): string {
     return this.testIdVariant() === 'curriculum' ? 'curriculum-question-' : 'question-card-';
@@ -211,5 +223,14 @@ export class AssessmentEditorModalComponent {
         ? 'curriculumQuestionComposer'
         : 'questionComposerSection';
     this.store.scrollElementIntoView(targetId, 'start');
+  }
+
+  openImageLightbox(url: string | null | undefined): void {
+    if (!url) return;
+    this.lightboxImageUrl.set(url);
+  }
+
+  closeImageLightbox(): void {
+    this.lightboxImageUrl.set(null);
   }
 }

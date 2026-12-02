@@ -181,6 +181,7 @@
             (acceptedAnswerChanged)="onVisualAcceptedAnswerChange($event.question, $event.index, $event.value)"
             (openManualSlicerRequested)="openManualSlicerForQuestion($event)"
             (removeCroppedImageRequested)="promptRemoveCroppedImage($event)"
+            (imagePreviewRequested)="lightboxImageUrl.set($event)"
             (editorFocused)="onFieldFocus($event)"
             (keyboardRequested)="openMathKeyboard($event)"
             (atomEditRequested)="onVisualAtomEditRequest($event)"
@@ -280,6 +281,12 @@
     (isOpenChange)="isMathKeyboardOpen.set($event)"
     [targetInput]="activeMathKeyboardInput()"
     (valueChange)="onMathKeyboardValueChange($event)"
+  />
+
+  <!-- QUESTION IMAGE LIGHTBOX -->
+  <app-image-lightbox-modal
+    [imageUrl]="lightboxImageUrl()"
+    (closed)="lightboxImageUrl.set(null)"
   />
 
   <!-- SHARED CONFIRM DIALOG -->

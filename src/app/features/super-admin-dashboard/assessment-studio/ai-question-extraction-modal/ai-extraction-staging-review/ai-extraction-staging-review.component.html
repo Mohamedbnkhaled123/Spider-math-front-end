@@ -279,13 +279,25 @@
               </div>
             </div>
 
-            <div class="flex justify-center bg-black/20 rounded-lg p-2 border border-surface-border">
-              <img
-                [src]="q.localCropPreviewUrl || q.question_image_url"
-                alt="Cropped diagram"
-                class="max-h-40 rounded object-contain"
-              />
-            </div>
+            @if (q.localCropPreviewUrl || q.question_image_url; as stagedImgUrl) {
+              <button
+                type="button"
+                (click)="imagePreviewRequested.emit(stagedImgUrl)"
+                class="group w-full flex flex-col items-center justify-center bg-black/20 hover:bg-black/30 rounded-lg p-2 border border-surface-border hover:border-amber-500/50 cursor-zoom-in transition-all focus:outline-none focus:ring-2 focus:ring-amber-500/40"
+                [title]="langService.isArabic() ? 'انقر لتكبير صورة السؤال' : 'Click to enlarge question image'"
+                data-testid="staged-question-image-trigger"
+              >
+                <img
+                  [src]="stagedImgUrl"
+                  alt="Cropped diagram"
+                  class="max-h-40 rounded object-contain transition-transform duration-200 group-hover:scale-[1.02]"
+                />
+                <span class="mt-1 inline-flex items-center gap-1 text-[10px] font-bold text-text-muted group-hover:text-amber-400 transition-colors">
+                  <app-icon name="maximize" [size]="11" />
+                  <span>{{ langService.isArabic() ? 'انقر لتكبير الصورة' : 'Click to enlarge' }}</span>
+                </span>
+              </button>
+            }
           </div>
         } @else {
           <div class="flex items-center justify-between pt-1 text-[11px] text-text-muted">

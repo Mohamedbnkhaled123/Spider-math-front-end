@@ -110,6 +110,12 @@ describe('Requirement: In-Place Question Editing & a:, b:, c:, d: MCQ Lettering'
     expect(inlineEditor?.textContent).toContain('تعديل السؤال الحالي بالامتحان');
     expect(inlineEditor?.textContent).not.toContain('تعديل في المكان');
 
+    // Question number remains clearly visible while editing the question
+    const editingNumberBadge = inlineEditor?.querySelector('[data-testid="editing-question-number-badge"]');
+    expect(editingNumberBadge).toBeTruthy();
+    expect(editingNumberBadge?.textContent?.trim()).toBe('2');
+    expect(inlineEditor?.textContent).toContain('السؤال رقم 2');
+
     // Options inside inline editor have a:, b:, c:, d: with lowercase class
     expect(inlineEditor?.textContent).toContain('a:');
     expect(inlineEditor?.textContent).toContain('b:');
@@ -123,10 +129,51 @@ describe('Requirement: In-Place Question Editing & a:, b:, c:, d: MCQ Lettering'
       expect(labelEl.classList.contains('lowercase')).toBeTrue();
     });
 
-    // Top banner informs user that editing is taking place in-place below
+    // Top banner informs user that editing is taking place in-place below and shows question number
     const topBanner = hostEl.querySelector('[data-testid="editing-in-place-top-banner"]');
     expect(topBanner).toBeTruthy();
     expect(topBanner?.textContent).toContain('تعديل السؤال الحالي بالامتحان يتم في مكانه');
+    const topBannerNum = topBanner?.querySelector('[data-testid="top-banner-editing-question-number"]');
+    expect(topBannerNum?.textContent?.trim()).toBe('2');
+  });
+
+  it('REQ-2B: should enlarge question image in lightbox when clicking image in question card or inline editor', () => {
+    const asm = component.activeAssessment()!;
+    asm.questions[0].questionImageUrl = 'https://cdn.example.com/q1-diagram.webp';
+    component.activeAssessment.set({ ...asm, questions: [...asm.questions] });
+    fixture.detectChanges();
+
+    const hostEl: HTMLElement = fixture.nativeElement;
+    const cardImgTrigger = hostEl.querySelector(
+      '#question-card-q_item_1 [data-testid="editor-question-image-trigger"]'
+    ) as HTMLButtonElement | null;
+    expect(cardImgTrigger).toBeTruthy();
+
+    cardImgTrigger!.click();
+    fixture.detectChanges();
+
+    const lightbox = hostEl.querySelector('[data-testid="question-image-lightbox"]');
+    expect(lightbox).toBeTruthy();
+    const lightboxImg = hostEl.querySelector('[data-testid="lightbox-image"]') as HTMLImageElement | null;
+    expect(lightboxImg?.getAttribute('src')).toBe('https://cdn.example.com/q1-diagram.webp');
+
+    const closeBtn = hostEl.querySelector('[data-testid="lightbox-close-btn"]') as HTMLButtonElement;
+    closeBtn.click();
+    fixture.detectChanges();
+    expect(hostEl.querySelector('[data-testid="question-image-lightbox"]')).toBeNull();
+
+    // Now enter inline edit mode on Q1 and click attached image thumbnail inside composer
+    component.editQuestion(component.activeAssessment()!.questions[0]);
+    fixture.detectChanges();
+
+    const composerTrigger = hostEl.querySelector(
+      '#question-card-q_item_1 [data-testid="composer-question-image-trigger"]'
+    ) as HTMLButtonElement | null;
+    expect(composerTrigger).toBeTruthy();
+
+    composerTrigger!.click();
+    fixture.detectChanges();
+    expect(hostEl.querySelector('[data-testid="question-image-lightbox"]')).toBeTruthy();
   });
 
   it('REQ-3: should update the question content in place without reordering or duplicating', () => {

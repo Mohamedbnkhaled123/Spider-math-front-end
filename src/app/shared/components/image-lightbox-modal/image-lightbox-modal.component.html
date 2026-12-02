@@ -1,0 +1,94 @@
+@if (imageUrl(); as url) {
+  <div
+    class="fixed inset-0 z-layer-image-lightbox bg-black/80 backdrop-blur-md flex items-center justify-center p-2.5 sm:p-5 pt-16 sm:pt-20 overscroll-contain"
+    role="dialog"
+    aria-modal="true"
+    [attr.aria-label]="title() || (langService.isArabic() ? 'معاينة صورة السؤال' : 'Question Image Preview')"
+    data-testid="question-image-lightbox"
+    (click)="close()"
+  >
+    <div
+      (click)="$event.stopPropagation()"
+      class="relative w-full max-w-5xl max-h-[calc(100dvh-5.5rem)] sm:max-h-[calc(100dvh-6.5rem)] bg-surface-card rounded-2xl sm:rounded-3xl border border-surface-border shadow-2xl overflow-hidden flex flex-col animate-scale-up"
+    >
+      <!-- Top Control Bar -->
+      <div class="px-3 sm:px-4 py-2.5 bg-surface-bg border-b border-surface-border flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <app-icon name="image" [size]="16" className="text-brand-primary shrink-0" />
+          <span class="text-xs sm:text-sm font-black text-text-primary truncate">
+            {{ title() || (langService.isArabic() ? 'معاينة صورة السؤال' : 'Question Image Preview') }}
+          </span>
+        </div>
+
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div class="inline-flex items-center gap-1 px-1.5 py-1 rounded-xl bg-surface-card border border-surface-border text-xs">
+            <button
+              type="button"
+              (click)="zoomOut()"
+              [disabled]="zoomLevel() <= minZoom"
+              class="p-1 rounded-lg hover:bg-surface-bg text-text-primary disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
+              [title]="langService.isArabic() ? 'تصغير' : 'Zoom Out'"
+              data-testid="lightbox-zoom-out-btn"
+            >
+              <app-icon name="minus" [size]="14" />
+            </button>
+
+            <button
+              type="button"
+              (click)="resetZoom()"
+              class="px-2 py-0.5 rounded-lg text-[11px] font-mono font-bold text-brand-primary hover:bg-surface-bg transition-colors cursor-pointer min-w-[46px] text-center"
+              [title]="langService.isArabic() ? 'إعادة ضبط الحجم' : 'Reset Zoom'"
+              data-testid="lightbox-zoom-reset-btn"
+            >
+              {{ (zoomLevel() * 100).toFixed(0) }}%
+            </button>
+
+            <button
+              type="button"
+              (click)="zoomIn()"
+              [disabled]="zoomLevel() >= maxZoom"
+              class="p-1 rounded-lg hover:bg-surface-bg text-text-primary disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
+              [title]="langService.isArabic() ? 'تكبير' : 'Zoom In'"
+              data-testid="lightbox-zoom-in-btn"
+            >
+              <app-icon name="plus" [size]="14" />
+            </button>
+          </div>
+
+          <button
+            type="button"
+            (click)="close()"
+            class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
+            data-testid="lightbox-close-btn"
+          >
+            <app-icon name="x" [size]="15" />
+            <span>{{ langService.isArabic() ? 'إغلاق' : 'Close' }}</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Scrollable Zoomable Image Viewport -->
+      <div class="flex-1 min-h-0 overflow-auto bg-slate-950/85 p-3 sm:p-5 flex">
+        <div
+          class="m-auto flex items-center justify-center transition-all duration-200"
+          [style.width.%]="zoomLevel() > 1 ? zoomLevel() * 100 : null"
+        >
+          <img
+            [src]="url"
+            [alt]="alt() || title() || (langService.isArabic() ? 'صورة السؤال مكبرة' : 'Enlarged question image')"
+            (click)="toggleQuickZoom()"
+            class="rounded-xl shadow-2xl object-contain bg-white transition-all duration-200 select-none"
+            [class.cursor-zoom-in]="zoomLevel() <= 1"
+            [class.cursor-zoom-out]="zoomLevel() > 1"
+            [class.max-w-full]="zoomLevel() <= 1"
+            [class.max-h-[75vh]]="zoomLevel() <= 1"
+            [class.w-full]="zoomLevel() > 1"
+            [class.h-auto]="zoomLevel() > 1"
+            [style.maxWidth.%]="zoomLevel() < 1 ? zoomLevel() * 100 : null"
+            data-testid="lightbox-image"
+          />
+        </div>
+      </div>
+    </div>
+  </div>
+}

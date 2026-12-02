@@ -10,7 +10,8 @@ import {
   OnDestroy,
   PLATFORM_ID,
   viewChild,
-  effect
+  effect,
+  untracked
 } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { AppIconComponent } from '../app-icon/app-icon.component';
@@ -56,25 +57,43 @@ export class PdfPageViewerComponent implements OnInit, OnDestroy {
 
   private pdfDoc: any = null;
   private currentRenderTask: any = null;
+  private activeRenderSettlement: Promise<void> = Promise.resolve();
+  private renderToken = 0;
+  private pendingRenderTimer: ReturnType<typeof setTimeout> | null = null;
+  private lastNavigationAt = 0;
+  private lastAppliedInitialPage: number | null = null;
   private isDestroyed = false;
   private lastLoadedSrc: File | Blob | ArrayBuffer | string | null = null;
   private currentThumbnailGenId = 0;
+  private readonly maxCachedPages = 6;
+  private readonly pageCache = new Map<
+    number,
+    { dataUrl: string; blob: Blob; width: number; height: number }
+  >();
 
   constructor() {
     // Reactively reload when pdfSrc input changes
     effect(() => {
       const src = this.pdfSrc();
       if (!isPlatformBrowser(this.platformId) || !src) return;
-      this.loadDocument(src);
+      untracked(() => {
+        void this.loadDocument(src);
+      });
     });
 
-    // Reactively navigate to initialPage if updated after document load
+    // Reactively navigate to initialPage ONLY when the external initialPage input itself changes.
+    // Reading currentPage/totalPages inside untracked() prevents internal Next/Prev navigation
+    // from re-triggering this effect and ping-ponging back to the previous page.
     effect(() => {
       const page = this.initialPage();
-      if (!isPlatformBrowser(this.platformId) || !this.pdfDoc || this.isDestroyed) return;
-      if (page >= 1 && page <= this.totalPages() && page !== this.currentPage()) {
-        this.goToPage(page);
-      }
+      untracked(() => {
+        if (page === this.lastAppliedInitialPage) return;
+        this.lastAppliedInitialPage = page;
+        if (!isPlatformBrowser(this.platformId) || !this.pdfDoc || this.isDestroyed) return;
+        if (page >= 1 && page <= this.totalPages() && page !== this.currentPage()) {
+          this.goToPage(page);
+        }
+      });
     });
   }
 
@@ -84,18 +103,35 @@ export class PdfPageViewerComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.isDestroyed = true;
-    if (this.currentRenderTask) {
-      try {
-        this.currentRenderTask.cancel?.();
-      } catch {
-        // ignore cancel on destroy
-      }
-    }
+    this.renderToken++;
+    this.currentThumbnailGenId++;
+    this.clearPendingRenderTimer();
+    this.cancelActiveRenderTask();
+    this.pageCache.clear();
     if (this.pdfDoc) {
       try {
         this.pdfDoc.destroy?.();
       } catch {
         // ignore
+      }
+    }
+  }
+
+  private clearPendingRenderTimer(): void {
+    if (this.pendingRenderTimer !== null) {
+      clearTimeout(this.pendingRenderTimer);
+      this.pendingRenderTimer = null;
+    }
+  }
+
+  private cancelActiveRenderTask(): void {
+    if (this.currentRenderTask) {
+      const task = this.currentRenderTask;
+      this.currentRenderTask = null;
+      try {
+        task.cancel?.();
+      } catch {
+        // ignore cancel exception
       }
     }
   }
@@ -119,11 +155,78 @@ export class PdfPageViewerComponent implements OnInit, OnDestroy {
     });
   }
 
+  private readBlobAsDataUrl(blob: Blob): Promise<string> {
+    return new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result === 'string') {
+          resolve(reader.result);
+        } else {
+          reject(new Error('Failed to encode PDF page blob as data URL'));
+        }
+      };
+      reader.onerror = () => reject(reader.error || new Error('FileReader dataUrl error'));
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  private drawDataUrlToCanvas(
+    canvas: HTMLCanvasElement,
+    dataUrl: string,
+    width: number,
+    height: number
+  ): Promise<boolean> {
+    return new Promise<boolean>((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          canvas.setAttribute('dir', 'ltr');
+          canvas.style.direction = 'ltr';
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            resolve(false);
+            return;
+          }
+          (ctx as CanvasRenderingContext2D).direction = 'ltr';
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0, width, height);
+          resolve(true);
+        } catch {
+          resolve(false);
+        }
+      };
+      img.onerror = () => resolve(false);
+      img.src = dataUrl;
+    });
+  }
+
+  private putPageCache(
+    pageNum: number,
+    entry: { dataUrl: string; blob: Blob; width: number; height: number }
+  ): void {
+    if (this.pageCache.has(pageNum)) {
+      this.pageCache.delete(pageNum);
+    }
+    this.pageCache.set(pageNum, entry);
+    if (this.pageCache.size > this.maxCachedPages) {
+      const oldestKey = this.pageCache.keys().next().value;
+      if (oldestKey !== undefined) {
+        this.pageCache.delete(oldestKey);
+      }
+    }
+  }
+
   async loadDocument(src: File | Blob | ArrayBuffer | string): Promise<void> {
     if (!isPlatformBrowser(this.platformId)) return;
     if (this.lastLoadedSrc === src && this.pdfDoc) return;
 
     this.lastLoadedSrc = src;
+    this.clearPendingRenderTimer();
+    this.renderToken++;
+    this.cancelActiveRenderTask();
+    this.pageCache.clear();
     const genId = ++this.currentThumbnailGenId;
     this.isLoading.set(true);
     this.errorMessage.set(null);
@@ -182,6 +285,7 @@ export class PdfPageViewerComponent implements OnInit, OnDestroy {
       this.totalPages.set(numPages);
 
       const targetPage = Math.min(Math.max(1, this.initialPage()), numPages);
+      this.lastAppliedInitialPage = targetPage;
       this.currentPage.set(targetPage);
 
       this.pdfLoaded.emit({ totalPages: numPages });
@@ -192,7 +296,7 @@ export class PdfPageViewerComponent implements OnInit, OnDestroy {
 
       // Generate thumbnails in background
       if (this.showThumbnails() && !this.isDestroyed) {
-        this.generateThumbnails(genId);
+        void this.generateThumbnails(genId);
       }
     } catch (err: any) {
       if (this.isDestroyed) return;
@@ -207,35 +311,85 @@ export class PdfPageViewerComponent implements OnInit, OnDestroy {
     }
   }
 
+  private scheduleRenderCurrentPage(delayMs: number): void {
+    if (!isPlatformBrowser(this.platformId) || !this.pdfDoc || this.isDestroyed) return;
+
+    this.clearPendingRenderTimer();
+    const token = ++this.renderToken;
+    this.cancelActiveRenderTask();
+    this.isRendering.set(true);
+
+    if (delayMs > 0) {
+      this.pendingRenderTimer = setTimeout(() => {
+        this.pendingRenderTimer = null;
+        if (this.isDestroyed || token !== this.renderToken) return;
+        void this.executeRenderCurrentPage(token);
+      }, delayMs);
+      return;
+    }
+
+    void this.executeRenderCurrentPage(token);
+  }
+
   async renderCurrentPage(): Promise<void> {
     if (!isPlatformBrowser(this.platformId) || !this.pdfDoc || this.isDestroyed) return;
+    this.clearPendingRenderTimer();
+    const token = ++this.renderToken;
+    this.cancelActiveRenderTask();
+    this.isRendering.set(true);
+    await this.executeRenderCurrentPage(token);
+  }
+
+  private async executeRenderCurrentPage(token: number): Promise<void> {
+    if (!isPlatformBrowser(this.platformId) || !this.pdfDoc || this.isDestroyed) return;
+    if (token !== this.renderToken) return;
 
     const canvasRef = this.mainCanvas();
     if (!canvasRef) {
-      setTimeout(() => {
-        if (!this.isDestroyed) this.renderCurrentPage();
+      this.pendingRenderTimer = setTimeout(() => {
+        this.pendingRenderTimer = null;
+        if (!this.isDestroyed && token === this.renderToken) {
+          void this.executeRenderCurrentPage(token);
+        }
       }, 50);
       return;
     }
 
-    if (this.currentRenderTask) {
-      try {
-        this.currentRenderTask.cancel();
-      } catch {
-        // ignore cancel exception
-      }
-      this.currentRenderTask = null;
-    }
+    // Wait for any previously cancelled PDF.js render task to release the canvas lock
+    await this.activeRenderSettlement;
+    if (this.isDestroyed || token !== this.renderToken) return;
 
-    this.isRendering.set(true);
     const pageNum = this.currentPage();
+    const canvas = canvasRef.nativeElement;
+
+    // Fast path: paint from bounded LRU cache if this page was recently rendered
+    const cached = this.pageCache.get(pageNum);
+    if (cached) {
+      const drawn = await this.drawDataUrlToCanvas(canvas, cached.dataUrl, cached.width, cached.height);
+      if (this.isDestroyed || token !== this.renderToken) return;
+      if (drawn) {
+        this.isRendering.set(false);
+        this.pageRendered.emit({
+          pageNumber: pageNum,
+          totalPages: this.totalPages(),
+          canvas,
+          blob: cached.blob,
+          dataUrl: cached.dataUrl,
+          width: cached.width,
+          height: cached.height
+        });
+        return;
+      }
+      this.pageCache.delete(pageNum);
+    }
 
     try {
       const page = await this.pdfDoc.getPage(pageNum);
+      if (this.isDestroyed || token !== this.renderToken) return;
+
       const totalScale = this.scale();
       const viewport = page.getViewport({ scale: totalScale });
 
-      const canvas = canvasRef.nativeElement;
       canvas.setAttribute('dir', 'ltr');
       canvas.style.direction = 'ltr';
       canvas.width = viewport.width;
@@ -249,23 +403,52 @@ export class PdfPageViewerComponent implements OnInit, OnDestroy {
       // Clear previous frame
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-      this.currentRenderTask = page.render({
+      const renderTask = page.render({
         canvasContext: ctx,
         viewport
       });
+      this.currentRenderTask = renderTask;
+      const renderPromise: Promise<void> = Promise.resolve(renderTask.promise);
+      this.activeRenderSettlement = renderPromise.then(
+        () => undefined,
+        () => undefined
+      );
 
-      await this.currentRenderTask.promise;
-      this.currentRenderTask = null;
-      if (this.isDestroyed) return;
+      await renderPromise;
+      if (this.currentRenderTask === renderTask) {
+        this.currentRenderTask = null;
+      }
+      if (this.isDestroyed || token !== this.renderToken) return;
 
-      // Create WebP blob & dataUrl from crisp 2x High-DPI canvas
-      const dataUrl = canvas.toDataURL('image/webp', 0.92);
+      // Canvas is now visibly painted — hide the loading overlay immediately
+      this.isRendering.set(false);
+
+      // Encode once asynchronously via toBlob to avoid blocking the main thread with double WebP encoding
       const blob = await new Promise<Blob>((resolve) => {
         canvas.toBlob((b) => resolve(b || new Blob()), 'image/webp', 0.92);
       });
-      if (this.isDestroyed) return;
+      if (this.isDestroyed || token !== this.renderToken) return;
 
-      this.isRendering.set(false);
+      let dataUrl: string;
+      if (blob.size > 0) {
+        try {
+          dataUrl = await this.readBlobAsDataUrl(blob);
+        } catch {
+          dataUrl = canvas.toDataURL('image/webp', 0.92);
+        }
+      } else {
+        dataUrl = canvas.toDataURL('image/webp', 0.92);
+      }
+      if (this.isDestroyed || token !== this.renderToken) return;
+
+      const renderedWidth = canvas.width;
+      const renderedHeight = canvas.height;
+      this.putPageCache(pageNum, {
+        dataUrl,
+        blob,
+        width: renderedWidth,
+        height: renderedHeight
+      });
 
       this.pageRendered.emit({
         pageNumber: pageNum,
@@ -273,16 +456,24 @@ export class PdfPageViewerComponent implements OnInit, OnDestroy {
         canvas,
         blob,
         dataUrl,
-        width: canvas.width,
-        height: canvas.height
+        width: renderedWidth,
+        height: renderedHeight
       });
     } catch (err: any) {
-      if (err?.name === 'RenderingCancelledException') {
+      if (err?.name === 'RenderingCancelledException' || token !== this.renderToken) {
         return; // Normal when switching pages quickly
       }
       console.error('Page rendering error:', err);
       this.isRendering.set(false);
     }
+  }
+
+  private async yieldForMainRender(genId: number): Promise<boolean> {
+    await new Promise<void>((resolve) => setTimeout(resolve, 16));
+    while (!this.isDestroyed && genId === this.currentThumbnailGenId && this.isRendering()) {
+      await new Promise<void>((resolve) => setTimeout(resolve, 50));
+    }
+    return !this.isDestroyed && genId === this.currentThumbnailGenId;
   }
 
   private async generateThumbnails(genId: number): Promise<void> {
@@ -295,7 +486,8 @@ export class PdfPageViewerComponent implements OnInit, OnDestroy {
     const thumbScale = 0.25;
 
     for (let p = 1; p <= total; p++) {
-      if (this.isDestroyed || genId !== this.currentThumbnailGenId) break;
+      const canContinue = await this.yieldForMainRender(genId);
+      if (!canContinue) break;
       try {
         const page = await this.pdfDoc.getPage(p);
         if (this.isDestroyed || genId !== this.currentThumbnailGenId) break;
@@ -350,9 +542,14 @@ export class PdfPageViewerComponent implements OnInit, OnDestroy {
   goToPage(num: number): void {
     const target = Math.max(1, Math.min(this.totalPages(), num));
     if (target !== this.currentPage()) {
+      const now = Date.now();
+      const isCached = this.pageCache.has(target);
+      const isRapid = !isCached && (this.isRendering() || now - this.lastNavigationAt < 180);
+      this.lastNavigationAt = now;
+      this.lastAppliedInitialPage = target;
       this.currentPage.set(target);
       this.pageChanged.emit(target);
-      this.renderCurrentPage();
+      this.scheduleRenderCurrentPage(isRapid ? 85 : 0);
     }
   }
 

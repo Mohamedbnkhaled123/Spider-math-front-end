@@ -174,15 +174,27 @@
               </div>
 
               <!-- Question Optional Image -->
-              @if (q.questionImageUrl) {
-                <div class="max-w-md rounded-2xl overflow-hidden border border-surface-border bg-surface-card p-2">
-                  <img
-                    [src]="q.questionImageUrl"
-                    [alt]="langService.isArabic() ? 'شكل توضيحي للسؤال' : 'Question illustration'"
-                    loading="lazy"
-                    decoding="async"
-                    class="w-full h-auto rounded-xl object-contain max-h-72"
-                  />
+              @if (q.questionImageUrl; as qImgUrl) {
+                <div class="max-w-md">
+                  <button
+                    type="button"
+                    (click)="openImageLightbox(qImgUrl)"
+                    class="group block w-full rounded-2xl overflow-hidden border border-surface-border hover:border-brand-primary/60 bg-surface-card p-2 cursor-zoom-in transition-all text-start focus:outline-none focus:ring-2 focus:ring-brand-primary/40"
+                    [title]="langService.isArabic() ? 'انقر لتكبير صورة السؤال' : 'Click to enlarge question image'"
+                    data-testid="preview-question-image-trigger"
+                  >
+                    <img
+                      [src]="qImgUrl"
+                      [alt]="langService.isArabic() ? 'شكل توضيحي للسؤال' : 'Question illustration'"
+                      loading="lazy"
+                      decoding="async"
+                      class="w-full h-auto rounded-xl object-contain max-h-72 transition-transform duration-200 group-hover:scale-[1.01]"
+                    />
+                    <span class="mt-1.5 inline-flex items-center justify-center gap-1.5 w-full text-[11px] font-bold text-text-muted group-hover:text-brand-primary transition-colors">
+                      <app-icon name="maximize" [size]="12" />
+                      <span>{{ langService.isArabic() ? 'انقر على الصورة لتكبيرها' : 'Click image to enlarge' }}</span>
+                    </span>
+                  </button>
                 </div>
               }
 
@@ -405,6 +417,7 @@
             (retryRequested)="resetSimulation()"
             (closeRequested)="closeModal()"
             (openSolutionRequested)="openInPlatformSolution($event.url, $event.title)"
+            (imagePreviewRequested)="openImageLightbox($event)"
           />
         }
 
@@ -453,6 +466,12 @@
       </div>
     </div>
   }
+
+  <!-- Question Image Lightbox Modal -->
+  <app-image-lightbox-modal
+    [imageUrl]="lightboxImageUrl()"
+    (closed)="closeImageLightbox()"
+  />
 
   <!-- In-Platform Embedded YouTube Solution Modal (Shared Phase 3 Component) -->
   @if (activeSolutionUrl(); as solUrl) {

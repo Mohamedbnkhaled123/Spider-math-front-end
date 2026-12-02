@@ -138,10 +138,20 @@
             </h4>
 
             <!-- Diagram / Question Image if present -->
-            @if (q.imageUrl) {
-              <div class="max-w-md rounded-xl overflow-hidden border border-surface-border">
-                <img [src]="q.imageUrl" [alt]="langService.isArabic() ? 'صورة السؤال' : 'Question image'" class="w-full h-auto object-contain max-h-48" />
-              </div>
+            @if (q.imageUrl; as qImg) {
+              <button
+                type="button"
+                (click)="imagePreviewRequested.emit(qImg)"
+                class="group block max-w-md rounded-xl overflow-hidden border border-surface-border hover:border-brand-primary/60 bg-surface-bg p-1.5 cursor-zoom-in transition-all text-start focus:outline-none focus:ring-2 focus:ring-brand-primary/40"
+                [title]="langService.isArabic() ? 'انقر لتكبير صورة السؤال' : 'Click to enlarge question image'"
+                data-testid="inspector-question-image-trigger"
+              >
+                <img [src]="qImg" [alt]="langService.isArabic() ? 'صورة السؤال' : 'Question image'" class="w-full h-auto object-contain max-h-48 rounded-lg transition-transform duration-200 group-hover:scale-[1.02]" />
+                <span class="mt-1 inline-flex items-center justify-center gap-1 w-full text-[10px] font-bold text-text-muted group-hover:text-brand-primary transition-colors">
+                  <app-icon name="maximize" [size]="11" />
+                  <span>{{ langService.isArabic() ? 'انقر لتكبير الصورة' : 'Click to enlarge' }}</span>
+                </span>
+              </button>
             }
 
             <!-- 1. MCQ Options list -->
