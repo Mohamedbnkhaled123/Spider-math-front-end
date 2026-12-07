@@ -86,6 +86,7 @@ export class GradeStudentPreviewModalComponent implements OnDestroy {
   ];
   readonly previewCurriculum = signal<CurriculumCode>('EGYPTIAN');
   readonly previewGrade = signal<string>('');
+  readonly previewTerm = signal<AcademicTermCode>('TERM_1');
   readonly previewGulfCountry = signal<AdminGulfCountryCode>('SA');
   readonly previewIntlDivision = signal<AdminIntlDivisionCode>('AMERICAN_CURRICULUM');
 
@@ -137,6 +138,14 @@ export class GradeStudentPreviewModalComponent implements OnDestroy {
 
   readonly totalQuizzesCount = computed<number>(() => this.previewQuizzes().length);
 
+  readonly generalQuizzes = computed<GradePreviewQuizItem[]>(() =>
+    this.previewQuizzes().filter((q) => !q.unitId && !q.lectureId)
+  );
+
+  readonly unitAndLectureQuizzes = computed<GradePreviewQuizItem[]>(() =>
+    this.previewQuizzes().filter((q) => Boolean(q.unitId || q.lectureId))
+  );
+
   readonly activeLectureLinkedQuiz = computed<GradePreviewQuizItem | null>(() => {
     const lec = this.activeLecture();
     if (!lec) return null;
@@ -148,7 +157,7 @@ export class GradeStudentPreviewModalComponent implements OnDestroy {
   });
 
   readonly activeTermLabel = computed<string>(() =>
-    this.catalog.getTermLabel(this.activeAcademicTerm(), this.langService.isArabic())
+    this.catalog.getTermLabel(this.previewTerm(), this.langService.isArabic())
   );
 
   private wasOpen = false;
@@ -169,6 +178,7 @@ export class GradeStudentPreviewModalComponent implements OnDestroy {
           this.initializeFromInputsAndLoad(activeTerm);
         } else if (open && this.wasOpen && this.lastLoadedTerm !== activeTerm) {
           this.lastLoadedTerm = activeTerm;
+          this.previewTerm.set(activeTerm);
           if (curriculumHasTerms(this.previewCurriculum())) {
             this.closeLectureViewer();
             this.loadCurrentGradeContent(activeTerm);
@@ -213,7 +223,7 @@ export class GradeStudentPreviewModalComponent implements OnDestroy {
     const nextGrade = this.pickDefaultGrade(options);
     this.previewGrade.set(nextGrade);
     this.closeLectureViewer();
-    this.loadCurrentGradeContent(this.activeAcademicTerm());
+    this.loadCurrentGradeContent(this.previewTerm());
   }
 
   onGulfCountryChange(country: AdminGulfCountryCode): void {
@@ -224,7 +234,7 @@ export class GradeStudentPreviewModalComponent implements OnDestroy {
       this.previewGrade.set(this.pickDefaultGrade(options));
     }
     this.closeLectureViewer();
-    this.loadCurrentGradeContent(this.activeAcademicTerm());
+    this.loadCurrentGradeContent(this.previewTerm());
   }
 
   onIntlDivisionChange(div: AdminIntlDivisionCode): void {
@@ -235,18 +245,26 @@ export class GradeStudentPreviewModalComponent implements OnDestroy {
       this.previewGrade.set(this.pickDefaultGrade(options));
     }
     this.closeLectureViewer();
-    this.loadCurrentGradeContent(this.activeAcademicTerm());
+    this.loadCurrentGradeContent(this.previewTerm());
   }
 
   onGradeChange(grade: string): void {
     this.userChangedScope = true;
     this.previewGrade.set(grade);
     this.closeLectureViewer();
-    this.loadCurrentGradeContent(this.activeAcademicTerm());
+    this.loadCurrentGradeContent(this.previewTerm());
+  }
+
+  onTermChange(term: AcademicTermCode): void {
+    if (this.previewTerm() === term) return;
+    this.userChangedScope = true;
+    this.previewTerm.set(term);
+    this.closeLectureViewer();
+    this.loadCurrentGradeContent(term);
   }
 
   retryLoad(): void {
-    this.loadCurrentGradeContent(this.activeAcademicTerm());
+    this.loadCurrentGradeContent(this.previewTerm());
   }
 
   // =========================================================================
@@ -407,15 +425,32 @@ export class GradeStudentPreviewModalComponent implements OnDestroy {
     return pickLocalizedLabel(this.langService.isArabic(), quiz.unitTitleAr, quiz.unitTitleEn, '');
   }
 
+  getQuizLectureLabel(quiz: Pick<GradePreviewQuizItem, 'lectureTitleAr' | 'lectureTitleEn'>): string {
+    if (!quiz.lectureTitleAr && !quiz.lectureTitleEn) return '';
+    return pickLocalizedLabel(this.langService.isArabic(), quiz.lectureTitleAr, quiz.lectureTitleEn, '');
+  }
+
   getQuizTypeLabel(
     type: GradePreviewQuizItem['assessmentType'],
-    isPlacementTest = false
+    isPlacementTest = false,
+    isGeneral = false
   ): string {
     const isAr = this.langService.isArabic();
     if (isPlacementTest) return isAr ? 'تحديد مستوى' : 'Placement';
     if (type === 'HOMEWORK') return isAr ? 'واجب' : 'Homework';
     if (type === 'COMPREHENSIVE_EXAM') return isAr ? 'امتحان شامل' : 'Exam';
+    if (isGeneral) return isAr ? 'كويز عام' : 'General Quiz';
     return isAr ? 'كويز' : 'Quiz';
+  }
+
+  formatGeneralQuizzesBannerText(count: number): string {
+    if (this.langService.isArabic()) {
+      if (count === 1) return 'يوجد كويز عام واحد لهذا الصف';
+      if (count === 2) return 'يوجد كويزان عامان لهذا الصف';
+      const label = count >= 3 && count <= 10 ? `${count} كويزات عامة` : `${count} كويز عام`;
+      return `يوجد ${label} لهذا الصف`;
+    }
+    return `${count} ${count === 1 ? 'general quiz' : 'general quizzes'} available for this grade`;
   }
 
   formatQuizMeta(quiz: Pick<GradePreviewQuizItem, 'questionsCount' | 'durationMinutes'>): string {
@@ -448,6 +483,7 @@ export class GradeStudentPreviewModalComponent implements OnDestroy {
         : this.initialIntlDivision() || 'AMERICAN_CURRICULUM';
 
     this.previewCurriculum.set(initCurr);
+    this.previewTerm.set(activeTerm);
     this.previewGulfCountry.set(initGulf);
     this.previewIntlDivision.set(initDiv);
 
@@ -479,7 +515,7 @@ export class GradeStudentPreviewModalComponent implements OnDestroy {
         const nextGrade = this.pickDefaultGrade(this.gradeOptions());
         if (nextGrade) {
           this.previewGrade.set(nextGrade);
-          this.loadCurrentGradeContent(this.activeAcademicTerm());
+          this.loadCurrentGradeContent(this.previewTerm());
         }
       }
     });

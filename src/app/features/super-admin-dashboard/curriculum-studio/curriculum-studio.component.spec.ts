@@ -501,6 +501,54 @@ describe('CurriculumStudioComponent', () => {
       });
     });
 
+    it('should omit manual durationMinutes when saving a lecture and derive duration from backend video_duration_sec', () => {
+      const emittedUnits: any[] = [];
+      component.unitUpdated.subscribe((u) => emittedUnits.push(u));
+      const unit: any = {
+        id: '6735e5d32b5f63901b0f1a92',
+        titleAr: 'الوحدة 2',
+        titleEn: 'Unit 2',
+        curriculum: 'EGYPTIAN',
+        gradeLevel: 'SEC_3',
+        term: 'TERM_1',
+        type: 'STUDY_UNIT',
+        isPublished: true,
+        priceEgp: 300,
+        lectures: [],
+        assessments: []
+      };
+
+      component.openLectureModal(unit);
+      component.lectureForm.update((f) => ({
+        ...f,
+        titleAr: 'محاضرة النهايات',
+        youtubeUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+        googleDrivePdfFileId: '',
+        xpReward: 50
+      }));
+
+      component.saveLecture();
+
+      const httpCtrl = TestBed.inject(HttpTestingController);
+      const req = httpCtrl.expectOne('/api/v1/admin/lectures');
+      expect(req.request.method).toBe('POST');
+      expect('durationMinutes' in req.request.body).toBeFalse();
+      req.flush({
+        success: true,
+        data: {
+          _id: 'lec_auto_dur',
+          order_index: 1,
+          lecture_title_ar: 'محاضرة النهايات',
+          lecture_title_en: 'محاضرة النهايات',
+          youtube_encrypted_id: 'enc_id',
+          video_duration_sec: 1620
+        }
+      });
+
+      expect(emittedUnits.length).toBe(1);
+      expect(emittedUnits[0].lectures[0].durationMinutes).toBe(27);
+    });
+
     it('should require confirmation before deleting a lecture', () => {
       const unit: any = {
         id: 'unit-123',

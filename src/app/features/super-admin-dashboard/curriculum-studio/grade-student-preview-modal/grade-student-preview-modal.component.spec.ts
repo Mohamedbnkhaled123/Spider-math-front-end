@@ -813,4 +813,120 @@ describe('GradeStudentPreviewModalComponent', () => {
     viewerQuizBtn?.click();
     expect(pauseSpy).toHaveBeenCalled();
   });
+
+  it('should highlight general quizzes banner in Lectures tab, group general vs lecture quizzes, and allow term switching', () => {
+    fixture.componentRef.setInput('initialCurriculum', 'EGYPTIAN');
+    fixture.componentRef.setInput('initialGrade', 'SEC_3');
+    fixture.componentRef.setInput('activeAcademicTerm', 'TERM_1');
+    fixture.componentRef.setInput('isOpen', true);
+    fixture.detectChanges();
+
+    flushDefaultTracksIfRequested();
+    httpMock.expectOne('/api/v1/units?curriculum=EGYPTIAN&gradeLevel=SEC_3&term=TERM_1').flush({
+      success: true,
+      data: [{ _id: 'u_t1', order_index: 1, title_ar: 'الوحدة الأولى', title_en: 'Unit 1', is_published: true }]
+    });
+    httpMock.expectOne('/api/v1/admin/assessments?curriculum=EGYPTIAN&gradeLevel=SEC_3&academicTerm=TERM_1').flush({
+      success: true,
+      data: [
+        {
+          _id: 'asm_gen_quiz',
+          unit_package_id: null,
+          lecture_id: null,
+          title_ar: 'كويز عام على المنهج',
+          title_en: 'General Curriculum Quiz',
+          curriculum: 'EGYPTIAN',
+          grade_level: 'SEC_3',
+          academic_term: 'TERM_1',
+          assessment_type: 'QUIZ',
+          time_limit_minutes: 25,
+          is_published: true,
+          questions: []
+        }
+      ]
+    });
+    httpMock.expectOne('/api/v1/units/u_t1/curriculum-contents').flush({
+      success: true,
+      data: {
+        lectures: [
+          {
+            _id: 'lec_t1',
+            order_index: 1,
+            lecture_title_ar: 'المحاضرة الأولى',
+            lecture_title_en: 'Lecture 1',
+            youtube_video_id: 'dQw4w9WgXcQ'
+          }
+        ],
+        assessments: [
+          {
+            _id: 'asm_lec_quiz',
+            unit_package_id: 'u_t1',
+            lecture_id: 'lec_t1',
+            title_ar: 'كويز المحاضرة',
+            title_en: 'Lecture Quiz',
+            assessment_type: 'QUIZ',
+            time_limit_minutes: 15,
+            is_published: true,
+            questions: []
+          }
+        ]
+      }
+    });
+    fixture.detectChanges();
+
+    const hostEl: HTMLElement = fixture.nativeElement;
+    // General quizzes shortcut banner is immediately visible in Lectures tab
+    const banner = hostEl.querySelector('[data-testid="grade-preview-general-quizzes-banner"]');
+    expect(banner).toBeTruthy();
+    expect(banner?.textContent).toContain('كويز عام واحد');
+
+    // Clicking the banner button opens the Quizzes tab with separated General vs Unit/Lecture sections
+    const openGeneralBtn: HTMLButtonElement | null = hostEl.querySelector('[data-testid="grade-preview-open-general-quizzes-btn"]');
+    openGeneralBtn?.click();
+    fixture.detectChanges();
+
+    expect(component.activeTab()).toBe('QUIZZES');
+    const generalSection = hostEl.querySelector('[data-testid="grade-preview-general-quizzes-section"]');
+    const unitSection = hostEl.querySelector('[data-testid="grade-preview-unit-quizzes-section"]');
+    expect(generalSection).toBeTruthy();
+    expect(unitSection).toBeTruthy();
+    expect(generalSection?.textContent).toContain('كويز عام على المنهج');
+    expect(generalSection?.textContent).toContain('كويز عام');
+    expect(unitSection?.textContent).toContain('كويز المحاضرة');
+
+    // Teacher switches to Term 2 using modal term toggle to inspect Term 2 general quizzes
+    const term2Btn: HTMLButtonElement | null = hostEl.querySelector('[data-testid="grade-preview-term-2-btn"]');
+    expect(term2Btn).toBeTruthy();
+    term2Btn?.click();
+    fixture.detectChanges();
+
+    httpMock.expectOne('/api/v1/units?curriculum=EGYPTIAN&gradeLevel=SEC_3&term=TERM_2').flush({
+      success: true,
+      data: []
+    });
+    httpMock.expectOne('/api/v1/admin/assessments?curriculum=EGYPTIAN&gradeLevel=SEC_3&academicTerm=TERM_2').flush({
+      success: true,
+      data: [
+        {
+          _id: 'asm_gen_term2',
+          unit_package_id: null,
+          lecture_id: null,
+          title_ar: 'كويز عام ترم ثاني',
+          title_en: 'Term 2 General Quiz',
+          curriculum: 'EGYPTIAN',
+          grade_level: 'SEC_3',
+          academic_term: 'TERM_2',
+          assessment_type: 'QUIZ',
+          time_limit_minutes: 30,
+          is_published: true,
+          questions: []
+        }
+      ]
+    });
+    fixture.detectChanges();
+
+    expect(component.previewTerm()).toBe('TERM_2');
+    expect(hostEl.querySelector('[data-testid="grade-preview-active-term-badge"]')?.textContent?.trim()).toBe('الترم الثاني');
+    expect(component.generalQuizzes().map((q) => q.id)).toEqual(['asm_gen_term2']);
+  });
 });

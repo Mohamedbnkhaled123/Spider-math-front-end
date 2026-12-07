@@ -29,6 +29,33 @@
                 >
                   {{ activeTermLabel() }}
                 </span>
+                <div
+                  class="inline-flex items-center p-0.5 rounded-xl bg-surface-bg border border-surface-border shrink-0"
+                  data-testid="grade-preview-term-toggle"
+                >
+                  <button
+                    type="button"
+                    (click)="onTermChange('TERM_1')"
+                    class="px-2 py-0.5 rounded-lg text-[10px] font-bold transition-colors cursor-pointer"
+                    [class.bg-brand-primary]="previewTerm() === 'TERM_1'"
+                    [class.text-white]="previewTerm() === 'TERM_1'"
+                    [class.text-text-secondary]="previewTerm() !== 'TERM_1'"
+                    data-testid="grade-preview-term-1-btn"
+                  >
+                    {{ langService.isArabic() ? 'الترم ١' : 'Term 1' }}
+                  </button>
+                  <button
+                    type="button"
+                    (click)="onTermChange('TERM_2')"
+                    class="px-2 py-0.5 rounded-lg text-[10px] font-bold transition-colors cursor-pointer"
+                    [class.bg-brand-primary]="previewTerm() === 'TERM_2'"
+                    [class.text-white]="previewTerm() === 'TERM_2'"
+                    [class.text-text-secondary]="previewTerm() !== 'TERM_2'"
+                    data-testid="grade-preview-term-2-btn"
+                  >
+                    {{ langService.isArabic() ? 'الترم ٢' : 'Term 2' }}
+                  </button>
+                </div>
               }
             </div>
           </div>
@@ -276,8 +303,42 @@
               </button>
             </div>
           } @else if (activeTab() === 'LECTURES') {
-            <!-- Tab 1: Lectures grouped simply by Unit -->
+            <!-- Tab 1: Lectures grouped simply by Unit (+ General Quizzes shortcut banner when present) -->
             <div class="space-y-4" data-testid="grade-preview-lectures-list">
+              @if (generalQuizzes().length > 0) {
+                <div
+                  class="p-3 sm:p-3.5 rounded-2xl border border-amber-500/25 bg-amber-500/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                  data-testid="grade-preview-general-quizzes-banner"
+                >
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="w-8 h-8 rounded-xl bg-amber-500/15 border border-amber-500/25 flex items-center justify-center text-amber-600 dark:text-amber-400 shrink-0">
+                      <app-icon name="award" [size]="15" />
+                    </div>
+                    <div class="min-w-0">
+                      <p class="text-xs font-black text-text-primary">
+                        {{ formatGeneralQuizzesBannerText(generalQuizzes().length) }}
+                      </p>
+                      <p class="text-[11px] text-text-secondary">
+                        {{
+                          langService.isArabic()
+                            ? 'تظهر الكويزات العامة والامتحانات الشاملة في تبويب الكويزات والامتحانات'
+                            : 'General quizzes and comprehensive exams are listed in the Quizzes & Exams tab'
+                        }}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    (click)="setActiveTab('QUIZZES')"
+                    class="px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-black transition-colors flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
+                    data-testid="grade-preview-open-general-quizzes-btn"
+                  >
+                    <app-icon name="eye" [size]="13" />
+                    <span>{{ langService.isArabic() ? 'عرض الكويزات العامة' : 'View General Quizzes' }}</span>
+                  </button>
+                </div>
+              }
+
               @for (unit of previewUnits(); track unit.id) {
                 <div class="rounded-2xl border border-surface-border bg-surface-bg/50 p-3.5 sm:p-4 space-y-3">
                   <div class="flex items-center justify-between gap-2 pb-2 border-b border-surface-border/60">
@@ -379,69 +440,167 @@
               }
             </div>
           } @else {
-            <!-- Tab 2: Quizzes & Exams (Unit-linked + Grade-level) -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" data-testid="grade-preview-quizzes-list">
-              @for (quiz of previewQuizzes(); track quiz.id) {
-                <div
-                  class="p-3.5 rounded-2xl border border-surface-border bg-surface-bg/60 hover:border-brand-primary/50 transition-all flex flex-col justify-between gap-3"
-                  data-testid="grade-preview-quiz-card"
-                >
-                  <div class="space-y-1.5 min-w-0">
-                    <div class="flex items-center gap-1.5 flex-wrap">
-                      <span
-                        class="px-2 py-0.5 rounded-md text-[10px] font-bold border"
-                        [class.bg-purple-500/10]="quiz.isPlacementTest || quiz.assessmentType === 'HOMEWORK'"
-                        [class.text-purple-500]="quiz.isPlacementTest || quiz.assessmentType === 'HOMEWORK'"
-                        [class.border-purple-500/20]="quiz.isPlacementTest || quiz.assessmentType === 'HOMEWORK'"
-                        [class.bg-rose-500/10]="!quiz.isPlacementTest && quiz.assessmentType === 'COMPREHENSIVE_EXAM'"
-                        [class.text-rose-500]="!quiz.isPlacementTest && quiz.assessmentType === 'COMPREHENSIVE_EXAM'"
-                        [class.border-rose-500/20]="!quiz.isPlacementTest && quiz.assessmentType === 'COMPREHENSIVE_EXAM'"
-                        [class.bg-amber-500/10]="!quiz.isPlacementTest && quiz.assessmentType === 'QUIZ'"
-                        [class.text-amber-500]="!quiz.isPlacementTest && quiz.assessmentType === 'QUIZ'"
-                        [class.border-amber-500/20]="!quiz.isPlacementTest && quiz.assessmentType === 'QUIZ'"
-                      >
-                        {{ getQuizTypeLabel(quiz.assessmentType, quiz.isPlacementTest) }}
-                      </span>
-
-                      @if (getQuizUnitLabel(quiz); as unitLbl) {
-                        <span class="text-[10px] font-bold text-text-muted truncate max-w-[180px]">
-                          {{ unitLbl }}
-                        </span>
-                      }
-
-                      @if (!quiz.isPublished) {
-                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-surface-card text-text-muted border border-surface-border">
-                          {{ langService.isArabic() ? 'مسودة' : 'Draft' }}
-                        </span>
-                      }
-                    </div>
-
-                    <h4 class="text-xs sm:text-sm font-bold text-text-primary line-clamp-2 break-words">
-                      {{ getQuizTitle(quiz) }}
-                    </h4>
-
-                    <p class="text-[11px] font-mono text-text-muted">
-                      {{ formatQuizMeta(quiz) }}
-                    </p>
-                  </div>
-
-                  <button
-                    type="button"
-                    (click)="openQuizPreview(quiz)"
-                    class="w-full py-2 px-3 rounded-xl border border-brand-primary/30 bg-brand-primary/10 hover:bg-brand-primary hover:text-white text-brand-primary text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-                    data-testid="grade-preview-quiz-open-btn"
-                  >
-                    <app-icon name="eye" [size]="14" />
-                    <span>{{ langService.isArabic() ? 'معاينة' : 'Preview' }}</span>
-                  </button>
-                </div>
-              } @empty {
-                <div class="col-span-full p-10 rounded-2xl border border-surface-border bg-surface-bg text-center space-y-2" data-testid="grade-preview-empty-quizzes">
+            <!-- Tab 2: Quizzes & Exams (Separated into General Grade Quizzes vs. Lecture/Unit Quizzes) -->
+            <div class="space-y-5" data-testid="grade-preview-quizzes-list">
+              @if (previewQuizzes().length === 0) {
+                <div class="p-10 rounded-2xl border border-surface-border bg-surface-bg text-center space-y-2" data-testid="grade-preview-empty-quizzes">
                   <app-icon name="award" [size]="28" className="text-text-muted mx-auto" />
                   <p class="text-xs font-bold text-text-primary">
                     {{ langService.isArabic() ? 'لا توجد كويزات في هذا الصف' : 'No quizzes in this grade' }}
                   </p>
                 </div>
+              } @else {
+                @if (generalQuizzes().length > 0) {
+                  <div class="space-y-2.5" data-testid="grade-preview-general-quizzes-section">
+                    <div class="flex items-center justify-between gap-2 pb-1.5 border-b border-surface-border/70">
+                      <div class="flex items-center gap-2 min-w-0">
+                        <app-icon name="award" [size]="15" className="text-amber-500 shrink-0" />
+                        <h4 class="text-xs sm:text-sm font-black text-text-primary truncate">
+                          {{ langService.isArabic() ? 'كويزات عامة وامتحانات الصف' : 'General Grade Quizzes & Exams' }}
+                        </h4>
+                      </div>
+                      <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 shrink-0">
+                        {{ generalQuizzes().length }}
+                      </span>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      @for (quiz of generalQuizzes(); track quiz.id) {
+                        <div
+                          class="p-3.5 rounded-2xl border border-surface-border bg-surface-bg/60 hover:border-brand-primary/50 transition-all flex flex-col justify-between gap-3"
+                          data-testid="grade-preview-quiz-card"
+                        >
+                          <div class="space-y-1.5 min-w-0">
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                              <span
+                                class="px-2 py-0.5 rounded-md text-[10px] font-bold border"
+                                [class.bg-purple-500/10]="quiz.isPlacementTest || quiz.assessmentType === 'HOMEWORK'"
+                                [class.text-purple-500]="quiz.isPlacementTest || quiz.assessmentType === 'HOMEWORK'"
+                                [class.border-purple-500/20]="quiz.isPlacementTest || quiz.assessmentType === 'HOMEWORK'"
+                                [class.bg-rose-500/10]="!quiz.isPlacementTest && quiz.assessmentType === 'COMPREHENSIVE_EXAM'"
+                                [class.text-rose-500]="!quiz.isPlacementTest && quiz.assessmentType === 'COMPREHENSIVE_EXAM'"
+                                [class.border-rose-500/20]="!quiz.isPlacementTest && quiz.assessmentType === 'COMPREHENSIVE_EXAM'"
+                                [class.bg-amber-500/10]="!quiz.isPlacementTest && quiz.assessmentType === 'QUIZ'"
+                                [class.text-amber-500]="!quiz.isPlacementTest && quiz.assessmentType === 'QUIZ'"
+                                [class.border-amber-500/20]="!quiz.isPlacementTest && quiz.assessmentType === 'QUIZ'"
+                              >
+                                {{ getQuizTypeLabel(quiz.assessmentType, quiz.isPlacementTest, true) }}
+                              </span>
+
+                              <span class="text-[10px] font-bold text-text-muted">
+                                {{ langService.isArabic() ? 'عام للصف' : 'Grade-wide' }}
+                              </span>
+
+                              @if (!quiz.isPublished) {
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-surface-card text-text-muted border border-surface-border">
+                                  {{ langService.isArabic() ? 'مسودة' : 'Draft' }}
+                                </span>
+                              }
+                            </div>
+
+                            <h4 class="text-xs sm:text-sm font-bold text-text-primary line-clamp-2 break-words">
+                              {{ getQuizTitle(quiz) }}
+                            </h4>
+
+                            <p class="text-[11px] font-mono text-text-muted">
+                              {{ formatQuizMeta(quiz) }}
+                            </p>
+                          </div>
+
+                          <button
+                            type="button"
+                            (click)="openQuizPreview(quiz)"
+                            class="w-full py-2 px-3 rounded-xl border border-brand-primary/30 bg-brand-primary/10 hover:bg-brand-primary hover:text-white text-brand-primary text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                            data-testid="grade-preview-quiz-open-btn"
+                          >
+                            <app-icon name="eye" [size]="14" />
+                            <span>{{ langService.isArabic() ? 'معاينة' : 'Preview' }}</span>
+                          </button>
+                        </div>
+                      }
+                    </div>
+                  </div>
+                }
+
+                @if (unitAndLectureQuizzes().length > 0) {
+                  <div class="space-y-2.5" data-testid="grade-preview-unit-quizzes-section">
+                    <div class="flex items-center justify-between gap-2 pb-1.5 border-b border-surface-border/70">
+                      <div class="flex items-center gap-2 min-w-0">
+                        <app-icon name="book-open" [size]="15" className="text-brand-primary shrink-0" />
+                        <h4 class="text-xs sm:text-sm font-black text-text-primary truncate">
+                          {{ langService.isArabic() ? 'كويزات المحاضرات والوحدات' : 'Lecture & Unit Quizzes' }}
+                        </h4>
+                      </div>
+                      <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-brand-primary/10 text-brand-primary border border-brand-primary/20 shrink-0">
+                        {{ unitAndLectureQuizzes().length }}
+                      </span>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      @for (quiz of unitAndLectureQuizzes(); track quiz.id) {
+                        <div
+                          class="p-3.5 rounded-2xl border border-surface-border bg-surface-bg/60 hover:border-brand-primary/50 transition-all flex flex-col justify-between gap-3"
+                          data-testid="grade-preview-quiz-card"
+                        >
+                          <div class="space-y-1.5 min-w-0">
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                              <span
+                                class="px-2 py-0.5 rounded-md text-[10px] font-bold border"
+                                [class.bg-purple-500/10]="quiz.isPlacementTest || quiz.assessmentType === 'HOMEWORK'"
+                                [class.text-purple-500]="quiz.isPlacementTest || quiz.assessmentType === 'HOMEWORK'"
+                                [class.border-purple-500/20]="quiz.isPlacementTest || quiz.assessmentType === 'HOMEWORK'"
+                                [class.bg-rose-500/10]="!quiz.isPlacementTest && quiz.assessmentType === 'COMPREHENSIVE_EXAM'"
+                                [class.text-rose-500]="!quiz.isPlacementTest && quiz.assessmentType === 'COMPREHENSIVE_EXAM'"
+                                [class.border-rose-500/20]="!quiz.isPlacementTest && quiz.assessmentType === 'COMPREHENSIVE_EXAM'"
+                                [class.bg-amber-500/10]="!quiz.isPlacementTest && quiz.assessmentType === 'QUIZ'"
+                                [class.text-amber-500]="!quiz.isPlacementTest && quiz.assessmentType === 'QUIZ'"
+                                [class.border-amber-500/20]="!quiz.isPlacementTest && quiz.assessmentType === 'QUIZ'"
+                              >
+                                {{ getQuizTypeLabel(quiz.assessmentType, quiz.isPlacementTest, false) }}
+                              </span>
+
+                              @if (getQuizUnitLabel(quiz); as unitLbl) {
+                                <span class="text-[10px] font-bold text-text-muted truncate max-w-[180px]">
+                                  {{ unitLbl }}
+                                </span>
+                              }
+
+                              @if (getQuizLectureLabel(quiz); as lecLbl) {
+                                <span class="text-[10px] font-bold text-brand-primary truncate max-w-[180px]">
+                                  {{ lecLbl }}
+                                </span>
+                              }
+
+                              @if (!quiz.isPublished) {
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-surface-card text-text-muted border border-surface-border">
+                                  {{ langService.isArabic() ? 'مسودة' : 'Draft' }}
+                                </span>
+                              }
+                            </div>
+
+                            <h4 class="text-xs sm:text-sm font-bold text-text-primary line-clamp-2 break-words">
+                              {{ getQuizTitle(quiz) }}
+                            </h4>
+
+                            <p class="text-[11px] font-mono text-text-muted">
+                              {{ formatQuizMeta(quiz) }}
+                            </p>
+                          </div>
+
+                          <button
+                            type="button"
+                            (click)="openQuizPreview(quiz)"
+                            class="w-full py-2 px-3 rounded-xl border border-brand-primary/30 bg-brand-primary/10 hover:bg-brand-primary hover:text-white text-brand-primary text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                            data-testid="grade-preview-quiz-open-btn"
+                          >
+                            <app-icon name="eye" [size]="14" />
+                            <span>{{ langService.isArabic() ? 'معاينة' : 'Preview' }}</span>
+                          </button>
+                        </div>
+                      }
+                    </div>
+                  </div>
+                }
               }
             </div>
           }

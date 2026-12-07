@@ -996,7 +996,6 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
       youtubeUrl: (form.youtubeUrl || '').trim(),
       googleDrivePdfFileId: sanitized.driveId,
       isPrintAllowed: form.isPrintAllowed,
-      durationMinutes: sanitized.hasVideo ? form.durationMinutes || 45 : 0,
       isFreeTrial: !!form.isFreeTrial,
       xpReward: form.xpReward
     };
@@ -1004,6 +1003,11 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
     this.http.post<{ success: boolean; data: any }>('/api/v1/admin/lectures', payload).subscribe({
       next: (res) => {
         const c = res?.data;
+        const resolvedDurationMinutes = sanitized.hasVideo
+          ? c?.video_duration_sec
+            ? Math.max(1, Math.round(Number(c.video_duration_sec) / 60))
+            : 0
+          : 0;
         const newLec: LectureAdminItem = {
           id: c?._id || c?.id,
           order: c?.order_index || unit.lectures.length + 1,
@@ -1013,7 +1017,7 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
           encryptedVideoId: c?.youtube_encrypted_id || '',
           googleDrivePdfFileId: sanitized.driveId,
           isPrintAllowed: form.isPrintAllowed,
-          durationMinutes: sanitized.hasVideo ? form.durationMinutes || 45 : 0,
+          durationMinutes: resolvedDurationMinutes,
           isFreeTrial: !!form.isFreeTrial,
           xpReward: form.xpReward
         };
@@ -1044,7 +1048,6 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
       youtubeUrl: (form.youtubeUrl || '').trim(),
       googleDrivePdfFileId: sanitized.driveId,
       isPrintAllowed: form.isPrintAllowed,
-      durationMinutes: sanitized.hasVideo ? form.durationMinutes || 45 : 0,
       isFreeTrial: !!form.isFreeTrial,
       xpReward: form.xpReward
     };
@@ -1061,7 +1064,11 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
                 youtubeUrl: (form.youtubeUrl || '').trim(),
                 googleDrivePdfFileId: sanitized.driveId,
                 isPrintAllowed: form.isPrintAllowed,
-                durationMinutes: sanitized.hasVideo ? form.durationMinutes || 45 : 0,
+                durationMinutes: sanitized.hasVideo
+                  ? d?.video_duration_sec
+                    ? Math.max(1, Math.round(Number(d.video_duration_sec) / 60))
+                    : l.durationMinutes || 0
+                  : 0,
                 isFreeTrial: !!form.isFreeTrial,
                 xpReward: form.xpReward,
                 encryptedVideoId: d?.youtube_encrypted_id || (form.youtubeUrl?.trim() ? l.encryptedVideoId : '')

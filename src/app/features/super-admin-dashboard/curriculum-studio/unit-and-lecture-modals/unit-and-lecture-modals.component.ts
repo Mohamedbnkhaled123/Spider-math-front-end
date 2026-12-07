@@ -19,7 +19,7 @@ export interface LectureFormValue {
   youtubeUrl: string;
   googleDrivePdfFileId: string;
   isPrintAllowed: boolean;
-  durationMinutes: number;
+  durationMinutes?: number;
   isFreeTrial: boolean;
   xpReward: number | null;
 }
