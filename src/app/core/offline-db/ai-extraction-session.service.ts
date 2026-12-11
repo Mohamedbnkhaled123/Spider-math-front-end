@@ -5,7 +5,8 @@ import {
   IAiExtractionSessionRecord,
   IAssessmentExtractionSource,
   ICachedFileSession,
-  IStagedQuestion
+  IStagedQuestion,
+  IStagedQuestionOriginalSnapshot
 } from '@core/models';
 
 /**
@@ -21,6 +22,23 @@ export class AiExtractionSessionService {
   private readonly memoryCache = new Map<string, IAiExtractionSessionRecord>();
   private readonly saveSeqByAssessment = new Map<string, number>();
 
+  private cloneOriginalSnapshot(
+    snap: IStagedQuestionOriginalSnapshot | undefined,
+    stripBlobs = false
+  ): IStagedQuestionOriginalSnapshot | undefined {
+    if (!snap) return undefined;
+    return {
+      ...snap,
+      options: Array.isArray(snap.options) ? [...snap.options] : ['', '', '', ''],
+      acceptedAnswers: Array.isArray(snap.acceptedAnswers) ? [...snap.acceptedAnswers] : undefined,
+      box_2d: Array.isArray(snap.box_2d)
+        ? ([...snap.box_2d] as [number, number, number, number])
+        : undefined,
+      localCropBlob: stripBlobs ? null : (snap.localCropBlob ?? null),
+      moduleIndex: snap.moduleIndex === 2 ? 2 : 1
+    };
+  }
+
   private cloneStagedQuestions(list: IStagedQuestion[] | undefined, stripBlobs = false): IStagedQuestion[] {
     if (!Array.isArray(list)) return [];
     return list.map((q) => ({
@@ -30,7 +48,10 @@ export class AiExtractionSessionService {
       acceptedAnswers: Array.isArray(q.acceptedAnswers) ? [...q.acceptedAnswers] : undefined,
       accepted_answers: Array.isArray(q.accepted_answers) ? [...q.accepted_answers] : undefined,
       box_2d: Array.isArray(q.box_2d) ? ([...q.box_2d] as [number, number, number, number]) : undefined,
-      moduleIndex: q.moduleIndex === 2 ? 2 : 1
+      moduleIndex: q.moduleIndex === 2 ? 2 : 1,
+      ...(q.originalSnapshot
+        ? { originalSnapshot: this.cloneOriginalSnapshot(q.originalSnapshot, stripBlobs) }
+        : {})
     }));
   }
 
@@ -226,7 +247,15 @@ export class AiExtractionSessionService {
           stagedQuestions: idbPayload.stagedQuestions.map((q) => ({
             ...q,
             pageDataUrl: null,
-            localCropPreviewUrl: null
+            localCropPreviewUrl: null,
+            ...(q.originalSnapshot
+              ? {
+                  originalSnapshot: {
+                    ...q.originalSnapshot,
+                    localCropPreviewUrl: null
+                  }
+                }
+              : {})
           }))
         });
       } catch {

@@ -5,7 +5,8 @@ import { firstValueFrom } from 'rxjs';
 import {
   AiExtractionMode,
   IAdminAssessmentQuestion,
-  IStagedQuestion
+  IStagedQuestion,
+  IStagedQuestionOriginalSnapshot
 } from '@core/models';
 import {
   applyBoundingBoxPadding,
@@ -142,6 +143,38 @@ export class AiExtractionApiService {
         ? rawQ.options.map((o) => (o || '').trim()).filter((o) => o.length > 0)
         : [];
       const isActuallyMcq = validRawOptions.length >= 2;
+      const resolvedType = isActuallyMcq ? 'MCQ' : 'ESSAY';
+      const resolvedOptions = isActuallyMcq ? [...rawQ.options] : ['', '', '', ''];
+      const resolvedCorrectIndex = rawQ.correct_option_index ?? 0;
+      const resolvedPoints = rawQ.points > 0 ? rawQ.points : 1;
+      const resolvedModuleIndex: 1 | 2 =
+        ctx.isMultiModule && ctx.targetModuleIndex === 2 ? 2 : 1;
+      const resolvedHasDiagram =
+        !isTextOnlyMode && (Boolean(rawQ.has_geometry_diagram) || Boolean(effectiveBox));
+      const resolvedBox2d = isTextOnlyMode
+        ? undefined
+        : effectiveBox
+          ? ([...effectiveBox] as [number, number, number, number])
+          : undefined;
+      const resolvedCropBlob = isTextOnlyMode ? null : localCropBlob;
+      const resolvedCropPreviewUrl = isTextOnlyMode ? null : localCropPreviewUrl;
+
+      const originalSnapshot: IStagedQuestionOriginalSnapshot = {
+        type: resolvedType,
+        question_text: rawQ.question_text || '',
+        options: [...resolvedOptions],
+        correct_option_index: resolvedCorrectIndex,
+        points: resolvedPoints,
+        moduleIndex: resolvedModuleIndex,
+        has_geometry_diagram: resolvedHasDiagram,
+        box_2d: resolvedBox2d
+          ? ([...resolvedBox2d] as [number, number, number, number])
+          : undefined,
+        localCropBlob: resolvedCropBlob,
+        localCropPreviewUrl: resolvedCropPreviewUrl,
+        question_image_url: null,
+        isManualCrop: false
+      };
 
       staged.push({
         id: `staged_${Date.now()}_${ctx.pageNumber}_${i}_${Math.random().toString(36).substring(2, 7)}`,
@@ -149,17 +182,18 @@ export class AiExtractionApiService {
         pageNumber: ctx.pageNumber,
         pageDataUrl: ctx.pageDataUrl,
         question_text: rawQ.question_text || '',
-        type: isActuallyMcq ? 'MCQ' : 'ESSAY',
-        options: isActuallyMcq ? [...rawQ.options] : ['', '', '', ''],
-        correct_option_index: rawQ.correct_option_index ?? 0,
-        points: rawQ.points > 0 ? rawQ.points : 1,
-        has_geometry_diagram:
-          !isTextOnlyMode && (Boolean(rawQ.has_geometry_diagram) || Boolean(effectiveBox)),
-        box_2d: isTextOnlyMode ? undefined : effectiveBox,
-        localCropBlob: isTextOnlyMode ? null : localCropBlob,
-        localCropPreviewUrl: isTextOnlyMode ? null : localCropPreviewUrl,
+        type: resolvedType,
+        options: [...resolvedOptions],
+        correct_option_index: resolvedCorrectIndex,
+        points: resolvedPoints,
+        has_geometry_diagram: resolvedHasDiagram,
+        box_2d: resolvedBox2d,
+        localCropBlob: resolvedCropBlob,
+        localCropPreviewUrl: resolvedCropPreviewUrl,
         question_image_url: null,
-        moduleIndex: ctx.isMultiModule && ctx.targetModuleIndex === 2 ? 2 : 1
+        isManualCrop: false,
+        moduleIndex: resolvedModuleIndex,
+        originalSnapshot
       });
     }
 
@@ -214,6 +248,33 @@ export class AiExtractionApiService {
     });
   }
 
+  private async dataUrlToBlob(dataUrl: string | null | undefined): Promise<Blob | null> {
+    if (!dataUrl || !dataUrl.startsWith('data:image/')) return null;
+    try {
+      const commaIdx = dataUrl.indexOf(',');
+      if (commaIdx === -1) return null;
+      const header = dataUrl.slice(0, commaIdx);
+      const body = dataUrl.slice(commaIdx + 1);
+      const mimeMatch = header.match(/^data:([^;]+)/i);
+      const mime = mimeMatch ? mimeMatch[1] : 'image/webp';
+      if (/;base64/i.test(header)) {
+        const binary = atob(body);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) {
+          bytes[i] = binary.charCodeAt(i);
+        }
+        return new Blob([bytes], { type: mime });
+      }
+      return new Blob([decodeURIComponent(body)], { type: mime });
+    } catch {
+      try {
+        return await fetch(dataUrl).then((r) => r.blob());
+      } catch {
+        return null;
+      }
+    }
+  }
+
   async prepareQuestionsForInsertion(
     checked: IStagedQuestion[],
     isMultiModule: boolean,
@@ -221,9 +282,23 @@ export class AiExtractionApiService {
     isArabic: boolean
   ): Promise<IAdminAssessmentQuestion[]> {
     for (const q of checked) {
-      if (q.localCropBlob && !q.question_image_url) {
+      if (
+        !q.question_image_url &&
+        (q.localCropBlob || q.localCropPreviewUrl?.startsWith('data:image/'))
+      ) {
+        const blobToUpload =
+          q.localCropBlob || (await this.dataUrlToBlob(q.localCropPreviewUrl));
+        if (!blobToUpload) {
+          q.question_image_url = q.localCropPreviewUrl || null;
+          continue;
+        }
         try {
-          q.question_image_url = await uploadBlobToCloudinary(q.localCropBlob, 'question', this.http);
+          q.question_image_url = await uploadBlobToCloudinary(
+            blobToUpload,
+            'question',
+            this.http,
+            q.isManualCrop ? { maxWidth: 1600 } : undefined
+          );
         } catch {
           q.question_image_url = q.localCropPreviewUrl || null;
         }

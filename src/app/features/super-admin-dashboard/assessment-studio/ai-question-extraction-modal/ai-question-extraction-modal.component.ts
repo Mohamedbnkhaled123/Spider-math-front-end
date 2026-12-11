@@ -150,12 +150,18 @@ export class AiQuestionExtractionModalComponent implements OnDestroy {
   private wasOpen = false;
   private activeHydrationToken = 0;
   private pendingPdfPageNavigation: number | null = null;
+  currentCanvasPageNumber: number | null = null;
+  private static readonly MAX_CACHED_PAGE_CANVASES = 8;
+  private readonly pageCanvasCache = new Map<number, HTMLCanvasElement>();
 
   constructor() {
     this.store.bindCallbacks({
       getAssessmentId: () => this.assessmentId(),
       isMultiModule: () => this.isMultiModule(),
-      onSessionChanged: () => this.emitFileSession(),
+      onSessionChanged: () => {
+        this.syncCanvasPageNumberFromCurrent();
+        this.emitFileSession();
+      },
       onExtractionSourceUpdated: (source) => this.extractionSourceUpdated.emit(source),
       onMarkForCheck: () => this.cdr.markForCheck(),
       onPersistState: () => this.persistCurrentExtractionState()
@@ -181,6 +187,7 @@ export class AiQuestionExtractionModalComponent implements OnDestroy {
 
   ngOnDestroy(): void {
     this.store.clearPendingPageSync();
+    this.clearPageCanvasCache();
     this.modalNav.dismissModalWithoutHistoryBack('ai-question-extraction-modal');
   }
 
@@ -204,16 +211,101 @@ export class AiQuestionExtractionModalComponent implements OnDestroy {
     return this.store.buildCurrentExtractionSource();
   }
 
-  hydrateRemoteExtractionSource(session?: ICachedFileSession | null): Promise<void> {
-    return this.store.hydrateRemoteExtractionSource(session);
+  async hydrateRemoteExtractionSource(session?: ICachedFileSession | null): Promise<void> {
+    await this.store.hydrateRemoteExtractionSource(session);
+    this.syncCanvasPageNumberFromCurrent();
+    if (this.fileType() === 'image') {
+      const imgs = this.uploadedImages();
+      for (let i = 0; i < imgs.length; i++) {
+        if (imgs[i]?.canvas) {
+          this.cachePageCanvas(i + 1, imgs[i].canvas);
+        }
+      }
+    }
   }
 
   retryRemoteDownload(): void {
-    void this.store.hydrateRemoteExtractionSource(null);
+    void this.hydrateRemoteExtractionSource(null);
   }
 
   private restoreCachedSession(session: ICachedFileSession): void {
     this.store.restoreCachedSession(session);
+    this.syncCanvasPageNumberFromCurrent();
+  }
+
+  private syncCanvasPageNumberFromCurrent(): void {
+    this.currentCanvasPageNumber = this.currentCanvas ? this.currentPageNumber() : null;
+  }
+
+  private cloneCanvas(source: HTMLCanvasElement): HTMLCanvasElement | null {
+    if (!source || source.width <= 0 || source.height <= 0 || typeof document === 'undefined') {
+      return null;
+    }
+    const clone = document.createElement('canvas');
+    clone.setAttribute('dir', 'ltr');
+    clone.style.direction = 'ltr';
+    clone.width = source.width;
+    clone.height = source.height;
+    const ctx = clone.getContext('2d');
+    if (!ctx) return null;
+    (ctx as CanvasRenderingContext2D).direction = 'ltr';
+    ctx.drawImage(source, 0, 0);
+    return clone;
+  }
+
+  private cachePageCanvas(pageNum: number, source: HTMLCanvasElement, alreadyDetached = false): void {
+    if (!source || source.width <= 0 || source.height <= 0) return;
+    const entryCanvas = alreadyDetached ? source : this.cloneCanvas(source);
+    if (!entryCanvas) return;
+
+    if (this.pageCanvasCache.has(pageNum)) {
+      const existing = this.pageCanvasCache.get(pageNum);
+      this.pageCanvasCache.delete(pageNum);
+      if (existing && existing !== entryCanvas && existing !== this.currentCanvas) {
+        existing.width = 0;
+        existing.height = 0;
+      }
+    }
+    this.pageCanvasCache.set(pageNum, entryCanvas);
+
+    if (this.pageCanvasCache.size > AiQuestionExtractionModalComponent.MAX_CACHED_PAGE_CANVASES) {
+      const referencedPages = new Set<number>();
+      for (const q of this.stagedQuestions()) {
+        if (typeof q.pageNumber === 'number' && q.pageNumber >= 1) {
+          referencedPages.add(q.pageNumber);
+        }
+      }
+
+      while (this.pageCanvasCache.size > AiQuestionExtractionModalComponent.MAX_CACHED_PAGE_CANVASES) {
+        let evictKey: number | undefined;
+        for (const key of this.pageCanvasCache.keys()) {
+          if (!referencedPages.has(key)) {
+            evictKey = key;
+            break;
+          }
+        }
+        if (evictKey === undefined) {
+          evictKey = this.pageCanvasCache.keys().next().value;
+        }
+        if (evictKey === undefined) break;
+        const evicted = this.pageCanvasCache.get(evictKey);
+        this.pageCanvasCache.delete(evictKey);
+        if (evicted && evicted !== this.currentCanvas) {
+          evicted.width = 0;
+          evicted.height = 0;
+        }
+      }
+    }
+  }
+
+  private clearPageCanvasCache(): void {
+    for (const canvas of this.pageCanvasCache.values()) {
+      if (canvas !== this.currentCanvas) {
+        canvas.width = 0;
+        canvas.height = 0;
+      }
+    }
+    this.pageCanvasCache.clear();
   }
 
   private syncOnOpenChange(
@@ -252,6 +344,8 @@ export class AiQuestionExtractionModalComponent implements OnDestroy {
       this.store.bumpCloudDownloadToken();
       this.store.clearPendingPageSync();
       this.store.resetFileAndCloudState();
+      this.currentCanvasPageNumber = null;
+      this.clearPageCanvasCache();
 
       const memoryStaged = this.store.stagedByAssessment.get(effId);
       const effectiveSession =
@@ -263,7 +357,7 @@ export class AiQuestionExtractionModalComponent implements OnDestroy {
       this.stagedQuestions.set(restoredStaged);
 
       if (effectiveSession) {
-        this.store.restoreCachedSession(effectiveSession);
+        this.restoreCachedSession(effectiveSession);
         this.currentStep.set(
           restoredStaged.length > 0 && syncPersisted?.currentStep !== 'PREVIEW_AND_PAGE'
             ? 'STAGING_REVIEW'
@@ -303,7 +397,7 @@ export class AiQuestionExtractionModalComponent implements OnDestroy {
       );
 
       if (effectiveSession && needsRecovery) {
-        this.store.restoreCachedSession(effectiveSession);
+        this.restoreCachedSession(effectiveSession);
         void this.store.rebuildOrHydrateSession(effectiveSession);
       } else if (session?.pageNumber) {
         this.currentPageNumber.set(session.pageNumber);
@@ -329,7 +423,7 @@ export class AiQuestionExtractionModalComponent implements OnDestroy {
       this.currentStep() === 'UPLOAD_AND_SELECT'
     ) {
       this.pendingPdfPageNavigation = null;
-      this.store.restoreCachedSession(session);
+      this.restoreCachedSession(session);
       const staged = session.stagedQuestions || [];
       if (staged.length > 0) {
         this.stagedQuestions.set(staged);
@@ -366,7 +460,7 @@ export class AiQuestionExtractionModalComponent implements OnDestroy {
       cachedSession.remoteFileUrl ||
       cachedSession.remoteFileUrls?.length
     ) {
-      this.store.restoreCachedSession(cachedSession);
+      this.restoreCachedSession(cachedSession);
       await this.store.rebuildOrHydrateSession(cachedSession);
     }
     if (staged.length > 0) this.currentStep.set('STAGING_REVIEW');
@@ -462,6 +556,7 @@ export class AiQuestionExtractionModalComponent implements OnDestroy {
     // operate on the prior page while the newly selected page is rendering or encoding.
     this.currentDataUrl.set(null);
     this.currentCanvas = null;
+    this.currentCanvasPageNumber = null;
     this.persistPageToSessionStorage(this.getEffectiveAssessmentId(), this.fileName(), page);
     this.store.scheduleRemotePageSync();
   }
@@ -544,6 +639,8 @@ export class AiQuestionExtractionModalComponent implements OnDestroy {
       this.rangeEndPage.set(1);
       this.currentDataUrl.set(null);
       this.currentCanvas = null;
+      this.currentCanvasPageNumber = null;
+      this.clearPageCanvasCache();
       this.totalPages.set(1);
     }
     const storedPage = this.getStoredPageFromSessionStorage(this.getEffectiveAssessmentId(), file.name);
@@ -627,9 +724,16 @@ export class AiQuestionExtractionModalComponent implements OnDestroy {
         this.rangeStartPage.set(1);
         this.rangeEndPage.set(Math.min(items.length, this.maxExtractablePages));
       }
+      this.clearPageCanvasCache();
       this.totalPages.set(items.length);
       this.currentPageNumber.set(1);
       this.currentCanvas = items[0].canvas;
+      this.currentCanvasPageNumber = items[0].canvas ? 1 : null;
+      for (let i = 0; i < items.length; i++) {
+        if (items[i]?.canvas) {
+          this.cachePageCanvas(i + 1, items[i].canvas);
+        }
+      }
       this.currentDataUrl.set(items[0].dataUrl);
       this.store.nextUploadTokenFor(this.getEffectiveAssessmentId());
       this.store.bumpCloudDownloadToken();
@@ -664,6 +768,10 @@ export class AiQuestionExtractionModalComponent implements OnDestroy {
     if (!entry) return;
     this.currentPageNumber.set(clamped);
     this.currentCanvas = entry.canvas;
+    this.currentCanvasPageNumber = entry.canvas ? clamped : null;
+    if (entry.canvas) {
+      this.cachePageCanvas(clamped, entry.canvas);
+    }
     this.currentDataUrl.set(entry.dataUrl);
     this.emitFileSession();
     this.persistCurrentExtractionState();
@@ -681,6 +789,10 @@ export class AiQuestionExtractionModalComponent implements OnDestroy {
       this.pendingPdfPageNavigation = null;
     }
     this.currentCanvas = event.canvas;
+    this.currentCanvasPageNumber = event.canvas ? event.pageNumber : null;
+    if (event.canvas) {
+      this.cachePageCanvas(event.pageNumber, event.canvas);
+    }
     this.currentDataUrl.set(event.dataUrl);
     this.currentPageNumber.set(event.pageNumber);
     this.totalPages.set(event.totalPages);
@@ -783,15 +895,20 @@ export class AiQuestionExtractionModalComponent implements OnDestroy {
         if (this.fileType() === 'image' && this.uploadedImages().length > 1) {
           pageDataUrl = this.uploadedImages()[p - 1]?.dataUrl || null;
           pageCanvas = this.uploadedImages()[p - 1]?.canvas || null;
+          if (pageCanvas) this.cachePageCanvas(p, pageCanvas);
         } else if (p === this.currentPageNumber() && this.currentDataUrl()) {
           pageDataUrl = this.currentDataUrl();
           pageCanvas = this.currentCanvas;
+          if (pageCanvas) this.cachePageCanvas(p, pageCanvas);
         } else {
           const viewer = this.pdfViewer();
           if (!viewer) throw new Error('PDF viewer is not available');
           const rendered = await viewer.renderPageToDataUrl(p);
           pageDataUrl = rendered.dataUrl;
           pageCanvas = rendered.canvas;
+          if (pageCanvas && pageCanvas.width > 0 && pageCanvas.height > 0) {
+            this.cachePageCanvas(p, pageCanvas, true);
+          }
         }
 
         try {
@@ -842,6 +959,7 @@ export class AiQuestionExtractionModalComponent implements OnDestroy {
         const entry = this.uploadedImages()[lastPage - 1];
         if (entry) {
           this.currentCanvas = entry.canvas;
+          this.currentCanvasPageNumber = entry.canvas ? lastPage : null;
           this.currentDataUrl.set(entry.dataUrl);
         }
       }
@@ -911,6 +1029,66 @@ export class AiQuestionExtractionModalComponent implements OnDestroy {
     });
   }
 
+  promptUndoToOriginal(q: IStagedQuestion): void {
+    if (!q.originalSnapshot) return;
+    const isAr = this.langService.isArabic();
+    this.confirmationDialog.set({
+      title: isAr ? 'التراجع عن التعديلات' : 'Undo to Original',
+      message: isAr
+        ? 'هل أنت متأكد من تجاهل التعديلات الحالية واستعادة النسخة الأصلية (النص والخيارات والإجابات والصورة)؟'
+        : 'Are you sure you want to discard current edits and restore the original version (text, options, answers, and image)?',
+      confirmText: isAr ? 'نعم، استعادة الأصل' : 'Yes, Restore Original',
+      cancelText: isAr ? 'إلغاء' : 'Cancel',
+      tone: 'warning',
+      icon: 'rotate-ccw',
+      dialogTestId: 'staged-undo-original-dialog',
+      confirmTestId: 'staged-undo-original-confirm-btn',
+      cancelTestId: 'staged-undo-original-cancel-btn',
+      onConfirm: () => {
+        this.undoStagedQuestionToOriginal(q.id);
+        this.confirmationDialog.set(null);
+      }
+    });
+  }
+
+  undoStagedQuestionToOriginal(id: string): void {
+    let didRestore = false;
+    this.stagedQuestions.update((list) =>
+      list.map((item) => {
+        if (item.id !== id || !item.originalSnapshot) return item;
+        didRestore = true;
+        const snap = item.originalSnapshot;
+        const restoredAccepted = Array.isArray(snap.acceptedAnswers)
+          ? [...snap.acceptedAnswers]
+          : undefined;
+        return {
+          ...item,
+          type: snap.type,
+          question_text: snap.question_text,
+          options: Array.isArray(snap.options) ? [...snap.options] : ['', '', '', ''],
+          correct_option_index: snap.correct_option_index,
+          acceptedAnswers: restoredAccepted,
+          accepted_answers: restoredAccepted ? [...restoredAccepted] : undefined,
+          points: snap.points,
+          moduleIndex: snap.moduleIndex === 2 ? 2 : 1,
+          has_geometry_diagram: Boolean(snap.has_geometry_diagram),
+          box_2d: Array.isArray(snap.box_2d)
+            ? ([...snap.box_2d] as [number, number, number, number])
+            : undefined,
+          localCropBlob: snap.localCropBlob ?? null,
+          localCropPreviewUrl: snap.localCropPreviewUrl ?? null,
+          question_image_url: snap.question_image_url ?? null,
+          isManualCrop: snap.isManualCrop ?? false,
+          originalSnapshot: snap
+        };
+      })
+    );
+    if (didRestore) {
+      this.persistCurrentExtractionState();
+      this.cdr.markForCheck();
+    }
+  }
+
   closeConfirmation(): void {
     this.confirmationDialog.set(null);
   }
@@ -925,7 +1103,8 @@ export class AiQuestionExtractionModalComponent implements OnDestroy {
               localCropPreviewUrl: null,
               question_image_url: null,
               has_geometry_diagram: false,
-              box_2d: undefined
+              box_2d: undefined,
+              isManualCrop: false
             }
           : item
       )
@@ -986,6 +1165,32 @@ export class AiQuestionExtractionModalComponent implements OnDestroy {
     this.cdr.markForCheck();
   }
 
+  resolveSlicerImageSource(): string | HTMLCanvasElement | Blob | null {
+    const q = this.activeSlicingQuestion();
+    if (!q) {
+      return this.currentCanvas || this.currentDataUrl();
+    }
+    const p = q.pageNumber;
+    if (typeof p === 'number' && p >= 1) {
+      const cachedCanvas = this.pageCanvasCache.get(p);
+      if (cachedCanvas) return cachedCanvas;
+      if (this.currentCanvas && this.currentCanvasPageNumber === p) {
+        return this.currentCanvas;
+      }
+      if (this.fileType() === 'image') {
+        const imgCanvas = this.uploadedImages()[p - 1]?.canvas;
+        if (imgCanvas) return imgCanvas;
+      }
+      return (
+        q.pageDataUrl ||
+        (this.currentCanvasPageNumber === p ? this.currentDataUrl() : null) ||
+        this.currentDataUrl() ||
+        this.currentCanvas
+      );
+    }
+    return this.currentCanvas || q.pageDataUrl || this.currentDataUrl();
+  }
+
   openManualSlicerForQuestion(q: IStagedQuestion): void {
     this.activeSlicingQuestion.set(q);
     this.slicerInitialBox2d.set(q.box_2d || null);
@@ -1004,7 +1209,8 @@ export class AiQuestionExtractionModalComponent implements OnDestroy {
               box_2d: result.box_2d || item.box_2d,
               localCropBlob: result.blob,
               localCropPreviewUrl: result.dataUrl,
-              question_image_url: null
+              question_image_url: null,
+              isManualCrop: true
             }
           : item
       )
@@ -1109,7 +1315,12 @@ export class AiQuestionExtractionModalComponent implements OnDestroy {
     this.isInserting.set(true);
     this.errorMessage.set(null);
     try {
-      const needsImageUpload = checked.some((q) => Boolean(q.localCropBlob && !q.question_image_url));
+      const needsImageUpload = checked.some((q) =>
+        Boolean(
+          !q.question_image_url &&
+            (q.localCropBlob || q.localCropPreviewUrl?.startsWith('data:image/'))
+        )
+      );
       const finalQuestions = needsImageUpload
         ? await this.extractionApi.prepareQuestionsForInsertion(
             checked,

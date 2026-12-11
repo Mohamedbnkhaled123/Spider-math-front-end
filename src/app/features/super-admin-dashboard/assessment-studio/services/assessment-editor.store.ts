@@ -92,6 +92,8 @@ export class AssessmentEditorStore {
   readonly newQuestionYoutubeUrl = signal<string>('');
   readonly newQuestionSolutionType = signal<'VIDEO' | 'POST'>('VIDEO');
   readonly editingQuestionId = signal<string | null>(null);
+  readonly composerOriginalSnapshot = signal<AdminQuestionComposerDraft | null>(null);
+  private wasComposerEmptyBeforeLastChange = false;
 
   // Virtual Keyboard & AI / Slicer State
   readonly isMathKeyboardOpen = signal<boolean>(false);
@@ -145,6 +147,32 @@ export class AssessmentEditorStore {
     };
   });
 
+  readonly isComposerDirtyFromOriginal = computed<boolean>(() => {
+    const snap = this.composerOriginalSnapshot();
+    if (!snap) return false;
+    const cur = this.composerDraft();
+    if (cur.type !== snap.type) return true;
+    if ((cur.textAr || '') !== (snap.textAr || '')) return true;
+    if ((cur.imageUrl || null) !== (snap.imageUrl || null)) return true;
+    if (cur.correctIndex !== snap.correctIndex) return true;
+    if ((cur.youtubeUrl || '') !== (snap.youtubeUrl || '')) return true;
+    if (cur.solutionType !== snap.solutionType) return true;
+    if (cur.points !== snap.points) return true;
+    if (cur.moduleIndex !== snap.moduleIndex) return true;
+
+    if (cur.options.length !== snap.options.length) return true;
+    for (let i = 0; i < cur.options.length; i++) {
+      if ((cur.options[i] || '') !== (snap.options[i] || '')) return true;
+    }
+
+    if (cur.acceptedAnswers.length !== snap.acceptedAnswers.length) return true;
+    for (let i = 0; i < cur.acceptedAnswers.length; i++) {
+      if ((cur.acceptedAnswers[i] || '') !== (snap.acceptedAnswers[i] || '')) return true;
+    }
+
+    return false;
+  });
+
   readonly editorSettingsFormValue = computed<AssessmentSettingsFormValue | null>(() => {
     const asm = this.activeAssessment();
     if (!asm) return null;
@@ -170,6 +198,7 @@ export class AssessmentEditorStore {
       referenceSheetUrl: asm.referenceSheetUrl || null,
       isPlacementTest: !!asm.isPlacementTest,
       requiresTeacherReview: !!asm.requiresTeacherReview,
+      requiresPassToUnlockNext: asm.requiresPassToUnlockNext !== false,
       xpReward: asm.xpReward ?? null
     };
   });
@@ -207,12 +236,32 @@ export class AssessmentEditorStore {
       referenceSheetUrl: next.referenceSheetUrl,
       isPlacementTest: next.isPlacementTest,
       requiresTeacherReview: next.requiresTeacherReview,
+      requiresPassToUnlockNext: next.requiresPassToUnlockNext !== false,
       xpReward: next.xpReward ?? null
     });
     this.triggerDraftAutoSave(false);
   }
 
+  private cloneComposerDraft(draft: AdminQuestionComposerDraft): AdminQuestionComposerDraft {
+    return {
+      type: draft.type,
+      textAr: draft.textAr || '',
+      imageUrl: draft.imageUrl || null,
+      options: Array.isArray(draft.options) ? [...draft.options] : ['', '', '', ''],
+      correctIndex: Number.isFinite(draft.correctIndex) ? draft.correctIndex : 0,
+      acceptedAnswers:
+        Array.isArray(draft.acceptedAnswers) && draft.acceptedAnswers.length > 0
+          ? [...draft.acceptedAnswers]
+          : [''],
+      youtubeUrl: draft.youtubeUrl || '',
+      solutionType: draft.solutionType === 'POST' ? 'POST' : 'VIDEO',
+      points: Number.isFinite(draft.points) ? draft.points : 5,
+      moduleIndex: draft.moduleIndex === 2 ? 2 : 1
+    };
+  }
+
   applyComposerDraft(next: AdminQuestionComposerDraft): void {
+    this.wasComposerEmptyBeforeLastChange = !this.hasUnsavedComposerInput();
     const prevImg = this.newQuestionImageUrl();
     const prevMod = this.newQuestionModuleIndex();
     this.newQuestionType.set(next.type);
@@ -392,6 +441,9 @@ export class AssessmentEditorStore {
       if (tab === 1 || tab === 2) this.newQuestionModuleIndex.set(tab);
     }
     this.newQuestionYoutubeUrl.set('');
+    this.newQuestionSolutionType.set('VIDEO');
+    this.composerOriginalSnapshot.set(null);
+    this.wasComposerEmptyBeforeLastChange = false;
   }
 
   editQuestion(q: IAdminAssessmentQuestion, cardIdPrefix = 'question-card-'): void {
@@ -411,7 +463,13 @@ export class AssessmentEditorStore {
     this.newQuestionCorrectIndex.set(q.correctOptionIndex >= 0 ? q.correctOptionIndex : 0);
     this.newQuestionPoints.set(Math.max(1, Math.min(50, Number(q.points) || 5)));
     this.newQuestionModuleIndex.set(q.moduleIndex === 2 ? 2 : 1);
-    this.newQuestionYoutubeUrl.set(q.youtubeSolutionUrl || '');
+    const yt = (q.youtubeSolutionUrl || '').trim();
+    this.newQuestionYoutubeUrl.set(yt);
+    this.newQuestionSolutionType.set(
+      yt.includes('/post/') || yt.includes('/community') ? 'POST' : 'VIDEO'
+    );
+    this.composerOriginalSnapshot.set(this.cloneComposerDraft(this.composerDraft()));
+    this.wasComposerEmptyBeforeLastChange = false;
 
     this.scrollElementIntoView(`${cardIdPrefix}${q.id}`);
     this.callbacks?.onToast({
@@ -419,6 +477,43 @@ export class AssessmentEditorStore {
         ? `جاري تعديل السؤال رقم ${q.order}`
         : `Editing Question #${q.order}`,
       type: 'warning'
+    });
+  }
+
+  onComposerPasted(): void {
+    if (
+      this.wasComposerEmptyBeforeLastChange &&
+      !this.editingQuestionId() &&
+      !this.composerOriginalSnapshot() &&
+      this.hasUnsavedComposerInput()
+    ) {
+      this.composerOriginalSnapshot.set(this.cloneComposerDraft(this.composerDraft()));
+      this.triggerDraftAutoSave(true);
+    }
+    this.wasComposerEmptyBeforeLastChange = false;
+  }
+
+  undoComposerToOriginal(): void {
+    const snap = this.composerOriginalSnapshot();
+    if (!snap) return;
+    const restored = this.cloneComposerDraft(snap);
+    this.newQuestionType.set(restored.type);
+    this.newQuestionTextAr.set(restored.textAr);
+    this.newQuestionImageUrl.set(restored.imageUrl);
+    this.newQuestionOptions.set(restored.options);
+    this.newQuestionCorrectIndex.set(restored.correctIndex);
+    this.newQuestionAcceptedAnswers.set(restored.acceptedAnswers);
+    this.newQuestionYoutubeUrl.set(restored.youtubeUrl);
+    this.newQuestionSolutionType.set(restored.solutionType);
+    this.newQuestionPoints.set(restored.points);
+    this.newQuestionModuleIndex.set(restored.moduleIndex);
+    this.wasComposerEmptyBeforeLastChange = false;
+    this.triggerDraftAutoSave(true);
+    this.callbacks?.onToast({
+      text: this.langService.isArabic()
+        ? 'تمت استعادة النسخة الأصلية'
+        : 'Original version restored',
+      type: 'success'
     });
   }
 
@@ -779,19 +874,22 @@ export class AssessmentEditorStore {
   onManualSliceSaved(result: ISliceResult): void {
     const q = this.activeQuestionForSlicing();
     if (q) {
-      q.questionImageUrl = result.imageUrl;
-      if (this.editingQuestionId() === q.id) this.newQuestionImageUrl.set(result.imageUrl);
-      const asm = this.activeAssessment();
-      if (asm) {
-        const updatedAsm: AssessmentItem = {
-          ...asm,
-          questions: asm.questions.map((item) =>
-            item.id === q.id ? { ...item, questionImageUrl: result.imageUrl } : item
-          )
-        };
-        this.activeAssessment.set(updatedAsm);
-        this.callbacks?.onSyncItem(updatedAsm);
-        this.autoPersistAssessmentToBackend(updatedAsm);
+      if (this.editingQuestionId() === q.id) {
+        this.newQuestionImageUrl.set(result.imageUrl);
+      } else {
+        q.questionImageUrl = result.imageUrl;
+        const asm = this.activeAssessment();
+        if (asm) {
+          const updatedAsm: AssessmentItem = {
+            ...asm,
+            questions: asm.questions.map((item) =>
+              item.id === q.id ? { ...item, questionImageUrl: result.imageUrl } : item
+            )
+          };
+          this.activeAssessment.set(updatedAsm);
+          this.callbacks?.onSyncItem(updatedAsm);
+          this.autoPersistAssessmentToBackend(updatedAsm);
+        }
       }
     } else {
       this.newQuestionImageUrl.set(result.imageUrl);
@@ -849,6 +947,7 @@ export class AssessmentEditorStore {
       availableUntil: asm.availableUntil || null,
       isPlacementTest: !!asm.isPlacementTest,
       requiresTeacherReview: !!asm.requiresTeacherReview,
+      requiresPassToUnlockNext: asm.requiresPassToUnlockNext !== false,
       totalPoints: asm.totalPoints || (asm.questions || []).reduce((sum, q) => sum + (q.points || 1), 0),
       questions: asm.questions || [],
       composerSnapshot: {
@@ -861,7 +960,11 @@ export class AssessmentEditorStore {
         correctIndex: this.newQuestionCorrectIndex(),
         points: this.newQuestionPoints(),
         moduleIndex: this.newQuestionModuleIndex(),
-        youtubeUrl: this.newQuestionYoutubeUrl()
+        youtubeUrl: this.newQuestionYoutubeUrl(),
+        solutionType: this.newQuestionSolutionType(),
+        originalSnapshot: this.composerOriginalSnapshot()
+          ? this.cloneComposerDraft(this.composerOriginalSnapshot()!)
+          : null
       },
       createdAt: Date.now(),
       updatedAt: Date.now(),
@@ -894,6 +997,18 @@ export class AssessmentEditorStore {
       this.newQuestionPoints.set(snapshot.points ?? 5);
       this.newQuestionModuleIndex.set(snapshot.moduleIndex ?? 1);
       this.newQuestionYoutubeUrl.set(snapshot.youtubeUrl || '');
+      this.newQuestionSolutionType.set(
+        snapshot.solutionType === 'POST'
+          ? 'POST'
+          : (snapshot.youtubeUrl || '').includes('/post/') ||
+              (snapshot.youtubeUrl || '').includes('/community')
+            ? 'POST'
+            : 'VIDEO'
+      );
+      this.composerOriginalSnapshot.set(
+        snapshot.originalSnapshot ? this.cloneComposerDraft(snapshot.originalSnapshot) : null
+      );
+      this.wasComposerEmptyBeforeLastChange = false;
     } else {
       this.resetQuestionForm();
     }

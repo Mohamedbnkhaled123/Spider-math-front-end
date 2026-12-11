@@ -1238,4 +1238,283 @@ describe('AssessmentStudioComponent', () => {
       }
     });
   });
+
+  describe('Single-Target Undo to Original & Cloudinary Safety (Milestone 4 - R4 Flows B & C)', () => {
+    it('Flow B: should capture originalSnapshot on editQuestion, guard undo with warning confirm dialog, and prevent premature PATCH on inline re-crop', async () => {
+      const asmWithImg: AssessmentItem = {
+        ...sampleAssessment,
+        questions: [
+          {
+            id: 'q_img_1',
+            order: 1,
+            type: 'MCQ',
+            textAr: 'Original question text $x + 1 = 2$',
+            questionImageUrl: 'https://res.cloudinary.com/demo/image/upload/v1/original_q1.webp',
+            options: ['1', '2', '3', '4'],
+            correctOptionIndex: 0,
+            points: 5,
+            youtubeSolutionUrl: 'https://www.youtube.com/post/abc123'
+          }
+        ]
+      };
+
+      component.openEditor(asmWithImg, 'QUESTIONS');
+      fixture.detectChanges();
+
+      const targetQ = component.activeAssessment()!.questions[0];
+      component.editQuestion(targetQ);
+      fixture.detectChanges();
+
+      expect(component.newQuestionSolutionType()).toBe('POST');
+      const snap = component.editorStore.composerOriginalSnapshot();
+      expect(snap).toBeTruthy();
+      expect(snap?.textAr).toBe('Original question text $x + 1 = 2$');
+      expect(snap?.imageUrl).toBe('https://res.cloudinary.com/demo/image/upload/v1/original_q1.webp');
+      expect(snap?.solutionType).toBe('POST');
+      expect(component.editorStore.isComposerDirtyFromOriginal()).toBeFalse();
+
+      const hostEl = fixture.nativeElement as HTMLElement;
+      expect(hostEl.querySelectorAll('[data-testid="composer-undo-original-btn"]').length).toBe(1);
+      let undoBtn = hostEl.querySelector('[data-testid="composer-undo-original-btn"]') as HTMLButtonElement;
+      expect(undoBtn).toBeTruthy();
+      expect(undoBtn.disabled).toBeTrue();
+
+      // Re-crop in-place while editingQuestionId === targetQ.id: must NOT mutate asm.questions or PATCH backend
+      mockHttpClient.patch.calls.reset();
+      component.editorStore.activeQuestionForSlicing.set(targetQ);
+      component.onManualSliceSaved({
+        imageUrl: 'https://res.cloudinary.com/demo/image/upload/v1/new_recrop.webp',
+        blob: new Blob(['new'], { type: 'image/webp' }),
+        dataUrl: 'data:image/webp;base64,new',
+        sizeKb: 20,
+        width: 200,
+        height: 200
+      });
+      fixture.detectChanges();
+
+      expect(mockHttpClient.patch).not.toHaveBeenCalled();
+      expect(component.newQuestionImageUrl()).toBe('https://res.cloudinary.com/demo/image/upload/v1/new_recrop.webp');
+      expect(component.activeAssessment()!.questions[0].questionImageUrl).toBe(
+        'https://res.cloudinary.com/demo/image/upload/v1/original_q1.webp'
+      );
+
+      // Modify text, options, solutionType, points -> originalSnapshot stays intact
+      component.newQuestionTextAr.set('Modified question text');
+      component.newQuestionOptions.set(['10', '20', '30', '40']);
+      component.newQuestionSolutionType.set('VIDEO');
+      component.newQuestionPoints.set(15);
+      fixture.detectChanges();
+
+      expect(component.editorStore.composerOriginalSnapshot()?.textAr).toBe('Original question text $x + 1 = 2$');
+      expect(component.editorStore.isComposerDirtyFromOriginal()).toBeTrue();
+
+      undoBtn = hostEl.querySelector('[data-testid="composer-undo-original-btn"]') as HTMLButtonElement;
+      expect(undoBtn.disabled).toBeFalse();
+
+      // Click Undo -> opens warning confirmation dialog
+      undoBtn.click();
+      fixture.detectChanges();
+
+      const dialog = hostEl.querySelector('[data-testid="undo-original-confirm-dialog"]') as HTMLElement;
+      expect(dialog).toBeTruthy();
+      expect(dialog.textContent).toContain('التراجع عن التعديلات');
+      const emojiRegex = /[\u{1F300}-\u{1F9FF}]|[\u{2600}-\u{26FF}]|[\u{2700}-\u{27BF}]/u;
+      expect(emojiRegex.test(dialog.textContent || '')).toBeFalse();
+
+      // Cancel preserves current edits
+      (hostEl.querySelector('[data-testid="undo-original-cancel-btn"]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(hostEl.querySelector('[data-testid="undo-original-confirm-dialog"]')).toBeNull();
+      expect(component.newQuestionTextAr()).toBe('Modified question text');
+
+      // Re-open and confirm -> restores all fields including original image and solutionType
+      undoBtn = hostEl.querySelector('[data-testid="composer-undo-original-btn"]') as HTMLButtonElement;
+      undoBtn.click();
+      fixture.detectChanges();
+      (hostEl.querySelector('[data-testid="undo-original-confirm-btn"]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+
+      expect(component.newQuestionTextAr()).toBe('Original question text $x + 1 = 2$');
+      expect(component.newQuestionImageUrl()).toBe('https://res.cloudinary.com/demo/image/upload/v1/original_q1.webp');
+      expect(component.newQuestionOptions()).toEqual(['1', '2', '3', '4']);
+      expect(component.newQuestionSolutionType()).toBe('POST');
+      expect(component.newQuestionPoints()).toBe(5);
+      expect(component.editorStore.isComposerDirtyFromOriginal()).toBeFalse();
+      expect(mockHttpClient.patch).not.toHaveBeenCalled();
+
+      // Persist & restore composerSnapshot with solutionType and originalSnapshot
+      component.newQuestionTextAr.set('Unsaved after undo');
+      component.editorStore.executeDraftAutoSave(true);
+      const savedDraft = await component.draftService.getDraft(asmWithImg.id);
+      expect(savedDraft?.composerSnapshot?.solutionType).toBe('POST');
+      expect(savedDraft?.composerSnapshot?.originalSnapshot?.textAr).toBe('Original question text $x + 1 = 2$');
+
+      component.editorStore.resetQuestionForm();
+      expect(component.editorStore.composerOriginalSnapshot()).toBeNull();
+      component.editorStore.restoreComposerFromSnapshot(savedDraft?.composerSnapshot);
+      expect(component.newQuestionSolutionType()).toBe('POST');
+      expect(component.editorStore.composerOriginalSnapshot()?.textAr).toBe('Original question text $x + 1 = 2$');
+      expect(component.newQuestionTextAr()).toBe('Unsaved after undo');
+    });
+
+    it('Flow C: should capture initial pasted question into empty composer as originalSnapshot and restore on Undo confirmation', () => {
+      component.openEditor(sampleAssessment, 'QUESTIONS');
+      fixture.detectChanges();
+
+      const hostEl = fixture.nativeElement as HTMLElement;
+      expect(component.editorStore.composerOriginalSnapshot()).toBeNull();
+      expect(hostEl.querySelectorAll('[data-testid="composer-undo-original-btn"]').length).toBe(0);
+
+      // Paste into empty question visual math editor
+      const surface = hostEl.querySelector('.question-input-wrapper .vme-surface') as HTMLElement;
+      expect(surface).toBeTruthy();
+      const pasteData = {
+        getData: (type: string) => (type === 'text/plain' ? 'Pasted initial question: $x^2 + 5$' : '')
+      };
+      const pasteEvent = new Event('paste', { bubbles: true, cancelable: true }) as ClipboardEvent;
+      Object.defineProperty(pasteEvent, 'clipboardData', { value: pasteData });
+      surface.dispatchEvent(pasteEvent);
+      fixture.detectChanges();
+
+      expect(component.newQuestionTextAr()).toContain('Pasted initial question:');
+      const initialPastedSnap = component.editorStore.composerOriginalSnapshot();
+      expect(initialPastedSnap).toBeTruthy();
+      expect(initialPastedSnap?.textAr).toBe(component.newQuestionTextAr());
+      expect(component.editorStore.isComposerDirtyFromOriginal()).toBeFalse();
+
+      // Edit the pasted question and paste a second time -> originalSnapshot must NOT be overwritten
+      component.newQuestionTextAr.set('Accidentally mangled question');
+      component.newQuestionOptions.set(['A', 'B', 'C', 'D']);
+      fixture.detectChanges();
+
+      const secondPaste = new Event('paste', { bubbles: true, cancelable: true }) as ClipboardEvent;
+      Object.defineProperty(secondPaste, 'clipboardData', {
+        value: { getData: (type: string) => (type === 'text/plain' ? 'extra' : '') }
+      });
+      surface.dispatchEvent(secondPaste);
+      fixture.detectChanges();
+
+      expect(component.editorStore.composerOriginalSnapshot()?.textAr).toBe(initialPastedSnap?.textAr);
+      expect(component.editorStore.isComposerDirtyFromOriginal()).toBeTrue();
+      expect(hostEl.querySelectorAll('[data-testid="composer-undo-original-btn"]').length).toBe(1);
+
+      const undoBtn = hostEl.querySelector('[data-testid="composer-undo-original-btn"]') as HTMLButtonElement;
+      expect(undoBtn).toBeTruthy();
+      expect(undoBtn.disabled).toBeFalse();
+
+      undoBtn.click();
+      fixture.detectChanges();
+      (hostEl.querySelector('[data-testid="undo-original-confirm-btn"]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+
+      expect(component.newQuestionTextAr()).toBe(initialPastedSnap!.textAr);
+      expect(component.newQuestionOptions()).toEqual(['', '', '', '']);
+      expect(component.editorStore.isComposerDirtyFromOriginal()).toBeFalse();
+
+      // Resetting form clears originalSnapshot; manual typing alone does not create one
+      component.editorStore.resetQuestionForm();
+      expect(component.editorStore.composerOriginalSnapshot()).toBeNull();
+      surface.textContent = 'Typed manually without paste';
+      surface.dispatchEvent(new Event('input', { bubbles: true }));
+      fixture.detectChanges();
+      expect(component.editorStore.composerOriginalSnapshot()).toBeNull();
+      expect(hostEl.querySelectorAll('[data-testid="composer-undo-original-btn"]').length).toBe(0);
+    });
+
+    it('should copy question text and options without correct answer when clicking copy-question-options-btn', async () => {
+      const asmWithMath: AssessmentItem = {
+        ...sampleAssessment,
+        questions: [
+          {
+            id: 'q_copy_1',
+            order: 1,
+            type: 'MCQ',
+            textAr: 'أوجد قيمة $\\frac{3}{5} + x$',
+            options: ['$1$', '$2$', '$3$', '$4$'],
+            correctOptionIndex: 2,
+            points: 5,
+            explanationAr: 'شرح مخفي',
+            youtubeSolutionUrl: 'https://www.youtube.com/watch?v=test123'
+          }
+        ]
+      };
+
+      let capturedItems: ClipboardItem[] = [];
+      let fallbackWrittenText = '';
+      const fakeWrite = async (items: ClipboardItem[]): Promise<void> => {
+        capturedItems = items;
+      };
+      const fakeWriteText = async (txt: string): Promise<void> => {
+        fallbackWrittenText = txt;
+      };
+
+      const originalClipboardDescriptor = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+      let definedCustomClipboard = false;
+      if (navigator.clipboard) {
+        spyOn(navigator.clipboard, 'write').and.callFake(fakeWrite);
+        spyOn(navigator.clipboard, 'writeText').and.callFake(fakeWriteText);
+      } else {
+        definedCustomClipboard = true;
+        Object.defineProperty(navigator, 'clipboard', {
+          configurable: true,
+          value: {
+            write: jasmine.createSpy('write').and.callFake(fakeWrite),
+            writeText: jasmine.createSpy('writeText').and.callFake(fakeWriteText)
+          }
+        });
+      }
+
+      try {
+        component.openEditor(asmWithMath, 'QUESTIONS');
+        fixture.detectChanges();
+
+        const hostEl = fixture.nativeElement as HTMLElement;
+        const copyBtn = hostEl.querySelector('[data-testid="copy-question-options-btn"]') as HTMLButtonElement;
+        expect(copyBtn).toBeTruthy();
+
+        let emittedToast: any = null;
+        const sub = component.toastTriggered.subscribe((t) => (emittedToast = t));
+
+        copyBtn.click();
+        for (let i = 0; i < 40 && !emittedToast; i++) {
+          await new Promise((r) => setTimeout(r, 10));
+        }
+        fixture.detectChanges();
+
+        let writtenPlain = fallbackWrittenText;
+        let writtenHtml = '';
+        if (capturedItems.length > 0) {
+          const plainBlob = await capturedItems[0].getType('text/plain');
+          const htmlBlob = await capturedItems[0].getType('text/html');
+          writtenPlain = await plainBlob.text();
+          writtenHtml = await htmlBlob.text();
+        }
+
+        expect(writtenPlain).toContain('أوجد قيمة');
+        expect(writtenPlain).toContain('a: 1');
+        expect(writtenPlain).toContain('b: 2');
+        expect(writtenPlain).toContain('c: 3');
+        expect(writtenPlain).toContain('d: 4');
+        expect(writtenPlain).not.toContain('الإجابة الصحيحة');
+        expect(writtenPlain).not.toContain('Correct Answer');
+        expect(writtenPlain).not.toContain('شرح مخفي');
+        expect(writtenPlain).not.toContain('youtube.com');
+
+        if (writtenHtml) {
+          expect(writtenHtml).toContain('data-spider-math=');
+          expect(decodeURIComponent(writtenHtml)).toContain('\\frac{3}{5}');
+        }
+        expect(emittedToast?.type).toBe('success');
+        sub.unsubscribe();
+      } finally {
+        if (definedCustomClipboard) {
+          if (originalClipboardDescriptor) {
+            Object.defineProperty(navigator, 'clipboard', originalClipboardDescriptor);
+          } else {
+            delete (navigator as unknown as { clipboard?: unknown }).clipboard;
+          }
+        }
+      }
+    });
+  });
 });

@@ -16,10 +16,15 @@ import {
   toVisualMath
 } from '../math-virtual-keyboard/math-virtual-keyboard.models';
 import {
+  normalizeForKaTeX,
+  parseMathTokens
+} from '../math-formula/math-formula.models';
+import { extractSpiderMathPayloadFromHtml } from '../../utils/question-copy.util';
+import {
   decomposeMathExpression,
-  parseVisualEditorNodes,
   renderAtomKatexHtml,
-  nextVisualAtomId
+  nextVisualAtomId,
+  VisualEditorNode
 } from './visual-math-editor.models';
 import {
   captureValidCursorRange,
@@ -62,6 +67,7 @@ export class VisualMathEditorComponent implements IVisualMathEditorTarget {
   readonly editorFocused = output<VisualMathEditorComponent>();
   readonly keyboardRequested = output<VisualMathEditorComponent>();
   readonly atomEditRequested = output<IVisualAtomEditRequest>();
+  readonly pasted = output<string>();
 
   readonly surfaceEl = viewChild<ElementRef<HTMLDivElement>>('surfaceEl');
   readonly currentInputMode = signal<'none' | 'text'>('text');
@@ -222,23 +228,87 @@ export class VisualMathEditorComponent implements IVisualMathEditorTarget {
   onSurfacePaste(event: ClipboardEvent): void {
     event.preventDefault();
     const rawPaste = event.clipboardData?.getData('text/plain') || '';
-    if (!rawPaste) return;
+    const htmlPaste = event.clipboardData?.getData('text/html') || '';
+    const spiderPayload = extractSpiderMathPayloadFromHtml(htmlPaste);
+    const rawEffective = spiderPayload ?? rawPaste;
+    if (!rawEffective) return;
     const surface = this.surfaceEl()?.nativeElement;
     if (!surface) return;
 
-    if (/[\\$^_]/.test(rawPaste)) {
-      let nodes = parseVisualEditorNodes(rawPaste);
-      const hasStructuredNode = nodes.some((n) => n.kind === 'ATOM' || n.kind === 'MATH_RUN');
-      if (!hasStructuredNode && /[\^_]/.test(rawPaste) && !/[\u0600-\u06FF]/.test(rawPaste)) {
-        const decomposed = decomposeMathExpression(rawPaste);
+    const effectivePaste = this.multiline()
+      ? rawEffective.replace(/\r\n?/g, '\n')
+      : rawEffective.replace(/[\r\n]+/g, ' ');
+    if (!effectivePaste) return;
+
+    const tokens = parseMathTokens(effectivePaste);
+    const hasMathTokens = tokens.some(
+      (t) => t.type === 'INLINE_MATH' || t.type === 'BLOCK_MATH'
+    );
+    const visualMathRegex =
+      /[\\$^_⁰¹²³⁴⁵⁶⁷⁸⁹ⁿⁱ₀₁₂₃₄₅₆₇₈₉½√∫∑△⊥∥]|lim\([^→()]+→[^()]+\)|\([^/()]+\/[^/()]+\)/;
+
+    if (hasMathTokens || visualMathRegex.test(effectivePaste)) {
+      const nodes: VisualEditorNode[] = [];
+
+      if (hasMathTokens) {
+        for (const token of tokens) {
+          if (token.type === 'TEXT') {
+            if (token.raw) {
+              const last = nodes[nodes.length - 1];
+              if (last && last.kind === 'TEXT') {
+                last.text += token.raw;
+              } else {
+                nodes.push({ kind: 'TEXT', text: token.raw });
+              }
+            }
+            continue;
+          }
+
+          const normalizedMath = normalizeForKaTeX(token.raw);
+          const parts = decomposeMathExpression(normalizedMath);
+          if (parts.length === 0) continue;
+
+          if (parts.length === 1 && parts[0].kind === 'ATOM') {
+            nodes.push(parts[0]);
+          } else if (parts.length === 1 && parts[0].kind === 'TEXT') {
+            if (/[=<>+\-*/]/.test(parts[0].text)) {
+              nodes.push({ kind: 'MATH_RUN', children: parts });
+            } else {
+              const last = nodes[nodes.length - 1];
+              if (last && last.kind === 'TEXT') {
+                last.text += parts[0].text;
+              } else {
+                nodes.push(parts[0]);
+              }
+            }
+          } else {
+            nodes.push({ kind: 'MATH_RUN', children: parts });
+          }
+        }
+      } else if (
+        !/[\u0600-\u06FF]/.test(effectivePaste) &&
+        /[\^_⁰¹²³⁴⁵⁶⁷⁸⁹ⁿⁱ₀₁₂₃₄₅₆₇₈₉½√∫∑△⊥∥]|lim\([^→()]+→[^()]+\)|\([^/()]+\/[^/()]+\)/.test(
+          effectivePaste
+        )
+      ) {
+        const decomposed = decomposeMathExpression(normalizeForKaTeX(effectivePaste));
         if (decomposed.some((n) => n.kind === 'ATOM')) {
-          nodes = decomposed;
+          nodes.push(...decomposed);
+        } else {
+          for (const t of tokens) {
+            if (t.raw) nodes.push({ kind: 'TEXT', text: t.raw });
+          }
+        }
+      } else {
+        for (const t of tokens) {
+          if (t.raw) nodes.push({ kind: 'TEXT', text: t.raw });
         }
       }
-      if (nodes.some((n) => n.kind === 'ATOM' || n.kind === 'MATH_RUN')) {
+
+      if (nodes.length > 0) {
         for (const node of nodes) {
           if (node.kind === 'TEXT') {
-            this.insertDomNodeAtCursor(document.createTextNode(node.text));
+            this.insertTextWithLineBreaksAtCursor(node.text);
           } else if (node.kind === 'ATOM') {
             const atomEl = createVisualAtomElement(
               node.id,
@@ -248,20 +318,40 @@ export class VisualMathEditorComponent implements IVisualMathEditorTarget {
             );
             this.insertDomNodeAtCursor(atomEl);
           } else if (node.kind === 'MATH_RUN') {
-            const runSpan = createMathRunSpan(node.children, this.atomLatexMap, this.activeAtomId());
+            const runSpan = createMathRunSpan(
+              node.children,
+              this.atomLatexMap,
+              this.activeAtomId()
+            );
             this.insertDomNodeAtCursor(runSpan);
           }
         }
         this.emitFromDom();
+        this.pasted.emit(this.lastSyncedRawValue ?? effectivePaste);
         return;
       }
     }
 
-    const cleanPlain = toVisualMath(
-      this.multiline() ? rawPaste : rawPaste.replace(/[\r\n]+/g, ' ')
-    );
-    this.insertDomNodeAtCursor(document.createTextNode(cleanPlain));
+    this.insertTextWithLineBreaksAtCursor(effectivePaste);
     this.emitFromDom();
+    this.pasted.emit(this.lastSyncedRawValue ?? effectivePaste);
+  }
+
+  private insertTextWithLineBreaksAtCursor(text: string): void {
+    if (!text) return;
+    if (!this.multiline()) {
+      this.insertDomNodeAtCursor(document.createTextNode(text));
+      return;
+    }
+    const lines = text.split('\n');
+    lines.forEach((line, idx) => {
+      if (idx > 0) {
+        this.insertDomNodeAtCursor(document.createElement('br'));
+      }
+      if (line.length > 0) {
+        this.insertDomNodeAtCursor(document.createTextNode(line));
+      }
+    });
   }
 
   saveCursorSelection(): void {

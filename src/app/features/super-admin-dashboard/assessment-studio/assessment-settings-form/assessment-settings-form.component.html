@@ -122,6 +122,59 @@
     </div>
   }
 
+  <!-- Sequential Lecture Gate Toggle (shown whenever assessment is linked to a lecture) -->
+  @if (formValue().lectureId) {
+    <div
+      class="p-3.5 rounded-2xl border transition-colors"
+      [class.border-brand-primary/35]="isLectureGateActive()"
+      [class.bg-brand-primary/5]="isLectureGateActive()"
+      [class.border-surface-border]="!isLectureGateActive()"
+      [class.bg-surface-bg/60]="!isLectureGateActive()"
+      data-testid="assessment-lecture-gate-card"
+    >
+      <div class="flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <span class="text-xs font-bold text-text-primary flex items-center gap-1.5">
+            <app-icon name="lock" [size]="13" className="text-brand-primary shrink-0" />
+            <span>
+              {{
+                langService.isArabic()
+                  ? 'قفل المحاضرة التالية حتى النجاح في الكويز'
+                  : 'Require passing to unlock next lecture'
+              }}
+            </span>
+          </span>
+          <span class="text-[11px] text-text-muted block mt-1 leading-relaxed">
+            {{
+              isLectureGateActive()
+                ? (langService.isArabic()
+                    ? 'لن ينتقل الطالب للمحاضرة التالية قبل النجاح، وتصبح المحاولات لا نهائية تلقائياً.'
+                    : 'Students must pass before moving to the next lecture; attempts become unlimited automatically.')
+                : (langService.isArabic()
+                    ? 'الكويز اختياري ولن يمنع الطالب من الانتقال للمحاضرة التالية.'
+                    : 'Optional quiz: students can advance to the next lecture freely.')
+            }}
+          </span>
+        </div>
+        <button
+          type="button"
+          dir="ltr"
+          (click)="patchField('requiresPassToUnlockNext', !isLectureGateActive())"
+          class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none"
+          [attr.data-testid]="mode() === 'create' ? 'create-lecture-gate-toggle' : 'editor-lecture-gate-toggle'"
+          [class.bg-brand-primary]="isLectureGateActive()"
+          [class.bg-surface-border]="!isLectureGateActive()"
+        >
+          <span
+            class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out"
+            [class.translate-x-5]="isLectureGateActive()"
+            [class.translate-x-0]="!isLectureGateActive()"
+          ></span>
+        </button>
+      </div>
+    </div>
+  }
+
   <!-- Curriculum & Grade Scope Selectors -->
   @if (showScopeSelectors()) {
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -402,21 +455,37 @@
     <label class="block font-bold text-text-secondary mb-1">
       {{ langService.isArabic() ? 'عدد المحاولات المسموح بها للطالب:' : 'Allowed Student Attempts:' }}
     </label>
-    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-      @for (opt of attemptOptions; track opt.value) {
-        <button
-          type="button"
-          (click)="patchField('maxAttempts', opt.value)"
-          class="py-2 rounded-xl border text-center transition-all cursor-pointer font-bold text-xs"
-          [class.border-brand-primary]="isAttemptSelected(opt.value)"
-          [class.bg-brand-primary/10]="isAttemptSelected(opt.value)"
-          [class.text-brand-primary]="isAttemptSelected(opt.value)"
-          [class.border-surface-border]="!isAttemptSelected(opt.value)"
-        >
-          {{ langService.isArabic() ? opt.labelAr : opt.labelEn }}
-        </button>
-      }
-    </div>
+    @if (isLectureGateActive()) {
+      <div
+        class="p-2.5 rounded-xl border border-brand-primary/25 bg-brand-primary/10 text-brand-primary text-xs font-bold flex items-center gap-2"
+        data-testid="assessment-unlimited-attempts-notice"
+      >
+        <app-icon name="rotate-ccw" [size]="14" className="shrink-0" />
+        <span>
+          {{
+            langService.isArabic()
+              ? 'غير محدود تلقائياً (مفعّل لأن اجتياز الكويز شرط لفتح المحاضرة التالية)'
+              : 'Unlimited automatically (enabled while passing this quiz unlocks the next lecture)'
+          }}
+        </span>
+      </div>
+    } @else {
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        @for (opt of attemptOptions; track opt.value) {
+          <button
+            type="button"
+            (click)="patchField('maxAttempts', opt.value)"
+            class="py-2 rounded-xl border text-center transition-all cursor-pointer font-bold text-xs"
+            [class.border-brand-primary]="isAttemptSelected(opt.value)"
+            [class.bg-brand-primary/10]="isAttemptSelected(opt.value)"
+            [class.text-brand-primary]="isAttemptSelected(opt.value)"
+            [class.border-surface-border]="!isAttemptSelected(opt.value)"
+          >
+            {{ langService.isArabic() ? opt.labelAr : opt.labelEn }}
+          </button>
+        }
+      </div>
+    }
   </div>
 
   <!-- Teacher Review Option -->

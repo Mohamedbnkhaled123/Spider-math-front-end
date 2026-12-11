@@ -58,5 +58,6 @@ export interface AssessmentSettingsFormValue {
   referenceSheetUrl: string | null;
   isPlacementTest: boolean;
   requiresTeacherReview: boolean;
+  requiresPassToUnlockNext?: boolean;
   xpReward?: number | null;
 }

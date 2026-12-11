@@ -162,6 +162,8 @@ export class AssessmentStudioService {
       isFree: !!(a.is_free ?? a.isFree),
       xpReward: a.xp_reward ?? a.xpReward ?? null,
       requiresTeacherReview: !!(a.requires_teacher_review ?? a.requiresTeacherReview),
+      requiresPassToUnlockNext:
+        a.requires_pass_to_unlock_next !== false && a.requiresPassToUnlockNext !== false,
       submissionsCount: a.submissions_count || 0,
       questions: (a.questions || []).map((q: any, idx: number) => ({
         id: q._id ? q._id.toString() : q.id || `q_${idx}`,
@@ -211,6 +213,8 @@ export class AssessmentStudioService {
         draft.availableUntil !== undefined ? draft.availableUntil || null : baseItem.availableUntil,
       isPlacementTest: draft.isPlacementTest ?? baseItem.isPlacementTest,
       requiresTeacherReview: draft.requiresTeacherReview ?? baseItem.requiresTeacherReview,
+      requiresPassToUnlockNext:
+        draft.requiresPassToUnlockNext ?? baseItem.requiresPassToUnlockNext ?? true,
       questions: draftQuestions,
       totalPoints:
         draft.totalPoints || draftQuestions.reduce((sum, q) => sum + (q.points || 1), 0)
@@ -257,6 +261,7 @@ export class AssessmentStudioService {
           : null,
       is_placement_test: !!form.isPlacementTest,
       requires_teacher_review: isHw ? true : (form.requiresTeacherReview ?? false),
+      requires_pass_to_unlock_next: form.requiresPassToUnlockNext !== false,
       is_published: true,
       questions: []
     };
@@ -324,6 +329,7 @@ export class AssessmentStudioService {
       )
         ? true
         : !!asm.requiresTeacherReview,
+      requires_pass_to_unlock_next: asm.requiresPassToUnlockNext !== false,
       questions: asm.questions.map((q, idx) =>
         this.mapQuestionToBackend(q, idx, isMultiMod, isArabic, sanitizeDuplicateMcq)
       )

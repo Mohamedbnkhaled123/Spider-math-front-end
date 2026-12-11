@@ -60,7 +60,13 @@
               <span>•</span>
               <span>{{ langService.isArabic() ? (asm.timeLimitMinutes + ' دقيقة') : (asm.timeLimitMinutes + ' Mins') }}</span>
               <span>•</span>
-              <span>{{ langService.isArabic() ? ('المحاولات: ' + (asm.studentAttemptStatus?.completedAttemptsCount ?? 0) + ' / ' + asm.maxAttempts) : ('Attempts: ' + (asm.studentAttemptStatus?.completedAttemptsCount ?? 0) + ' / ' + asm.maxAttempts) }}</span>
+              <span>
+                @if (asm.hasUnlimitedAttempts) {
+                  {{ langService.isArabic() ? 'المحاولات: غير محدود' : 'Attempts: Unlimited' }}
+                } @else {
+                  {{ langService.isArabic() ? ('المحاولات: ' + (asm.studentAttemptStatus?.completedAttemptsCount ?? 0) + ' / ' + asm.maxAttempts) : ('Attempts: ' + (asm.studentAttemptStatus?.completedAttemptsCount ?? 0) + ' / ' + asm.maxAttempts) }}
+                }
+              </span>
             </div>
           </div>
 

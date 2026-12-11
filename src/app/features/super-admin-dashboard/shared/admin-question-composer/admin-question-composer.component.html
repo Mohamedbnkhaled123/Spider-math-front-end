@@ -100,6 +100,20 @@
         </div>
       }
 
+      @if (originalSnapshot()) {
+        <button
+          type="button"
+          (click)="undoToOriginalRequested.emit()"
+          [disabled]="!canUndoToOriginal()"
+          class="px-2.5 py-1 rounded-lg text-xs font-bold border border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-300 hover:bg-amber-500/25 disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer flex items-center gap-1"
+          [title]="langService.isArabic() ? 'التراجع للأصل' : 'Undo to Original'"
+          data-testid="composer-undo-original-btn"
+        >
+          <app-icon name="rotate-ccw" [size]="12" />
+          <span>{{ langService.isArabic() ? 'التراجع للأصل' : 'Undo to Original' }}</span>
+        </button>
+      }
+
       @if (mode() === 'inline-edit') {
         <button
           type="button"
@@ -129,6 +143,7 @@
         [value]="draft().textAr"
         [placeholder]="langService.isArabic() ? 'اكتب نص المسألة...' : 'Type problem text here...'"
         (valueChange)="updateField('textAr', $event)"
+        (pasted)="pasted.emit($event)"
         (editorFocused)="editorFocused.emit($event)"
         (keyboardRequested)="keyboardRequested.emit($event)"
         (atomEditRequested)="atomEditRequested.emit($event)"
@@ -246,6 +261,7 @@
               [value]="opt"
               [placeholder]="getOptionPlaceholder($index)"
               (valueChange)="onOptionChange($index, $event)"
+              (pasted)="pasted.emit($event)"
               (editorFocused)="editorFocused.emit($event)"
               (keyboardRequested)="keyboardRequested.emit($event)"
               (atomEditRequested)="atomEditRequested.emit($event)"
@@ -289,6 +305,7 @@
                   : ('Enter accepted answer (' + ($index + 1) + ')...')
               "
               (valueChange)="onAcceptedAnswerChange($index, $event)"
+              (pasted)="pasted.emit($event)"
               (editorFocused)="editorFocused.emit($event)"
               (keyboardRequested)="keyboardRequested.emit($event)"
               (atomEditRequested)="atomEditRequested.emit($event)"

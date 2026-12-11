@@ -202,6 +202,7 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
     xpReward: number | null;
     referenceSheetUrl: string | null;
     requiresTeacherReview: boolean;
+    requiresPassToUnlockNext: boolean;
     lectureId: string | null;
     isMultiModule: boolean;
     module1TimeMinutes: number;
@@ -219,6 +220,7 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
     xpReward: null,
     referenceSheetUrl: null,
     requiresTeacherReview: false,
+    requiresPassToUnlockNext: true,
     lectureId: null,
     isMultiModule: false,
     module1TimeMinutes: 35,
@@ -253,6 +255,7 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
       referenceSheetUrl: f.referenceSheetUrl,
       isPlacementTest: false,
       requiresTeacherReview: f.requiresTeacherReview,
+      requiresPassToUnlockNext: f.requiresPassToUnlockNext,
       xpReward: f.xpReward
     };
   });
@@ -1235,6 +1238,7 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
       xpReward: null,
       referenceSheetUrl: null,
       requiresTeacherReview: false,
+      requiresPassToUnlockNext: true,
       lectureId: targetLectureId || null,
       isMultiModule: false,
       module1TimeMinutes: 35,
@@ -1260,6 +1264,7 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
       xpReward: null,
       referenceSheetUrl: null,
       requiresTeacherReview: false,
+      requiresPassToUnlockNext: true,
       lectureId: null,
       isMultiModule: false,
       module1TimeMinutes: 35,
@@ -1282,6 +1287,7 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
       xpReward: next.xpReward ?? null,
       referenceSheetUrl: next.referenceSheetUrl,
       requiresTeacherReview: next.requiresTeacherReview,
+      requiresPassToUnlockNext: next.requiresPassToUnlockNext !== false,
       lectureId: next.lectureId,
       isMultiModule: next.isMultiModule,
       module1TimeMinutes: next.module1TimeMinutes,
@@ -1385,6 +1391,7 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
     const passPercentage = form.passPercentage ?? 60;
     const maxAttempts = form.maxAttempts ?? (isHw ? 5 : 3);
     const requiresTeacherReview = isHw ? true : !!form.requiresTeacherReview;
+    const requiresPassToUnlockNext = form.requiresPassToUnlockNext !== false;
 
     const payload = {
       unit_package_id: unit ? unit.id : null,
@@ -1410,6 +1417,7 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
       xp_reward: Number(form.xpReward),
       is_published: true,
       requires_teacher_review: requiresTeacherReview,
+      requires_pass_to_unlock_next: requiresPassToUnlockNext,
       questions: []
     };
 
@@ -1442,6 +1450,7 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
           xpReward: form.xpReward,
           referenceSheetUrl: form.referenceSheetUrl || null,
           requiresTeacherReview,
+          requiresPassToUnlockNext,
           submissionsCount: 0,
           questions: (created?.questions || []).map((q: any, idx: number) => ({
             id: q._id || `q_${idx}`,
@@ -1717,6 +1726,7 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
       type: asm.type || 'QUIZ',
       xpReward: asm.xpReward ?? null,
       requiresTeacherReview: !!asm.requiresTeacherReview,
+      requiresPassToUnlockNext: asm.requiresPassToUnlockNext !== false,
       submissionsCount: asm.submissionsCount || 0,
       questions: asm.questions || []
     };
@@ -1746,6 +1756,7 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
       referenceSheetUrl: asm.referenceSheetUrl || null,
       extractionSource: asm.extractionSource || null,
       requiresTeacherReview: !!asm.requiresTeacherReview,
+      requiresPassToUnlockNext: asm.requiresPassToUnlockNext !== false,
       submissionsCount: asm.submissionsCount || 0,
       questions: asm.questions || []
     };

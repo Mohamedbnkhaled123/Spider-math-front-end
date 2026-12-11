@@ -289,9 +289,13 @@
                   [cachedFilePageNumber]="store.cachedFileSession()?.pageNumber ?? null"
                   [showTypeSwitcher]="testIdVariant() === 'curriculum'"
                   [useExternalLightbox]="true"
+                  [originalSnapshot]="store.composerOriginalSnapshot()"
+                  [canUndoToOriginal]="store.isComposerDirtyFromOriginal()"
                   radioGroupName="correctChoice"
                   (draftChange)="store.applyComposerDraft($event)"
                   (saveRequested)="saveQuestion()"
+                  (undoToOriginalRequested)="promptUndoComposerToOriginal()"
+                  (pasted)="store.onComposerPasted()"
                   (mcqKeyChanged)="store.onMcqKeyChanged()"
                   (manualSliceRequested)="store.openManualSlicerForComposer()"
                   (changeCachedFileRequested)="store.isAiExtractionModalOpen.set(true)"
@@ -359,6 +363,7 @@
               @for (q of store.editorFilteredQuestions(); track q.id; let idx = $index) {
                 <div
                   [id]="cardIdPrefix + q.id"
+                  (copy)="onSavedCardCopy($event)"
                   class="p-4 rounded-2xl border-[2.5px] bg-surface-card space-y-3 transition-all shadow-xs"
                   [class.border-surface-border]="store.editingQuestionId() !== q.id"
                   [class.border-amber-500]="store.editingQuestionId() === q.id"
@@ -375,10 +380,14 @@
                         [cachedFilePageNumber]="store.cachedFileSession()?.pageNumber ?? null"
                         [showTypeSwitcher]="true"
                         [useExternalLightbox]="true"
+                        [originalSnapshot]="store.composerOriginalSnapshot()"
+                        [canUndoToOriginal]="store.isComposerDirtyFromOriginal()"
                         [radioGroupName]="'inlineCorrectChoice_' + q.id"
                         (draftChange)="store.applyComposerDraft($event)"
                         (saveRequested)="saveQuestion()"
                         (cancelRequested)="cancelQuestionEdit()"
+                        (undoToOriginalRequested)="promptUndoComposerToOriginal()"
+                        (pasted)="store.onComposerPasted()"
                         (mcqKeyChanged)="store.onMcqKeyChanged()"
                         (manualSliceRequested)="store.openManualSlicerForExistingQuestion(q)"
                         (changeCachedFileRequested)="store.isAiExtractionModalOpen.set(true)"
@@ -452,6 +461,23 @@
                             <span class="text-[11px] font-bold hidden sm:inline">{{ langService.isArabic() ? 'قص من الملف' : 'Crop' }}</span>
                           </button>
                         }
+                        <button
+                          type="button"
+                          (click)="copyQuestionAndOptions(q)"
+                          class="p-1.5 rounded-lg transition-all cursor-pointer flex items-center gap-1 text-xs"
+                          [class.text-emerald-600]="copiedQuestionId() === q.id"
+                          [class.bg-emerald-500/10]="copiedQuestionId() === q.id"
+                          [class.text-text-muted]="copiedQuestionId() !== q.id"
+                          [class.hover:text-brand-primary]="copiedQuestionId() !== q.id"
+                          [class.hover:bg-brand-primary/10]="copiedQuestionId() !== q.id"
+                          [title]="langService.isArabic() ? 'نسخ السؤال والخيارات' : 'Copy Question + Options'"
+                          data-testid="copy-question-options-btn"
+                        >
+                          <app-icon [name]="copiedQuestionId() === q.id ? 'check' : 'copy'" [size]="14" />
+                          <span class="text-[11px] font-bold hidden sm:inline">
+                            {{ langService.isArabic() ? 'نسخ السؤال والخيارات' : 'Copy Question + Options' }}
+                          </span>
+                        </button>
                         <button
                           type="button"
                           (click)="editQuestion(q)"
@@ -709,3 +735,23 @@
     />
   }
 }
+
+<!-- Composer Undo to Original Confirm Dialog -->
+<app-admin-confirm-dialog
+  [isOpen]="isUndoOriginalConfirmOpen()"
+  tone="warning"
+  icon="rotate-ccw"
+  dialogTestId="undo-original-confirm-dialog"
+  confirmTestId="undo-original-confirm-btn"
+  cancelTestId="undo-original-cancel-btn"
+  [title]="langService.isArabic() ? 'التراجع عن التعديلات' : 'Undo to Original'"
+  [message]="
+    langService.isArabic()
+      ? 'هل أنت متأكد من تجاهل التعديلات الحالية واستعادة النسخة الأصلية (النص والخيارات والإجابات والصورة)؟'
+      : 'Are you sure you want to discard current edits and restore the original version (text, options, answers, and image)?'
+  "
+  [confirmLabel]="langService.isArabic() ? 'نعم، استعادة الأصل' : 'Yes, Restore Original'"
+  [cancelLabel]="langService.isArabic() ? 'إلغاء' : 'Cancel'"
+  (confirmed)="confirmUndoComposerToOriginal()"
+  (cancelled)="cancelUndoComposerToOriginal()"
+/>

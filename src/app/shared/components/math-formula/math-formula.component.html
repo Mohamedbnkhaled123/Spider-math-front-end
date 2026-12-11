@@ -1,4 +1,4 @@
-<span class="math-formula-host" [attr.dir]="dir()">
+<span class="math-formula-host" [attr.dir]="dir()" (copy)="onCopy($event)">
   @for (token of safeTokens(); track $index) {
     @if (token.type === 'TEXT') {
       <span class="math-plain-text">{{ token.raw }}</span>
@@ -7,6 +7,8 @@
         class="math-katex-token"
         [class.math-katex-token--block]="token.type === 'BLOCK_MATH'"
         [class.math-katex-token--inline]="token.type === 'INLINE_MATH'"
+        [attr.data-raw-math]="token.raw"
+        [attr.data-math-type]="token.type"
         [innerHTML]="token.safeHtml"
       ></span>
     }

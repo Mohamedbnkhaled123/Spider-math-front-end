@@ -41,12 +41,44 @@ export class AiExtractionStagingReviewComponent {
   readonly acceptedAnswerChanged = output<{ question: IStagedQuestion; index: number; value: string }>();
   readonly openManualSlicerRequested = output<IStagedQuestion>();
   readonly removeCroppedImageRequested = output<IStagedQuestion>();
+  readonly undoToOriginalRequested = output<IStagedQuestion>();
   readonly imagePreviewRequested = output<string>();
   readonly editorFocused = output<IVisualMathEditorTarget>();
   readonly keyboardRequested = output<IVisualMathEditorTarget>();
   readonly atomEditRequested = output<IVisualAtomEditRequest>();
 
   readonly optionPrefixes = ['a:', 'b:', 'c:', 'd:'];
+
+  isQuestionModified(q: IStagedQuestion): boolean {
+    const snap = q.originalSnapshot;
+    if (!snap) return false;
+    if (q.type !== snap.type) return true;
+    if ((q.question_text || '') !== (snap.question_text || '')) return true;
+    if ((q.points ?? 1) !== (snap.points ?? 1)) return true;
+    if ((q.moduleIndex === 2 ? 2 : 1) !== (snap.moduleIndex === 2 ? 2 : 1)) return true;
+    if (Boolean(q.has_geometry_diagram) !== Boolean(snap.has_geometry_diagram)) return true;
+    if ((q.localCropPreviewUrl || null) !== (snap.localCropPreviewUrl || null)) return true;
+    if ((q.question_image_url || null) !== (snap.question_image_url || null)) return true;
+
+    if ((q.correct_option_index ?? 0) !== (snap.correct_option_index ?? 0)) return true;
+    const curOpts = Array.isArray(q.options) ? q.options : [];
+    const snapOpts = Array.isArray(snap.options) ? snap.options : [];
+    if (curOpts.length !== snapOpts.length) return true;
+    for (let i = 0; i < curOpts.length; i++) {
+      if ((curOpts[i] || '') !== (snapOpts[i] || '')) return true;
+    }
+
+    if (q.type === 'INPUT_TEXT' || snap.type === 'INPUT_TEXT') {
+      const curAccepted = q.acceptedAnswers || q.accepted_answers || [];
+      const snapAccepted = snap.acceptedAnswers || [];
+      if (curAccepted.length !== snapAccepted.length) return true;
+      for (let i = 0; i < curAccepted.length; i++) {
+        if ((curAccepted[i] || '') !== (snapAccepted[i] || '')) return true;
+      }
+    }
+
+    return false;
+  }
 
   getModeLabel(): string {
     const mode = this.store.extractionMode();

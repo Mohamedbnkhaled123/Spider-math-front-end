@@ -142,7 +142,23 @@ export class AiExtractionFileCloudService {
       accepted_answers: Array.isArray(q.accepted_answers) ? [...q.accepted_answers] : undefined,
       box_2d: Array.isArray(q.box_2d)
         ? ([...q.box_2d] as [number, number, number, number])
-        : undefined
+        : undefined,
+      ...(q.originalSnapshot
+        ? {
+            originalSnapshot: {
+              ...q.originalSnapshot,
+              options: Array.isArray(q.originalSnapshot.options)
+                ? [...q.originalSnapshot.options]
+                : ['', '', '', ''],
+              acceptedAnswers: Array.isArray(q.originalSnapshot.acceptedAnswers)
+                ? [...q.originalSnapshot.acceptedAnswers]
+                : undefined,
+              box_2d: Array.isArray(q.originalSnapshot.box_2d)
+                ? ([...q.originalSnapshot.box_2d] as [number, number, number, number])
+                : undefined
+            }
+          }
+        : {})
     }));
   }
 

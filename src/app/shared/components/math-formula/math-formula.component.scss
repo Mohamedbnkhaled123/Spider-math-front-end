@@ -7,6 +7,11 @@
   box-sizing: content-box;
 }
 
+:host ::ng-deep .katex-mathml {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
 :host ::ng-deep .math-katex-wrap {
   direction: ltr !important;
   unicode-bidi: isolate !important;

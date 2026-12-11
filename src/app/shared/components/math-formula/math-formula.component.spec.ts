@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MathFormulaComponent } from './math-formula.component';
 import { parseMathTokens, isPureLatex, getMathModeAtCursor, normalizeForKaTeX } from './math-formula.models';
+import { extractSpiderMathPayloadFromHtml } from '../../utils/question-copy.util';
 
 describe('MathFormulaComponent', () => {
   let component: MathFormulaComponent;
@@ -171,6 +172,73 @@ describe('MathFormulaComponent', () => {
       const el: HTMLElement = fixture.nativeElement;
       const katexHtml = el.querySelector('.katex');
       expect(katexHtml).toBeTruthy();
+    });
+
+    it('should expose data-raw-math and data-math-type and copy cleanly without MathML duplication', () => {
+      fixture.componentRef.setInput('text', 'أوجد قيمة $\\frac{3}{5} + x^{2}$');
+      fixture.detectChanges();
+
+      const el: HTMLElement = fixture.nativeElement;
+      const hostEl = el.querySelector('.math-formula-host') as HTMLElement;
+      const tokenEl = el.querySelector('.math-katex-token') as HTMLElement;
+      expect(tokenEl.getAttribute('data-raw-math')).toBe('\\frac{3}{5} + x^{2}');
+      expect(tokenEl.getAttribute('data-math-type')).toBe('INLINE_MATH');
+
+      const mathmlEl = el.querySelector('.katex-mathml') as HTMLElement | null;
+      if (mathmlEl) {
+        const computed = getComputedStyle(mathmlEl);
+        const userSelect = computed.userSelect || (computed as unknown as Record<string, string>)['webkitUserSelect'];
+        expect(userSelect).toBe('none');
+      }
+
+      const range = document.createRange();
+      range.selectNodeContents(hostEl);
+      const sel = window.getSelection()!;
+      sel.removeAllRanges();
+      sel.addRange(range);
+
+      const clipboardStore: Record<string, string> = {};
+      const copyEvent = new Event('copy', { bubbles: true, cancelable: true }) as unknown as ClipboardEvent & {
+        clipboardData: { setData: (t: string, v: string) => void };
+      };
+      Object.defineProperty(copyEvent, 'clipboardData', {
+        value: {
+          setData: (type: string, value: string) => {
+            clipboardStore[type] = value;
+          }
+        }
+      });
+
+      hostEl.dispatchEvent(copyEvent);
+      expect(copyEvent.defaultPrevented).toBeTrue();
+      expect(clipboardStore['text/plain']).toBe('أوجد قيمة (3/5) + x²');
+      expect(clipboardStore['text/plain']).not.toContain('\\frac');
+      expect(extractSpiderMathPayloadFromHtml(clipboardStore['text/html'])).toBe(
+        'أوجد قيمة $\\frac{3}{5} + x^{2}$'
+      );
+
+      sel.removeAllRanges();
+    });
+
+    it('should not prevent default copy for pure plain text without math tokens', () => {
+      fixture.componentRef.setInput('text', 'نص عادي بدون معادلات');
+      fixture.detectChanges();
+
+      const el: HTMLElement = fixture.nativeElement;
+      const hostEl = el.querySelector('.math-formula-host') as HTMLElement;
+      const plainEl = el.querySelector('.math-plain-text') as HTMLElement;
+
+      const range = document.createRange();
+      range.selectNodeContents(plainEl);
+      const sel = window.getSelection()!;
+      sel.removeAllRanges();
+      sel.addRange(range);
+
+      const copyEvent = new Event('copy', { bubbles: true, cancelable: true });
+      hostEl.dispatchEvent(copyEvent);
+      expect(copyEvent.defaultPrevented).toBeFalse();
+
+      sel.removeAllRanges();
     });
   });
 });

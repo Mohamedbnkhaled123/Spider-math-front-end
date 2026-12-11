@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { VisualMathEditorComponent } from './visual-math-editor.component';
 import { parseVisualEditorNodes } from './visual-math-editor.models';
+import { buildSpiderMathClipboardHtml } from '../../utils/question-copy.util';
 
 describe('VisualMathEditorComponent', () => {
   let component: VisualMathEditorComponent;
@@ -180,5 +181,79 @@ describe('VisualMathEditorComponent', () => {
     if (!Number.isNaN(fontSize) && !Number.isNaN(lineHeight) && fontSize > 0) {
       expect(lineHeight / fontSize).toBeLessThanOrEqual(1.3);
     }
+  });
+
+  it('should restore visual math atoms from data-spider-math HTML paste and emit pasted output', () => {
+    const surface = fixture.nativeElement.querySelector('[data-testid="visual-math-editor"]') as HTMLElement;
+    const rawLatex = 'أوجد قيمة $\\frac{3}{5}$\na: $\\frac{1}{2}$';
+    const html = buildSpiderMathClipboardHtml('أوجد قيمة (3/5)\na: ½', rawLatex);
+
+    let emittedVal = '';
+    let pastedPayload = '';
+    component.valueChange.subscribe((v) => (emittedVal = v));
+    component.pasted.subscribe((p) => (pastedPayload = p));
+
+    const pasteEvent = new Event('paste', { bubbles: true, cancelable: true }) as unknown as ClipboardEvent;
+    Object.defineProperty(pasteEvent, 'clipboardData', {
+      value: {
+        getData: (type: string) => (type === 'text/html' ? html : 'أوجد قيمة (3/5)\na: ½')
+      }
+    });
+
+    surface.dispatchEvent(pasteEvent);
+    fixture.detectChanges();
+
+    expect(surface.querySelectorAll('.vme-math-atom').length).toBe(2);
+    expect(surface.querySelectorAll('br').length).toBe(1);
+    expect(emittedVal).toContain('\\frac{3}{5}');
+    expect(emittedVal).toContain('\\frac{1}{2}');
+    expect(pastedPayload).toBe(emittedVal);
+  });
+
+  it('should restore clickable math atoms when pasting plain-text visual math (x², √16, ½, (3/5))', () => {
+    const surface = fixture.nativeElement.querySelector('[data-testid="visual-math-editor"]') as HTMLElement;
+
+    let emitted = '';
+    component.valueChange.subscribe((v) => (emitted = v));
+
+    const pasteEvent = new Event('paste', { bubbles: true, cancelable: true }) as unknown as ClipboardEvent;
+    Object.defineProperty(pasteEvent, 'clipboardData', {
+      value: {
+        getData: (type: string) =>
+          type === 'text/plain' ? 'أوجد x² + √16 + ½ + (3/5)' : ''
+      }
+    });
+
+    surface.dispatchEvent(pasteEvent);
+    fixture.detectChanges();
+
+    expect(surface.querySelectorAll('.vme-math-atom').length).toBe(4);
+    expect(emitted).toContain('x^2');
+    expect(emitted).toContain('\\sqrt{16}');
+    expect(emitted).toContain('\\frac{1}{2}');
+    expect(emitted).toContain('\\frac{3}{5}');
+  });
+
+  it('should flatten newlines on single-line paste and preserve currency \\$50', () => {
+    fixture.componentRef.setInput('multiline', false);
+    fixture.detectChanges();
+
+    const surface = fixture.nativeElement.querySelector('[data-testid="visual-math-editor"]') as HTMLElement;
+    let emitted = '';
+    component.valueChange.subscribe((v) => (emitted = v));
+
+    const pasteEvent = new Event('paste', { bubbles: true, cancelable: true }) as unknown as ClipboardEvent;
+    Object.defineProperty(pasteEvent, 'clipboardData', {
+      value: {
+        getData: (type: string) => (type === 'text/plain' ? 'السعر \\$50\nإذا كان $x = 2$' : '')
+      }
+    });
+
+    surface.dispatchEvent(pasteEvent);
+    fixture.detectChanges();
+
+    expect(surface.querySelectorAll('br').length).toBe(0);
+    expect(emitted).toContain('$50');
+    expect(emitted).toContain('x = 2');
   });
 });

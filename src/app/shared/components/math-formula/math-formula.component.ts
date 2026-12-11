@@ -14,6 +14,10 @@ import {
   normalizeForKaTeX,
   ensureKatexStylesLoaded
 } from './math-formula.models';
+import {
+  buildSpiderMathClipboardHtml,
+  serializeSelectionRangeWithMathTokens
+} from '../../utils/question-copy.util';
 
 /**
  * Spider Math Educational Platform (v2.2)
@@ -84,6 +88,23 @@ export class MathFormulaComponent {
       }
     });
   });
+
+  onCopy(event: ClipboardEvent): void {
+    if (typeof window === 'undefined') return;
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return;
+
+    const result = serializeSelectionRangeWithMathTokens(sel.getRangeAt(0));
+    if (!result || !result.hasMathTokens) return;
+
+    event.preventDefault();
+    event.stopPropagation();
+    event.clipboardData?.setData('text/plain', result.plainText);
+    event.clipboardData?.setData(
+      'text/html',
+      buildSpiderMathClipboardHtml(result.plainText, result.rawText)
+    );
+  }
 
   private escapeHtml(str: string): string {
     return str

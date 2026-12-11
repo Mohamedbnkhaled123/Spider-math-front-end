@@ -236,6 +236,8 @@ export class AdminDashboardDataService {
                   a.extraction_source || a.extractionSource
                 ),
                 requiresTeacherReview: !!(a.requires_teacher_review ?? a.requiresTeacherReview),
+                requiresPassToUnlockNext:
+                  a.requires_pass_to_unlock_next !== false && a.requiresPassToUnlockNext !== false,
                 submissionsCount: a.submissions_count || 0,
                 questions: (a.questions || []).map((q: any, idx: number) => ({
                   id: q._id || `q_${idx}`,

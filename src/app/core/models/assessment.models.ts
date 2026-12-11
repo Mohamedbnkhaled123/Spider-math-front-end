@@ -105,6 +105,7 @@ export interface IBaseAdminAssessment extends IBaseAssessmentTiming {
   titleEn?: string;
   calculatorType: CalculatorType;
   requiresTeacherReview?: boolean;
+  requiresPassToUnlockNext?: boolean;
   extractionSource?: IAssessmentExtractionSource | null;
   submissionsCount: number;
   questions: IAdminAssessmentQuestion[];

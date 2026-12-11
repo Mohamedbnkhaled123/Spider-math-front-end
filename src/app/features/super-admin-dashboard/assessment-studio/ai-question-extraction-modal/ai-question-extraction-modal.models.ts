@@ -3,6 +3,9 @@
  * Phase 18 (Final Phase): AI Question Extraction Modal Models
  */
 
+import type { AppIconName } from '../../../../shared/components/app-icon/app-icon.component';
+import type { AdminConfirmTone } from '../../shared/admin-confirm-dialog/admin-confirm-dialog.component';
+
 export type {
   AiExtractionMode,
   AiExtractionStep,
@@ -11,6 +14,7 @@ export type {
   IPageRangeConfig,
   IPersistedImageEntry,
   IStagedQuestion,
+  IStagedQuestionOriginalSnapshot,
   PageScopeMode
 } from '@core/models';
 
@@ -19,6 +23,11 @@ export interface IConfirmationDialogState {
   message: string;
   confirmText: string;
   cancelText: string;
+  tone?: AdminConfirmTone;
+  icon?: AppIconName;
+  dialogTestId?: string;
+  confirmTestId?: string;
+  cancelTestId?: string;
   onConfirm: () => void;
 }
 

@@ -5,6 +5,18 @@
 
 import { AccessScope } from '@core/models';
 
+export interface BlockingAssessmentInfo {
+  readonly id: string;
+  readonly titleAr: string;
+  readonly titleEn: string;
+  readonly lectureId: string;
+  readonly lectureOrder: number;
+  readonly lectureTitleAr: string;
+  readonly lectureTitleEn: string;
+  readonly passPercentage: number;
+  readonly assessmentType: string;
+}
+
 export interface LessonLectureItem {
   _id: string;
   order: number;
@@ -19,8 +31,12 @@ export interface LessonLectureItem {
   isCompleted: boolean;
   hasAssessment: boolean;
   assessmentId?: string;
+  assessmentIds?: string[];
   isAccessible?: boolean;
   isFreeTrial?: boolean;
+  lockedByQuiz?: boolean;
+  lockReason?: 'QUIZ_REQUIRED' | 'SUBSCRIPTION_REQUIRED' | null;
+  blockingAssessments?: BlockingAssessmentInfo[];
 }
 
 export interface UnitAssessmentItem {
@@ -33,6 +49,8 @@ export interface UnitAssessmentItem {
   totalPoints: number;
   timeLimitMinutes: number;
   maxAttempts: number;
+  requiresPassToUnlockNext?: boolean;
+  hasUnlimitedAttempts?: boolean;
   availableFrom?: string | null;
   availableUntil?: string | null;
   studentAttemptStatus?: {
@@ -42,6 +60,8 @@ export interface UnitAssessmentItem {
     resultVisibility: string | null;
     finalTotalScore: number | null;
     timeWindowState: 'UPCOMING' | 'EXPIRED' | 'OPEN';
+    isPassed?: boolean;
+    isGatingNextLecture?: boolean;
   };
 }
 

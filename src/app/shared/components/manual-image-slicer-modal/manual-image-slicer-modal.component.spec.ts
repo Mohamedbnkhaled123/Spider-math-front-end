@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { PLATFORM_ID } from '@angular/core';
 import { ManualImageSlicerModalComponent } from './manual-image-slicer-modal.component';
 
@@ -232,5 +232,170 @@ describe('ManualImageSlicerModalComponent', () => {
     expect(component.errorMessage()).toBeNull();
     expect(component.isCropperReady()).toBeTrue();
     expect(fixture.nativeElement.querySelector('.cropper-container')).toBeTruthy();
+  });
+
+  it('should encode canvasToObjectUrl losslessly as image/png', async () => {
+    const srcCanvas = document.createElement('canvas');
+    srcCanvas.width = 40;
+    srcCanvas.height = 40;
+    const toBlobSpy = spyOn(srcCanvas, 'toBlob').and.callThrough();
+
+    const url = await (component as any).canvasToObjectUrl(srcCanvas);
+    expect(url.startsWith('blob:')).toBeTrue();
+    expect(toBlobSpy).toHaveBeenCalled();
+    expect(toBlobSpy.calls.mostRecent().args[1]).toBe('image/png');
+
+    if (url.startsWith('blob:')) {
+      URL.revokeObjectURL(url);
+    }
+  });
+
+  it('should crop directly from rawSourceCanvas at 1:1 native resolution up to 1600px without calling getCroppedCanvas', async () => {
+    const rawCanvas = document.createElement('canvas');
+    rawCanvas.width = 1600;
+    rawCanvas.height = 1600;
+    const rawCtx = rawCanvas.getContext('2d');
+    if (rawCtx) {
+      rawCtx.fillStyle = '#0f172a';
+      rawCtx.fillRect(100, 120, 1200, 900);
+    }
+
+    const getCroppedSpy = jasmine.createSpy('getCroppedCanvas');
+    (component as any).rawSourceCanvas = rawCanvas;
+    (component as any).cropper = {
+      getImageData: () => ({ naturalWidth: 1600, naturalHeight: 1600 }),
+      getData: () => ({ x: 100.4, y: 119.6, width: 1200.2, height: 899.8, rotate: 0, scaleX: 1, scaleY: 1 }),
+      setData: jasmine.createSpy('setData'),
+      getCroppedCanvas: getCroppedSpy,
+      destroy: () => {}
+    };
+
+    let saved: any = null;
+    component.sliceSaved.subscribe((res) => (saved = res));
+
+    component.isOpen.set(true);
+    fixture.componentRef.setInput('uploadToCloudinary', false);
+
+    await component.saveAndConfirm();
+
+    expect(getCroppedSpy).not.toHaveBeenCalled();
+    expect(saved).toBeTruthy();
+    expect(saved.width).toBe(1200);
+    expect(saved.height).toBe(900);
+    expect(saved.box_2d).toBeDefined();
+  });
+
+  it('should proportionally cap rawSourceCanvas fast-path crops exceeding 1600px and fall back to getCroppedCanvas when rotated', async () => {
+    const largeCanvas = document.createElement('canvas');
+    largeCanvas.width = 2600;
+    largeCanvas.height = 1400;
+
+    const getCroppedSpy = jasmine.createSpy('getCroppedCanvas').and.callFake(() => {
+      const c = document.createElement('canvas');
+      c.width = 1200;
+      c.height = 800;
+      return c;
+    });
+
+    (component as any).rawSourceCanvas = largeCanvas;
+    (component as any).cropper = {
+      getImageData: () => ({ naturalWidth: 2600, naturalHeight: 1400 }),
+      getData: () => ({ x: 0, y: 0, width: 2400, height: 1200, rotate: 0, scaleX: 1, scaleY: 1 }),
+      setData: jasmine.createSpy('setData'),
+      getCroppedCanvas: getCroppedSpy,
+      destroy: () => {}
+    };
+
+    let saved: any = null;
+    const sub = component.sliceSaved.subscribe((res) => (saved = res));
+
+    component.isOpen.set(true);
+    fixture.componentRef.setInput('uploadToCloudinary', false);
+    await component.saveAndConfirm();
+
+    expect(getCroppedSpy).not.toHaveBeenCalled();
+    expect(saved.width).toBe(1600);
+    expect(saved.height).toBe(800);
+
+    // Rotated crop must fall back to cropper.getCroppedCanvas with maxWidth/maxHeight 1600
+    (component as any).rawSourceCanvas = largeCanvas;
+    (component as any).cropper = {
+      getImageData: () => ({ naturalWidth: 2600, naturalHeight: 1400 }),
+      getData: () => ({ x: 0, y: 0, width: 1200, height: 800, rotate: 90, scaleX: 1, scaleY: 1 }),
+      setData: jasmine.createSpy('setData'),
+      getCroppedCanvas: getCroppedSpy,
+      destroy: () => {}
+    };
+
+    component.isOpen.set(true);
+    await component.saveAndConfirm();
+
+    expect(getCroppedSpy).toHaveBeenCalledWith(
+      jasmine.objectContaining({
+        maxWidth: 1600,
+        maxHeight: 1600,
+        fillColor: '#ffffff'
+      })
+    );
+    sub.unsubscribe();
+  });
+
+  it('should use 0.85 -> 0.70 -> 0.55 WebP compression steps up to 150KB and upload manual crops with maxWidth 1600', async () => {
+    const httpMock = TestBed.inject(HttpTestingController);
+    const qualitiesTried: Array<{ mime: string; quality: number }> = [];
+
+    const mockCanvas = document.createElement('canvas');
+    mockCanvas.width = 400;
+    mockCanvas.height = 300;
+    spyOn(mockCanvas, 'toBlob').and.callFake((cb: BlobCallback, type?: string, quality?: any) => {
+      qualitiesTried.push({ mime: type || '', quality });
+      const sizeBytes = qualitiesTried.length < 3 ? 160 * 1024 : 120 * 1024;
+      cb(new Blob([new Uint8Array(sizeBytes)], { type: type || 'image/webp' }));
+    });
+
+    spyOn(window, 'fetch').and.resolveTo(
+      new Response(
+        JSON.stringify({
+          secure_url: 'https://res.cloudinary.com/demo/image/upload/v123/spider/manual.webp'
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      )
+    );
+
+    let saved: any = null;
+    component.sliceSaved.subscribe((res) => (saved = res));
+    (component as any).cropper = {
+      getCroppedCanvas: () => mockCanvas,
+      destroy: () => {}
+    };
+
+    component.isOpen.set(true);
+    fixture.componentRef.setInput('uploadToCloudinary', true);
+
+    const savePromise = component.saveAndConfirm();
+    await new Promise((r) => setTimeout(r, 20));
+
+    const sigReq = httpMock.expectOne('/api/v1/assessments/upload-signature?target=question');
+    sigReq.flush({
+      success: true,
+      data: {
+        signature: 'sig_manual',
+        timestamp: 1700000002,
+        folder: 'questions',
+        apiKey: 'k_manual',
+        cloudName: 'demo',
+        uploadUrl: 'https://api.cloudinary.com/v1_1/demo/image/upload'
+      }
+    });
+
+    await savePromise;
+
+    expect(qualitiesTried).toEqual([
+      { mime: 'image/webp', quality: 0.85 },
+      { mime: 'image/webp', quality: 0.7 },
+      { mime: 'image/webp', quality: 0.55 }
+    ]);
+    expect(saved.imageUrl).toContain('w_1600,c_limit');
+    httpMock.verify();
   });
 });

@@ -109,6 +109,14 @@ export class UnitStudyWorkspaceComponent implements OnInit, OnDestroy {
     return list.find(l => l._id === currentId) ?? (list.length > 0 ? list[0] : null);
   });
 
+  readonly isActiveLectureLockedByQuiz = computed<boolean>(() =>
+    Boolean(this.activeLecture()?.lockedByQuiz)
+  );
+
+  readonly activeBlockingAssessments = computed(() =>
+    this.activeLecture()?.blockingAssessments || []
+  );
+
   sanitizeUnitIdAndExtractFallback(rawId: string | null): { unitId: string; fallbackLectureId: string | null } {
     if (!rawId) {
       return { unitId: '', fallbackLectureId: null };
@@ -223,14 +231,22 @@ export class UnitStudyWorkspaceComponent implements OnInit, OnDestroy {
     const rawAssessments = res?.data?.assessments || [];
 
     const mappedLectures: LessonLectureItem[] = rawLectures.map((l: any, idx: number) => {
-      const linkedAsm = rawAssessments.find((a: any) =>
+      const linkedAsms = rawAssessments.filter((a: any) =>
         (a.lecture_id && (a.lecture_id._id || a.lecture_id).toString() === l._id?.toString()) ||
         (a.lectureId && a.lectureId.toString() === l._id?.toString())
       );
-      const assessmentId = l.linked_assessment_id || l.assessmentId || (linkedAsm ? (linkedAsm._id || linkedAsm.id) : undefined);
+      const linkedAsm = linkedAsms[0];
+      const assessmentIds: string[] = Array.isArray(l.linked_assessment_ids) && l.linked_assessment_ids.length > 0
+        ? l.linked_assessment_ids.map((id: any) => id.toString())
+        : linkedAsms.map((a: any) => (a._id || a.id).toString());
+      const assessmentId = l.linked_assessment_id || l.assessmentId || (linkedAsm ? (linkedAsm._id || linkedAsm.id) : undefined) || assessmentIds[0];
       const hasVideo = !!(l.youtube_video_id || l.youtube_encrypted_id || l.youtube_url || l.encryptedVideoId || l.youtubeUrl);
       const durMinutes = hasVideo ? (l.video_duration_sec ? Math.max(1, Math.round(l.video_duration_sec / 60)) : (l.duration_minutes || 0)) : 0;
       const durSec = hasVideo ? (l.video_duration_sec || (durMinutes ? durMinutes * 60 : 0)) : 0;
+      const lockedByQuiz = Boolean(l.lockedByQuiz || l.lockReason === 'QUIZ_REQUIRED');
+      const isAccessible = lockedByQuiz
+        ? false
+        : (l.isAccessible !== undefined ? !!l.isAccessible : (isSubscribed || !!l.is_free_trial || !!l.is_free || !!l.isFreeTrial || !!l.isFree));
       return {
         _id: l._id,
         order: l.order_index ?? idx + 1,
@@ -243,10 +259,14 @@ export class UnitStudyWorkspaceComponent implements OnInit, OnDestroy {
         isPrintAllowed: l.is_print_allowed !== undefined ? !!l.is_print_allowed : !!l.pdf_materials?.[0]?.is_print_allowed,
         watchPercentage: hasVideo ? (l.watchPercentage || 0) : 0,
         isCompleted: !!l.isCompleted,
-        hasAssessment: !!assessmentId,
+        hasAssessment: assessmentIds.length > 0 || !!assessmentId,
         assessmentId,
-        isAccessible: l.isAccessible !== undefined ? !!l.isAccessible : (isSubscribed || !!l.is_free_trial || !!l.is_free || !!l.isFreeTrial || !!l.isFree),
-        isFreeTrial: !!(l.is_free_trial || l.is_free || l.isFreeTrial || l.isFree)
+        assessmentIds,
+        isAccessible,
+        isFreeTrial: !!(l.is_free_trial || l.is_free || l.isFreeTrial || l.isFree),
+        lockedByQuiz,
+        lockReason: l.lockReason ?? (lockedByQuiz ? 'QUIZ_REQUIRED' : isAccessible ? null : 'SUBSCRIPTION_REQUIRED'),
+        blockingAssessments: Array.isArray(l.blockingAssessments) ? l.blockingAssessments : []
       };
     });
 
@@ -255,9 +275,15 @@ export class UnitStudyWorkspaceComponent implements OnInit, OnDestroy {
         (a.lecture_id && (a.lecture_id._id || a.lecture_id).toString() === l._id?.toString()) ||
         (a.lectureId && a.lectureId.toString() === l._id?.toString())
       );
+      const lectureIdStr = a.lecture_id ? (a.lecture_id._id || a.lecture_id).toString() : (a.lectureId || null);
+      const requiresPassToUnlockNext = a.requires_pass_to_unlock_next !== false && a.requiresPassToUnlockNext !== false;
+      const hasUnlimitedAttempts =
+        a.hasUnlimitedAttempts !== undefined
+          ? !!a.hasUnlimitedAttempts
+          : Boolean(lectureIdStr && requiresPassToUnlockNext);
       return {
         _id: a._id,
-        lectureId: a.lecture_id ? (a.lecture_id._id || a.lecture_id).toString() : (a.lectureId || null),
+        lectureId: lectureIdStr,
         lectureTitle: matchedLec ? (matchedLec.lecture_title_ar || matchedLec.title_ar || matchedLec.title) : (a.lecture_id?.lecture_title_ar || null),
         titleAr: a.title_ar,
         titleEn: sanitizeEnglishText(a.title_en, a.title_ar, 'Assessment'),
@@ -265,6 +291,8 @@ export class UnitStudyWorkspaceComponent implements OnInit, OnDestroy {
         totalPoints: a.total_points || 0,
         timeLimitMinutes: a.time_limit_minutes || 30,
         maxAttempts: a.max_attempts || 1,
+        requiresPassToUnlockNext,
+        hasUnlimitedAttempts,
         availableFrom: a.available_from,
         availableUntil: a.available_until,
         studentAttemptStatus: a.studentAttemptStatus
@@ -349,6 +377,25 @@ export class UnitStudyWorkspaceComponent implements OnInit, OnDestroy {
         if (this.selectedLectureId() !== lectureId) return;
         this.playbackToken.set('');
         if (err?.status === 403) {
+          const details = err?.error?.error?.details || err?.error?.details;
+          if (details?.lockReason === 'QUIZ_REQUIRED') {
+            this.workspaceData.update((data) => ({
+              ...data,
+              lectures: data.lectures.map((lec) =>
+                lec._id === lectureId
+                  ? {
+                      ...lec,
+                      isAccessible: false,
+                      lockedByQuiz: true,
+                      lockReason: 'QUIZ_REQUIRED',
+                      blockingAssessments: Array.isArray(details.blockingAssessments)
+                        ? details.blockingAssessments
+                        : lec.blockingAssessments || []
+                    }
+                  : lec
+              )
+            }));
+          }
           this.isLectureLocked.set(true);
         }
       }
@@ -397,6 +444,19 @@ export class UnitStudyWorkspaceComponent implements OnInit, OnDestroy {
   getAssessmentForLecture(assessmentId?: string): UnitAssessmentItem | undefined {
     if (!assessmentId) return undefined;
     return this.workspaceData().assessments.find(a => a._id === assessmentId);
+  }
+
+  getAssessmentsForLecture(lec: LessonLectureItem): UnitAssessmentItem[] {
+    const all = this.workspaceData().assessments;
+    const byLecture = all.filter((a) => a.lectureId === lec._id);
+    if (byLecture.length > 0) return byLecture;
+    if (lec.assessmentIds && lec.assessmentIds.length > 0) {
+      const idSet = new Set(lec.assessmentIds);
+      const matched = all.filter((a) => idSet.has(a._id));
+      if (matched.length > 0) return matched;
+    }
+    const single = this.getAssessmentForLecture(lec.assessmentId);
+    return single ? [single] : [];
   }
 
   async startAssessment(assessmentId: string, title?: string, returnHome?: boolean): Promise<void> {

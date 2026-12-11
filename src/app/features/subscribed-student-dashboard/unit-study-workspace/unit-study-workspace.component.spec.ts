@@ -218,4 +218,128 @@ describe('UnitStudyWorkspaceComponent', () => {
       { queryParams: undefined }
     );
   });
+
+  it('should display quiz-lock theater screen for locked lectures with multiple blocking quizzes and unlimited retake CTA', async () => {
+    component.loadUnitCurriculum('unit_gate_1');
+    const req = httpMock.expectOne('/api/v1/units/unit_gate_1/curriculum-contents');
+    req.flush({
+      success: true,
+      data: {
+        unit: { _id: 'unit_gate_1', title_ar: 'وحدة التفاضل', title_en: 'Calculus Unit' },
+        isSubscribed: true,
+        lectures: [
+          {
+            _id: 'lec_1',
+            order_index: 1,
+            lecture_title_ar: 'المحاضرة الأولى',
+            lecture_title_en: 'Lecture 1',
+            youtube_video_id: 'dQw4w9WgXcQ',
+            isAccessible: true,
+            lockedByQuiz: false,
+            linked_assessment_ids: ['quiz_1', 'quiz_2']
+          },
+          {
+            _id: 'lec_2',
+            order_index: 2,
+            lecture_title_ar: 'المحاضرة الثانية',
+            lecture_title_en: 'Lecture 2',
+            isAccessible: false,
+            lockedByQuiz: true,
+            lockReason: 'QUIZ_REQUIRED',
+            blockingAssessments: [
+              {
+                id: 'quiz_1',
+                titleAr: 'كويز 1',
+                titleEn: 'Quiz 1',
+                lectureId: 'lec_1',
+                lectureOrder: 1,
+                lectureTitleAr: 'المحاضرة الأولى',
+                lectureTitleEn: 'Lecture 1',
+                passPercentage: 60,
+                assessmentType: 'QUIZ'
+              },
+              {
+                id: 'quiz_2',
+                titleAr: 'كويز 2',
+                titleEn: 'Quiz 2',
+                lectureId: 'lec_1',
+                lectureOrder: 1,
+                lectureTitleAr: 'المحاضرة الأولى',
+                lectureTitleEn: 'Lecture 1',
+                passPercentage: 70,
+                assessmentType: 'QUIZ'
+              }
+            ]
+          }
+        ],
+        assessments: [
+          {
+            _id: 'quiz_1',
+            lecture_id: 'lec_1',
+            title_ar: 'كويز 1',
+            title_en: 'Quiz 1',
+            assessment_type: 'QUIZ',
+            total_points: 10,
+            time_limit_minutes: 15,
+            max_attempts: 1,
+            requires_pass_to_unlock_next: true,
+            hasUnlimitedAttempts: true,
+            studentAttemptStatus: {
+              completedAttemptsCount: 2,
+              inProgressSubmissionId: null,
+              latestSubmissionId: 'sub_1',
+              resultVisibility: 'PUBLISHED_TO_STUDENT_AND_PARENT',
+              finalTotalScore: 4,
+              timeWindowState: 'OPEN',
+              isPassed: false,
+              isGatingNextLecture: true
+            }
+          },
+          {
+            _id: 'quiz_2',
+            lecture_id: 'lec_1',
+            title_ar: 'كويز 2',
+            title_en: 'Quiz 2',
+            assessment_type: 'QUIZ',
+            total_points: 10,
+            time_limit_minutes: 15,
+            max_attempts: 1,
+            requires_pass_to_unlock_next: true,
+            hasUnlimitedAttempts: true,
+            studentAttemptStatus: {
+              completedAttemptsCount: 0,
+              inProgressSubmissionId: null,
+              latestSubmissionId: null,
+              resultVisibility: null,
+              finalTotalScore: null,
+              timeWindowState: 'OPEN',
+              isPassed: false,
+              isGatingNextLecture: true
+            }
+          }
+        ]
+      }
+    });
+
+    // Flush playback request for unlocked Lecture 1
+    httpMock.expectOne('/api/v1/lectures/lec_1/secure-playback').flush({
+      success: true,
+      data: { videoId: 'dQw4w9WgXcQ' }
+    });
+    fixture.detectChanges();
+
+    // Playlist shows Quiz Locked badge on Lecture 2 and unlimited retake button for Quiz 1
+    const lockedBadge = fixture.nativeElement.querySelector('[data-testid="playlist-quiz-locked-badge"]');
+    expect(lockedBadge).toBeTruthy();
+
+    // Selecting Lecture 2 must NOT request /secure-playback and must show both blocking quizzes
+    component.selectLecture('lec_2');
+    fixture.detectChanges();
+    httpMock.expectNone('/api/v1/lectures/lec_2/secure-playback');
+
+    const lockScreen = fixture.nativeElement.querySelector('[data-testid="lecture-quiz-lock-screen"]');
+    expect(lockScreen).toBeTruthy();
+    const ctaBtns = fixture.nativeElement.querySelectorAll('[data-testid="unlock-quiz-cta-btn"]');
+    expect(ctaBtns.length).toBe(2);
+  });
 });

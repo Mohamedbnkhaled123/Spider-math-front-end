@@ -61,6 +61,7 @@ export class ManualImageSlicerModalComponent implements OnDestroy {
   readonly imageSrcUrl = signal<string>('');
 
   private cropper: Cropper | null = null;
+  private rawSourceCanvas: HTMLCanvasElement | null = null;
   private objectUrlToRevoke: string | null = null;
   private initToken = 0;
 
@@ -87,6 +88,8 @@ export class ManualImageSlicerModalComponent implements OnDestroy {
     this.destroyCropper();
     // Capture token AFTER destroyCropper() (which increments initToken to cancel prior runs)
     const currentToken = ++this.initToken;
+    this.rawSourceCanvas =
+      source instanceof HTMLCanvasElement && source.width > 0 && source.height > 0 ? source : null;
 
     const stylesReadyPromise = this.ensureCropperStylesLoaded();
     this.errorMessage.set(null);
@@ -173,7 +176,7 @@ export class ManualImageSlicerModalComponent implements OnDestroy {
   private canvasToObjectUrl(canvas: HTMLCanvasElement): Promise<string> {
     return new Promise<string>((resolve) => {
       if (typeof canvas.toBlob !== 'function') {
-        resolve(canvas.toDataURL('image/jpeg', 0.92));
+        resolve(canvas.toDataURL('image/png'));
         return;
       }
       canvas.toBlob(
@@ -181,11 +184,10 @@ export class ManualImageSlicerModalComponent implements OnDestroy {
           if (blob) {
             resolve(URL.createObjectURL(blob));
           } else {
-            resolve(canvas.toDataURL('image/jpeg', 0.92));
+            resolve(canvas.toDataURL('image/png'));
           }
         },
-        'image/webp',
-        0.92
+        'image/png'
       );
     });
   }
@@ -378,13 +380,59 @@ export class ManualImageSlicerModalComponent implements OnDestroy {
     try {
       this.clampCropDataToImageBounds();
 
-      const croppedCanvas = this.cropper.getCroppedCanvas({
-        maxWidth: 960,
-        maxHeight: 960,
-        fillColor: '#ffffff',
-        imageSmoothingEnabled: true,
-        imageSmoothingQuality: 'high'
-      });
+      const cropData = typeof this.cropper.getData === 'function' ? this.cropper.getData() : null;
+      const imgData = typeof this.cropper.getImageData === 'function' ? this.cropper.getImageData() : null;
+
+      let croppedCanvas: HTMLCanvasElement | null = null;
+      if (
+        this.rawSourceCanvas &&
+        cropData &&
+        (cropData.rotate || 0) % 360 === 0 &&
+        (cropData.scaleX ?? 1) === 1 &&
+        (cropData.scaleY ?? 1) === 1 &&
+        cropData.width > 0 &&
+        cropData.height > 0
+      ) {
+        const sx = Math.max(0, Math.min(this.rawSourceCanvas.width - 1, Math.round(cropData.x)));
+        const sy = Math.max(0, Math.min(this.rawSourceCanvas.height - 1, Math.round(cropData.y)));
+        const sw = Math.max(1, Math.min(this.rawSourceCanvas.width - sx, Math.round(cropData.width)));
+        const sh = Math.max(1, Math.min(this.rawSourceCanvas.height - sy, Math.round(cropData.height)));
+
+        const maxDim = 1600;
+        let tw = sw;
+        let th = sh;
+        if (Math.max(sw, sh) > maxDim) {
+          const scale = maxDim / Math.max(sw, sh);
+          tw = Math.max(1, Math.round(sw * scale));
+          th = Math.max(1, Math.round(sh * scale));
+        }
+
+        const offscreen = document.createElement('canvas');
+        offscreen.setAttribute('dir', 'ltr');
+        offscreen.style.direction = 'ltr';
+        offscreen.width = tw;
+        offscreen.height = th;
+        const offCtx = offscreen.getContext('2d');
+        if (offCtx) {
+          (offCtx as CanvasRenderingContext2D).direction = 'ltr';
+          offCtx.fillStyle = '#ffffff';
+          offCtx.fillRect(0, 0, tw, th);
+          offCtx.imageSmoothingEnabled = true;
+          offCtx.imageSmoothingQuality = 'high';
+          offCtx.drawImage(this.rawSourceCanvas, sx, sy, sw, sh, 0, 0, tw, th);
+          croppedCanvas = offscreen;
+        }
+      }
+
+      if (!croppedCanvas) {
+        croppedCanvas = this.cropper.getCroppedCanvas({
+          maxWidth: 1600,
+          maxHeight: 1600,
+          fillColor: '#ffffff',
+          imageSmoothingEnabled: true,
+          imageSmoothingQuality: 'high'
+        });
+      }
 
       if (!croppedCanvas) {
         throw new Error('Could not retrieve cropped canvas');
@@ -397,26 +445,22 @@ export class ManualImageSlicerModalComponent implements OnDestroy {
         (ctx as CanvasRenderingContext2D).direction = 'ltr';
       }
 
-      // Step-down quality compression to enforce <= 90KB budget (at most 2 encodes)
-      let quality = 0.80;
-      let blob: Blob | null = await new Promise<Blob | null>((resolve) => {
-        croppedCanvas.toBlob((b) => resolve(b), 'image/webp', quality);
-      });
-
-      if (blob && blob.size > 90 * 1024) {
-        const ratio = (90 * 1024) / blob.size;
-        quality = Math.max(0.5, Math.min(0.68, Number((quality * ratio).toFixed(2))));
-        const smallerBlob = await new Promise<Blob | null>((resolve) => {
-          croppedCanvas.toBlob((b) => resolve(b), 'image/webp', quality);
+      // Iterative WebP compression matching box2d-cropper.util.ts (0.85 -> 0.70 -> 0.55, <= 150KB budget)
+      let quality = 0.85;
+      let blob: Blob | null = null;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        blob = await new Promise<Blob | null>((resolve) => {
+          croppedCanvas!.toBlob((b) => resolve(b), 'image/webp', quality);
         });
-        if (smallerBlob) {
-          blob = smallerBlob;
+        if (blob && blob.size <= 150 * 1024) {
+          break;
         }
+        quality = Number((quality - 0.15).toFixed(2));
       }
 
       if (!blob) {
         blob = await new Promise<Blob | null>((resolve) => {
-          croppedCanvas.toBlob((b) => resolve(b), 'image/jpeg', 0.8);
+          croppedCanvas!.toBlob((b) => resolve(b), 'image/jpeg', 0.8);
         });
       }
 
@@ -431,13 +475,11 @@ export class ManualImageSlicerModalComponent implements OnDestroy {
 
       // Only execute Cloudinary upload if confirmed
       if (this.uploadToCloudinary()) {
-        finalImageUrl = await uploadBlobToCloudinary(blob, 'question', this.http);
+        finalImageUrl = await uploadBlobToCloudinary(blob, 'question', this.http, { maxWidth: 1600 });
       }
 
       // Compute normalized box_2d [ymin, xmin, ymax, xmax] (0..1000) for staging persistence
       let box_2d: [number, number, number, number] | undefined = undefined;
-      const imgData = typeof this.cropper.getImageData === 'function' ? this.cropper.getImageData() : null;
-      const cropData = typeof this.cropper.getData === 'function' ? this.cropper.getData() : null;
       if (imgData && imgData.naturalWidth > 0 && imgData.naturalHeight > 0 && cropData) {
         const ymin = Math.max(0, Math.min(1000, Math.round((cropData.y / imgData.naturalHeight) * 1000)));
         const xmin = Math.max(0, Math.min(1000, Math.round((cropData.x / imgData.naturalWidth) * 1000)));
@@ -491,6 +533,7 @@ export class ManualImageSlicerModalComponent implements OnDestroy {
 
   private destroyCropper(): void {
     this.initToken++;
+    this.rawSourceCanvas = null;
     if (this.cropper) {
       try {
         this.cropper.destroy();

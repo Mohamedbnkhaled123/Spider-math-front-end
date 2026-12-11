@@ -23,6 +23,22 @@ export interface IPageRangeConfig {
   pageCount: number;
 }
 
+export interface IStagedQuestionOriginalSnapshot {
+  type: StudentQuestionType;
+  question_text: string;
+  options: string[];
+  correct_option_index: number;
+  acceptedAnswers?: string[];
+  points: number;
+  moduleIndex?: ModuleIndex;
+  has_geometry_diagram: boolean;
+  box_2d?: [number, number, number, number];
+  localCropBlob?: Blob | null;
+  localCropPreviewUrl?: string | null;
+  question_image_url?: string | null;
+  isManualCrop?: boolean;
+}
+
 export interface IStagedQuestion {
   id: string;
   checked: boolean;
@@ -40,7 +56,9 @@ export interface IStagedQuestion {
   localCropBlob?: Blob | null;
   localCropPreviewUrl?: string | null;
   question_image_url?: string | null;
+  isManualCrop?: boolean;
   moduleIndex?: ModuleIndex;
+  originalSnapshot?: IStagedQuestionOriginalSnapshot;
 }
 
 export interface IPersistedImageEntry {

@@ -14,6 +14,20 @@ import {
 } from '@core/models';
 
 export type DraftType = 'NEW' | 'EDIT';
+export type DraftSolutionLinkType = 'VIDEO' | 'POST';
+
+export interface QuestionComposerOriginalSnapshot {
+  type: 'MCQ' | 'INPUT_TEXT' | 'ESSAY';
+  textAr: string;
+  imageUrl: string | null;
+  options: string[];
+  correctIndex: number;
+  acceptedAnswers: string[];
+  youtubeUrl: string;
+  solutionType: DraftSolutionLinkType;
+  points: number;
+  moduleIndex: 1 | 2;
+}
 
 export interface QuestionComposerSnapshot {
   editingQuestionId: string | null;
@@ -26,6 +40,8 @@ export interface QuestionComposerSnapshot {
   points: number;
   moduleIndex?: ModuleIndex;
   youtubeUrl: string;
+  solutionType?: DraftSolutionLinkType;
+  originalSnapshot?: QuestionComposerOriginalSnapshot | null;
 }
 
 export interface AssessmentDraft extends IBaseAssessmentTiming {
@@ -45,6 +61,7 @@ export interface AssessmentDraft extends IBaseAssessmentTiming {
   availableUntil?: string | null;
   isPlacementTest: boolean;
   requiresTeacherReview: boolean;
+  requiresPassToUnlockNext?: boolean;
   totalPoints: number;
   questions: IAdminAssessmentQuestion[];
   composerSnapshot?: QuestionComposerSnapshot;

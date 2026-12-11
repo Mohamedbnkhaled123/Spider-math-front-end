@@ -61,10 +61,14 @@ export class AdminQuestionComposerComponent {
   readonly showTypeSwitcher = input<boolean>(false);
   readonly radioGroupName = input<string>('correctChoice');
   readonly useExternalLightbox = input<boolean>(false);
+  readonly originalSnapshot = input<AdminQuestionComposerDraft | null>(null);
+  readonly canUndoToOriginal = input<boolean>(false);
 
   readonly draftChange = output<AdminQuestionComposerDraft>();
   readonly saveRequested = output<void>();
   readonly cancelRequested = output<void>();
+  readonly undoToOriginalRequested = output<void>();
+  readonly pasted = output<string>();
   readonly mcqKeyChanged = output<void>();
   readonly manualSliceRequested = output<void>();
   readonly changeCachedFileRequested = output<void>();

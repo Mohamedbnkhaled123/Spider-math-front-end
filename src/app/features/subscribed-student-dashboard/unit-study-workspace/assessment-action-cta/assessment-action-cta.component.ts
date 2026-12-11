@@ -43,10 +43,13 @@ export class AssessmentActionCtaComponent {
   readonly attemptStatus = computed(() => this.assessment()?.studentAttemptStatus);
   readonly completedAttempts = computed(() => this.attemptStatus()?.completedAttemptsCount ?? 0);
   readonly maxAttempts = computed(() => this.assessment()?.maxAttempts ?? 1);
+  readonly isUnlimited = computed(() => Boolean(this.assessment()?.hasUnlimitedAttempts));
+  readonly isPassed = computed(() => Boolean(this.attemptStatus()?.isPassed));
   readonly isExhausted = computed(() => {
     const asm = this.assessment();
     const status = this.attemptStatus();
     if (!asm || !status) return false;
+    if (this.isUnlimited()) return false;
     return status.completedAttemptsCount >= asm.maxAttempts;
   });
   readonly hasPartialAttempts = computed(() => {
@@ -54,6 +57,9 @@ export class AssessmentActionCtaComponent {
     const status = this.attemptStatus();
     if (!asm || !status) return false;
     const withinWindow = !this.respectTimeWindow() || status.timeWindowState === 'OPEN';
+    if (this.isUnlimited()) {
+      return status.completedAttemptsCount > 0 && withinWindow;
+    }
     return status.completedAttemptsCount > 0 && status.completedAttemptsCount < asm.maxAttempts && withinWindow;
   });
   readonly isPublished = computed(() => this.attemptStatus()?.resultVisibility === 'PUBLISHED_TO_STUDENT_AND_PARENT');

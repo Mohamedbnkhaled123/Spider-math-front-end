@@ -328,6 +328,7 @@ export class AssessmentStudioComponent implements OnInit, OnDestroy {
       availableUntil: draft.availableUntil || null,
       isPlacementTest: !!draft.isPlacementTest,
       requiresTeacherReview: !!draft.requiresTeacherReview,
+      requiresPassToUnlockNext: draft.requiresPassToUnlockNext !== false,
       totalPoints:
         draft.totalPoints ||
         (draft.questions || []).reduce((sum, q) => sum + (q.points || 1), 0),
@@ -974,6 +975,7 @@ export class AssessmentStudioComponent implements OnInit, OnDestroy {
       referenceSheetUrl: null,
       isPlacementTest: false,
       requiresTeacherReview: false,
+      requiresPassToUnlockNext: true,
       xpReward: null
     };
   }

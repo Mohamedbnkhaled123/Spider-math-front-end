@@ -1883,4 +1883,434 @@ describe('AiQuestionExtractionModalComponent', () => {
       expect(component.currentDataUrl()).toBe('data:image/webp;base64,PAGE_1_REOPENED');
     });
   });
+
+  describe('Single-Target Undo to Original (Milestone 4 - R4 Flow A)', () => {
+    it('should capture originalSnapshot on extraction, guard undo with warning confirm dialog, and restore text/options/crop in one step', async () => {
+      const srcCanvas = document.createElement('canvas');
+      srcCanvas.width = 400;
+      srcCanvas.height = 400;
+      const sctx = srcCanvas.getContext('2d')!;
+      sctx.fillStyle = '#ffffff';
+      sctx.fillRect(0, 0, 400, 400);
+      sctx.fillStyle = '#0f172a';
+      sctx.fillRect(40, 40, 200, 200);
+
+      fixture.componentRef.setInput('isOpen', true);
+      fixture.detectChanges();
+
+      component.currentCanvas = srcCanvas;
+      component.currentCanvasPageNumber = 1;
+      component.currentPageNumber.set(1);
+      component.currentDataUrl.set('data:image/webp;base64,mockPageBase64');
+      component.extractionMode.set('SMART_HYBRID');
+      fixture.detectChanges();
+
+      const extractPromise = component.startAiExtraction();
+      const req = httpTestingController.expectOne('/api/v1/assessments/ai-extract-questions');
+      req.flush({
+        success: true,
+        data: {
+          questions: [
+            {
+              question_text: 'Original AI question $x^2 = 9$',
+              options: ['3', '-3', '±3', '9'],
+              correct_option_index: 2,
+              has_geometry_diagram: true,
+              box_2d: [100, 100, 500, 500],
+              points: 3
+            }
+          ],
+          count: 1
+        }
+      });
+      await extractPromise;
+      fixture.detectChanges();
+
+      const stagedQ = component.stagedQuestions()[0];
+      expect(stagedQ.originalSnapshot).toBeTruthy();
+      expect(stagedQ.originalSnapshot?.question_text).toBe('Original AI question $x^2 = 9$');
+      expect(stagedQ.originalSnapshot?.options).toEqual(['3', '-3', '±3', '9']);
+      expect(stagedQ.originalSnapshot?.correct_option_index).toBe(2);
+      expect(stagedQ.originalSnapshot?.has_geometry_diagram).toBeTrue();
+      expect(stagedQ.originalSnapshot?.isManualCrop).toBeFalse();
+      const originalPreviewUrl = stagedQ.localCropPreviewUrl;
+      const originalBlob = stagedQ.localCropBlob;
+      expect(originalPreviewUrl).toBeTruthy();
+
+      const hostEl = fixture.nativeElement as HTMLElement;
+      // R3 constraint: Copy Question + Options must NOT exist in AI staging review
+      expect(hostEl.querySelector('[data-testid="copy-question-options-btn"]')).toBeNull();
+
+      // Initially unmodified -> Undo button disabled
+      let undoBtn = hostEl.querySelector('[data-testid="staged-undo-original-btn"]') as HTMLButtonElement;
+      expect(undoBtn).toBeTruthy();
+      expect(undoBtn.disabled).toBeTrue();
+
+      // Edit text, type, options, points, and manual re-crop
+      component.onVisualQuestionTextChange(stagedQ, 'Edited text');
+      component.setQuestionType(stagedQ, 'INPUT_TEXT');
+      component.onVisualAcceptedAnswerChange(stagedQ, 0, '42');
+      component.updatePoints(stagedQ, 12);
+      component.openManualSlicerForQuestion(stagedQ);
+      component.onSliceSaved({
+        imageUrl: 'data:image/webp;base64,manualReCrop',
+        dataUrl: 'data:image/webp;base64,manualReCrop',
+        blob: new Blob(['manual'], { type: 'image/webp' }),
+        sizeKb: 10,
+        width: 120,
+        height: 120,
+        box_2d: [200, 200, 700, 700]
+      });
+      fixture.detectChanges();
+
+      const modified = component.stagedQuestions()[0];
+      // Single-target invariant: originalSnapshot must remain untouched across all edits
+      expect(modified.originalSnapshot?.question_text).toBe('Original AI question $x^2 = 9$');
+      expect(modified.originalSnapshot?.type).toBe('MCQ');
+      expect(modified.originalSnapshot?.isManualCrop).toBeFalse();
+      expect(modified.isManualCrop).toBeTrue();
+
+      undoBtn = hostEl.querySelector('[data-testid="staged-undo-original-btn"]') as HTMLButtonElement;
+      expect(undoBtn.disabled).toBeFalse();
+
+      // Click Undo -> opens warning confirm dialog
+      undoBtn.click();
+      fixture.detectChanges();
+      const dialog = hostEl.querySelector('[data-testid="staged-undo-original-dialog"]') as HTMLElement;
+      expect(dialog).toBeTruthy();
+      expect(component.confirmationDialog()?.tone).toBe('warning');
+      expect(component.confirmationDialog()?.icon).toBe('rotate-ccw');
+
+      // Zero Unicode emojis in dialog
+      const emojiRegex = /[\u{1F300}-\u{1F9FF}]|[\u{2600}-\u{26FF}]|[\u{2700}-\u{27BF}]/u;
+      expect(emojiRegex.test(dialog.textContent || '')).toBeFalse();
+
+      // Cancel preserves current edits
+      const cancelBtn = hostEl.querySelector('[data-testid="staged-undo-original-cancel-btn"]') as HTMLButtonElement;
+      cancelBtn.click();
+      fixture.detectChanges();
+      expect(component.confirmationDialog()).toBeNull();
+      expect(component.stagedQuestions()[0].question_text).toBe('Edited text');
+      expect(component.stagedQuestions()[0].localCropPreviewUrl).toBe('data:image/webp;base64,manualReCrop');
+
+      // Re-open Undo and confirm -> restores everything in one step
+      undoBtn = hostEl.querySelector('[data-testid="staged-undo-original-btn"]') as HTMLButtonElement;
+      undoBtn.click();
+      fixture.detectChanges();
+      const confirmBtn = hostEl.querySelector('[data-testid="staged-undo-original-confirm-btn"]') as HTMLButtonElement;
+      confirmBtn.click();
+      fixture.detectChanges();
+
+      const restored = component.stagedQuestions()[0];
+      expect(restored.type).toBe('MCQ');
+      expect(restored.question_text).toBe('Original AI question $x^2 = 9$');
+      expect(restored.options).toEqual(['3', '-3', '±3', '9']);
+      expect(restored.correct_option_index).toBe(2);
+      expect(restored.points).toBe(3);
+      expect(restored.has_geometry_diagram).toBeTrue();
+      expect(restored.localCropPreviewUrl).toBe(originalPreviewUrl);
+      expect(restored.localCropBlob).toBe(originalBlob);
+      expect(restored.isManualCrop).toBeFalse();
+      expect(restored.originalSnapshot).toBeTruthy();
+
+      undoBtn = hostEl.querySelector('[data-testid="staged-undo-original-btn"]') as HTMLButtonElement;
+      expect(undoBtn.disabled).toBeTrue();
+    });
+
+    it('should strip originalSnapshot.localCropBlob in IndexedDB and upload restored dataUrl diagram to Cloudinary on insert', async () => {
+      const sessionService = TestBed.inject(AiExtractionSessionService);
+      const asmId = 'asm_r4_idb_restore';
+      const tinyPngDataUrl =
+        'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+      const rawBlob = new Blob(['img'], { type: 'image/png' });
+
+      await sessionService.saveSession({
+        assessmentId: asmId,
+        fileName: 'geom.pdf',
+        fileType: 'pdf',
+        fileBlob: null,
+        uploadedImages: [],
+        pageNumber: 1,
+        totalPages: 1,
+        currentDataUrl: null,
+        pageScopeMode: 'CURRENT_PAGE',
+        extractionMode: 'SMART_HYBRID',
+        stagedQuestions: [
+          {
+            id: 'q_idb_1',
+            checked: true,
+            question_text: 'Edited',
+            type: 'ESSAY',
+            options: ['', '', '', ''],
+            correct_option_index: 0,
+            points: 5,
+            has_geometry_diagram: false,
+            localCropBlob: null,
+            localCropPreviewUrl: null,
+            question_image_url: null,
+            originalSnapshot: {
+              type: 'ESSAY',
+              question_text: 'Original diagram question',
+              options: ['', '', '', ''],
+              correct_option_index: 0,
+              points: 2,
+              moduleIndex: 1,
+              has_geometry_diagram: true,
+              box_2d: [100, 100, 300, 300],
+              localCropBlob: rawBlob,
+              localCropPreviewUrl: tinyPngDataUrl,
+              question_image_url: null,
+              isManualCrop: false
+            }
+          }
+        ],
+        currentStep: 'STAGING_REVIEW',
+        updatedAt: Date.now()
+      });
+
+      sessionService.clearMemoryCache();
+      const loaded = await sessionService.getSession(asmId);
+      expect(loaded).toBeTruthy();
+      expect(loaded!.stagedQuestions[0].localCropBlob).toBeNull();
+      expect(loaded!.stagedQuestions[0].originalSnapshot?.localCropBlob).toBeNull();
+      expect(loaded!.stagedQuestions[0].originalSnapshot?.localCropPreviewUrl).toBe(tinyPngDataUrl);
+
+      component.stagedQuestions.set(loaded!.stagedQuestions);
+      component.undoStagedQuestionToOriginal('q_idb_1');
+      expect(component.stagedQuestions()[0].localCropBlob).toBeNull();
+      expect(component.stagedQuestions()[0].localCropPreviewUrl).toBe(tinyPngDataUrl);
+
+      spyOn(window, 'fetch').and.resolveTo(
+        new Response(
+          JSON.stringify({
+            secure_url: 'https://res.cloudinary.com/demo/image/upload/v1/spider-math-questions/restored.webp'
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      );
+
+      let emitted: any[] = [];
+      component.questionsExtracted.subscribe((qs) => (emitted = qs));
+      fixture.componentRef.setInput('isOpen', true);
+      fixture.detectChanges();
+
+      const insertPromise = component.insertSelectedQuestions();
+      await new Promise((r) => setTimeout(r, 10));
+      const sigReq = httpTestingController.expectOne('/api/v1/assessments/upload-signature?target=question');
+      sigReq.flush({
+        success: true,
+        data: {
+          signature: 'sig_r4',
+          timestamp: 1700000000,
+          folder: 'spider-math-questions',
+          apiKey: 'demo_key',
+          cloudName: 'demo',
+          uploadUrl: 'https://api.cloudinary.com/v1_1/demo/image/upload'
+        }
+      });
+
+      await insertPromise;
+
+      expect(emitted.length).toBe(1);
+      expect(emitted[0].questionImageUrl).toBe(
+        'https://res.cloudinary.com/demo/image/upload/f_auto,q_auto,w_960,c_limit/v1/spider-math-questions/restored.webp'
+      );
+
+      await sessionService.deleteSession(asmId);
+    });
+  });
+
+  describe('Manual Re-Crop Source Resolution, Bounded Canvas Cache & Upload Width (Milestone 2 - R2)', () => {
+    it('should return cached per-page raw HTMLCanvasElement from resolveSlicerImageSource without cross-page canvas contamination', () => {
+      const sharedMainCanvas = document.createElement('canvas');
+      sharedMainCanvas.width = 100;
+      sharedMainCanvas.height = 100;
+      const ctx = sharedMainCanvas.getContext('2d')!;
+
+      // Render Page 1 in red
+      ctx.fillStyle = '#ff0000';
+      ctx.fillRect(0, 0, 100, 100);
+      component.onPdfPageRendered({
+        pageNumber: 1,
+        totalPages: 3,
+        canvas: sharedMainCanvas,
+        blob: new Blob(),
+        dataUrl: 'data:image/webp;base64,p1_lossy',
+        width: 100,
+        height: 100
+      });
+
+      // Simulate PdfPageViewer reusing the SAME canvas element for Page 2 in blue
+      ctx.fillStyle = '#0000ff';
+      ctx.fillRect(0, 0, 100, 100);
+      component.onPdfPageRendered({
+        pageNumber: 2,
+        totalPages: 3,
+        canvas: sharedMainCanvas,
+        blob: new Blob(),
+        dataUrl: 'data:image/webp;base64,p2_lossy',
+        width: 100,
+        height: 100
+      });
+
+      const qPage1: IStagedQuestion = {
+        id: 'q_p1',
+        checked: true,
+        pageNumber: 1,
+        pageDataUrl: 'data:image/webp;base64,p1_lossy',
+        question_text: 'Page 1 Question',
+        type: 'ESSAY',
+        options: [],
+        correct_option_index: 0,
+        points: 1,
+        has_geometry_diagram: true
+      };
+
+      component.openManualSlicerForQuestion(qPage1);
+      const resolved = component.resolveSlicerImageSource();
+
+      expect(resolved instanceof HTMLCanvasElement).toBeTrue();
+      expect(resolved).not.toBe(sharedMainCanvas);
+      const pixel = (resolved as HTMLCanvasElement).getContext('2d')!.getImageData(10, 10, 1, 1).data;
+      expect(Array.from(pixel)).toEqual([255, 0, 0, 255]);
+
+      // When cache lacks page 1 while currentCanvas is on page 2, never return page 2's currentCanvas
+      (component as any).clearPageCanvasCache();
+      const fallbackResolved = component.resolveSlicerImageSource();
+      expect(fallbackResolved).toBe('data:image/webp;base64,p1_lossy');
+    });
+
+    it('should bound pageCanvasCache to 8 entries and prioritize keeping pages referenced by stagedQuestions', () => {
+      component.stagedQuestions.set([
+        {
+          id: 'q_keep_p1',
+          checked: true,
+          pageNumber: 1,
+          question_text: 'Keep page 1',
+          type: 'ESSAY',
+          options: [],
+          correct_option_index: 0,
+          points: 1,
+          has_geometry_diagram: false
+        }
+      ]);
+
+      const canvasesByPage = new Map<number, HTMLCanvasElement>();
+      for (let p = 1; p <= 10; p++) {
+        const c = document.createElement('canvas');
+        c.width = 80;
+        c.height = 80;
+        (component as any).cachePageCanvas(p, c, true);
+        canvasesByPage.set(p, c);
+      }
+
+      const cache: Map<number, HTMLCanvasElement> = (component as any).pageCanvasCache;
+      expect(cache.size).toBe(8);
+      // Page 1 is referenced by stagedQuestions so it must be retained; unreferenced oldest pages (2, 3) evicted and zeroed
+      expect(cache.has(1)).toBeTrue();
+      expect(cache.has(2)).toBeFalse();
+      expect(cache.has(3)).toBeFalse();
+      expect(canvasesByPage.get(2)!.width).toBe(0);
+      expect(canvasesByPage.get(2)!.height).toBe(0);
+      expect(canvasesByPage.get(3)!.width).toBe(0);
+      expect(canvasesByPage.get(3)!.height).toBe(0);
+      expect(cache.has(10)).toBeTrue();
+    });
+
+    it('should upload isManualCrop questions with w_1600,c_limit while keeping non-manual AI crops at w_960,c_limit', async () => {
+      let uploadSeq = 0;
+      spyOn(window, 'fetch').and.callFake(async () => {
+        uploadSeq++;
+        return new Response(
+          JSON.stringify({
+            secure_url: `https://res.cloudinary.com/demo/image/upload/v1/spider-math-questions/q_${uploadSeq}.webp`
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      });
+
+      const staged: IStagedQuestion[] = [
+        {
+          id: 'q_manual_crop',
+          checked: true,
+          question_text: 'Manual Re-Crop Question',
+          type: 'ESSAY',
+          options: [],
+          correct_option_index: 0,
+          points: 2,
+          has_geometry_diagram: true,
+          localCropBlob: new Blob(['manual'], { type: 'image/webp' }),
+          localCropPreviewUrl: 'data:image/webp;base64,manual',
+          question_image_url: null,
+          isManualCrop: true
+        },
+        {
+          id: 'q_auto_crop',
+          checked: true,
+          question_text: 'Auto AI Crop Question',
+          type: 'ESSAY',
+          options: [],
+          correct_option_index: 0,
+          points: 2,
+          has_geometry_diagram: true,
+          localCropBlob: new Blob(['auto'], { type: 'image/webp' }),
+          localCropPreviewUrl: 'data:image/webp;base64,auto',
+          question_image_url: null,
+          isManualCrop: false
+        }
+      ];
+
+      fixture.componentRef.setInput('isOpen', true);
+      fixture.detectChanges();
+
+      component.stagedQuestions.set(staged);
+      let emitted: IAdminAssessmentQuestion[] = [];
+      component.questionsExtracted.subscribe((qs) => (emitted = qs));
+
+      const insertPromise = component.insertSelectedQuestions();
+
+      // Sequential uploads: first signature for q_manual_crop, then second for q_auto_crop
+      let sigReqs1 = httpTestingController.match('/api/v1/assessments/upload-signature?target=question');
+      for (let i = 0; i < 20 && sigReqs1.length === 0; i++) {
+        await new Promise((r) => setTimeout(r, 10));
+        sigReqs1 = httpTestingController.match('/api/v1/assessments/upload-signature?target=question');
+      }
+      expect(sigReqs1.length).toBe(1);
+      sigReqs1[0].flush({
+        success: true,
+        data: {
+          signature: 'sig_1',
+          timestamp: 1700000001,
+          folder: 'spider-math-questions',
+          apiKey: 'demo_key',
+          cloudName: 'demo',
+          uploadUrl: 'https://api.cloudinary.com/v1_1/demo/image/upload'
+        }
+      });
+
+      let sigReqs2 = httpTestingController.match('/api/v1/assessments/upload-signature?target=question');
+      for (let i = 0; i < 20 && sigReqs2.length === 0; i++) {
+        await new Promise((r) => setTimeout(r, 10));
+        sigReqs2 = httpTestingController.match('/api/v1/assessments/upload-signature?target=question');
+      }
+      expect(sigReqs2.length).toBe(1);
+      sigReqs2[0].flush({
+        success: true,
+        data: {
+          signature: 'sig_2',
+          timestamp: 1700000002,
+          folder: 'spider-math-questions',
+          apiKey: 'demo_key',
+          cloudName: 'demo',
+          uploadUrl: 'https://api.cloudinary.com/v1_1/demo/image/upload'
+        }
+      });
+
+      await insertPromise;
+
+      expect(emitted.length).toBe(2);
+      expect(emitted[0].questionImageUrl).toContain('w_1600,c_limit');
+      expect(emitted[1].questionImageUrl).toContain('w_960,c_limit');
+    });
+  });
 });

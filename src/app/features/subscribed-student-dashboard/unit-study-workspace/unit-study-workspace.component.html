@@ -156,7 +156,7 @@
         <!-- Content Viewer Container -->
         <div class="theater-screen rounded-3xl spider-rim-glass-card overflow-hidden shadow-2xl relative">
           @if (isLectureLocked()) {
-            <!-- Locked State for Non-Subscribed Students -->
+            <!-- Locked State: Quiz Progression Gate OR Subscription Gate -->
             <div class="relative w-full aspect-video min-h-[380px] bg-slate-950 flex flex-col items-center justify-center p-6 text-center overflow-hidden">
               <div class="absolute inset-0 bg-gradient-to-t from-brand-primary/10 to-transparent pointer-events-none"></div>
 
@@ -164,7 +164,73 @@
                 <app-icon name="lock" [size]="30" />
               </div>
 
-              @if (isAssessmentsOnly()) {
+              @if (isActiveLectureLockedByQuiz()) {
+                <div class="relative z-10 w-full max-w-lg flex flex-col items-center" data-testid="lecture-quiz-lock-screen">
+                  <span class="px-3.5 py-1 rounded-full text-xs font-bold bg-amber-500/15 text-amber-400 border border-amber-500/30 mb-3 inline-flex items-center gap-1.5">
+                    <app-icon name="award" [size]="14" />
+                    <span>
+                      {{
+                        langService.isArabic()
+                          ? 'يجب اجتياز كويز المحاضرة السابقة أولاً'
+                          : 'Pass Previous Lecture Quiz First'
+                      }}
+                    </span>
+                  </span>
+
+                  <h3 class="text-base sm:text-lg font-black text-white mb-2">
+                    {{ pickText(lec.titleAr, lec.titleEn, 'Lecture') }}
+                  </h3>
+
+                  <p class="text-xs text-slate-300 max-w-md mb-5 leading-relaxed">
+                    {{
+                      activeBlockingAssessments().length > 1
+                        ? (langService.isArabic()
+                            ? 'لا يمكنك الانتقال لهذه المحاضرة قبل اجتياز جميع الكويزات المطلوبة التالية:'
+                            : 'Complete and pass all required quizzes below to unlock this lecture:')
+                        : (langService.isArabic()
+                            ? 'لا يمكنك الانتقال لهذه المحاضرة قبل اجتياز الكويز المطلوب التالي (المحاولات غير محدودة):'
+                            : 'Pass the required quiz below to unlock this lecture (unlimited attempts):')
+                    }}
+                  </p>
+
+                  <div class="w-full space-y-2.5">
+                    @for (blocker of activeBlockingAssessments(); track blocker.id) {
+                      <div class="p-3 rounded-2xl border border-white/10 bg-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-start">
+                        <div class="min-w-0">
+                          <p class="text-xs font-black text-white truncate">
+                            {{ pickText(blocker.titleAr, blocker.titleEn, 'Quiz') }}
+                          </p>
+                          <p class="text-[11px] text-slate-300 mt-0.5">
+                            @if (blocker.assessmentType === 'HOMEWORK') {
+                              {{
+                                langService.isArabic()
+                                  ? ('المحاضرة ' + blocker.lectureOrder + ' • يُفتح فور التسليم')
+                                  : ('Lecture #' + blocker.lectureOrder + ' • Unlocks on submission')
+                              }}
+                            } @else {
+                              {{
+                                langService.isArabic()
+                                  ? ('المحاضرة ' + blocker.lectureOrder + ' • نسبة النجاح المطلوبة: ' + blocker.passPercentage + '%')
+                                  : ('Lecture #' + blocker.lectureOrder + ' • Required pass score: ' + blocker.passPercentage + '%')
+                              }}
+                            }
+                          </p>
+                        </div>
+
+                        <button
+                          type="button"
+                          (click)="startAssessment(blocker.id, pickText(blocker.titleAr, blocker.titleEn, 'Quiz'))"
+                          class="px-4 py-2 rounded-xl font-black text-xs btn-gold-metallic text-slate-950 shadow-gold-glow hover:opacity-95 active:scale-95 transition-all flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
+                          data-testid="unlock-quiz-cta-btn"
+                        >
+                          <app-icon name="play" [size]="13" />
+                          <span>{{ langService.isArabic() ? 'حل الكويز الآن' : 'Take Quiz Now' }}</span>
+                        </button>
+                      </div>
+                    }
+                  </div>
+                </div>
+              } @else if (isAssessmentsOnly()) {
                 <span class="px-3.5 py-1.5 rounded-full text-xs font-bold bg-purple-500/15 text-purple-400 border border-purple-500/30 mb-3 flex items-center gap-1.5">
                   <app-icon name="shield" [size]="14" />
                   {{ langService.isArabic() ? 'اختبارات الوحدة فقط' : 'Unit quizzes only' }}
@@ -307,7 +373,19 @@
               </a>
             }
 
-            @if (lec.hasAssessment && lec.assessmentId; as asmId) {
+            @if (getAssessmentsForLecture(lec).length > 0) {
+              @for (linkedAsm of getAssessmentsForLecture(lec); track linkedAsm._id) {
+                <app-assessment-action-cta
+                  [assessment]="linkedAsm"
+                  [assessmentId]="linkedAsm._id"
+                  variant="full"
+                  [inline]="true"
+                  [respectTimeWindow]="false"
+                  [returnToHome]="returnToHome()"
+                  (startRequested)="startAssessment($event.assessmentId, $event.title, $event.returnHome)"
+                />
+              }
+            } @else if (lec.hasAssessment && lec.assessmentId; as asmId) {
               <app-assessment-action-cta
                 [assessment]="getAssessmentForLecture(asmId)"
                 [assessmentId]="asmId"
@@ -361,6 +439,14 @@
                     <span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
                       {{ langService.isArabic() ? 'مجانية' : 'Free' }}
                     </span>
+                  } @else if (item.lockedByQuiz) {
+                    <span
+                      class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-amber-500/15 text-amber-500 border border-amber-500/30 flex items-center gap-1"
+                      data-testid="playlist-quiz-locked-badge"
+                    >
+                      <app-icon name="lock" [size]="10" />
+                      <span>{{ langService.isArabic() ? 'مقفولة بالكويز' : 'Quiz Locked' }}</span>
+                    </span>
                   } @else if (item.isAccessible === false) {
                     <span class="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-surface-bg text-text-muted border border-surface-border flex items-center gap-1">
                       <app-icon name="lock" [size]="10" />
@@ -399,8 +485,20 @@
                 </div>
               }
 
-              <!-- Lesson Action: Start Assessment / Quiz -->
-              @if (item.hasAssessment) {
+              <!-- Lesson Action: Start Assessment / Quiz (supports multiple quizzes per lecture) -->
+              @if (getAssessmentsForLecture(item).length > 0) {
+                <div class="mt-2 pt-2 border-t border-surface-border/60 space-y-1.5">
+                  @for (linkedAsm of getAssessmentsForLecture(item); track linkedAsm._id) {
+                    <app-assessment-action-cta
+                      [assessment]="linkedAsm"
+                      [assessmentId]="linkedAsm._id"
+                      variant="compact"
+                      [stopClickPropagation]="true"
+                      (startRequested)="startAssessment($event.assessmentId, $event.title)"
+                    />
+                  }
+                </div>
+              } @else if (item.hasAssessment) {
                 <div class="mt-2 pt-2 border-t border-surface-border/60">
                   <app-assessment-action-cta
                     [assessment]="getAssessmentForLecture(item.assessmentId)"

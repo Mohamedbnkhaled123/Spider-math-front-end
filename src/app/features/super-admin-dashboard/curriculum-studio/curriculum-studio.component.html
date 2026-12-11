@@ -343,6 +343,16 @@
                       </span>
                     }
 
+                    @if (asm.lectureId && asm.requiresPassToUnlockNext !== false) {
+                      <span
+                        class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-brand-primary/10 text-brand-primary border border-brand-primary/25 flex items-center gap-1"
+                        data-testid="curriculum-asm-gate-badge"
+                      >
+                        <app-icon name="lock" [size]="10" />
+                        <span>{{ langService.isArabic() ? 'يفتح المحاضرة التالية بعد النجاح' : 'Unlocks Next Lecture' }}</span>
+                      </span>
+                    }
+
                     @if (asm.xpReward !== null && asm.xpReward !== undefined) {
                       <span class="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-emerald-500/10 text-emerald-500">
                         +{{ asm.xpReward }} XP

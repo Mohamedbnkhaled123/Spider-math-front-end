@@ -1,4 +1,14 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal, viewChild, viewChildren } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  input,
+  signal,
+  viewChild,
+  viewChildren
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { AcademicTermCode, CurriculumCode, IAdminAssessmentQuestion } from '@core/models';
 import { curriculumHasTerms } from '../../../../core/constants/curriculum-tree.constant';
@@ -15,10 +25,18 @@ import { ManualImageSlicerModalComponent } from '../../../../shared/components/m
 import { ImageLightboxModalComponent } from '../../../../shared/components/image-lightbox-modal/image-lightbox-modal.component';
 import { cleanOptionText } from '../../../../shared/utils/option-formatter.util';
 import {
+  buildSpiderMathClipboardHtml,
+  formatQuestionAndOptionsForExternalCopy,
+  formatQuestionAndOptionsRawPayload,
+  serializeSelectionRangeWithMathTokens,
+  writeRichClipboardPayload
+} from '../../../../shared/utils/question-copy.util';
+import {
   AdminCurriculumCatalogService,
   AdminGulfCountryCode,
   AdminIntlDivisionCode
 } from '../../shared/admin-curriculum-catalog.service';
+import { AdminConfirmDialogComponent } from '../../shared/admin-confirm-dialog/admin-confirm-dialog.component';
 import { AdminQuestionComposerComponent } from '../../shared/admin-question-composer/admin-question-composer.component';
 import { AssessmentLectureOption } from '../assessment-studio.models';
 import { AssessmentEditorStore } from '../services/assessment-editor.store';
@@ -35,6 +53,7 @@ import { AiQuestionExtractionModalComponent } from '../ai-question-extraction-mo
     MathVirtualKeyboardComponent,
     ManualImageSlicerModalComponent,
     ImageLightboxModalComponent,
+    AdminConfirmDialogComponent,
     AdminQuestionComposerComponent,
     AssessmentSettingsFormComponent,
     AiQuestionExtractionModalComponent
@@ -46,6 +65,7 @@ export class AssessmentEditorModalComponent {
   readonly langService = inject(LangService);
   readonly store = inject(AssessmentEditorStore);
   private readonly catalog = inject(AdminCurriculumCatalogService);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly showScopeSelectors = input<boolean>(true);
   readonly showPlacementToggle = input<boolean>(true);
@@ -62,6 +82,18 @@ export class AssessmentEditorModalComponent {
   readonly cleanOptionText = cleanOptionText;
   readonly optionPrefixes = ['a:', 'b:', 'c:', 'd:'];
   readonly lightboxImageUrl = signal<string | null>(null);
+  readonly copiedQuestionId = signal<string | null>(null);
+  readonly isUndoOriginalConfirmOpen = signal<boolean>(false);
+  private copiedResetTimer: ReturnType<typeof setTimeout> | null = null;
+
+  constructor() {
+    this.destroyRef.onDestroy(() => {
+      if (this.copiedResetTimer !== null) {
+        clearTimeout(this.copiedResetTimer);
+        this.copiedResetTimer = null;
+      }
+    });
+  }
 
   readonly editingQuestionOrder = computed<number | null>(() => {
     const editId = this.store.editingQuestionId();
@@ -204,6 +236,20 @@ export class AssessmentEditorModalComponent {
     this.store.cancelQuestionEdit(this.cardIdPrefix);
   }
 
+  promptUndoComposerToOriginal(): void {
+    if (!this.store.isComposerDirtyFromOriginal()) return;
+    this.isUndoOriginalConfirmOpen.set(true);
+  }
+
+  confirmUndoComposerToOriginal(): void {
+    this.isUndoOriginalConfirmOpen.set(false);
+    this.store.undoComposerToOriginal();
+  }
+
+  cancelUndoComposerToOriginal(): void {
+    this.isUndoOriginalConfirmOpen.set(false);
+  }
+
   saveQuestion(): void {
     this.store.saveQuestion(true, this.cardIdPrefix);
   }
@@ -232,5 +278,54 @@ export class AssessmentEditorModalComponent {
 
   closeImageLightbox(): void {
     this.lightboxImageUrl.set(null);
+  }
+
+  async copyQuestionAndOptions(q: IAdminAssessmentQuestion): Promise<void> {
+    const plainText = formatQuestionAndOptionsForExternalCopy(q);
+    const rawPayload = formatQuestionAndOptionsRawPayload(q);
+    const htmlText = buildSpiderMathClipboardHtml(plainText, rawPayload);
+
+    const copied = await writeRichClipboardPayload(plainText, htmlText);
+    if (!copied) return;
+
+    this.copiedQuestionId.set(q.id);
+    if (this.copiedResetTimer !== null) {
+      clearTimeout(this.copiedResetTimer);
+    }
+    this.copiedResetTimer = setTimeout(() => {
+      this.copiedQuestionId.set(null);
+      this.copiedResetTimer = null;
+    }, 1500);
+
+    const storeWithCallbacks = this.store as unknown as {
+      callbacks?: {
+        onToast?: (toast: { text: string; type: 'success' | 'warning' | 'error' }) => void;
+      } | null;
+    };
+    storeWithCallbacks.callbacks?.onToast?.({
+      text: this.langService.isArabic()
+        ? 'تم نسخ السؤال والخيارات'
+        : 'Question and options copied',
+      type: 'success'
+    });
+  }
+
+  onSavedCardCopy(event: ClipboardEvent): void {
+    if (event.defaultPrevented || typeof window === 'undefined') return;
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('input, textarea, .vme-surface')) return;
+
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return;
+
+    const result = serializeSelectionRangeWithMathTokens(sel.getRangeAt(0));
+    if (!result || !result.hasMathTokens) return;
+
+    event.preventDefault();
+    event.clipboardData?.setData('text/plain', result.plainText);
+    event.clipboardData?.setData(
+      'text/html',
+      buildSpiderMathClipboardHtml(result.plainText, result.rawText)
+    );
   }
 }

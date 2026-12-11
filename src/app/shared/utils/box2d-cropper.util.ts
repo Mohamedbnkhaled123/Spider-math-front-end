@@ -147,7 +147,8 @@ export async function cropBoundingBoxToBlob(
 export async function uploadBlobToCloudinary(
   blob: Blob,
   target: 'question' | 'homework',
-  http: HttpClient
+  http: HttpClient,
+  options?: { readonly maxWidth?: number }
 ): Promise<string> {
-  return uploadSignedBlobToCloudinary(blob, target, http);
+  return uploadSignedBlobToCloudinary(blob, target, http, options);
 }

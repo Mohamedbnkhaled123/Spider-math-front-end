@@ -1,4 +1,11 @@
-import { cropBoundingBoxToBlob, applyBoundingBoxPadding } from './box2d-cropper.util';
+import { TestBed } from '@angular/core/testing';
+import { HttpClient, provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import {
+  cropBoundingBoxToBlob,
+  applyBoundingBoxPadding,
+  uploadBlobToCloudinary
+} from './box2d-cropper.util';
 
 describe('box2d-cropper.util', () => {
   it('should apply breathing margin padding to bounding box and clamp to 0..1000', () => {
@@ -90,5 +97,58 @@ describe('box2d-cropper.util', () => {
     await expectAsync(cropBoundingBoxToBlob(canvas, [200, 100, 200, 300])).toBeRejectedWithError(
       /Bounding box has zero or negative area/
     );
+  });
+
+  it('should preserve default w_960 for question uploads and support custom maxWidth 1600 override', async () => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()]
+    });
+    const http = TestBed.inject(HttpClient);
+    const httpMock = TestBed.inject(HttpTestingController);
+
+    const fetchSpy = spyOn(window, 'fetch').and.callFake(async () =>
+      new Response(
+        JSON.stringify({
+          secure_url: 'https://res.cloudinary.com/demo/image/upload/v123/spider/crop.webp'
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      )
+    );
+
+    const blob = new Blob(['webp-data'], { type: 'image/webp' });
+
+    const defaultPromise = uploadBlobToCloudinary(blob, 'question', http);
+    const sig1 = httpMock.expectOne('/api/v1/assessments/upload-signature?target=question');
+    sig1.flush({
+      success: true,
+      data: {
+        signature: 's1',
+        timestamp: 1700000000,
+        folder: 'questions',
+        apiKey: 'k1',
+        cloudName: 'demo',
+        uploadUrl: 'https://api.cloudinary.com/v1_1/demo/image/upload'
+      }
+    });
+    const defaultUrl = await defaultPromise;
+    expect(defaultUrl).toContain('w_960,c_limit');
+
+    const hiResPromise = uploadBlobToCloudinary(blob, 'question', http, { maxWidth: 1600 });
+    const sig2 = httpMock.expectOne('/api/v1/assessments/upload-signature?target=question');
+    sig2.flush({
+      success: true,
+      data: {
+        signature: 's2',
+        timestamp: 1700000001,
+        folder: 'questions',
+        apiKey: 'k1',
+        cloudName: 'demo',
+        uploadUrl: 'https://api.cloudinary.com/v1_1/demo/image/upload'
+      }
+    });
+    const hiResUrl = await hiResPromise;
+    expect(hiResUrl).toContain('w_1600,c_limit');
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    httpMock.verify();
   });
 });

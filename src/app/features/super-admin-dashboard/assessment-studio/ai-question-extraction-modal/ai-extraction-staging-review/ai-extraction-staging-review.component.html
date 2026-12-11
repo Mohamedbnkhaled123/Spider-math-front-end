@@ -140,6 +140,20 @@
                   </button>
                 </div>
               }
+
+              @if (q.originalSnapshot) {
+                <button
+                  type="button"
+                  (click)="undoToOriginalRequested.emit(q)"
+                  [disabled]="!isQuestionModified(q)"
+                  class="px-2 py-0.5 rounded-lg text-[10px] sm:text-[11px] font-bold border border-amber-500/35 bg-amber-500/10 text-amber-600 dark:text-amber-400 hover:bg-amber-500/20 disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer flex items-center gap-1 whitespace-nowrap shrink-0"
+                  [title]="langService.isArabic() ? 'التراجع للأصل' : 'Undo to Original'"
+                  data-testid="staged-undo-original-btn"
+                >
+                  <app-icon name="rotate-ccw" [size]="12" className="shrink-0" />
+                  <span>{{ langService.isArabic() ? 'التراجع للأصل' : 'Undo to Original' }}</span>
+                </button>
+              }
             </div>
 
             <!-- Mobile Points & Delete -->
