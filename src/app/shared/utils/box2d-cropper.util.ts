@@ -14,13 +14,13 @@ export interface IBox2dCropResult {
 
 /**
  * Expands a normalized bounding box [ymin, xmin, ymax, xmax] (0..1000)
- * by a safety breathing margin (default 6%, min 8 units) clamped to [0, 1000].
- * This guarantees geometry diagrams never cut off perimeter vertices (e.g. A, B, C, D) or labels.
+ * by a tight safety margin (default 2%, min 4 units) clamped to [0, 1000].
+ * Keeps perimeter vertices (e.g. A, B, C, D) unclipped without adding excessive outer whitespace.
  */
 export function applyBoundingBoxPadding(
   box_2d: [number, number, number, number],
-  paddingRatio: number = 0.08,
-  minPadding: number = 12
+  paddingRatio: number = 0.02,
+  minPadding: number = 4
 ): [number, number, number, number] {
   const [ymin, xmin, ymax, xmax] = box_2d;
   const normYmin = Math.min(ymin, ymax);

@@ -130,7 +130,7 @@ export class AiExtractionApiService {
         !isTextOnlyMode
       ) {
         try {
-          effectiveBox = applyBoundingBoxPadding(effectiveBox, 0.08, 16);
+          effectiveBox = applyBoundingBoxPadding(effectiveBox, 0.02, 4);
           const cropRes = await cropBoundingBoxToBlob(ctx.pageCanvas, effectiveBox);
           localCropBlob = cropRes.blob;
           localCropPreviewUrl = cropRes.dataUrl;

@@ -8,8 +8,13 @@ import {
 } from './box2d-cropper.util';
 
 describe('box2d-cropper.util', () => {
-  it('should apply breathing margin padding to bounding box and clamp to 0..1000', () => {
-    // Box: [200, 200, 400, 400], width=200, height=200. 6% padding = 12 units
+  it('should apply tight default safety padding and clamp to 0..1000', () => {
+    // Default tight padding: 2% ratio, min 4 units
+    // Box: [200, 200, 400, 400] (w=200, h=200) -> 2% = 4 units
+    const tightDefault = applyBoundingBoxPadding([200, 200, 400, 400]);
+    expect(tightDefault).toEqual([196, 196, 404, 404]);
+
+    // Explicit 6% padding = 12 units
     const padded = applyBoundingBoxPadding([200, 200, 400, 400], 0.06);
     expect(padded[0]).toBe(188); // 200 - 12
     expect(padded[1]).toBe(188); // 200 - 12
