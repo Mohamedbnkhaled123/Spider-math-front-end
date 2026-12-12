@@ -2,7 +2,8 @@ import katex from 'katex';
 import {
   parseMathTokens,
   normalizeForKaTeX,
-  ensureKatexStylesLoaded
+  ensureKatexStylesLoaded,
+  sanitizeKatexRenderedHtml
 } from '../math-formula/math-formula.models';
 import { toVisualMath } from '../math-virtual-keyboard/math-virtual-keyboard.models';
 
@@ -72,6 +73,29 @@ function consumeOptionalBrackets(src: string, startIdx: number): { content: stri
   while (i < src.length) {
     if (src[i] === '[') depth += 1;
     else if (src[i] === ']') {
+      depth -= 1;
+      if (depth === 0) {
+        return {
+          content: src.slice(startIdx + 1, i),
+          endIndex: i + 1
+        };
+      }
+    }
+    i += 1;
+  }
+  return null;
+}
+
+/**
+ * Consumes a balanced `( ... )` group starting at `startIdx`, supporting nested parentheses.
+ */
+function consumeBalancedParens(src: string, startIdx: number): { content: string; endIndex: number } | null {
+  if (startIdx >= src.length || src[startIdx] !== '(') return null;
+  let depth = 0;
+  let i = startIdx;
+  while (i < src.length) {
+    if (src[i] === '(') depth += 1;
+    else if (src[i] === ')') {
       depth -= 1;
       if (depth === 0) {
         return {
@@ -239,24 +263,62 @@ export function decomposeMathExpression(
       const bGrp = consumeBalancedBraces(src, bStart);
       if (bGrp) {
         const pStart = skipWs(src, bGrp.endIndex);
-        if (src[pStart] === '(') {
-          const closeParen = src.indexOf(')', pStart + 1);
-          if (closeParen !== -1) {
-            flushText();
-            result.push({ kind: 'ATOM', id: nextVisualAtomId(), latex: src.slice(i, closeParen + 1) });
-            i = closeParen + 1;
-            continue;
-          }
+        const pGrp = consumeBalancedParens(src, pStart);
+        if (pGrp) {
+          flushText();
+          result.push({ kind: 'ATOM', id: nextVisualAtomId(), latex: src.slice(i, pGrp.endIndex) });
+          i = pGrp.endIndex;
+          continue;
         }
       }
     }
 
-    const lnMatch = /^\\ln\(([^()]*)\)/.exec(src.slice(i));
-    if (lnMatch) {
+    if (/^\\ln(?![a-zA-Z])/.test(src.slice(i))) {
+      const pStart = skipWs(src, i + 3);
+      const pGrp = consumeBalancedParens(src, pStart);
+      if (pGrp) {
+        flushText();
+        result.push({ kind: 'ATOM', id: nextVisualAtomId(), latex: src.slice(i, pGrp.endIndex) });
+        i = pGrp.endIndex;
+        continue;
+      }
+    }
+
+    // 5b. Permutations / Combinations {}^{n}P_{r}, {}^{n}C_{r}
+    const permCombMatch = /^\{\}\^(?:\{[^{}]*\}|[0-9a-zA-Z])[PC]_(?:\{[^{}]*\}|[0-9a-zA-Z])/.exec(src.slice(i));
+    if (permCombMatch) {
       flushText();
-      result.push({ kind: 'ATOM', id: nextVisualAtomId(), latex: src.slice(i, i + lnMatch[0].length) });
-      i += lnMatch[0].length;
+      result.push({ kind: 'ATOM', id: nextVisualAtomId(), latex: permCombMatch[0] });
+      i += permCombMatch[0].length;
       continue;
+    }
+
+    // 5c. Floor / Ceiling \lfloor ... \rfloor, \lceil ... \rceil
+    const floorCeilMatch = /^(?:\\left\s*)?\\(lfloor|lceil)(?![a-zA-Z])/.exec(src.slice(i));
+    if (floorCeilMatch) {
+      const closingCmd = floorCeilMatch[1] === 'lfloor' ? 'rfloor' : 'rceil';
+      const rest = src.slice(i + floorCeilMatch[0].length);
+      const closeRe = new RegExp(`(?:\\\\right\\s*)?\\\\${closingCmd}(?![a-zA-Z])`);
+      const closeMatch = closeRe.exec(rest);
+      if (closeMatch) {
+        const totalLen = floorCeilMatch[0].length + closeMatch.index + closeMatch[0].length;
+        flushText();
+        result.push({ kind: 'ATOM', id: nextVisualAtomId(), latex: src.slice(i, i + totalLen) });
+        i += totalLen;
+        continue;
+      }
+    }
+
+    // 5d. Conditional probability P(A \mid B) or P(A|B)
+    if (src[i] === 'P' && src[i + 1] === '(') {
+      const pGrp = consumeBalancedParens(src, i + 1);
+      if (pGrp && /\\mid|\|/.test(pGrp.content)) {
+        const normalizedCond = `P(${pGrp.content.replace(/\s*\|\s*/g, ' \\mid ')})`;
+        flushText();
+        result.push({ kind: 'ATOM', id: nextVisualAtomId(), latex: normalizedCond });
+        i = pGrp.endIndex;
+        continue;
+      }
     }
 
     // 6. Power / Subscript base^{exp} or base_{sub} or base^x or base_i
@@ -273,6 +335,13 @@ export function decomposeMathExpression(
 
     // 7. Other \command or \command{...}
     if (src[i] === '\\') {
+      const notSubsetMatch = /^\\not\s*\\subset(?![a-zA-Z])/.exec(src.slice(i));
+      if (notSubsetMatch) {
+        textBuffer += '\\not\\subset';
+        i += notSubsetMatch[0].length;
+        continue;
+      }
+
       const cmdMatch = /^\\([a-zA-Z]+)/.exec(src.slice(i));
       if (cmdMatch) {
         const cmdName = cmdMatch[1];
@@ -392,14 +461,14 @@ export function renderAtomKatexHtml(latex: string): string {
   ensureKatexStylesLoaded();
   try {
     const katexInput = normalizeForKaTeX(latex);
-    return katex
-      .renderToString(katexInput, {
+    return sanitizeKatexRenderedHtml(
+      katex.renderToString(katexInput, {
         displayMode: false,
         throwOnError: false,
         strict: 'ignore',
         output: 'html'
       })
-      .replace(/\uE020/g, '≠');
+    );
   } catch {
     return toVisualMath(latex);
   }

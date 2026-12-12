@@ -39,6 +39,11 @@
   user-select: none;
   -webkit-user-select: none;
   touch-action: manipulation;
+  direction: ltr;
+  unicode-bidi: isolate;
+  overflow: hidden;
+  padding-inline: 0.2rem;
+  line-height: 1.1;
   transition: transform 0.08s ease, background-color 0.12s ease, border-color 0.12s ease;
 
   &:hover {
@@ -47,6 +52,50 @@
 
   &:active {
     transform: translateY(1px) scale(0.95);
+  }
+}
+
+.g-key-text {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.g-key-math {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  direction: ltr;
+  unicode-bidi: isolate;
+  pointer-events: none;
+
+  ::ng-deep .katex {
+    font-size: 0.92em;
+    line-height: 1.1 !important;
+    color: inherit;
+    box-sizing: content-box;
+    font-weight: 500;
+  }
+
+  &.is-compact ::ng-deep .katex {
+    font-size: 0.84em;
+  }
+}
+
+.template-katex-chip {
+  direction: ltr;
+  unicode-bidi: isolate;
+  min-height: 1.375rem;
+
+  ::ng-deep .katex {
+    font-size: 0.85em;
+    line-height: 1.15 !important;
+    color: inherit;
+    box-sizing: content-box;
   }
 }
 
@@ -68,7 +117,15 @@
   }
 
   .g-key {
-    height: 1.625rem !important;
+    height: 1.875rem !important;
+  }
+
+  .g-key-math ::ng-deep .katex {
+    font-size: 0.82em;
+  }
+
+  .g-key-math.is-compact ::ng-deep .katex {
+    font-size: 0.72em;
   }
 }
 

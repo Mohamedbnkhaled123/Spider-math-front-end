@@ -21,12 +21,26 @@ const SYMBOL_LABELS: Record<VisualTemplateType, { readonly ar: string; readonly 
   INTEGRAL: { ar: 'تكامل محدد', en: 'Definite Integral' },
   INDEFINITE_INTEGRAL: { ar: 'تكامل غير محدد', en: 'Indefinite Integral' },
   LIMIT: { ar: 'نهاية رياضية (lim)', en: 'Limit (lim)' },
+  LIMIT_RIGHT: { ar: 'نهاية من اليمين', en: 'Right-Hand Limit' },
+  LIMIT_LEFT: { ar: 'نهاية من اليسار', en: 'Left-Hand Limit' },
   LOG: { ar: 'لوغاريتم', en: 'Logarithm' },
+  LOG_BASE: { ar: 'لوغاريتم بأساس مخصص', en: 'Custom-Base Logarithm' },
   LN: { ar: 'لوغاريتم طبيعي (ln)', en: 'Natural Log (ln)' },
   POWER: { ar: 'أس وقوة', en: 'Power' },
   SUBSCRIPT: { ar: 'دليل سفلي', en: 'Subscript' },
   ABS: { ar: 'مقياس / قيمة مطلقة', en: 'Absolute Value' },
-  PARENS: { ar: 'أقواس دائرية', en: 'Parentheses' }
+  PARENS: { ar: 'أقواس دائرية', en: 'Parentheses' },
+  PERMUTATION: { ar: 'التباديل', en: 'Permutation' },
+  COMBINATION: { ar: 'التوافيق', en: 'Combination' },
+  BINOMIAL: { ar: 'معامل ذي الحدين', en: 'Binomial Coefficient' },
+  FLOOR: { ar: 'دالة الصحيح (الأرضية)', en: 'Floor Function' },
+  CEIL: { ar: 'دالة السقف', en: 'Ceiling Function' },
+  VECTOR: { ar: 'متجه', en: 'Vector' },
+  SEGMENT: { ar: 'قطعة مستقيمة', en: 'Line Segment' },
+  RAY: { ar: 'شعاع', en: 'Ray' },
+  ANGLE_HAT: { ar: 'زاوية فوق الحروف', en: 'Angle Notation' },
+  MEAN_BAR: { ar: 'الوسط الحسابي', en: 'Sample Mean' },
+  COND_PROB: { ar: 'الاحتمال الشرطي', en: 'Conditional Probability' }
 };
 
 function hydrateTemplate(
@@ -125,8 +139,33 @@ export function parseMathSymbolsFromText(text: string): IParsedMathSymbol[] {
     });
   }
 
-  // 1. LaTeX Fractions, Visual Fractions & Unicode ½
+  // 1. LaTeX Fractions, Binomials, Visual Fractions & Unicode ½
   const nestedBrace = '(?:[^{}]|\\{(?:[^{}]|\\{[^{}]*\\})*\\})*';
+  const binomRegex = new RegExp(`\\\\(?:binom|tbinom|dbinom)\\{(${nestedBrace})\\}\\{(${nestedBrace})\\}`, 'g');
+  while ((match = binomRegex.exec(text)) !== null) {
+    pushParsedSymbol(candidates, 'sym_binom', 'BINOMIAL', match.index, match[0].length, match[0], toVisualMath(match[0]), [match[1], match[2]]);
+  }
+
+  const permCombLatexRegex = new RegExp(
+    `(?:(?:\\{\\})|(?<=^|[\\s(]))\\^(?:\\{(${nestedBrace})\\}|([0-9a-zA-Z]))([PC])_(?:\\{(${nestedBrace})\\}|([0-9a-zA-Z]))`,
+    'g'
+  );
+  while ((match = permCombLatexRegex.exec(text)) !== null) {
+    const nVal = (match[1] ?? match[2] ?? '').trim();
+    const kind = match[3] === 'P' ? 'PERMUTATION' : 'COMBINATION';
+    const rVal = (match[4] ?? match[5] ?? '').trim();
+    pushParsedSymbol(candidates, kind === 'PERMUTATION' ? 'sym_perm' : 'sym_comb', kind, match.index, match[0].length, match[0], toVisualMath(match[0]), [nVal, rVal]);
+  }
+
+  const permCombVisualRegex = /(?<![a-zA-Z0-9\u0600-\u06FF])([⁰¹²³⁴⁵⁶⁷⁸⁹ⁿ]+)([PC])([₀₁₂₃₄₅₆₇₈₉ᵣₙ]+)/g;
+  while ((match = permCombVisualRegex.exec(text)) !== null) {
+    const nVal = decodeSuperscriptString(match[1]);
+    const kind = match[2] === 'P' ? 'PERMUTATION' : 'COMBINATION';
+    const rVal = decodeSubscriptString(match[3]);
+    const rawLatex = `{}^{${nVal}}${match[2]}_{${rVal}}`;
+    pushParsedSymbol(candidates, kind === 'PERMUTATION' ? 'sym_vperm' : 'sym_vcomb', kind, match.index, match[0].length, rawLatex, match[0], [nVal, rVal]);
+  }
+
   const fracRegex = new RegExp(`\\\\(?:frac|dfrac|tfrac)\\{(${nestedBrace})\\}\\{(${nestedBrace})\\}`, 'g');
   while ((match = fracRegex.exec(text)) !== null) {
     pushParsedSymbol(candidates, 'sym_frac', 'FRACTION', match.index, match[0].length, match[0], toVisualMath(match[0]), [match[1], match[2]]);
@@ -211,26 +250,95 @@ export function parseMathSymbolsFromText(text: string): IParsedMathSymbol[] {
     pushParsedSymbol(candidates, 'sym_vindefint', 'INDEFINITE_INTEGRAL', match.index, match[0].length, `\\int ${expr} \\, dx`, match[0], [expr]);
   }
 
-  // 7. Limit (LaTeX & visual)
-  const limRegex = /\\lim_\{\s*(?:x\s*\\to\s*)?([^{}]*)\}(?:\s*(.*?)(?=\s*\$|\n|$|\\lim|\\int|\\sum))?/g;
+  // 7. Limit (LaTeX & visual, including right-hand and left-hand one-sided limits)
+  const limRegex = new RegExp(
+    `\\\\lim_\\{\\s*(?:x\\s*\\\\to\\s*)?(${nestedBrace})\\}(?:\\s*(.*?)(?=\\s*\\$|\\n|$|\\\\lim|\\\\int|\\\\sum))?`,
+    'g'
+  );
   while ((match = limRegex.exec(text)) !== null) {
-    pushParsedSymbol(candidates, 'sym_lim', 'LIMIT', match.index, match[0].length, match[0], toVisualMath(match[0]), [match[1], (match[2] || 'f(x)').trim()]);
+    const rawTarget = (match[1] || '').trim();
+    const expr = (match[2] || '').trim();
+    const unwrapGroupedTarget = (t: string): string =>
+      t.startsWith('{') && t.endsWith('}') ? t.slice(1, -1).trim() : t;
+    if (/(?:\^\{\+\}|\^\+|⁺)$/.test(rawTarget)) {
+      const target = unwrapGroupedTarget(rawTarget.replace(/(?:\^\{\+\}|\^\+|⁺)$/, '').trim());
+      pushParsedSymbol(candidates, 'sym_lim_r', 'LIMIT_RIGHT', match.index, match[0].length, match[0], toVisualMath(match[0]), [target, expr]);
+    } else if (/(?:\^\{-\}|\^-|⁻)$/.test(rawTarget)) {
+      const target = unwrapGroupedTarget(rawTarget.replace(/(?:\^\{-\}|\^-|⁻)$/, '').trim());
+      pushParsedSymbol(candidates, 'sym_lim_l', 'LIMIT_LEFT', match.index, match[0].length, match[0], toVisualMath(match[0]), [target, expr]);
+    } else {
+      pushParsedSymbol(candidates, 'sym_lim', 'LIMIT', match.index, match[0].length, match[0], toVisualMath(match[0]), [rawTarget, expr]);
+    }
   }
 
   const visualLimRegex = /lim\(\s*(?:x\s*→\s*)?([^()]+)\)\s*([^\n$]+?)(?=\s*$|\n|\s+lim\(|\s+∫|\s+∑|$)/g;
   while ((match = visualLimRegex.exec(text)) !== null) {
     const toVal = match[1].trim();
     const expr = (match[2] || 'f(x)').trim();
-    pushParsedSymbol(candidates, 'sym_vlim', 'LIMIT', match.index, match[0].length, `\\lim_{x \\to ${toVal}} ${expr}`, match[0], [toVal, expr]);
+    if (toVal.endsWith('⁺')) {
+      const baseTarget = toVal.slice(0, -1).trim();
+      pushParsedSymbol(candidates, 'sym_vlim_r', 'LIMIT_RIGHT', match.index, match[0].length, `\\lim_{x \\to ${baseTarget}^{+}} ${expr}`, match[0], [baseTarget, expr]);
+    } else if (toVal.endsWith('⁻')) {
+      const baseTarget = toVal.slice(0, -1).trim();
+      pushParsedSymbol(candidates, 'sym_vlim_l', 'LIMIT_LEFT', match.index, match[0].length, `\\lim_{x \\to ${baseTarget}^{-}} ${expr}`, match[0], [baseTarget, expr]);
+    } else {
+      pushParsedSymbol(candidates, 'sym_vlim', 'LIMIT', match.index, match[0].length, `\\lim_{x \\to ${toVal}} ${expr}`, match[0], [toVal, expr]);
+    }
+  }
+
+  // 7b. Floor & Ceiling (LaTeX & visual)
+  const floorLatexRegex = /(?:\\left\s*)?\\lfloor\s*(.*?)\s*(?:\\right\s*)?\\rfloor/g;
+  while ((match = floorLatexRegex.exec(text)) !== null) {
+    pushParsedSymbol(candidates, 'sym_floor', 'FLOOR', match.index, match[0].length, match[0], toVisualMath(match[0]), [match[1].trim()]);
+  }
+
+  const visualFloorRegex = /⌊([^⌋\n]+)⌋/g;
+  while ((match = visualFloorRegex.exec(text)) !== null) {
+    const inner = match[1].trim();
+    pushParsedSymbol(candidates, 'sym_vfloor', 'FLOOR', match.index, match[0].length, `\\lfloor ${inner} \\rfloor`, match[0], [inner]);
+  }
+
+  const ceilLatexRegex = /(?:\\left\s*)?\\lceil\s*(.*?)\s*(?:\\right\s*)?\\rceil/g;
+  while ((match = ceilLatexRegex.exec(text)) !== null) {
+    pushParsedSymbol(candidates, 'sym_ceil', 'CEIL', match.index, match[0].length, match[0], toVisualMath(match[0]), [match[1].trim()]);
+  }
+
+  const visualCeilRegex = /⌈([^⌉\n]+)⌉/g;
+  while ((match = visualCeilRegex.exec(text)) !== null) {
+    const inner = match[1].trim();
+    pushParsedSymbol(candidates, 'sym_vceil', 'CEIL', match.index, match[0].length, `\\lceil ${inner} \\rceil`, match[0], [inner]);
+  }
+
+  // 7c. Geometry Over-Letter Accents & Statistics Mean Bar
+  const accentSpecs: Array<{ prefix: string; cmd: string; type: VisualTemplateType }> = [
+    { prefix: 'sym_vec', cmd: 'vec', type: 'VECTOR' },
+    { prefix: 'sym_seg', cmd: 'overline', type: 'SEGMENT' },
+    { prefix: 'sym_ray', cmd: 'overrightarrow', type: 'RAY' },
+    { prefix: 'sym_hat', cmd: 'widehat', type: 'ANGLE_HAT' },
+    { prefix: 'sym_bar', cmd: 'bar', type: 'MEAN_BAR' }
+  ];
+  for (const spec of accentSpecs) {
+    const accentRegex = new RegExp(`\\\\${spec.cmd}\\{(${nestedBrace})\\}`, 'g');
+    while ((match = accentRegex.exec(text)) !== null) {
+      pushParsedSymbol(candidates, spec.prefix, spec.type, match.index, match[0].length, match[0], toVisualMath(match[0]), [match[1].trim()]);
+    }
+  }
+
+  // 7d. Conditional Probability P(A|B) / P(A \mid B)
+  const condProbRegex = /P\(((?:[^()|]|\([^()]*\))+?)\s*(?:\\mid|\|)\s*((?:[^()|]|\([^()]*\))+?)\)/g;
+  while ((match = condProbRegex.exec(text)) !== null) {
+    const a = match[1].trim();
+    const b = match[2].trim();
+    pushParsedSymbol(candidates, 'sym_cprob', 'COND_PROB', match.index, match[0].length, `P(${a} \\mid ${b})`, `P(${a}|${b})`, [a, b]);
   }
 
   // 8. Logarithm (LaTeX & visual)
-  const logRegex = /\\log_\{([^{}]*)\}\(([^\)]*)\)/g;
+  const logRegex = /\\log_\{([^{}]*)\}\(((?:[^()]|\([^()]*\))*)\)/g;
   while ((match = logRegex.exec(text)) !== null) {
     pushParsedSymbol(candidates, 'sym_log', 'LOG', match.index, match[0].length, match[0], toVisualMath(match[0]), [match[1], match[2]]);
   }
 
-  const visualLogRegex = /\blog_([^\s(]+)\(([^()]+)\)/g;
+  const visualLogRegex = /\blog_([^\s(]+)\(((?:[^()]|\([^()]*\))+)\)/g;
   while ((match = visualLogRegex.exec(text)) !== null) {
     const base = match[1].trim();
     const val = match[2].trim();
@@ -238,7 +346,7 @@ export function parseMathSymbolsFromText(text: string): IParsedMathSymbol[] {
   }
 
   // 9. Natural Log
-  const lnRegex = /(?:\\ln|\bln)\(([^\)]*)\)/g;
+  const lnRegex = /(?:\\ln|\bln)\(((?:[^()]|\([^()]*\))*)\)/g;
   while ((match = lnRegex.exec(text)) !== null) {
     const rawLatex = match[0].startsWith('\\') ? match[0] : `\\ln(${match[1]})`;
     pushParsedSymbol(candidates, 'sym_ln', 'LN', match.index, match[0].length, rawLatex, toVisualMath(match[0]), [match[1]]);
@@ -266,7 +374,7 @@ export function parseMathSymbolsFromText(text: string): IParsedMathSymbol[] {
     pushParsedSymbol(candidates, 'sym_sub', 'SUBSCRIPT', match.index, match[0].length, match[0], toVisualMath(match[0]), [base, sub]);
   }
 
-  const visualSubRegex = /([a-zA-Z0-9\u0600-\u06FF]+)([₀₁₂₃₄₅₆₇₈₉ₐₑᵢₖₘₙₓ]+)/g;
+  const visualSubRegex = /([a-zA-Z0-9\u0600-\u06FF]+)([₀₁₂₃₄₅₆₇₈₉ₐₑᵢₖₘₙᵣₓ]+)/g;
   while ((match = visualSubRegex.exec(text)) !== null) {
     const sub = decodeSubscriptString(match[2]);
     pushParsedSymbol(candidates, 'sym_vsub', 'SUBSCRIPT', match.index, match[0].length, `${match[1]}_{${sub}}`, match[0], [match[1], sub]);
@@ -284,8 +392,21 @@ export function parseMathSymbolsFromText(text: string): IParsedMathSymbol[] {
     pushParsedSymbol(candidates, 'sym_parens', 'PARENS', match.index, match[0].length, match[0], toVisualMath(match[0]), [match[1]]);
   }
 
+  // Prefer wider enclosing structured symbols over inner nested fragments (e.g. \lfloor \frac{x}{2} \rfloor -> FLOOR),
+  // while keeping generic PARENS lowest priority so parenthesized text never swallows structured symbols.
+  const indexedCandidates = candidates.map((item, order) => ({ item, order }));
+  indexedCandidates.sort((a, b) => {
+    const aIsParens = a.item.type === 'PARENS' ? 1 : 0;
+    const bIsParens = b.item.type === 'PARENS' ? 1 : 0;
+    if (aIsParens !== bIsParens) return aIsParens - bIsParens;
+    const lenDiff =
+      (b.item.endIndex - b.item.startIndex) - (a.item.endIndex - a.item.startIndex);
+    if (lenDiff !== 0) return lenDiff;
+    return a.order - b.order;
+  });
+
   const nonOverlapping: IParsedMathSymbol[] = [];
-  for (const c of candidates) {
+  for (const { item: c } of indexedCandidates) {
     const overlaps = nonOverlapping.some(
       (existing) => c.startIndex < existing.endIndex && c.endIndex > existing.startIndex
     );

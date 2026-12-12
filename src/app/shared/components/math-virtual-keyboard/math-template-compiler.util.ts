@@ -90,9 +90,31 @@ export function createVisualTemplate(type: VisualTemplateType): IVisualTemplate 
         titleEn: 'Edit Limit',
         slots: [
           { id: 'to', labelAr: 'تقترب x من', labelEn: 'x approaches', placeholder: '0', value: '0' },
-          { id: 'expr', labelAr: 'الدالة المراد دراستها', labelEn: 'Expression', placeholder: 'f(x)', value: '' }
+          { id: 'expr', labelAr: 'الدالة المراد دراستها', labelEn: 'Expression', placeholder: 'f(x)', value: 'f(x)' }
         ],
         activeSlotIndex: 1
+      };
+    case 'LIMIT_RIGHT':
+      return {
+        type: 'LIMIT_RIGHT',
+        titleAr: 'النهاية من اليمين',
+        titleEn: 'Right-Hand Limit',
+        slots: [
+          { id: 'to', labelAr: 'تقترب x من اليمين (a⁺)', labelEn: 'x approaches (a+)', placeholder: 'a', value: '' },
+          { id: 'expr', labelAr: 'الدالة f(x)', labelEn: 'Expression', placeholder: 'f(x)', value: 'f(x)' }
+        ],
+        activeSlotIndex: 0
+      };
+    case 'LIMIT_LEFT':
+      return {
+        type: 'LIMIT_LEFT',
+        titleAr: 'النهاية من اليسار',
+        titleEn: 'Left-Hand Limit',
+        slots: [
+          { id: 'to', labelAr: 'تقترب x من اليسار (a⁻)', labelEn: 'x approaches (a-)', placeholder: 'a', value: '' },
+          { id: 'expr', labelAr: 'الدالة f(x)', labelEn: 'Expression', placeholder: 'f(x)', value: 'f(x)' }
+        ],
+        activeSlotIndex: 0
       };
     case 'SUMMATION':
       return {
@@ -112,10 +134,21 @@ export function createVisualTemplate(type: VisualTemplateType): IVisualTemplate 
         titleAr: 'تعديل اللوغاريتم',
         titleEn: 'Edit Logarithm',
         slots: [
-          { id: 'base', labelAr: 'أساس اللوغاريتم (a)', labelEn: 'Base (a)', placeholder: '10', value: '10' },
-          { id: 'val', labelAr: 'العدد (b)', labelEn: 'Value (b)', placeholder: 'x', value: 'x' }
+          { id: 'base', labelAr: 'أساس اللوغاريتم', labelEn: 'Base', placeholder: '10', value: '10' },
+          { id: 'val', labelAr: 'العدد (x)', labelEn: 'Value (x)', placeholder: 'x', value: '' }
         ],
         activeSlotIndex: 1
+      };
+    case 'LOG_BASE':
+      return {
+        type: 'LOG_BASE',
+        titleAr: 'لوغاريتم بأساس مخصص',
+        titleEn: 'Custom-Base Logarithm',
+        slots: [
+          { id: 'base', labelAr: 'أساس اللوغاريتم (b)', labelEn: 'Base (b)', placeholder: 'b', value: '' },
+          { id: 'val', labelAr: 'العدد (x)', labelEn: 'Value (x)', placeholder: 'x', value: '' }
+        ],
+        activeSlotIndex: 0
       };
     case 'LN':
       return {
@@ -147,6 +180,120 @@ export function createVisualTemplate(type: VisualTemplateType): IVisualTemplate 
         ],
         activeSlotIndex: 0
       };
+    case 'PERMUTATION':
+      return {
+        type: 'PERMUTATION',
+        titleAr: 'التباديل',
+        titleEn: 'Permutation',
+        slots: [
+          { id: 'n', labelAr: 'العدد الكلي (n)', labelEn: 'Total (n)', placeholder: 'n', value: '' },
+          { id: 'r', labelAr: 'المأخوذ (r)', labelEn: 'Taken (r)', placeholder: 'r', value: '' }
+        ],
+        activeSlotIndex: 0
+      };
+    case 'COMBINATION':
+      return {
+        type: 'COMBINATION',
+        titleAr: 'التوافيق',
+        titleEn: 'Combination',
+        slots: [
+          { id: 'n', labelAr: 'العدد الكلي (n)', labelEn: 'Total (n)', placeholder: 'n', value: '' },
+          { id: 'r', labelAr: 'المأخوذ (r)', labelEn: 'Taken (r)', placeholder: 'r', value: '' }
+        ],
+        activeSlotIndex: 0
+      };
+    case 'BINOMIAL':
+      return {
+        type: 'BINOMIAL',
+        titleAr: 'توافيق (ذي الحدين)',
+        titleEn: 'Binomial Coefficient',
+        slots: [
+          { id: 'n', labelAr: 'العلوي (n)', labelEn: 'Top (n)', placeholder: 'n', value: '' },
+          { id: 'r', labelAr: 'السفلي (r)', labelEn: 'Bottom (r)', placeholder: 'r', value: '' }
+        ],
+        activeSlotIndex: 0
+      };
+    case 'FLOOR':
+      return {
+        type: 'FLOOR',
+        titleAr: 'دالة الصحيح (الأرضية)',
+        titleEn: 'Floor Function',
+        slots: [
+          { id: 'val', labelAr: 'ما بداخل ⌊ ⌋', labelEn: 'Inside Floor', placeholder: 'x', value: '' }
+        ],
+        activeSlotIndex: 0
+      };
+    case 'CEIL':
+      return {
+        type: 'CEIL',
+        titleAr: 'دالة السقف',
+        titleEn: 'Ceiling Function',
+        slots: [
+          { id: 'val', labelAr: 'ما بداخل ⌈ ⌉', labelEn: 'Inside Ceiling', placeholder: 'x', value: '' }
+        ],
+        activeSlotIndex: 0
+      };
+    case 'VECTOR':
+      return {
+        type: 'VECTOR',
+        titleAr: 'المتجه',
+        titleEn: 'Vector',
+        slots: [
+          { id: 'sym', labelAr: 'رمز المتجه', labelEn: 'Vector Symbol', placeholder: 'v', value: '' }
+        ],
+        activeSlotIndex: 0
+      };
+    case 'SEGMENT':
+      return {
+        type: 'SEGMENT',
+        titleAr: 'قطعة مستقيمة',
+        titleEn: 'Line Segment',
+        slots: [
+          { id: 'pts', labelAr: 'طرفا القطعة', labelEn: 'Endpoints', placeholder: 'AB', value: '' }
+        ],
+        activeSlotIndex: 0
+      };
+    case 'RAY':
+      return {
+        type: 'RAY',
+        titleAr: 'شعاع',
+        titleEn: 'Ray',
+        slots: [
+          { id: 'pts', labelAr: 'نقطتا الشعاع', labelEn: 'Ray Points', placeholder: 'AB', value: '' }
+        ],
+        activeSlotIndex: 0
+      };
+    case 'ANGLE_HAT':
+      return {
+        type: 'ANGLE_HAT',
+        titleAr: 'زاوية فوق الحروف',
+        titleEn: 'Angle Notation',
+        slots: [
+          { id: 'pts', labelAr: 'رؤوس الزاوية', labelEn: 'Vertices', placeholder: 'ABC', value: '' }
+        ],
+        activeSlotIndex: 0
+      };
+    case 'MEAN_BAR':
+      return {
+        type: 'MEAN_BAR',
+        titleAr: 'الوسط الحسابي',
+        titleEn: 'Sample Mean',
+        slots: [
+          { id: 'sym', labelAr: 'رمز المتغير', labelEn: 'Variable', placeholder: 'x', value: 'x' }
+        ],
+        activeSlotIndex: 0
+      };
+    case 'COND_PROB':
+      return {
+        type: 'COND_PROB',
+        titleAr: 'الاحتمال الشرطي',
+        titleEn: 'Conditional Probability',
+        slots: [
+          { id: 'event', labelAr: 'الحدث (A)', labelEn: 'Event (A)', placeholder: 'A', value: '' },
+          { id: 'given', labelAr: 'الشرط (B)', labelEn: 'Given (B)', placeholder: 'B', value: '' }
+        ],
+        activeSlotIndex: 0
+      };
     case 'MATRIX':
       return {
         type: 'MATRIX',
@@ -174,18 +321,25 @@ export function visualSlotToLatex(rawSlot: string): string {
   const trimmed = (rawSlot || '').trim();
   if (!trimmed) return '';
   return trimmed
-    .replace(/([⁻⁺]?[⁰¹²³⁴⁵⁶⁷⁸⁹ⁿⁱ]+)/g, (_m, seq) => {
+    .replace(/([a-zA-Z])\u0304/g, '\\bar{$1}')
+    .replace(/([⁻⁺⁰¹²³⁴⁵⁶⁷⁸⁹ⁿⁱ]+)/g, (_m, seq) => {
       const ascii = Array.from(seq as string)
         .map((ch) => REVERSE_SUPERSCRIPT_MAP[ch] ?? ch)
         .join('');
       return `^{${ascii}}`;
     })
-    .replace(/([₀₁₂₃₄₅₆₇₈₉ₐₑᵢₖₘₙₓ]+)/g, (_m, seq) => {
+    .replace(/([₀₁₂₃₄₅₆₇₈₉ₐₑᵢₖₘₙᵣₓ]+)/g, (_m, seq) => {
       const ascii = Array.from(seq as string)
         .map((ch) => REVERSE_SUBSCRIPT_MAP[ch] ?? ch)
         .join('');
       return ascii.length === 1 ? `_${ascii}` : `_{${ascii}}`;
     })
+    .replace(/(?<!\\)\b(sin|cos|tan|cot|sec|csc)(?=\^)/g, '\\$1')
+    .replace(/ℝ/g, '\\mathbb{R} ')
+    .replace(/ℤ/g, '\\mathbb{Z} ')
+    .replace(/ℕ/g, '\\mathbb{N} ')
+    .replace(/ℚ/g, '\\mathbb{Q} ')
+    .replace(/ℂ/g, '\\mathbb{C} ')
     .replace(/½/g, '\\frac{1}{2}')
     .replace(/([0-9a-zA-Z]+)√\(([^()]+)\)/g, '\\sqrt[$1]{$2}')
     .replace(/([0-9a-zA-Z]+)√([0-9a-zA-Z]+(?:\^\{[^{}]*\})?)/g, '\\sqrt[$1]{$2}')
@@ -193,13 +347,31 @@ export function visualSlotToLatex(rawSlot: string): string {
     .replace(/√([0-9a-zA-Z]+(?:\^\{[^{}]*\})?)/g, '\\sqrt{$1}')
     .replace(/π/g, '\\pi ')
     .replace(/θ/g, '\\theta ')
+    .replace(/φ/g, '\\varphi ')
+    .replace(/μ/g, '\\mu ')
+    .replace(/σ/g, '\\sigma ')
     .replace(/∞/g, '\\infty ')
     .replace(/≤/g, '\\le ')
     .replace(/≥/g, '\\ge ')
     .replace(/≠/g, '\\neq ')
+    .replace(/∝/g, '\\propto ')
+    .replace(/∅/g, '\\emptyset ')
+    .replace(/⊄/g, '\\not\\subset ')
+    .replace(/⊆/g, '\\subseteq ')
+    .replace(/⇒/g, '\\Rightarrow ')
+    .replace(/⇔/g, '\\Leftrightarrow ')
+    .replace(/∀/g, '\\forall ')
+    .replace(/∃/g, '\\exists ')
+    .replace(/→/g, '\\to ')
+    .replace(/⌊/g, '\\lfloor ')
+    .replace(/⌋/g, '\\rfloor ')
+    .replace(/⌈/g, '\\lceil ')
+    .replace(/⌉/g, '\\rceil ')
     .replace(/±/g, '\\pm ')
     .replace(/×/g, '\\times ')
     .replace(/÷/g, '\\div ')
+    .replace(/″/g, "''")
+    .replace(/′/g, "'")
     .replace(/°/g, '^{\\circ}')
     .trim();
 }
@@ -239,17 +411,55 @@ export function compileTemplateLatex(template: IVisualTemplate): string {
       return `\\int_{${val(0, '0')}}^{${val(1, '1')}} ${val(2, 'x')} \\, dx`;
     case 'INDEFINITE_INTEGRAL':
       return `\\int ${val(0, 'x')} \\, dx`;
-    case 'LIMIT':
-      return `\\lim_{x \\to ${val(0, '0')}} ${val(1, 'f(x)')}`;
+    case 'LIMIT': {
+      const expr = visualSlotToLatex(s[1]?.value ?? '');
+      return expr ? `\\lim_{x \\to ${val(0, '0')}} ${expr}` : `\\lim_{x \\to ${val(0, '0')}}`;
+    }
+    case 'LIMIT_RIGHT': {
+      const rawTarget = val(0, 'a').replace(/(?:\^\{\+\}|\^\+|⁺)\s*$/, '').trim() || 'a';
+      const safeTarget = rawTarget.includes('^') ? `{${rawTarget}}` : rawTarget;
+      const expr = visualSlotToLatex(s[1]?.value ?? '');
+      return expr ? `\\lim_{x \\to ${safeTarget}^{+}} ${expr}` : `\\lim_{x \\to ${safeTarget}^{+}}`;
+    }
+    case 'LIMIT_LEFT': {
+      const rawTarget = val(0, 'a').replace(/(?:\^\{-\}|\^-|⁻)\s*$/, '').trim() || 'a';
+      const safeTarget = rawTarget.includes('^') ? `{${rawTarget}}` : rawTarget;
+      const expr = visualSlotToLatex(s[1]?.value ?? '');
+      return expr ? `\\lim_{x \\to ${safeTarget}^{-}} ${expr}` : `\\lim_{x \\to ${safeTarget}^{-}}`;
+    }
     case 'SUMMATION':
       return `\\sum_{${val(0, 'i=1')}}^{${val(1, 'n')}} ${val(2, 'i')}`;
     case 'LOG':
       return `\\log_{${val(0, '10')}}(${val(1, 'x')})`;
+    case 'LOG_BASE':
+      return `\\log_{${val(0, 'b')}}(${val(1, 'x')})`;
     case 'LN':
       return `\\ln(${val(0, 'x')})`;
     case 'ABS':
       return `|${val(0, 'x')}|`;
     case 'PARENS':
       return `(${val(0, 'x')})`;
+    case 'PERMUTATION':
+      return `{}^{${val(0, 'n')}}P_{${val(1, 'r')}}`;
+    case 'COMBINATION':
+      return `{}^{${val(0, 'n')}}C_{${val(1, 'r')}}`;
+    case 'BINOMIAL':
+      return `\\binom{${val(0, 'n')}}{${val(1, 'r')}}`;
+    case 'FLOOR':
+      return `\\lfloor ${val(0, 'x')} \\rfloor`;
+    case 'CEIL':
+      return `\\lceil ${val(0, 'x')} \\rceil`;
+    case 'VECTOR':
+      return `\\vec{${val(0, 'v')}}`;
+    case 'SEGMENT':
+      return `\\overline{${val(0, 'AB')}}`;
+    case 'RAY':
+      return `\\overrightarrow{${val(0, 'AB')}}`;
+    case 'ANGLE_HAT':
+      return `\\widehat{${val(0, 'ABC')}}`;
+    case 'MEAN_BAR':
+      return `\\bar{${val(0, 'x')}}`;
+    case 'COND_PROB':
+      return `P(${val(0, 'A')} \\mid ${val(1, 'B')})`;
   }
 }

@@ -1,7 +1,14 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MathVirtualKeyboardComponent } from './math-virtual-keyboard.component';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
-import { parseMathSymbolsFromText, findSymbolAtCursor, toVisualMath } from './math-virtual-keyboard.models';
+import {
+  MATH_KEYBOARD_KEYS,
+  IVisualMathEditorTarget,
+  parseMathSymbolsFromText,
+  parseLatexToVisualTemplate,
+  findSymbolAtCursor,
+  toVisualMath
+} from './math-virtual-keyboard.models';
 
 describe('MathVirtualKeyboardComponent', () => {
   let component: MathVirtualKeyboardComponent;
@@ -666,6 +673,247 @@ describe('MathVirtualKeyboardComponent', () => {
       component.selectSlot(1);
       component.updateSlotValue(1, '9');
       expect(component.templateKaTeXPreview()).toBe('\\begin{bmatrix} 7x \\\\ 9 \\end{bmatrix}');
+    });
+
+    it('should expose all newly added BASIC, ALGEBRA, GEOMETRY, and CALCULUS/STATS symbols with crisp LTR KaTeX keycaps and zero emojis', () => {
+      fixture.componentRef.setInput('targetInput', inputEl);
+      fixture.componentRef.setInput('isOpen', true);
+
+      const expectedByCategory: Record<'BASIC' | 'ALGEBRA' | 'GEOMETRY' | 'CALCULUS', string[]> = {
+        BASIC: ['<', '>', '∅', 'ℝ', 'ℤ', 'ℕ', 'ℚ', 'ℂ', '⊆', '⊄', '⇒', '⇔', '∀', '∃'],
+        ALGEBRA: ['!', 'ⁿPᵣ', 'ⁿCᵣ', 'binom', 'log_b(x)', '⌊x⌋', '⌈x⌉'],
+        GEOMETRY: ['v⃗', 'AB̄', 'AB⃗', 'ÂBC', 'sin⁻¹', 'cos⁻¹', 'tan⁻¹', 'φ', 'μ', 'σ', '∝', '′', '″'],
+        CALCULUS: ["f''(x)", 'd²y/dx²', 'x→a⁺', 'x→a⁻', 'x̄', 'P(A|B)']
+      };
+
+      const emojiRegex = /[\u{1F300}-\u{1F9FF}]|[\u{2600}-\u{26FF}]|[\u{2700}-\u{27BF}]/u;
+
+      for (const cat of ['BASIC', 'ALGEBRA', 'GEOMETRY', 'CALCULUS'] as const) {
+        component.selectCategory(cat);
+        fixture.detectChanges();
+
+        const catKeys = MATH_KEYBOARD_KEYS.filter((k) => k.category === cat);
+        const labels = catKeys.map((k) => k.label);
+        for (const expectedLabel of expectedByCategory[cat]) {
+          expect(labels).withContext(`Missing "${expectedLabel}" in ${cat}`).toContain(expectedLabel);
+        }
+
+        const hostEl: HTMLElement = fixture.nativeElement;
+        expect(emojiRegex.test(hostEl.innerHTML)).withContext(`Emoji found in ${cat}`).toBeFalse();
+        expect(hostEl.querySelectorAll('.katex-error').length).withContext(`KaTeX error in ${cat}`).toBe(0);
+        expect(hostEl.innerHTML).not.toContain('\uE020');
+        expect(hostEl.textContent).not.toContain('≠⊂');
+        if (cat === 'BASIC') {
+          expect(hostEl.textContent).toContain('⊄');
+        }
+
+        const symbolButtons = Array.from(hostEl.querySelectorAll('.g-key-math'));
+        expect(symbolButtons.length).withContext(`Expected KaTeX-rendered keycaps in ${cat}`).toBeGreaterThan(0);
+
+        const wideKeysCount = catKeys.filter((k) => k.wide).length;
+        if (wideKeysCount > 0) {
+          expect(hostEl.querySelectorAll('button.g-key.col-span-2').length).toBe(wideKeysCount);
+        }
+      }
+    });
+
+    it('should compile all new visual templates cleanly with custom values and empty-slot fallbacks', () => {
+      fixture.componentRef.setInput('targetInput', inputEl);
+      fixture.componentRef.setInput('isOpen', true);
+      fixture.detectChanges();
+
+      // Permutation & Combination
+      component.openVisualTemplate('PERMUTATION');
+      expect(component.templateKaTeXPreview()).toBe('{}^{n}P_{r}');
+      component.updateSlotValue(0, '5');
+      component.updateSlotValue(1, '2');
+      expect(component.templateKaTeXPreview()).toBe('{}^{5}P_{2}');
+
+      component.openVisualTemplate('COMBINATION');
+      component.updateSlotValue(0, '8');
+      component.updateSlotValue(1, '3');
+      expect(component.templateKaTeXPreview()).toBe('{}^{8}C_{3}');
+
+      // Binomial with stacked visual layout
+      component.openVisualTemplate('BINOMIAL');
+      fixture.detectChanges();
+      expect(component.templateKaTeXPreview()).toBe('\\binom{n}{r}');
+      component.updateSlotValue(0, '6');
+      component.updateSlotValue(1, '2');
+      expect(component.templateKaTeXPreview()).toBe('\\binom{6}{2}');
+
+      // Default base-10 log keeps value slot focused first
+      component.openVisualTemplate('LOG');
+      expect(component.activeVisualTemplate()?.activeSlotIndex).toBe(1);
+      expect(component.templateKaTeXPreview()).toBe('\\log_{10}(x)');
+      component.insertNumeric('100');
+      expect(component.templateKaTeXPreview()).toBe('\\log_{10}(100)');
+
+      // Custom-base log_b(x) focuses base slot first
+      component.openVisualTemplate('LOG_BASE');
+      expect(component.activeVisualTemplate()?.activeSlotIndex).toBe(0);
+      expect(component.templateKaTeXPreview()).toBe('\\log_{b}(x)');
+      component.updateSlotValue(0, '2');
+      component.updateSlotValue(1, '8');
+      expect(component.templateKaTeXPreview()).toBe('\\log_{2}(8)');
+
+      // Floor & Ceiling
+      component.openVisualTemplate('FLOOR');
+      component.updateSlotValue(0, 'x+1');
+      expect(component.templateKaTeXPreview()).toBe('\\lfloor x+1 \\rfloor');
+
+      component.openVisualTemplate('CEIL');
+      component.updateSlotValue(0, '2.3');
+      expect(component.templateKaTeXPreview()).toBe('\\lceil 2.3 \\rceil');
+
+      // Geometry accents over letters
+      component.openVisualTemplate('VECTOR');
+      component.updateSlotValue(0, 'F');
+      expect(component.templateKaTeXPreview()).toBe('\\vec{F}');
+
+      component.openVisualTemplate('SEGMENT');
+      component.updateSlotValue(0, 'CD');
+      expect(component.templateKaTeXPreview()).toBe('\\overline{CD}');
+
+      component.openVisualTemplate('RAY');
+      component.updateSlotValue(0, 'XY');
+      expect(component.templateKaTeXPreview()).toBe('\\overrightarrow{XY}');
+
+      component.openVisualTemplate('ANGLE_HAT');
+      component.updateSlotValue(0, 'DEF');
+      expect(component.templateKaTeXPreview()).toBe('\\widehat{DEF}');
+
+      // One-sided limits (including negative target and duplicate-sign guard)
+      component.openVisualTemplate('LIMIT_RIGHT');
+      expect(component.templateKaTeXPreview()).toBe('\\lim_{x \\to a^{+}} f(x)');
+      component.updateSlotValue(0, '2⁺');
+      component.updateSlotValue(1, '1/x');
+      expect(component.templateKaTeXPreview()).toBe('\\lim_{x \\to 2^{+}} 1/x');
+
+      component.openVisualTemplate('LIMIT_LEFT');
+      component.updateSlotValue(0, '-3');
+      component.updateSlotValue(1, 'g(x)');
+      expect(component.templateKaTeXPreview()).toBe('\\lim_{x \\to -3^{-}} g(x)');
+
+      // Exponent target in one-sided limit braces base to avoid KaTeX double-superscript error
+      component.openVisualTemplate('LIMIT_RIGHT');
+      component.updateSlotValue(0, 'a²');
+      expect(component.templateKaTeXPreview()).toBe('\\lim_{x \\to {a^{2}}^{+}} f(x)');
+      component.updateSlotValue(1, '');
+      expect(component.templateKaTeXPreview()).toBe('\\lim_{x \\to {a^{2}}^{+}}');
+
+      // Sample mean & Conditional probability
+      component.openVisualTemplate('MEAN_BAR');
+      expect(component.templateKaTeXPreview()).toBe('\\bar{x}');
+      component.updateSlotValue(0, 'y');
+      expect(component.templateKaTeXPreview()).toBe('\\bar{y}');
+
+      component.openVisualTemplate('COND_PROB');
+      expect(component.templateKaTeXPreview()).toBe('P(A \\mid B)');
+      component.updateSlotValue(0, 'B');
+      component.updateSlotValue(1, 'A');
+      expect(component.templateKaTeXPreview()).toBe('P(B \\mid A)');
+    });
+
+    it('should insert x-bar and d2y/dx2 directly as math atoms on VisualMathEditor and directly on plain inputs', () => {
+      const insertedAtoms: string[] = [];
+      const insertedTexts: string[] = [];
+      const mockEditor: IVisualMathEditorTarget = {
+        isConnected: true,
+        focus: () => {},
+        getRawValue: () => insertedAtoms.join(' '),
+        insertTextOrSymbol: (c) => insertedTexts.push(c),
+        insertMathAtom: (l) => insertedAtoms.push(l),
+        updateAtomLatex: () => {},
+        deleteAtom: () => {},
+        backspace: () => {},
+        clear: () => {},
+        setInputMode: () => {}
+      };
+
+      fixture.componentRef.setInput('targetInput', mockEditor);
+      fixture.componentRef.setInput('isOpen', true);
+      fixture.detectChanges();
+
+      component.insertSymbol('\\bar{x}');
+      component.insertSymbol('\\frac{d^{2}y}{dx^{2}}');
+      expect(component.activeVisualTemplate()).toBeNull();
+      expect(insertedAtoms).toEqual(['\\bar{x}', '\\frac{d^{2}y}{dx^{2}}']);
+      expect(insertedTexts.length).toBe(0);
+
+      // Plain input: inverse trig places cursor inside parentheses
+      inputEl.value = '';
+      inputEl.selectionStart = 0;
+      inputEl.selectionEnd = 0;
+      fixture.componentRef.setInput('targetInput', inputEl);
+      fixture.detectChanges();
+
+      component.insertSymbol('sin⁻¹()', -1);
+      expect(inputEl.value).toBe('sin⁻¹()');
+      expect(inputEl.selectionStart).toBe('sin⁻¹('.length);
+    });
+
+    it('should parse and convert all new LaTeX and visual symbols for round-trip editing and external copy', () => {
+      expect(parseLatexToVisualTemplate('{}^{5}P_{2}')?.type).toBe('PERMUTATION');
+      expect(parseLatexToVisualTemplate('{}^{5}C_{2}')?.type).toBe('COMBINATION');
+      expect(parseLatexToVisualTemplate('\\binom{6}{2}')?.type).toBe('BINOMIAL');
+      expect(parseLatexToVisualTemplate('\\lfloor x+1 \\rfloor')?.type).toBe('FLOOR');
+      expect(parseLatexToVisualTemplate('\\lceil x \\rceil')?.type).toBe('CEIL');
+      expect(parseLatexToVisualTemplate('\\vec{v}')?.type).toBe('VECTOR');
+      expect(parseLatexToVisualTemplate('\\overline{AB}')?.type).toBe('SEGMENT');
+      expect(parseLatexToVisualTemplate('\\overrightarrow{AB}')?.type).toBe('RAY');
+      expect(parseLatexToVisualTemplate('\\widehat{ABC}')?.type).toBe('ANGLE_HAT');
+      expect(parseLatexToVisualTemplate('\\bar{x}')?.type).toBe('MEAN_BAR');
+      expect(parseLatexToVisualTemplate('P(A \\mid B)')?.type).toBe('COND_PROB');
+
+      const rightLim = parseLatexToVisualTemplate('\\lim_{x \\to 2^{+}} f(x)');
+      expect(rightLim?.type).toBe('LIMIT_RIGHT');
+      expect(rightLim?.slots[0].value).toBe('2');
+
+      const leftLim = parseLatexToVisualTemplate('\\lim_{x \\to -1^{-}} g(x)');
+      expect(leftLim?.type).toBe('LIMIT_LEFT');
+      expect(leftLim?.slots[0].value).toBe('-1');
+
+      // Bare one-sided limit atom preserves empty expr slot without injecting duplicate f(x)
+      const bareRightLim = parseLatexToVisualTemplate('\\lim_{x \\to 2^{+}}');
+      expect(bareRightLim?.type).toBe('LIMIT_RIGHT');
+      expect(bareRightLim?.slots[0].value).toBe('2');
+      expect(bareRightLim?.slots[1].value).toBe('');
+
+      // Nested / compound expressions preserve their OUTER enclosing template
+      expect(parseLatexToVisualTemplate('\\lfloor \\frac{x}{2} \\rfloor')?.type).toBe('FLOOR');
+      expect(parseLatexToVisualTemplate('\\lceil \\sqrt{x} \\rceil')?.type).toBe('CEIL');
+      expect(parseLatexToVisualTemplate('\\lim_{x \\to 2^{+}} \\frac{1}{x-2}')?.type).toBe('LIMIT_RIGHT');
+      expect(parseLatexToVisualTemplate('\\lim_{x \\to \\pi/2^{-}} \\tan(x)')?.type).toBe('LIMIT_LEFT');
+      expect(parseLatexToVisualTemplate('\\log_{2}(\\frac{x}{3})')?.type).toBe('LOG');
+      expect(parseLatexToVisualTemplate('\\log_{2}(f(x))')?.slots[1].value).toBe('f(x)');
+      expect(parseLatexToVisualTemplate('P(A \\cap B \\mid C)')?.type).toBe('COND_PROB');
+      expect(parseLatexToVisualTemplate('P((A \\cup B) \\mid C)')?.type).toBe('COND_PROB');
+      expect(parseLatexToVisualTemplate('\\frac{\\binom{n}{r}}{2!}')?.type).toBe('FRACTION');
+
+      // Visual Unicode parsing
+      const visualSyms = parseMathSymbolsFromText('احسب ⁵P₂ + ⁶C₃ + ⌊x⌋ + ⌈y⌉ + P(A|B)');
+      expect(visualSyms.map((s) => s.type)).toEqual([
+        'PERMUTATION',
+        'COMBINATION',
+        'FLOOR',
+        'CEIL',
+        'COND_PROB'
+      ]);
+
+      // toVisualMath conversions
+      expect(toVisualMath('\\not\\subset')).toBe('⊄');
+      expect(toVisualMath('\\binom{5}{2}')).toBe('C(5,2)');
+      expect(toVisualMath('{}^{5}P_{2}')).toBe('⁵P₂');
+      expect(toVisualMath('{}^{n}C_{r}')).toBe('ⁿCᵣ');
+      expect(toVisualMath('\\lfloor x \\rfloor')).toBe('⌊x⌋');
+      expect(toVisualMath('\\lceil x \\rceil')).toBe('⌈x⌉');
+      expect(toVisualMath('\\frac{d^{2}y}{dx^{2}}')).toBe('d²y/dx²');
+      expect(toVisualMath('\\lim_{x \\to a^{+}} f(x)')).toBe('lim(x→a⁺) f(x)');
+      expect(toVisualMath('\\lim_{x \\to a^{-}} f(x)')).toBe('lim(x→a⁻) f(x)');
+      expect(toVisualMath('\\bar{x}')).toBe('x\u0304');
+      expect(toVisualMath('P(A \\mid B)')).toBe('P(A|B)');
+      expect(toVisualMath('\\widehat{ABC}')).toBe('∠ABC');
     });
   });
 });

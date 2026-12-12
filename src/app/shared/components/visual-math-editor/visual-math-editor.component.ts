@@ -245,7 +245,7 @@ export class VisualMathEditorComponent implements IVisualMathEditorTarget {
       (t) => t.type === 'INLINE_MATH' || t.type === 'BLOCK_MATH'
     );
     const visualMathRegex =
-      /[\\$^_⁰¹²³⁴⁵⁶⁷⁸⁹ⁿⁱ₀₁₂₃₄₅₆₇₈₉½√∫∑△⊥∥]|lim\([^→()]+→[^()]+\)|\([^/()]+\/[^/()]+\)/;
+      /[\\$^_⁰¹²³⁴⁵⁶⁷⁸⁹ⁿⁱ₀₁₂₃₄₅₆₇₈₉ᵣ½√∫∑△⊥∥⌊⌋⌈⌉\u0304]|P\([^()|]+?(?:\\mid|\|)[^()|]+?\)|lim\([^→()]+→[^()]+\)|\([^/()]+\/[^/()]+\)/;
 
     if (hasMathTokens || visualMathRegex.test(effectivePaste)) {
       const nodes: VisualEditorNode[] = [];
@@ -287,7 +287,7 @@ export class VisualMathEditorComponent implements IVisualMathEditorTarget {
         }
       } else if (
         !/[\u0600-\u06FF]/.test(effectivePaste) &&
-        /[\^_⁰¹²³⁴⁵⁶⁷⁸⁹ⁿⁱ₀₁₂₃₄₅₆₇₈₉½√∫∑△⊥∥]|lim\([^→()]+→[^()]+\)|\([^/()]+\/[^/()]+\)/.test(
+        /[\^_⁰¹²³⁴⁵⁶⁷⁸⁹ⁿⁱ₀₁₂₃₄₅₆₇₈₉ᵣ½√∫∑△⊥∥⌊⌋⌈⌉\u0304]|P\([^()|]+?(?:\\mid|\|)[^()|]+?\)|lim\([^→()]+→[^()]+\)|\([^/()]+\/[^/()]+\)/.test(
           effectivePaste
         )
       ) {
@@ -401,10 +401,23 @@ export class VisualMathEditorComponent implements IVisualMathEditorTarget {
     this.currentInputMode.set(mode);
   }
 
-  insertTextOrSymbol(content: string): void {
+  insertTextOrSymbol(content: string, cursorOffset = 0): void {
     if (!content) return;
     const cleanVisual = toVisualMath(content);
-    this.insertDomNodeAtCursor(document.createTextNode(cleanVisual));
+    const textNode = document.createTextNode(cleanVisual);
+    this.insertDomNodeAtCursor(textNode);
+    if (cursorOffset < 0 && cleanVisual.length > 0) {
+      const targetOffset = Math.max(0, Math.min(cleanVisual.length, cleanVisual.length + cursorOffset));
+      const range = document.createRange();
+      range.setStart(textNode, targetOffset);
+      range.collapse(true);
+      this.savedRange = range;
+      const sel = typeof window !== 'undefined' ? window.getSelection() : null;
+      if (sel) {
+        sel.removeAllRanges();
+        sel.addRange(range);
+      }
+    }
     this.emitFromDom();
   }
 

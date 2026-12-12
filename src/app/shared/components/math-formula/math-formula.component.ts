@@ -12,7 +12,8 @@ import {
   ISafeMathToken,
   parseMathTokens,
   normalizeForKaTeX,
-  ensureKatexStylesLoaded
+  ensureKatexStylesLoaded,
+  sanitizeKatexRenderedHtml
 } from './math-formula.models';
 import {
   buildSpiderMathClipboardHtml,
@@ -65,10 +66,8 @@ export class MathFormulaComponent {
           output: 'htmlAndMathml'
         });
 
-        // Eliminate hollow broken placeholder boxes (such as KaTeX PUA \uE020 for not-equal)
-        const sanitizedRendered = rendered
-          .replace(/<span class="mrel"><span class="mrel"><span class="mord katex-vbox">[\s\S]*?<\/span><\/span><span class="mspace nobreak"><\/span><span class="mrel">=<\/span><\/span>/g, '<span class="mrel">≠</span>')
-          .replace(/\uE020/g, '≠');
+        // Eliminate hollow broken placeholder boxes (such as KaTeX PUA \uE020 for \neq and \not\subset)
+        const sanitizedRendered = sanitizeKatexRenderedHtml(rendered);
 
         const displayStyle = isBlock ? 'block' : 'inline-block';
         const wrappedHtml = `<span class="math-katex-wrap" dir="ltr" style="unicode-bidi: isolate; display: ${displayStyle};">${sanitizedRendered}</span>`;

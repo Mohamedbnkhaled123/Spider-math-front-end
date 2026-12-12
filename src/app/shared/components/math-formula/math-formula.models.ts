@@ -35,6 +35,27 @@ export function ensureKatexStylesLoaded(): void {
 }
 
 /**
+ * Eliminates KaTeX Private Use Area slash overlays (\uE020) that can render as hollow boxes
+ * on systems without loaded KaTeX fonts, mapping negated relations to crisp Unicode glyphs.
+ */
+export function sanitizeKatexRenderedHtml(rendered: string): string {
+  return rendered
+    .replace(
+      /<span class="mrel"><span class="mrel"><span class="mord katex-vbox">(?:(?!<span class="mspace nobreak"><\/span>)[\s\S])*?<\/span><\/span><span class="mspace nobreak"><\/span><span class="mrel">=<\/span><\/span>/g,
+      '<span class="mrel">≠</span>'
+    )
+    .replace(
+      /<span class="mrel"><span class="mord katex-vbox">(?:(?!<span class="mspace nobreak"><\/span>)[\s\S])*?<\/span><\/span><span class="mspace nobreak"><\/span><span class="mrel">⊂<\/span>/g,
+      '<span class="mrel">⊄</span>'
+    )
+    .replace(
+      /<span class="mrel"><span class="mord katex-vbox">(?:(?!<span class="mspace nobreak"><\/span>)[\s\S])*?<\/span><\/span><span class="mspace nobreak"><\/span><span class="mrel">⊆<\/span>/g,
+      '<span class="mrel">⊈</span>'
+    )
+    .replace(/\uE020/g, '≠');
+}
+
+/**
  * Detects whether a string without dollar signs is a raw LaTeX expression
  * such as \frac{1}{2}, \sqrt{x}, single math variables (x, y, z), or pure algebraic notations.
  */
@@ -43,13 +64,14 @@ export function isPureLatex(text: string): boolean {
   if (!trimmed) return false;
   // If starts with a backslash command or environment: e.g. \frac, \sqrt, \int, \begin{bmatrix}
   if (/^\\[a-zA-Z]+/.test(trimmed)) return true;
-  // Single math variable letter: e.g. 'x', 'y', 'z', 'a', 'b', 'n'
-  if (/^[a-zA-Z]$/.test(trimmed)) return true;
-  // Common standalone math symbols: ±, ×, ÷, ≤, ≥, ≠, ≈, ∞, π, θ, °, etc.
-  if (/^[±×÷≤≥≠≈∞πθ°αβγΔδλωφΦσΣμρΩΠ∠∡⊥∥△≅∼∫∬∑∏→⇒⇔↔↑↓≡∝∂∈∉⊂⊆⊃⊇∪∩∀∃∅∴∵⁰¹²³⁴⁵⁶⁷⁸⁹ⁿⁱ₀₁₂₃₄₅₆₇₈₉½√·ℝℕℤℚℂ%]$/.test(trimmed)) return true;
+  // Single math variable letter (with optional combining overbar like x̄)
+  if (/^[a-zA-Z]\u0304?$/.test(trimmed)) return true;
+  // Common standalone math symbols: ±, ×, ÷, <, >, ≤, ≥, ≠, ≈, ∞, π, θ, °, ∅, ⊄, ′, ″, etc.
+  if (/^[±×÷<>≤≥≠≈∞πθ°′″αβγΔδλωφΦσΣμρΩΠ∠∡⊥∥△≅∼∫∬∑∏→⇒⇔↔↑↓≡∝∂∈∉⊂⊆⊄⊃⊇∪∩∀∃∅∴∵⁰¹²³⁴⁵⁶⁷⁸⁹ⁿⁱ₀₁₂₃₄₅₆₇₈₉ᵣ½√·⌊⌋⌈⌉ℝℕℤℚℂ%]$/.test(trimmed)) return true;
   // If it contains math expressions without Arabic text
   const hasArabic = /[\u0600-\u06FF]/.test(trimmed);
-  if (!hasArabic && /[\^_{}\\=<>≤≥≠≈±∓×÷·∞∈∉⊂⊆⊃⊇∪∩∀∃∅∴∵⇒⇔↔↑↓≡∝∂πθ°αβγΔδλωφΦσΣμρΩΠ△∠∡⊥∥≅∼∫∬∑∏→⁰¹²³⁴⁵⁶⁷⁸⁹ⁿⁱ₀₁₂₃₄₅₆₇₈₉½√ℝℕℤℚℂ%]/.test(trimmed)) return true;
+  if (!hasArabic && /\b[a-zA-Z]'{1,3}\([^()]*\)/.test(trimmed)) return true;
+  if (!hasArabic && /[\^_{}\\=<>≤≥≠≈±∓×÷·∞∈∉⊂⊆⊄⊃⊇∪∩∀∃∅∴∵⇒⇔↔↑↓≡∝∂πθ°′″αβγΔδλωφΦσΣμρΩΠ△∠∡⊥∥≅∼∫∬∑∏→⁰¹²³⁴⁵⁶⁷⁸⁹ⁿⁱ₀₁₂₃₄₅₆₇₈₉ᵣ½√⌊⌋⌈⌉ℝℕℤℚℂ%\u0304]/.test(trimmed)) return true;
   return false;
 }
 
@@ -87,27 +109,46 @@ const UNICODE_TO_ASCII_SUB: Record<string, string> = {
   'ₖ': 'k',
   'ₘ': 'm',
   'ₙ': 'n',
+  'ᵣ': 'r',
   'ₓ': 'x'
 };
 
 /**
  * Normalizes Unicode visual math characters into standard KaTeX notation
  * before passing to katex.renderToString, eliminating unknown symbol warnings
- * and broken missing glyph square boxes (such as for ², ³, ⁿ, ½, △, ⊥, ∥).
+ * and broken missing glyph square boxes (such as for ², ³, ⁿ, ½, △, ⊥, ∥, ∅, ⊄, ′, ″, x̄).
  */
 export function normalizeForKaTeX(mathStr: string): string {
   if (!mathStr) return '';
   return mathStr
-    .replace(/([⁻⁺]?[⁰¹²³⁴⁵⁶⁷⁸⁹ⁿⁱ]+)/g, (_m, seq) => {
+    .replace(/([a-zA-Z])\u0304/g, '\\bar{$1}')
+    .replace(/([⁻⁺⁰¹²³⁴⁵⁶⁷⁸⁹ⁿⁱ]+)/g, (_m, seq) => {
       const ascii = Array.from(seq as string).map((ch) => UNICODE_TO_ASCII_SUPER[ch] ?? ch).join('');
       return ascii.length === 1 ? `^${ascii}` : `^{${ascii}}`;
     })
-    .replace(/([₀₁₂₃₄₅₆₇₈₉ₐₑᵢₖₘₙₓ]+)/g, (_m, seq) => {
+    .replace(/([₀₁₂₃₄₅₆₇₈₉ₐₑᵢₖₘₙᵣₓ]+)/g, (_m, seq) => {
       const ascii = Array.from(seq as string).map((ch) => UNICODE_TO_ASCII_SUB[ch] ?? ch).join('');
       return ascii.length === 1 ? `_${ascii}` : `_{${ascii}}`;
     })
+    .replace(/(^|[\s(])\^(\{[^{}]*\}|[0-9a-zA-Z])([PC])_/g, '$1{}^$2$3_')
     .replace(/\^\(([^()]+)\)/g, '^{$1}')
+    .replace(/(?<!\\)\b(sin|cos|tan|cot|sec|csc)(?=\^)/g, '\\$1')
+    .replace(/\bP\(((?:[^()|]|\([^()]*\))+?)\s*\|\s*((?:[^()|]|\([^()]*\))+?)\)/g, 'P($1 \\mid $2)')
+    .replace(/\bd\^2y\/dx\^2\b/g, '\\frac{d^{2}y}{dx^{2}}')
+    .replace(/ℝ/g, '\\mathbb{R} ')
+    .replace(/ℤ/g, '\\mathbb{Z} ')
+    .replace(/ℕ/g, '\\mathbb{N} ')
+    .replace(/ℚ/g, '\\mathbb{Q} ')
+    .replace(/ℂ/g, '\\mathbb{C} ')
     .replace(/½/g, '\\frac{1}{2}')
+    .replace(/∅/g, '\\emptyset ')
+    .replace(/⊄/g, '\\not\\subset ')
+    .replace(/⌊\s*/g, '\\lfloor ')
+    .replace(/\s*⌋/g, ' \\rfloor ')
+    .replace(/⌈\s*/g, '\\lceil ')
+    .replace(/\s*⌉/g, ' \\rceil ')
+    .replace(/″/g, "''")
+    .replace(/′/g, "'")
     .replace(/△\s*/g, '\\triangle ')
     .replace(/\s*⊥\s*/g, ' \\perp ')
     .replace(/\s*∥\s*/g, ' \\parallel ')
@@ -132,14 +173,28 @@ const NESTED_BRACE_BLOCK = '\\{(?:[^{}]|\\{(?:[^{}]|\\{[^{}]*\\})*\\})*\\}';
 const UNWRAPPED_LATEX_PATTERN = new RegExp(
   `(?:` +
     `\\\\begin\\{([a-zA-Z]+\\*?)\\}[\\s\\S]*?\\\\end\\{\\1\\}|` +
-    `\\\\[a-zA-Z]+(?:\\[[^\\]]*\\])?(?:${NESTED_BRACE_BLOCK})*(?:_\\{[^{}]*\\}|_[0-9a-zA-Z]|\\^\\{[^{}]*\\}|\\^[0-9a-zA-Z])*|` +
-    `(?:[a-zA-Z0-9]+|\\([^()]+\\))(?:\\^\\{[^{}]*\\}|\\^\\([^()]+\\)|\\^[0-9a-zA-Z]|_\\{[^{}]*\\}|_[0-9a-zA-Z]|[⁻⁺⁰¹²³⁴⁵⁶⁷⁸⁹ⁿⁱ₀₁₂₃₄₅₆₇₈₉])+?|` +
+    `\\\\not\\s*\\\\[a-zA-Z]+|` +
+    `(?:\\\\left\\s*)?\\\\lfloor[^\\n]*?(?:\\\\right\\s*)?\\\\rfloor|` +
+    `(?:\\\\left\\s*)?\\\\lceil[^\\n]*?(?:\\\\right\\s*)?\\\\rceil|` +
+    `\\{\\}\\^(?:${NESTED_BRACE_BLOCK}|[0-9a-zA-Z])[PC]_(?:${NESTED_BRACE_BLOCK}|[0-9a-zA-Z])|` +
+    `\\\\[a-zA-Z]+(?:\\[[^\\]]*\\])?(?:${NESTED_BRACE_BLOCK})*(?:_${NESTED_BRACE_BLOCK}|_[0-9a-zA-Z]|\\^${NESTED_BRACE_BLOCK}|\\^[0-9a-zA-Z])*|` +
+    `P\\((?:[^()|]|\\([^()]*\\))+?(?:\\\\mid|\\|)(?:[^()|]|\\([^()]*\\))+?\\)|` +
+    `d²y\\/dx²|` +
+    `(?:sin|cos|tan|cot|sec|csc)(?:⁻¹|\\^\\{-1\\}|\\^-1)\\((?:[^()]|\\([^()]*\\))*\\)|` +
+    `\\b[a-zA-Z]'{1,3}\\((?:[^()]|\\([^()]*\\))*\\)|` +
+    `\\d+(?:\\.\\d+)?°(?:\\s*\\d+(?:\\.\\d+)?′)?(?:\\s*\\d+(?:\\.\\d+)?″)?|` +
+    `\\d+(?:\\.\\d+)?[′″]|` +
+    `[a-zA-Z]\\u0304|` +
+    `⌊[^⌋\\n]+⌋|` +
+    `⌈[^⌉\\n]+⌉|` +
+    `[⁰¹²³⁴⁵⁶⁷⁸⁹ⁿ]+[PC][₀₁₂₃₄₅₆₇₈₉ᵣₙ]+|` +
+    `(?:[a-zA-Z0-9]+|\\([^()]+\\))(?:\\^\\{[^{}]*\\}|\\^\\([^()]+\\)|\\^[0-9a-zA-Z]|_\\{[^{}]*\\}|_[0-9a-zA-Z]|[⁻⁺⁰¹²³⁴⁵⁶⁷⁸⁹ⁿⁱ₀₁₂₃₄₅₆₇₈₉ₐₑᵢₖₘₙᵣₓ]+)+|` +
     `[0-9a-zA-Z]*√(?:\\([^()]+\\)|[0-9a-zA-Z]+)|` +
     `∫\\([^()]+\\s+to\\s+[^()]+\\)|` +
     `∑\\([^()]+\\s+to\\s+[^()]+\\)|` +
     `lim\\([^→()]+→[^()]+\\)|` +
     `\\([^/()]+\\/[^/()]+\\)|` +
-    `[±×÷≤≥≠≈∞πθ°αβγΔδλωφΦσΣμρΩΠ△∠∡⊥∥≅∼∫∬∑∏→⇒⇔↔↑↓≡∝∂⁰¹²³⁴⁵⁶⁷⁸⁹ⁿⁱ₀₁₂₃₄₅₆₇₈₉½√·∈∉⊂⊆⊃⊇∪∩∀∃∅∴∵ℝℕℤℚℂ<>]` +
+    `[±×÷≤≥≠≈∞πθ°′″αβγΔδλωφΦσΣμρΩΠ△∠∡⊥∥≅∼∫∬∑∏→⇒⇔↔↑↓≡∝∂⁰¹²³⁴⁵⁶⁷⁸⁹ⁿⁱ₀₁₂₃₄₅₆₇₈₉ᵣ½√·⌊⌋⌈⌉∈∉⊂⊆⊄⊃⊇∪∩∀∃∅∴∵ℝℕℤℚℂ<>]` +
   `)`,
   'g'
 );

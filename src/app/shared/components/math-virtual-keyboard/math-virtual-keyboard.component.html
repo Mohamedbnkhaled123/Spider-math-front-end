@@ -86,9 +86,18 @@
     @if (activeVisualTemplate(); as tmpl) {
       <div class="visual-template-card p-2 rounded-xl bg-brand-primary/10 border border-brand-primary/30 space-y-2 animate-fade-in shadow-xs">
         <div class="flex items-center justify-between gap-2">
-          <span class="text-xs font-bold text-text-primary">
-            {{ (editingSymbolRange() || editingVisualAtom()) ? (langService.isArabic() ? ('تعديل ' + tmpl.titleAr) : ('Edit ' + tmpl.titleEn)) : (langService.isArabic() ? tmpl.titleAr : tmpl.titleEn) }}
-          </span>
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="text-xs font-bold text-text-primary truncate">
+              {{ (editingSymbolRange() || editingVisualAtom()) ? (langService.isArabic() ? ('تعديل ' + tmpl.titleAr) : ('Edit ' + tmpl.titleEn)) : (langService.isArabic() ? tmpl.titleAr : tmpl.titleEn) }}
+            </span>
+            @if (templateLivePreviewHtml(); as liveHtml) {
+              <span
+                dir="ltr"
+                class="template-katex-chip px-2 py-0.5 rounded-md bg-surface-bg/90 border border-brand-primary/25 text-brand-primary inline-flex items-center justify-center shrink-0"
+                [innerHTML]="liveHtml"
+              ></span>
+            }
+          </div>
           <div class="flex items-center gap-1.5">
             @if (editingSymbolRange() || editingVisualAtom()) {
               <button
@@ -266,6 +275,35 @@
               />
             </div>
           </div>
+        } @else if (tmpl.type === 'BINOMIAL') {
+          <div dir="ltr" class="flex items-stretch justify-center gap-1.5 w-full max-w-[200px] mx-auto">
+            <div class="w-2 rounded-s-2xl border-s-2 border-brand-primary/70"></div>
+            <div class="flex flex-col items-center gap-1.5 flex-1">
+              @for (slot of tmpl.slots; track slot.id; let idx = $index) {
+                <div
+                  class="w-full px-2 py-1 rounded-lg border text-center"
+                  [class.border-brand-primary]="tmpl.activeSlotIndex === idx"
+                  [class.bg-brand-primary/20]="tmpl.activeSlotIndex === idx"
+                  [class.border-surface-border]="tmpl.activeSlotIndex !== idx"
+                  [class.bg-surface-bg]="tmpl.activeSlotIndex !== idx"
+                  (click)="selectSlot(idx)"
+                >
+                  <span class="text-[9px] text-text-muted block">{{ langService.isArabic() ? slot.labelAr : slot.labelEn }}</span>
+                  <input
+                    type="text"
+                    dir="ltr"
+                    [value]="slot.value"
+                    [placeholder]="slot.placeholder"
+                    [attr.inputmode]="isNativeMobileKeyboardActive() ? null : 'none'"
+                    (focus)="selectSlot(idx)"
+                    (input)="onSlotDirectInput(idx, $event)"
+                    class="w-full bg-transparent text-center text-text-primary font-mono text-xs font-bold outline-none"
+                  />
+                </div>
+              }
+            </div>
+            <div class="w-2 rounded-e-2xl border-e-2 border-brand-primary/70"></div>
+          </div>
         } @else {
           <div class="flex flex-wrap items-center justify-center gap-1.5 w-full">
             @for (slot of tmpl.slots; track slot.id; let idx = $index) {
@@ -349,16 +387,23 @@
     </div>
 
     <!-- Math Symbol Tactile Keys Grid (Google Keyboard Proportions, Clean Math Glyphs) -->
-    <div class="grid grid-cols-6 sm:grid-cols-8 md:grid-cols-12 gap-1 p-0.5 max-h-36 overflow-y-auto touch-pan-y overscroll-contain">
+    <div class="grid grid-flow-dense grid-cols-6 sm:grid-cols-8 md:grid-cols-10 gap-1 p-0.5 max-h-48 overflow-y-auto touch-pan-y overscroll-contain">
       @for (key of visibleKeys(); track key.category + '_' + key.label) {
         <button
           type="button"
+          dir="ltr"
           (pointerdown)="preventFocusLoss($event)"
-          (click)="insertSymbol(key.latex, key.cursorOffset ?? 0, key.templateType)"
-          class="g-key h-8 rounded-lg border border-surface-border/70 bg-surface-elevated hover:bg-brand-primary/15 hover:border-brand-primary/60 text-text-primary text-xs sm:text-sm font-bold flex items-center justify-center transition-all select-none cursor-pointer active:scale-95 shadow-xs"
+          (click)="insertSymbol(key.latex, key.cursorOffset ?? 0, key.templateType, key.insertAsAtom)"
+          class="g-key h-9 rounded-lg border border-surface-border/70 bg-surface-elevated hover:bg-brand-primary/15 hover:border-brand-primary/60 text-text-primary text-xs sm:text-sm font-bold flex items-center justify-center transition-all select-none cursor-pointer active:scale-95 shadow-xs"
+          [class.col-span-2]="key.wide"
           [attr.aria-label]="key.ariaLabel || key.latex"
+          [title]="getKeyTooltip(key) || ''"
         >
-          {{ key.label }}
+          @if (getKeyDisplayHtml(key); as katexHtml) {
+            <span class="g-key-math" [class.is-compact]="key.compact" [innerHTML]="katexHtml"></span>
+          } @else {
+            <span class="g-key-text">{{ key.label }}</span>
+          }
         </button>
       }
     </div>

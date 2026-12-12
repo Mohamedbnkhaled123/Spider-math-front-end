@@ -17,11 +17,25 @@ export type VisualTemplateType =
   | 'INTEGRAL'
   | 'INDEFINITE_INTEGRAL'
   | 'LIMIT'
+  | 'LIMIT_RIGHT'
+  | 'LIMIT_LEFT'
   | 'SUMMATION'
   | 'LOG'
+  | 'LOG_BASE'
   | 'LN'
   | 'ABS'
-  | 'PARENS';
+  | 'PARENS'
+  | 'PERMUTATION'
+  | 'COMBINATION'
+  | 'BINOMIAL'
+  | 'FLOOR'
+  | 'CEIL'
+  | 'VECTOR'
+  | 'SEGMENT'
+  | 'RAY'
+  | 'ANGLE_HAT'
+  | 'MEAN_BAR'
+  | 'COND_PROB';
 
 export type MatrixBracketStyle = 'bmatrix' | 'pmatrix' | 'vmatrix' | 'Bmatrix';
 
@@ -29,7 +43,7 @@ export interface IVisualMathEditorTarget {
   isConnected?: boolean;
   focus(): void;
   getRawValue(): string;
-  insertTextOrSymbol(content: string): void;
+  insertTextOrSymbol(content: string, cursorOffset?: number): void;
   insertMathAtom(latex: string): void;
   updateAtomLatex(atomId: string, latex: string): void;
   deleteAtom(atomId: string): void;
@@ -72,8 +86,18 @@ export interface IParsedMathSymbol {
 export interface IMathSymbolKey {
   label: string;
   latex: string;
+  /** Optional KaTeX markup rendered crisply on the keycap */
+  displayLatex?: string;
+  /** Spans 2 columns in the symbol grid so wider notations never clip */
+  wide?: boolean;
+  /** Uses slightly tighter KaTeX font sizing for stacked notations (e.g. binomial, 2nd derivative) */
+  compact?: boolean;
+  /** Inserts directly as a clickable KaTeX atom in VisualMathEditor without forcing a template dialog */
+  insertAsAtom?: boolean;
   cursorOffset?: number;
   ariaLabel?: string;
+  titleAr?: string;
+  titleEn?: string;
   category: MathKeyboardCategory;
   templateType?: VisualTemplateType;
 }

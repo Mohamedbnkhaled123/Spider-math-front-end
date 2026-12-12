@@ -37,6 +37,7 @@ export const SUBSCRIPT_MAP: Record<string, string> = {
   'k': 'ₖ',
   'm': 'ₘ',
   'n': 'ₙ',
+  'r': 'ᵣ',
   'x': 'ₓ'
 };
 
@@ -135,11 +136,13 @@ export function toVisualMath(text: string): string {
     .replace(/\\sum_\{([^{}]*)\}\^\{([^{}]*)\}\s*/g, '∑($1 to $2) ')
     .replace(/\\int_\{([^{}]*)\}\^\{([^{}]*)\}\s*/g, '∫($1 to $2) ')
     .replace(
-      /\\lim_\{([^{}]*?)\s*\\to\s*([^{}]*?)\}\s*/g,
+      /\\lim_\{((?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*?)\s*\\to\s*((?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*?)\}\s*/g,
       (_m, v, t) => `lim(${v.trim()}→${t.trim()}) `
     )
     .replace(/\\log_\{([^{}]*)\}\(([^)]*)\)/g, 'log_$1($2)')
-    .replace(/\\ln\(([^)]*)\)/g, 'ln($1)');
+    .replace(/\\ln\(([^)]*)\)/g, 'ln($1)')
+    .replace(/\\(?:binom|tbinom|dbinom)\{([^{}]*)\}\{([^{}]*)\}/g, 'C($1,$2)')
+    .replace(/\{\}\^/g, '^');
 
   out = out
     .replace(/\\mathbb\{R\}/g, 'ℝ')
@@ -147,23 +150,40 @@ export function toVisualMath(text: string): string {
     .replace(/\\mathbb\{Z\}/g, 'ℤ')
     .replace(/\\mathbb\{Q\}/g, 'ℚ')
     .replace(/\\mathbb\{C\}/g, 'ℂ')
-    .replace(/\\(?:text|textrm|textbf|mathrm|mathbf|mathit|mathsf|overline)\{([^{}]*)\}/g, '$1')
-    .replace(/\\bar\{([^{}]*)\}/g, '$1')
-    .replace(/\\vec\{([^{}]*)\}/g, '$1')
+    .replace(/\\(?:text|textrm|textbf|mathrm|mathbf|mathit|mathsf)\{([^{}]*)\}/g, '$1')
+    .replace(/\\overline\{([^{}]*)\}/g, (_m, inner: string) => {
+      const trimmed = inner.trim();
+      if (/^[a-zA-Z0-9\u0600-\u06FF]{1,4}$/.test(trimmed)) {
+        return Array.from(trimmed)
+          .map((ch) => `${ch}\u0305`)
+          .join('');
+      }
+      return `overline(${trimmed})`;
+    })
+    .replace(/\\bar\{([^{}]*)\}/g, (_m, inner: string) => `${inner.trim()}\u0304`)
+    .replace(/\\overrightarrow\{([^{}]*)\}/g, (_m, inner: string) => `${inner.trim()}\u20D7`)
+    .replace(/\\vec\{([^{}]*)\}/g, (_m, inner: string) => `${inner.trim()}\u20D7`)
+    .replace(/\\widehat\{([^{}]*)\}/g, (_m, inner: string) => {
+      const trimmed = inner.trim();
+      return trimmed.length === 1 ? `${trimmed}\u0302` : `∠${trimmed}`;
+    })
+    .replace(/\^\{\\prime\\prime\}|\\prime\\prime(?![a-zA-Z])/g, '″')
+    .replace(/\^\{\\prime\}|\\prime(?![a-zA-Z])/g, '′')
     .replace(/\^\{\\circ\}|\\circ(?![a-zA-Z])/g, '°')
     .replace(/\\degree(?![a-zA-Z])/g, '°');
 
   out = out
     .replace(/\^\{([^{}]*)\}/g, (_m, exp) => convertToSuperscript(exp))
-    .replace(/\^([0-9ni])/g, (_m, ch) => SUPERSCRIPT_MAP[ch] || `^${ch}`)
+    .replace(/\^([0-9ni+-])/g, (_m, ch) => SUPERSCRIPT_MAP[ch] || `^${ch}`)
     .replace(/(?<!log)_\{([^{}]*)\}/g, (_m, sub) => convertToSubscript(sub))
-    .replace(/(?<!log)_([0-9])/g, (_m, ch) => SUBSCRIPT_MAP[ch] || `_${ch}`);
+    .replace(/(?<!log)_([0-9r])/g, (_m, ch) => SUBSCRIPT_MAP[ch] || `_${ch}`);
 
   for (let pass = 0; pass < 3; pass++) {
     const prev = out;
     out = out
       .replace(/\\frac\{d\}\{dx\}/g, 'd/dx')
       .replace(/\\frac\{dy\}\{dx\}/g, 'dy/dx')
+      .replace(/\\(?:frac|tfrac|dfrac)\{d²y\}\{dx²\}/g, 'd²y/dx²')
       .replace(/\\frac\{\\partial\}\{\\partial x\}/g, '∂/∂x')
       .replace(/\\frac\{1\}\{2\}/g, '½')
       .replace(/\\sqrt\[([^\]]*)\]\{((?:[^{}]|\{[^{}]*\})*)\}/g, (_m, deg, rad) =>
@@ -179,6 +199,12 @@ export function toVisualMath(text: string): string {
   }
 
   return out
+    .replace(/\\not\s*\\subset(?![a-zA-Z])|\\nsubset(?![a-zA-Z])/g, '⊄')
+    .replace(/\\lfloor\s*/g, '⌊')
+    .replace(/\s*\\rfloor(?![a-zA-Z])/g, '⌋')
+    .replace(/\\lceil\s*/g, '⌈')
+    .replace(/\s*\\rceil(?![a-zA-Z])/g, '⌉')
+    .replace(/\s*\\mid(?![a-zA-Z])\s*/g, '|')
     .replace(/\\le(?![a-zA-Z])/g, '≤')
     .replace(/\\leq(?![a-zA-Z])/g, '≤')
     .replace(/\\ge(?![a-zA-Z])/g, '≥')

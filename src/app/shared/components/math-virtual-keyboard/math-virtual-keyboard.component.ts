@@ -14,13 +14,21 @@ import {
   HostListener
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
+import katex from 'katex';
 import { AppIconComponent } from '../app-icon/app-icon.component';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
+import {
+  ensureKatexStylesLoaded,
+  normalizeForKaTeX,
+  sanitizeKatexRenderedHtml
+} from '../math-formula/math-formula.models';
 import {
   MathKeyboardCategory,
   MATH_CATEGORY_TABS,
   MATH_KEYBOARD_KEYS,
   NUMERIC_KEYPAD_KEYS,
+  IMathSymbolKey,
   IVisualTemplate,
   IVisualMathEditorTarget,
   MatrixBracketStyle,
@@ -48,6 +56,28 @@ import {
   updateTemplateSlotValue
 } from './math-template-session.helper';
 
+const KEY_KATEX_HTML_CACHE = new Map<string, string>();
+
+function renderStaticKeyKatex(displayLatex: string): string {
+  const cached = KEY_KATEX_HTML_CACHE.get(displayLatex);
+  if (cached !== undefined) return cached;
+  ensureKatexStylesLoaded();
+  try {
+    const html = sanitizeKatexRenderedHtml(
+      katex.renderToString(displayLatex, {
+        displayMode: false,
+        throwOnError: false,
+        strict: 'ignore',
+        output: 'html'
+      })
+    );
+    KEY_KATEX_HTML_CACHE.set(displayLatex, html);
+    return html;
+  } catch {
+    return '';
+  }
+}
+
 @Component({
   selector: 'app-math-virtual-keyboard',
   standalone: true,
@@ -58,6 +88,8 @@ import {
 })
 export class MathVirtualKeyboardComponent implements OnDestroy {
   readonly langService = inject(LangService);
+  private readonly sanitizer = inject(DomSanitizer);
+  private readonly safeKeyHtmlCache = new Map<string, SafeHtml>();
 
   readonly isOpen = model<boolean>(false);
   readonly targetInput = input<MathKeyboardTarget | null>(null);
@@ -92,6 +124,24 @@ export class MathVirtualKeyboardComponent implements OnDestroy {
     const tmpl = this.activeVisualTemplate();
     return tmpl ? compileTemplateLatex(tmpl) : '';
   });
+  readonly templateLivePreviewHtml = computed<SafeHtml | null>(() => {
+    const latex = this.templateKaTeXPreview();
+    if (!latex) return null;
+    ensureKatexStylesLoaded();
+    try {
+      const html = sanitizeKatexRenderedHtml(
+        katex.renderToString(normalizeForKaTeX(latex), {
+          displayMode: false,
+          throwOnError: false,
+          strict: 'ignore',
+          output: 'html'
+        })
+      );
+      return this.sanitizer.bypassSecurityTrustHtml(html);
+    } catch {
+      return null;
+    }
+  });
   readonly isVisualEditorTarget = computed(() => isVisualMathEditorTarget(this.targetInput()));
   readonly categoryTabs = computed(() => MATH_CATEGORY_TABS);
   readonly numericKeys = computed(() => NUMERIC_KEYPAD_KEYS);
@@ -103,6 +153,10 @@ export class MathVirtualKeyboardComponent implements OnDestroy {
     effect((onCleanup) => {
       const open = this.isOpen();
       const el = this.targetInput();
+
+      if (open) {
+        ensureKatexStylesLoaded();
+      }
 
       if (open && el) {
         if (typeof el.isConnected === 'boolean' && !el.isConnected) {
@@ -338,7 +392,28 @@ export class MathVirtualKeyboardComponent implements OnDestroy {
     event.preventDefault();
   }
 
-  insertSymbol(latexCode: string, cursorOffset = 0, templateType?: VisualTemplateType): void {
+  getKeyDisplayHtml(key: IMathSymbolKey): SafeHtml | null {
+    if (!key.displayLatex) return null;
+    const cached = this.safeKeyHtmlCache.get(key.displayLatex);
+    if (cached) return cached;
+    const rawHtml = renderStaticKeyKatex(key.displayLatex);
+    if (!rawHtml) return null;
+    const safe = this.sanitizer.bypassSecurityTrustHtml(rawHtml);
+    this.safeKeyHtmlCache.set(key.displayLatex, safe);
+    return safe;
+  }
+
+  getKeyTooltip(key: IMathSymbolKey): string | null {
+    const tip = this.langService.isArabic() ? key.titleAr : key.titleEn;
+    return tip || key.ariaLabel || null;
+  }
+
+  insertSymbol(
+    latexCode: string,
+    cursorOffset = 0,
+    templateType?: VisualTemplateType,
+    insertAsAtom?: boolean
+  ): void {
     if (this.appendToActiveSlot(latexCode)) return;
 
     const matchedKey = MATH_KEYBOARD_KEYS.find((k) => k.latex === latexCode || k.label === latexCode);
@@ -346,12 +421,17 @@ export class MathVirtualKeyboardComponent implements OnDestroy {
 
     if (effectiveTemplate) {
       const atCursor = this.symbolAtCursor();
-      if (atCursor && atCursor.type === effectiveTemplate) this.editExistingSymbol(atCursor);
+      const matchesCursorType =
+        !!atCursor &&
+        (atCursor.type === effectiveTemplate ||
+          (atCursor.type === 'LOG' && effectiveTemplate === 'LOG_BASE'));
+      if (matchesCursorType) this.editExistingSymbol(atCursor);
       else this.openVisualTemplate(effectiveTemplate);
       return;
     }
 
-    this.insertSymbolDirect(latexCode, cursorOffset);
+    const shouldInsertAtom = insertAsAtom ?? matchedKey?.insertAsAtom ?? false;
+    this.insertSymbolDirect(latexCode, cursorOffset, shouldInsertAtom);
   }
 
   insertNumeric(value: string): void {
@@ -535,7 +615,7 @@ export class MathVirtualKeyboardComponent implements OnDestroy {
     }
   }
 
-  private insertSymbolDirect(latexCode: string, cursorOffset = 0): void {
+  private insertSymbolDirect(latexCode: string, cursorOffset = 0, insertAsAtom = false): void {
     const el = this.getConnectedTarget();
     if (!el) {
       this.previewFormula.update((prev) => prev + latexCode);
@@ -544,7 +624,11 @@ export class MathVirtualKeyboardComponent implements OnDestroy {
 
     this.ensureInputModeSuppression(el);
     if (isVisualMathEditorTarget(el)) {
-      el.insertTextOrSymbol(latexCode);
+      if (insertAsAtom) {
+        el.insertMathAtom(latexCode);
+      } else {
+        el.insertTextOrSymbol(latexCode, cursorOffset);
+      }
       this.previewFormula.set(el.getRawValue());
       return;
     }

@@ -240,5 +240,60 @@ describe('MathFormulaComponent', () => {
 
       sel.removeAllRanges();
     });
+
+    it('should normalize and render all newly added math symbols without KaTeX errors or leaked commands', () => {
+      expect(isPureLatex('∅')).toBeTrue();
+      expect(isPureLatex('⊄')).toBeTrue();
+      expect(isPureLatex('ℝ')).toBeTrue();
+      expect(isPureLatex('x\u0304')).toBeTrue();
+      expect(isPureLatex('′')).toBeTrue();
+      expect(isPureLatex('″')).toBeTrue();
+      expect(isPureLatex('<')).toBeTrue();
+      expect(isPureLatex('>')).toBeTrue();
+      expect(isPureLatex("f''(x)")).toBeTrue();
+      expect(isPureLatex("f'(x)")).toBeTrue();
+
+      expect(normalizeForKaTeX('∅')).toBe('\\emptyset');
+      expect(normalizeForKaTeX('⊄')).toBe('\\not\\subset');
+      expect(normalizeForKaTeX('ℝ')).toBe('\\mathbb{R}');
+      expect(normalizeForKaTeX('P(A|B)')).toBe('P(A \\mid B)');
+      expect(normalizeForKaTeX('⌊x⌋')).toBe('\\lfloor x \\rfloor');
+      expect(normalizeForKaTeX('⌈x⌉')).toBe('\\lceil x \\rceil');
+      expect(normalizeForKaTeX('45°30′15″')).toBe("45°30'15''");
+      expect(normalizeForKaTeX('sin⁻¹(x)')).toBe('\\sin^{-1}(x)');
+      expect(normalizeForKaTeX('x\u0304')).toBe('\\bar{x}');
+      expect(normalizeForKaTeX('d²y/dx²')).toBe('\\frac{d^{2}y}{dx^{2}}');
+      expect(normalizeForKaTeX('ⁿPᵣ')).toBe('{}^nP_r');
+      expect(normalizeForKaTeX('a⁺')).toBe('a^+');
+      expect(normalizeForKaTeX('a⁻')).toBe('a^-');
+
+      const mixedSentence =
+        'إذا كان x < 5 و A ⊄ B و ∅ ⊆ ℝ فإن \\binom{5}{2} و {}^{5}P_{2} و \\log_{2}(8) و \\lfloor x \\rfloor و \\overrightarrow{AB} و \\widehat{ABC} و \\lim_{x \\to 2^{+}} f(x) و P(A \\mid B) و x\u0304 و sin⁻¹(0.5)';
+      fixture.componentRef.setInput('text', mixedSentence);
+      fixture.detectChanges();
+
+      const el: HTMLElement = fixture.nativeElement;
+      expect(el.querySelectorAll('.katex').length).toBeGreaterThanOrEqual(12);
+      expect(el.querySelectorAll('.katex-error').length).toBe(0);
+      expect(el.innerHTML).not.toContain('\uE020');
+
+      // Inspect visible rendered text (excluding hidden MathML <annotation> tags)
+      const visibleClone = el.cloneNode(true) as HTMLElement;
+      visibleClone.querySelectorAll('.katex-mathml').forEach((n) => n.remove());
+      const visibleText = visibleClone.textContent || '';
+      expect(visibleText).toContain('⊄');
+      expect(visibleText).not.toContain('≠⊂');
+      expect(visibleText).not.toContain('\\binom');
+      expect(visibleText).not.toContain('\\overrightarrow');
+      expect(visibleText).not.toContain('\\widehat');
+      expect(visibleText).not.toContain('\\lfloor');
+      expect(visibleText).not.toContain('\\mid');
+
+      // Cohesive LTR tokenization prevents Arabic RTL reordering of sin⁻¹(0.5), f''(x), and 45°30′15″
+      const cohesiveTokens = parseMathTokens("إذا كان sin⁻¹(0.5) = 30° و f''(x) و الزاوية 45°30′15″");
+      expect(cohesiveTokens.some((t) => t.type === 'INLINE_MATH' && t.raw === 'sin⁻¹(0.5)')).toBeTrue();
+      expect(cohesiveTokens.some((t) => t.type === 'INLINE_MATH' && t.raw === "f''(x)")).toBeTrue();
+      expect(cohesiveTokens.some((t) => t.type === 'INLINE_MATH' && t.raw === '45°30′15″')).toBeTrue();
+    });
   });
 });

@@ -256,4 +256,39 @@ describe('VisualMathEditorComponent', () => {
     expect(emitted).toContain('$50');
     expect(emitted).toContain('x = 2');
   });
+
+  it('should render new combinatorics, floor/ceil, geometry accents, one-sided limits, x-bar, and P(A|B) as clickable KaTeX atoms', () => {
+    const raw =
+      'أوجد ${}^{5}P_{2} + {}^{5}C_{2} + \\binom{6}{2} + \\lfloor x \\rfloor + \\lceil y \\rceil + \\vec{v} + \\overline{AB} + \\overrightarrow{CD} + \\widehat{ABC} + \\bar{x} + P(A \\mid B) + \\frac{d^{2}y}{dx^{2}}$ و $\\lim_{x \\to 2^{+}} f(x)$';
+    fixture.componentRef.setInput('value', raw);
+    fixture.detectChanges();
+
+    const surface = fixture.nativeElement.querySelector('[data-testid="visual-math-editor"]') as HTMLElement;
+    const atoms = surface.querySelectorAll('.vme-math-atom');
+    expect(atoms.length).toBe(13);
+    expect(surface.querySelectorAll('.katex').length).toBe(13);
+    expect(surface.querySelectorAll('.katex-error').length).toBe(0);
+    expect(surface.textContent).not.toContain('\\binom');
+    expect(surface.textContent).not.toContain('\\overrightarrow');
+    expect(surface.textContent).not.toContain('\\widehat');
+    expect(surface.textContent).not.toContain('\\mid');
+  });
+
+  it('should place cursor inside parentheses for inverse trig cursorOffset and keep nested compound atoms intact', () => {
+    fixture.componentRef.setInput('value', '');
+    fixture.detectChanges();
+
+    component.insertTextOrSymbol('sin⁻¹()', -1);
+    component.insertTextOrSymbol('0.5');
+    expect(component.getRawValue()).toBe('sin⁻¹(0.5)');
+
+    const compound =
+      'أوجد $\\log_{2}(f(x)) + \\lfloor \\frac{x}{2} \\rfloor + \\frac{\\binom{n}{r}}{2!} + P(A \\cap B \\mid C) + P(A|B)$';
+    fixture.componentRef.setInput('value', compound);
+    fixture.detectChanges();
+
+    const surface = fixture.nativeElement.querySelector('[data-testid="visual-math-editor"]') as HTMLElement;
+    expect(surface.querySelectorAll('.vme-math-atom').length).toBe(5);
+    expect(surface.querySelectorAll('.katex-error').length).toBe(0);
+  });
 });
