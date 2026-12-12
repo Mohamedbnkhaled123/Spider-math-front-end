@@ -1536,4 +1536,82 @@ describe('CurriculumStudioComponent', () => {
       fixture.detectChanges();
     });
   });
+
+  describe('Incremental See More (+4) pagination for unit assessments', () => {
+    function buildUnitWithAssessments(count: number): UnitPackageAdminItem {
+      const assessments: AssessmentAdminItem[] = Array.from({ length: count }, (_, idx) => ({
+        id: `asm_${idx + 1}`,
+        unitId: 'unit_see_more',
+        titleAr: `كويز رقم ${idx + 1}`,
+        type: 'QUIZ',
+        durationMinutes: 15,
+        passPercentage: 60,
+        maxAttempts: 2,
+        calculatorType: 'NONE',
+        questions: [],
+        submissionsCount: 0,
+        isPublished: true
+      }));
+      return {
+        id: 'unit_see_more',
+        titleAr: 'وحدة التفاضل',
+        titleEn: 'Calculus Unit',
+        type: 'STUDY_UNIT',
+        curriculum: 'EGYPTIAN',
+        gradeLevel: 'SEC_3',
+        term: 'TERM_1',
+        priceEgp: 150,
+        isPublished: true,
+        order: 1,
+        lectures: [],
+        assessments
+      };
+    }
+
+    it('should show 4 unit assessments initially and reveal 4 more on each See More click', () => {
+      fixture.componentRef.setInput('units', [buildUnitWithAssessments(10)]);
+      fixture.detectChanges();
+
+      const hostEl: HTMLElement = fixture.nativeElement;
+      expect(component.getVisibleAssessments(component.units()[0]).length).toBe(4);
+      expect(hostEl.textContent).toContain('كويز رقم 4');
+      expect(hostEl.textContent).not.toContain('كويز رقم 5');
+
+      const seeMoreBtn = hostEl.querySelector('[data-testid="unit-assessments-see-more-btn"]') as HTMLButtonElement | null;
+      expect(seeMoreBtn).toBeTruthy();
+      seeMoreBtn!.click();
+      fixture.detectChanges();
+
+      expect(component.getVisibleAssessments(component.units()[0]).length).toBe(8);
+      expect(hostEl.textContent).toContain('كويز رقم 8');
+      expect(hostEl.textContent).not.toContain('كويز رقم 9');
+
+      const seeMoreBtn2 = hostEl.querySelector('[data-testid="unit-assessments-see-more-btn"]') as HTMLButtonElement | null;
+      expect(seeMoreBtn2).toBeTruthy();
+      seeMoreBtn2!.click();
+      fixture.detectChanges();
+
+      expect(component.getVisibleAssessments(component.units()[0]).length).toBe(10);
+      expect(hostEl.textContent).toContain('كويز رقم 10');
+      expect(hostEl.querySelector('[data-testid="unit-assessments-see-more-btn"]')).toBeNull();
+
+      const showLessBtn = hostEl.querySelector('[data-testid="unit-assessments-show-less-btn"]') as HTMLButtonElement | null;
+      expect(showLessBtn).toBeTruthy();
+      showLessBtn!.click();
+      fixture.detectChanges();
+
+      expect(component.getVisibleAssessments(component.units()[0]).length).toBe(4);
+      expect(hostEl.textContent).not.toContain('كويز رقم 5');
+    });
+
+    it('should not render See More button when a unit has 4 or fewer assessments', () => {
+      fixture.componentRef.setInput('units', [buildUnitWithAssessments(4)]);
+      fixture.detectChanges();
+
+      const hostEl: HTMLElement = fixture.nativeElement;
+      expect(component.getVisibleAssessments(component.units()[0]).length).toBe(4);
+      expect(hostEl.querySelector('[data-testid="unit-assessments-see-more-btn"]')).toBeNull();
+      expect(hostEl.querySelector('[data-testid="unit-assessments-show-less-btn"]')).toBeNull();
+    });
+  });
 });

@@ -27,7 +27,8 @@ export type QuizCategoryFilter = 'ALL' | 'GENERAL_QUIZ' | 'LECTURE_QUIZ' | 'HOME
   standalone: true,
   imports: [CommonModule, RouterLink, AppIconComponent],
   templateUrl: './student-quizzes-grades-section.component.html',
-  changeDetection: ChangeDetectionStrategy.OnPush
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'block' }
 })
 export class StudentQuizzesGradesSectionComponent {
   readonly langService = inject(LangService);

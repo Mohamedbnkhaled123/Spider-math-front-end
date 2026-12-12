@@ -32,7 +32,8 @@ import { EnrolledUnitSummary, StudentLectureItem } from '../student-overview.mod
   standalone: true,
   imports: [CommonModule, RouterLink, AppIconComponent, EnrolledUnitCardComponent],
   templateUrl: './student-units-section.component.html',
-  changeDetection: ChangeDetectionStrategy.OnPush
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'block' }
 })
 export class StudentUnitsSectionComponent {
   readonly langService = inject(LangService);

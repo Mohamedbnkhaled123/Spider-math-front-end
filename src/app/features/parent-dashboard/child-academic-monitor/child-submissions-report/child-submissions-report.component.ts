@@ -25,7 +25,8 @@ import {
   standalone: true,
   imports: [CommonModule, AppIconComponent, MathFormulaComponent],
   templateUrl: './child-submissions-report.component.html',
-  changeDetection: ChangeDetectionStrategy.OnPush
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'block' }
 })
 export class ChildSubmissionsReportComponent {
   readonly langService = inject(LangService);

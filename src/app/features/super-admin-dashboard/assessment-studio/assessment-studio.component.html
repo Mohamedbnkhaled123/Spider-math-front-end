@@ -64,8 +64,8 @@
     </div>
 
     @if (isLoading()) {
-      <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-        @for (i of [1, 2, 3, 4, 5, 6]; track i) {
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        @for (i of [1, 2, 3, 4]; track i) {
           <div class="p-5 rounded-3xl spider-rim-glass-card border border-surface-border space-y-4 animate-pulse">
             <div class="flex items-center justify-between">
               <div class="skeleton-shimmer h-5 w-16 rounded-full"></div>
@@ -83,8 +83,8 @@
         }
       </div>
     } @else {
-      <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-        @for (item of paginatedAssessments(); track item.id) {
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        @for (item of visibleAssessments(); track item.id) {
           <div class="p-4 sm:p-5 rounded-3xl spider-rim-glass-card shadow-sm hover:shadow-md transition-all flex flex-col justify-between space-y-4 min-w-0">
             <div class="space-y-3 min-w-0">
               <!-- Top Badges -->
@@ -298,14 +298,39 @@
         }
       </div>
 
-      <app-admin-pagination
-        [currentPage]="currentPage()"
-        [totalPages]="totalPages()"
-        [totalItems]="totalItems()"
-        itemLabelAr="امتحان"
-        itemLabelEn="Assessments"
-        (pageChange)="goToPage($event)"
-      />
+      @if (canShowMoreAssessments() || canShowLessAssessments()) {
+        <div class="pt-2 flex flex-col sm:flex-row items-center justify-center gap-2.5">
+          @if (canShowMoreAssessments()) {
+            <button
+              type="button"
+              (click)="showMoreAssessments()"
+              data-testid="assessment-studio-see-more-btn"
+              class="px-5 py-2.5 rounded-2xl text-xs font-extrabold border border-brand-primary/40 bg-brand-primary/10 hover:bg-brand-primary/20 text-brand-primary transition-all flex items-center gap-2 cursor-pointer shadow-xs"
+            >
+              <app-icon name="chevron-down" [size]="15" />
+              <span>
+                @if (langService.isArabic()) {
+                  {{ remainingAssessmentsCount() > visibleStep ? ('عرض المزيد (+' + nextAssessmentsBatchCount() + ') • متبقي ' + remainingAssessmentsCount()) : ('عرض المزيد (+' + remainingAssessmentsCount() + ')') }}
+                } @else {
+                  {{ remainingAssessmentsCount() > visibleStep ? ('See More (+' + nextAssessmentsBatchCount() + ') • ' + remainingAssessmentsCount() + ' left') : ('See More (+' + remainingAssessmentsCount() + ')') }}
+                }
+              </span>
+            </button>
+          }
+
+          @if (canShowLessAssessments()) {
+            <button
+              type="button"
+              (click)="showLessAssessments()"
+              data-testid="assessment-studio-show-less-btn"
+              class="px-4 py-2.5 rounded-2xl text-xs font-bold border border-surface-border bg-surface-card hover:border-brand-primary/50 text-text-secondary hover:text-text-primary transition-all flex items-center gap-1.5 cursor-pointer"
+            >
+              <app-icon name="chevron-up" [size]="14" />
+              <span>{{ langService.isArabic() ? 'عرض أقل' : 'Show Less' }}</span>
+            </button>
+          }
+        </div>
+      }
     }
   </div>
 

@@ -22,7 +22,8 @@ export interface ISolutionModalRequest {
   standalone: true,
   imports: [CommonModule, AppIconComponent, MathFormulaComponent],
   templateUrl: './feedback-question-review-list.component.html',
-  changeDetection: ChangeDetectionStrategy.OnPush
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'block' }
 })
 export class FeedbackQuestionReviewListComponent {
   readonly langService = inject(LangService);

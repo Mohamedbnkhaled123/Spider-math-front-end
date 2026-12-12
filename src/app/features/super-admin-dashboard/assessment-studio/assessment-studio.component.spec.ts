@@ -1517,4 +1517,67 @@ describe('AssessmentStudioComponent', () => {
       }
     });
   });
+
+  describe('Incremental See More (+4) pagination for teacher assessments', () => {
+    function buildScopedAssessments(count: number): AssessmentItem[] {
+      return Array.from({ length: count }, (_, idx) => ({
+        ...sampleAssessment,
+        id: `asm_page_${idx + 1}`,
+        titleAr: `كويز بنك رقم ${idx + 1}`,
+        curriculum: component.selectedCurriculum(),
+        gradeLevel: component.selectedGrade(),
+        term: component.selectedTerm()
+      }));
+    }
+
+    it('should show 4 assessments initially and reveal 4 more per See More click', () => {
+      component.assessmentsList.set(buildScopedAssessments(10));
+      fixture.detectChanges();
+
+      const hostEl: HTMLElement = fixture.nativeElement;
+      expect(component.visibleAssessments().length).toBe(4);
+      expect(hostEl.textContent).toContain('كويز بنك رقم 4');
+      expect(hostEl.textContent).not.toContain('كويز بنك رقم 5');
+
+      const seeMoreBtn = hostEl.querySelector('[data-testid="assessment-studio-see-more-btn"]') as HTMLButtonElement | null;
+      expect(seeMoreBtn).toBeTruthy();
+      seeMoreBtn!.click();
+      fixture.detectChanges();
+
+      expect(component.visibleAssessments().length).toBe(8);
+      expect(hostEl.textContent).toContain('كويز بنك رقم 8');
+      expect(hostEl.textContent).not.toContain('كويز بنك رقم 9');
+
+      const seeMoreBtn2 = hostEl.querySelector('[data-testid="assessment-studio-see-more-btn"]') as HTMLButtonElement | null;
+      expect(seeMoreBtn2).toBeTruthy();
+      seeMoreBtn2!.click();
+      fixture.detectChanges();
+
+      expect(component.visibleAssessments().length).toBe(10);
+      expect(hostEl.textContent).toContain('كويز بنك رقم 10');
+      expect(hostEl.querySelector('[data-testid="assessment-studio-see-more-btn"]')).toBeNull();
+
+      const showLessBtn = hostEl.querySelector('[data-testid="assessment-studio-show-less-btn"]') as HTMLButtonElement | null;
+      expect(showLessBtn).toBeTruthy();
+      showLessBtn!.click();
+      fixture.detectChanges();
+
+      expect(component.visibleAssessments().length).toBe(4);
+      expect(hostEl.textContent).not.toContain('كويز بنك رقم 5');
+    });
+
+    it('should reset visibleCount back to 4 when changing grade filter and hide See More for <= 4 items', () => {
+      component.assessmentsList.set(buildScopedAssessments(9));
+      component.showMoreAssessments();
+      expect(component.visibleCount()).toBe(8);
+
+      component.selectGrade('SEC_2');
+      expect(component.visibleCount()).toBe(4);
+
+      component.assessmentsList.set(buildScopedAssessments(4));
+      fixture.detectChanges();
+      const hostEl: HTMLElement = fixture.nativeElement;
+      expect(hostEl.querySelector('[data-testid="assessment-studio-see-more-btn"]')).toBeNull();
+    });
+  });
 });

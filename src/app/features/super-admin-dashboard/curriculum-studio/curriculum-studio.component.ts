@@ -129,9 +129,11 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
   readonly assessmentSaved = output<AssessmentAdminItem>();
   readonly toastTriggered = output<{ text: string; type: 'success' | 'warning' | 'error' }>();
 
-  // Reordering States
+  // Reordering & Assessment List Pagination States
   readonly isReorderingUnit = signal<boolean>(false);
   readonly isReorderingLecture = signal<boolean>(false);
+  readonly assessmentsPageStep = 4;
+  readonly visibleAssessmentsByUnit = signal<Record<string, number>>({});
 
   // Preview Modal State (Section 7 #1 unified preview in curriculum-studio)
   readonly previewAssessment = signal<AssessmentItem | null>(null);
@@ -430,6 +432,7 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
 
   selectCurriculum(curr: CurriculumCode | 'ALL'): void {
     if (curr === 'ALL') return;
+    this.visibleAssessmentsByUnit.set({});
     this.curriculumChange.emit(curr);
     if (curr === 'GULF') {
       const c = findGulfCountry(this.selectedGulfCountry());
@@ -447,11 +450,13 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
   }
 
   selectGrade(grade: string): void {
+    this.visibleAssessmentsByUnit.set({});
     this.gradeChange.emit(grade);
   }
 
   selectTerm(term: AcademicTermCode | 'ALL'): void {
     if (term === 'ALL') return;
+    this.visibleAssessmentsByUnit.set({});
     this.termChange.emit(term);
   }
 
@@ -1218,6 +1223,44 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
 
   getAssessmentForLecture(unit: UnitPackageAdminItem, lectureId: string): AssessmentAdminItem | undefined {
     return (unit.assessments || []).find((a) => a.lectureId === lectureId);
+  }
+
+  getVisibleAssessmentsLimit(unitId: string): number {
+    return this.visibleAssessmentsByUnit()[unitId] ?? this.assessmentsPageStep;
+  }
+
+  getVisibleAssessments(unit: UnitPackageAdminItem): AssessmentAdminItem[] {
+    const list = unit.assessments || [];
+    return list.slice(0, this.getVisibleAssessmentsLimit(unit.id));
+  }
+
+  getRemainingAssessmentsCount(unit: UnitPackageAdminItem): number {
+    const total = (unit.assessments || []).length;
+    return Math.max(0, total - this.getVisibleAssessmentsLimit(unit.id));
+  }
+
+  getNextAssessmentsBatchCount(unit: UnitPackageAdminItem): number {
+    return Math.min(this.assessmentsPageStep, this.getRemainingAssessmentsCount(unit));
+  }
+
+  canShowLessAssessments(unit: UnitPackageAdminItem): boolean {
+    const total = (unit.assessments || []).length;
+    return total > this.assessmentsPageStep && this.getVisibleAssessmentsLimit(unit.id) > this.assessmentsPageStep;
+  }
+
+  showMoreUnitAssessments(unitId: string): void {
+    this.visibleAssessmentsByUnit.update((map) => ({
+      ...map,
+      [unitId]: (map[unitId] ?? this.assessmentsPageStep) + this.assessmentsPageStep
+    }));
+  }
+
+  showLessUnitAssessments(unitId: string): void {
+    this.visibleAssessmentsByUnit.update((map) => {
+      const next = { ...map };
+      delete next[unitId];
+      return next;
+    });
   }
 
   // =========================================================================

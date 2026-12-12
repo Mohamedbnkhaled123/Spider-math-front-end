@@ -38,7 +38,6 @@ import {
   AdminDraftBannerComponent,
   AdminDraftBannerSummary
 } from '../shared/admin-draft-banner/admin-draft-banner.component';
-import { AdminPaginationComponent } from '../shared/admin-pagination/admin-pagination.component';
 import { AdminConfirmDialogComponent } from '../shared/admin-confirm-dialog/admin-confirm-dialog.component';
 import { AssessmentItem, AssessmentSettingsFormValue } from './assessment-studio.models';
 import { AssessmentStudioService } from './services/assessment-studio.service';
@@ -54,7 +53,6 @@ import { AssessmentEditorModalComponent } from './assessment-editor-modal/assess
     AppIconComponent,
     AdminCurriculumFilterBarComponent,
     AdminDraftBannerComponent,
-    AdminPaginationComponent,
     AdminConfirmDialogComponent,
     AssessmentCreateModalComponent,
     AssessmentEditorModalComponent
@@ -100,12 +98,12 @@ export class AssessmentStudioComponent implements OnInit, OnDestroy {
   readonly createGulfCountry = signal<AdminGulfCountryCode>('SA');
   readonly createIntlDivision = signal<AdminIntlDivisionCode>('AMERICAN_CURRICULUM');
 
-  // List & Pagination State
+  // List & Incremental "See More" State
   readonly assessmentsList = signal<AssessmentItem[]>([]);
   readonly isLoading = signal<boolean>(false);
   readonly isSaving = this.editorStore.isSaving;
-  readonly pageSize = 15;
-  readonly currentPage = signal<number>(1);
+  readonly visibleStep = 4;
+  readonly visibleCount = signal<number>(4);
 
   readonly currentCurriculumHasTerms = computed<boolean>(() =>
     curriculumHasTerms(this.selectedCurriculum())
@@ -129,11 +127,19 @@ export class AssessmentStudioComponent implements OnInit, OnDestroy {
   );
 
   readonly totalItems = computed(() => this.scopedAssessments().length);
-  readonly totalPages = computed(() => Math.ceil(this.totalItems() / this.pageSize) || 1);
-  readonly paginatedAssessments = computed(() => {
-    const start = (this.currentPage() - 1) * this.pageSize;
-    return this.scopedAssessments().slice(start, start + this.pageSize);
-  });
+  readonly visibleAssessments = computed(() =>
+    this.scopedAssessments().slice(0, this.visibleCount())
+  );
+  readonly remainingAssessmentsCount = computed(() =>
+    Math.max(0, this.totalItems() - this.visibleAssessments().length)
+  );
+  readonly nextAssessmentsBatchCount = computed(() =>
+    Math.min(this.visibleStep, this.remainingAssessmentsCount())
+  );
+  readonly canShowMoreAssessments = computed(() => this.remainingAssessmentsCount() > 0);
+  readonly canShowLessAssessments = computed(
+    () => this.totalItems() > this.visibleStep && this.visibleCount() > this.visibleStep
+  );
 
   // Create Modal State
   readonly isCreateModalOpen = signal<boolean>(false);
@@ -385,7 +391,7 @@ export class AssessmentStudioComponent implements OnInit, OnDestroy {
     const firstGrade = this.pickDefaultGrade(this.gradeOptions());
     this.selectedGrade.set(firstGrade);
     this.saveLocalPref('spider_admin_selected_grade', firstGrade);
-    this.currentPage.set(1);
+    this.visibleCount.set(this.visibleStep);
     this.loadAssessments();
   }
 
@@ -399,7 +405,7 @@ export class AssessmentStudioComponent implements OnInit, OnDestroy {
       this.selectedGrade.set(nextGrade);
       this.saveLocalPref('spider_admin_selected_grade', nextGrade);
     }
-    this.currentPage.set(1);
+    this.visibleCount.set(this.visibleStep);
     this.loadAssessments();
   }
 
@@ -410,14 +416,14 @@ export class AssessmentStudioComponent implements OnInit, OnDestroy {
     const nextGrade = this.pickDefaultGrade(this.gradeOptions());
     this.selectedGrade.set(nextGrade);
     this.saveLocalPref('spider_admin_selected_grade', nextGrade);
-    this.currentPage.set(1);
+    this.visibleCount.set(this.visibleStep);
     this.loadAssessments();
   }
 
   selectGrade(grade: string): void {
     this.selectedGrade.set(grade);
     this.saveLocalPref('spider_admin_selected_grade', grade);
-    this.currentPage.set(1);
+    this.visibleCount.set(this.visibleStep);
     this.loadAssessments();
   }
 
@@ -425,14 +431,16 @@ export class AssessmentStudioComponent implements OnInit, OnDestroy {
     if (term === 'ALL') return;
     this.selectedTerm.set(term);
     this.saveLocalPref('spider_admin_selected_term', term);
-    this.currentPage.set(1);
+    this.visibleCount.set(this.visibleStep);
     this.loadAssessments();
   }
 
-  goToPage(page: number): void {
-    if (page >= 1 && page <= this.totalPages()) {
-      this.currentPage.set(page);
-    }
+  showMoreAssessments(): void {
+    this.visibleCount.update((count) => count + this.visibleStep);
+  }
+
+  showLessAssessments(): void {
+    this.visibleCount.set(this.visibleStep);
   }
 
   // =========================================================================

@@ -20,7 +20,8 @@ import {
   standalone: true,
   imports: [CommonModule, AppIconComponent, AssessmentActionCtaComponent],
   templateUrl: './unit-assessments-grid.component.html',
-  changeDetection: ChangeDetectionStrategy.OnPush
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'block' }
 })
 export class UnitAssessmentsGridComponent {
   readonly langService = inject(LangService);

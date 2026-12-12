@@ -416,4 +416,20 @@ describe('StudentOverviewComponent', () => {
     expect(component.dueQuizzes()[0].isCompleted).toBeFalse();
     expect(component.dueQuizzes()[0].canStart).toBeTrue();
   });
+
+  it('should render extracted student section hosts as block elements so vertical space-y margins apply', () => {
+    component.isLoadingUnits.set(true);
+    fixture.detectChanges();
+
+    const hostEl: HTMLElement = fixture.nativeElement;
+    const unitsHost = hostEl.querySelector('app-student-units-section') as HTMLElement | null;
+    const quizzesHost = hostEl.querySelector('app-student-quizzes-grades-section') as HTMLElement | null;
+
+    expect(unitsHost).toBeTruthy();
+    expect(quizzesHost).toBeTruthy();
+    expect(unitsHost!.classList.contains('block')).toBeTrue();
+    expect(quizzesHost!.classList.contains('block')).toBeTrue();
+    expect(getComputedStyle(unitsHost!).display).toBe('block');
+    expect(getComputedStyle(quizzesHost!).display).toBe('block');
+  });
 });

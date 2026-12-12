@@ -57,7 +57,7 @@
   --gradient-gold-text: linear-gradient(90deg, #92400E 0%, #B45309 50%, #78350F 100%);
   --gradient-spider-math: linear-gradient(135deg, #D97706 0%, #B45309 50%, #92400E 100%);
   --gradient-spider-text: linear-gradient(90deg, #92400E 0%, #B45309 50%, #78350F 100%);
-  --gradient-card-border: linear-gradient(135deg, rgba(158, 111, 24, 0.45), rgba(107, 63, 160, 0.25));
+  --gradient-card-border: linear-gradient(135deg, rgba(158, 111, 24, 0.55), rgba(196, 154, 69, 0.35));
   // Surfaces & Glassmorphism
   --surface-border: rgba(158, 111, 24, 0.55);
   --surface-border-glow: rgba(158, 111, 24, 0.85);
@@ -73,7 +73,7 @@
   --color-danger: #DC2626;
   // Shadows & Elevation
   --shadow-card: 0 10px 30px -10px rgba(17, 22, 41, 0.08);
-  --shadow-brand-glow: 0 12px 28px -6px rgba(196, 154, 69, 0.22), 0 4px 14px -2px rgba(107, 63, 160, 0.15);
+  --shadow-brand-glow: 0 12px 28px -6px rgba(196, 154, 69, 0.26), 0 4px 14px -2px rgba(158, 111, 24, 0.16);
   // Typography Families
   --font-arabic-heading: 'Tajawal', 'Tajawal Fallback', system-ui, sans-serif;
   --font-arabic-body: 'IBM Plex Sans Arabic', 'IBM Plex Arabic Fallback', system-ui, sans-serif;
@@ -113,7 +113,7 @@
   --gradient-gold-text: linear-gradient(90deg, #D4AF6A 0%, #F3DC9E 50%, #C49A45 100%);
   --gradient-spider-math: linear-gradient(135deg, #E5C47E 0%, #C89F52 55%, #A67B30 100%);
   --gradient-spider-text: linear-gradient(90deg, #D4AF6A 0%, #F3DC9E 50%, #C49A45 100%);
-  --gradient-card-border: linear-gradient(135deg, rgba(212, 175, 106, 0.35), rgba(168, 85, 247, 0.25));
+  --gradient-card-border: linear-gradient(135deg, rgba(212, 175, 106, 0.45), rgba(196, 154, 69, 0.25));
   // Surfaces & Glassmorphism
   --surface-border: rgba(212, 175, 106, 0.42);
   --surface-border-glow: rgba(212, 175, 106, 0.85);
@@ -129,7 +129,7 @@
   --color-danger: #EF4444;
   // Shadows & Elevation
   --shadow-card: 0 16px 36px -12px rgba(18, 11, 26, 0.65);
-  --shadow-brand-glow: 0 12px 32px -4px rgba(212, 175, 106, 0.30), 0 0 20px -2px rgba(168, 85, 247, 0.25);
+  --shadow-brand-glow: 0 12px 32px -4px rgba(212, 175, 106, 0.32), 0 0 20px -2px rgba(196, 154, 69, 0.22);
   // Typography Families
   --font-arabic-heading: 'Tajawal', 'Tajawal Fallback', system-ui, sans-serif;
   --font-arabic-body: 'IBM Plex Sans Arabic', 'IBM Plex Arabic Fallback', system-ui, sans-serif;
