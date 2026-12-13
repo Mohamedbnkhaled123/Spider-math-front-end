@@ -368,6 +368,28 @@
                     </span>
                   </div>
                   <h4 class="font-bold text-text-primary text-xs sm:text-sm break-words">{{ asm.titleAr }}</h4>
+
+                  @if (asm.availableFrom || asm.availableUntil) {
+                    <div
+                      class="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-[11px] text-amber-600 dark:text-amber-400"
+                      data-testid="curriculum-asm-schedule-badge"
+                    >
+                      <span class="inline-flex items-center gap-1 font-bold">
+                        <app-icon name="calendar" [size]="12" />
+                        <span>{{ langService.isArabic() ? 'الجدولة:' : 'Schedule:' }}</span>
+                      </span>
+                      @if (asm.availableFrom) {
+                        <span class="font-mono">
+                          {{ langService.isArabic() ? 'يفتح:' : 'Opens:' }} {{ formatScheduleDateTime(asm.availableFrom) }}
+                        </span>
+                      }
+                      @if (asm.availableUntil) {
+                        <span class="font-mono">
+                          {{ langService.isArabic() ? 'يُغلق:' : 'Closes:' }} {{ formatScheduleDateTime(asm.availableUntil) }}
+                        </span>
+                      }
+                    </div>
+                  }
                 </div>
 
                 <div class="flex items-center gap-2 shrink-0 flex-wrap">

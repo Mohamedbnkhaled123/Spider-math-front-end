@@ -1847,6 +1847,16 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
     };
   }
 
+  formatScheduleDateTime(iso?: string | null): string {
+    if (!iso) return '';
+    const parsed = new Date(iso);
+    if (Number.isNaN(parsed.getTime())) return iso;
+    return parsed.toLocaleString(this.langService.isArabic() ? 'ar-EG' : 'en-US', {
+      dateStyle: 'short',
+      timeStyle: 'short'
+    });
+  }
+
   private emptyLectureForm(): LectureFormValue {
     return {
       titleAr: '',
