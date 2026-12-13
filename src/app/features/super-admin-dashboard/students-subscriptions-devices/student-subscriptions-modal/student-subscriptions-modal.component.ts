@@ -42,7 +42,7 @@ export class StudentSubscriptionsModalComponent {
   readonly activeCount = computed(
     () =>
       this.activeSubscriptions().filter(
-        (s) => (s.subscriptionStatus === 'ACTIVE' || s.subscriptionStatus === 'FROZEN') && !s.isExpired
+        (s) => s.subscriptionStatus === 'ACTIVE' || s.subscriptionStatus === 'FROZEN'
       ).length
   );
 
@@ -51,7 +51,7 @@ export class StudentSubscriptionsModalComponent {
     return this.activeSubscriptions().some((s) => {
       const sUnitId = s.unitPackageId || s.unit_package_id || s.unitId;
       const isActiveOrFrozen =
-        (s.subscriptionStatus === 'ACTIVE' || s.subscriptionStatus === 'FROZEN') && !s.isExpired;
+        s.subscriptionStatus === 'ACTIVE' || s.subscriptionStatus === 'FROZEN';
       return isActiveOrFrozen && sUnitId === unitId;
     });
   }

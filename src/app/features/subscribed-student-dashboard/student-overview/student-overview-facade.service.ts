@@ -339,13 +339,9 @@ export class StudentOverviewFacadeService implements OnDestroy {
                     completedLectures: completedCount,
                     completionPercentage: pct,
                     isActive: !!cRes.data.isSubscribed,
-                    subscriptionExpiresAt: cRes.data.subscriptionExpiresAt
-                      ? new Date(cRes.data.subscriptionExpiresAt).toLocaleDateString(
-                          this.langService.isArabic() ? 'ar-EG' : 'en-US'
-                        )
-                      : undefined,
-                    subscriptionExpiresAtIso: cRes.data.subscriptionExpiresAt || undefined,
-                    isExpired: cRes.data.isExpired ?? false,
+                    subscriptionExpiresAt: undefined,
+                    subscriptionExpiresAtIso: undefined,
+                    isExpired: false,
                     lectures: unitLectures
                   }
                 : unitItem

@@ -73,21 +73,19 @@
                       </span>
                       <span
                         class="px-2 py-0.5 rounded-full text-[9px] font-bold shrink-0"
-                        [class.bg-emerald-500/10]="sub.subscriptionStatus === 'ACTIVE' && !sub.isExpired"
-                        [class.text-emerald-500]="sub.subscriptionStatus === 'ACTIVE' && !sub.isExpired"
+                        [class.bg-emerald-500/10]="sub.subscriptionStatus === 'ACTIVE'"
+                        [class.text-emerald-500]="sub.subscriptionStatus === 'ACTIVE'"
                         [class.bg-amber-500/10]="sub.subscriptionStatus === 'FROZEN'"
                         [class.text-amber-500]="sub.subscriptionStatus === 'FROZEN'"
-                        [class.bg-rose-500/10]="sub.subscriptionStatus === 'CANCELLED' || sub.isExpired"
-                        [class.text-rose-500]="sub.subscriptionStatus === 'CANCELLED' || sub.isExpired"
+                        [class.bg-rose-500/10]="sub.subscriptionStatus === 'CANCELLED'"
+                        [class.text-rose-500]="sub.subscriptionStatus === 'CANCELLED'"
                       >
                         {{
-                          sub.subscriptionStatus === 'ACTIVE' && !sub.isExpired
+                          sub.subscriptionStatus === 'ACTIVE'
                             ? (langService.isArabic() ? 'نشط' : 'Active')
                             : sub.subscriptionStatus === 'FROZEN'
                               ? (langService.isArabic() ? 'مجمّد' : 'Frozen')
-                              : sub.subscriptionStatus === 'CANCELLED'
-                                ? (langService.isArabic() ? 'ملغي' : 'Cancelled')
-                                : (langService.isArabic() ? 'منتهي' : 'Expired')
+                              : (langService.isArabic() ? 'ملغي' : 'Cancelled')
                         }}
                       </span>
                     </div>
@@ -106,7 +104,7 @@
                     </div>
                   </div>
 
-                  @if ((sub.subscriptionStatus === 'ACTIVE' || sub.subscriptionStatus === 'FROZEN') && !sub.isExpired) {
+                  @if (sub.subscriptionStatus === 'ACTIVE' || sub.subscriptionStatus === 'FROZEN') {
                     <button
                       type="button"
                       (click)="revokeRequested.emit(sub)"

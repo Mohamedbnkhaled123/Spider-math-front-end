@@ -224,11 +224,9 @@ export class ChildAcademicMonitorComponent implements OnDestroy {
         watchPercentage: u.watchPercentage ?? 0,
         completedLectures: u.completedLectures ?? 0,
         totalLectures: u.totalLectures ?? 0,
-        subscriptionExpiresAt: u.expiresAt
-          ? new Date(u.expiresAt).toLocaleDateString(this.langService.isArabic() ? 'ar-EG' : 'en-US')
-          : (u.subscriptionExpiresAt || ''),
-        subscriptionExpiresAtIso: u.expiresAt || undefined,
-        isExpired: u.isExpired ?? (u.daysRemaining !== undefined ? u.daysRemaining <= 0 : false),
+        subscriptionExpiresAt: '',
+        subscriptionExpiresAtIso: undefined,
+        isExpired: false,
         lectures: Array.isArray(u.lectures)
           ? u.lectures
               .map((lec: any, lecIdx: number) => {
@@ -362,20 +360,8 @@ export class ChildAcademicMonitorComponent implements OnDestroy {
     return pickLocalizedLabel(this.langService.isArabic(), arVal, enVal, englishFallback);
   }
 
-  formatUnitExpiryLabel(unit: ChildUnitWatchMetric): string {
-    const isAr = this.langService.isArabic();
-    if (unit.isExpired) {
-      return isAr ? 'الاشتراك منتهي' : 'Subscription Expired';
-    }
-    if (unit.subscriptionExpiresAtIso) {
-      const formatted = new Date(unit.subscriptionExpiresAtIso).toLocaleDateString(isAr ? 'ar-EG' : 'en-US');
-      return isAr ? `ساري حتى ${formatted}` : `Valid until ${formatted}`;
-    }
-    if (unit.subscriptionExpiresAt && unit.subscriptionExpiresAt !== 'ساري') {
-      if (isAr) return `ساري حتى ${unit.subscriptionExpiresAt}`;
-      if (!hasArabicChars(unit.subscriptionExpiresAt)) return `Valid until ${unit.subscriptionExpiresAt}`;
-    }
-    return isAr ? 'ساري' : 'Active';
+  formatUnitExpiryLabel(_unit: ChildUnitWatchMetric): string {
+    return this.langService.isArabic() ? 'اشتراك مفعل' : 'Active Subscription';
   }
 
   formatDuration(seconds?: number): string {

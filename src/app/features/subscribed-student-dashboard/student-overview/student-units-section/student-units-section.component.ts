@@ -149,20 +149,8 @@ export class StudentUnitsSectionComponent {
     return formatLocalizedDuration(this.langService.isArabic(), seconds);
   }
 
-  formatUnitExpiryLabel(unit: EnrolledUnitSummary): string {
-    const isAr = this.langService.isArabic();
-    if (unit.isExpired) {
-      return isAr ? 'الاشتراك منتهي' : 'Subscription Expired';
-    }
-    if (unit.subscriptionExpiresAtIso) {
-      const formatted = new Date(unit.subscriptionExpiresAtIso).toLocaleDateString(isAr ? 'ar-EG' : 'en-US');
-      return isAr ? `ساري حتى ${formatted}` : `Valid until ${formatted}`;
-    }
-    if (unit.subscriptionExpiresAt && unit.subscriptionExpiresAt !== 'ساري' && unit.subscriptionExpiresAt !== 'غير مفعل') {
-      if (isAr) return `ساري حتى ${unit.subscriptionExpiresAt}`;
-      if (!checkArabicChars(unit.subscriptionExpiresAt)) return `Valid until ${unit.subscriptionExpiresAt}`;
-    }
-    return isAr ? 'اشتراك مفعل' : 'Active Subscription';
+  formatUnitExpiryLabel(_unit: EnrolledUnitSummary): string {
+    return this.langService.isArabic() ? 'اشتراك مفعل' : 'Active Subscription';
   }
 
   onUnitClick(unit: EnrolledUnitSummary, event?: Event): void {
