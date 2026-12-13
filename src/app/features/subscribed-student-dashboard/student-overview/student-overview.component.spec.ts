@@ -121,16 +121,18 @@ describe('StudentOverviewComponent', () => {
     fixture.detectChanges();
 
     const modalEl: HTMLElement = fixture.nativeElement;
-    // Check backdrop has overflow-y-auto
+    // Check backdrop fits safe viewport clearance without min-h-full overflow
     const backdrop = modalEl.querySelector('[role="dialog"]') as HTMLElement;
     expect(backdrop).toBeTruthy();
-    expect(backdrop.classList.contains('overflow-y-auto')).toBeTrue();
+    expect(backdrop.classList.contains('min-h-full')).toBeFalse();
 
-    // Check card has flex-col, overflow-hidden and max-h limit
+    // Check card has flex-col, overflow-hidden, !max-w-xl and max-h-full limit
     const card = backdrop.querySelector('.spider-rim-glass-card') as HTMLElement;
     expect(card).toBeTruthy();
     expect(card.classList.contains('flex-col')).toBeTrue();
     expect(card.classList.contains('overflow-hidden')).toBeTrue();
+    expect(card.classList.contains('!max-w-xl')).toBeTrue();
+    expect(card.classList.contains('max-h-full')).toBeTrue();
 
     // Check scrollable body has overflow-y-auto and overscroll-contain
     const scrollableBody = card.querySelector('.overflow-y-auto.overscroll-contain') as HTMLElement;
@@ -366,7 +368,8 @@ describe('StudentOverviewComponent', () => {
 
     expect(/[A-Za-z]/.test(withoutAllowedCode)).toBeFalse();
     expect(containerText).toContain('HA4920');
-    expect(containerText).toContain('المستوى');
+    expect(containerText).not.toContain('المستوى');
+    expect(containerText).not.toContain('الترم الأول (نشط)');
     expect(containerText).toContain('نقطة');
   });
 
