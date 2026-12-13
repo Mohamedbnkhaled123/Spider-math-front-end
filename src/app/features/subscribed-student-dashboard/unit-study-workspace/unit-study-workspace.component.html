@@ -343,17 +343,24 @@
         </div>
 
         <!-- Active Lecture Details & Quiz Card -->
+        @let isActiveFilesOnly = !lec.encryptedVideoId && !playbackToken() && !!lec.googleDrivePdfFileId;
         <div class="p-6 rounded-3xl spider-rim-glass-card shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <div class="flex items-center gap-2 mb-1">
-              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-brand-primary/10 text-brand-primary">
-                {{ langService.isArabic() ? ('المحاضرة رقم ' + lec.order) : ('Lecture #' + lec.order) }}
-              </span>
-              @if (lec.isCompleted) {
-                <span class="text-xs font-bold text-emerald-500 flex items-center gap-1">
-                  <app-icon name="check-circle" [size]="13" />
-                  <span>{{ langService.isArabic() ? 'تم الإنجاز (+50 نقطة)' : 'Completed (+50 XP)' }}</span>
+            <div class="flex items-center gap-2 mb-1 flex-wrap">
+              @if (isActiveFilesOnly) {
+                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-sky-500/10 text-sky-500 border border-sky-500/20">
+                  {{ langService.isArabic() ? ('ملف دراسي رقم ' + lec.order) : ('Study File #' + lec.order) }}
                 </span>
+              } @else {
+                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-brand-primary/10 text-brand-primary">
+                  {{ langService.isArabic() ? ('المحاضرة رقم ' + lec.order) : ('Lecture #' + lec.order) }}
+                </span>
+                @if (lec.isCompleted) {
+                  <span class="text-xs font-bold text-emerald-500 flex items-center gap-1">
+                    <app-icon name="check-circle" [size]="13" />
+                    <span>{{ langService.isArabic() ? 'تم الإنجاز (+50 نقطة)' : 'Completed (+50 XP)' }}</span>
+                  </span>
+                }
               }
             </div>
             <h3 class="text-base font-black text-text-primary">
@@ -463,7 +470,7 @@
                       <span>{{ langService.isArabic() ? 'ملف' : 'PDF' }}</span>
                     </span>
                   }
-                  @if (item.isCompleted) {
+                  @if (item.isCompleted && item.videoDurationSec && item.videoDurationSec > 0) {
                     <app-icon name="check-circle" [size]="14" className="text-emerald-500" />
                   }
                 </div>

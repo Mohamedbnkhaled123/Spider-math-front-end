@@ -104,6 +104,20 @@ export class AssessmentEditorModalComponent {
     return questions[idx].order || idx + 1;
   });
 
+  readonly liveTotalPoints = computed<number>(() => {
+    const asm = this.store.activeAssessment();
+    if (!asm) return 0;
+    const questions = asm.questions || [];
+    const editingId = this.store.editingQuestionId();
+    const draftPoints = Math.max(0, Number(this.store.newQuestionPoints()) || 0);
+    return questions.reduce((sum, q) => {
+      if (editingId && q.id === editingId) {
+        return sum + draftPoints;
+      }
+      return sum + (Number(q.points) || 0);
+    }, 0);
+  });
+
   get cardIdPrefix(): string {
     return this.testIdVariant() === 'curriculum' ? 'curriculum-question-' : 'question-card-';
   }

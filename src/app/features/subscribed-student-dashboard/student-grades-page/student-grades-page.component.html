@@ -1,0 +1,34 @@
+@if (!authService.isLoggingOut()) {
+<div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6" data-testid="student-grades-page">
+  <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-surface-border">
+    <div class="space-y-1 min-w-0">
+      <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 text-xs font-bold">
+        <app-icon name="check-circle" [size]="14" />
+        <span>{{ langService.isArabic() ? 'نتائج وتقييم المعلمة' : 'Results & Teacher Feedback' }}</span>
+      </div>
+      <h1 class="text-xl sm:text-3xl font-black text-text-primary tracking-tight font-academic-serif">
+        {{ langService.isArabic() ? 'سجل الدرجات والتصحيح' : 'Grade Log & Feedback' }}
+      </h1>
+      <p class="text-xs sm:text-sm text-text-secondary">
+        {{ langService.isArabic() ? 'راجع نتائج امتحاناتك المصححة وملاحظات المعلمة بالتفصيل.' : 'Review your graded exam scores and detailed teacher feedback.' }}
+      </p>
+    </div>
+
+    <a
+      routerLink="/student"
+      class="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl border border-surface-border bg-surface-card hover:border-brand-primary text-xs font-bold text-text-primary transition-all shadow-sm self-start sm:self-center shrink-0"
+    >
+      <app-icon [name]="langService.isArabic() ? 'arrow-right' : 'arrow-left'" [size]="14" className="text-brand-primary" />
+      <span>{{ langService.isArabic() ? 'العودة للمحاضرات' : 'Back to Lectures' }}</span>
+    </a>
+  </header>
+
+  <app-student-quizzes-grades-section
+    mode="GRADES_ONLY"
+    [completedGrades]="completedGrades()"
+    [isLoadingUnits]="isLoadingGrades()"
+    [isSubmissionsSynced]="isSubmissionsSynced()"
+    [gradedCompletedCount]="gradedCompletedCount()"
+  />
+</div>
+}

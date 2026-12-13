@@ -33,11 +33,16 @@ export type QuizCategoryFilter = 'ALL' | 'GENERAL_QUIZ' | 'LECTURE_QUIZ' | 'HOME
 export class StudentQuizzesGradesSectionComponent {
   readonly langService = inject(LangService);
 
+  readonly mode = input<'BOTH' | 'QUIZZES_ONLY' | 'GRADES_ONLY'>('BOTH');
   readonly dueQuizzes = input<ReadonlyArray<StudentDueQuizItem>>([]);
   readonly completedGrades = input<ReadonlyArray<StudentCompletedGradeItem>>([]);
   readonly isLoadingUnits = input<boolean>(false);
   readonly isSubmissionsSynced = input<boolean>(false);
   readonly gradedCompletedCount = input<number>(0);
+
+  readonly showQuizzes = computed(() => this.mode() === 'BOTH' || this.mode() === 'QUIZZES_ONLY');
+  readonly showGrades = computed(() => this.mode() === 'BOTH' || this.mode() === 'GRADES_ONLY');
+  readonly isDedicatedPage = computed(() => this.mode() !== 'BOTH');
 
   readonly quizStartRequested = output<StudentDueQuizItem>();
 

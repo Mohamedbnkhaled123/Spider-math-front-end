@@ -33,6 +33,19 @@
                 {{ langService.isArabic() ? (asm.term === 'TERM_1' ? 'الترم 1' : 'الترم 2') : (asm.term === 'TERM_1' ? 'Term 1' : 'Term 2') }}
               </span>
             }
+            <span
+              class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/35 font-black text-amber-700 dark:text-amber-300 shrink-0 whitespace-nowrap font-numeric"
+              data-testid="editor-header-total-points-badge"
+            >
+              <app-icon name="award" [size]="11" className="text-amber-500 shrink-0" />
+              <span>
+                {{
+                  langService.isArabic()
+                    ? ('إجمالي الدرجات: ' + liveTotalPoints() + ' درجة')
+                    : ('Total Score: ' + liveTotalPoints() + ' pts')
+                }}
+              </span>
+            </span>
             <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-surface-bg border border-surface-border font-semibold text-text-secondary shrink-0 whitespace-nowrap">
               <app-icon name="clock" [size]="10" className="text-amber-500 shrink-0" />
               <span>{{ asm.durationMinutes }} {{ langService.isArabic() ? 'دقيقة' : 'min' }}</span>
@@ -176,6 +189,20 @@
               </div>
 
               <div class="flex items-center gap-1.5 flex-wrap">
+                <span
+                  class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-500/35 text-amber-700 dark:text-amber-300 font-black text-[11px] whitespace-nowrap font-numeric"
+                  data-testid="questions-toolbar-total-points-badge"
+                >
+                  <app-icon name="award" [size]="12" className="text-amber-500 shrink-0" />
+                  <span>
+                    {{
+                      langService.isArabic()
+                        ? (asm.questions.length + ' أسئلة • الإجمالي: ' + liveTotalPoints() + ' درجة')
+                        : (asm.questions.length + ' Q • Total: ' + liveTotalPoints() + ' pts')
+                    }}
+                  </span>
+                </span>
+
                 <button
                   type="button"
                   (click)="store.isAiExtractionModalOpen.set(true)"

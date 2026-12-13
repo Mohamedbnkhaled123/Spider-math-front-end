@@ -79,6 +79,9 @@ export class ChildAcademicMonitorComponent implements OnDestroy {
           order: lec.order,
           titleAr: lec.titleAr,
           titleEn: lec.titleEn,
+          hasVideo: lec.hasVideo,
+          hasPdf: lec.hasPdf,
+          pdfPagesCount: lec.pdfPagesCount,
           videoDurationSec: lec.videoDurationSec,
           watchPercentage: lec.watchPercentage,
           isCompleted: lec.isCompleted
@@ -212,34 +215,66 @@ export class ChildAcademicMonitorComponent implements OnDestroy {
     });
 
     const rawUnits = data.activeSubscriptions || data.units || [];
-    const mappedUnits: ChildUnitWatchMetric[] = rawUnits.map((u: any) => ({
-      unitId: u.unitPackageId || u.unitId || '',
-      unitTitleAr: u.unitTitleAr || 'الوحدة الدراسية',
-      unitTitleEn: sanitizeEnglishText(u.unitTitleEn, u.unitTitleAr, 'Course Unit'),
-      watchPercentage: u.watchPercentage ?? 0,
-      completedLectures: u.completedLectures ?? 0,
-      totalLectures: u.totalLectures ?? 0,
-      subscriptionExpiresAt: u.expiresAt
-        ? new Date(u.expiresAt).toLocaleDateString(this.langService.isArabic() ? 'ar-EG' : 'en-US')
-        : (u.subscriptionExpiresAt || ''),
-      subscriptionExpiresAtIso: u.expiresAt || undefined,
-      isExpired: u.isExpired ?? (u.daysRemaining !== undefined ? u.daysRemaining <= 0 : false),
-      lectures: Array.isArray(u.lectures) ? u.lectures.map((lec: any) => {
-        const hasVideo = !!(lec.encryptedVideoId || lec.youtube_video_id || lec.youtube_url || lec.youtubeUrl || lec.video_duration_sec);
-        const durMinutes = hasVideo ? (lec.video_duration_sec ? Math.max(1, Math.round(lec.video_duration_sec / 60)) : (lec.durationMinutes || 0)) : 0;
-        const durSec = hasVideo ? (lec.video_duration_sec || (durMinutes ? durMinutes * 60 : 0)) : 0;
-        return {
-          lectureId: lec.lectureId || lec._id,
-          order: lec.order || 1,
-          titleAr: lec.titleAr || lec.lecture_title_ar || 'محاضرة',
-          titleEn: (lec.titleEn || lec.lecture_title_en || lec.titleAr || lec.lecture_title_ar || '').trim() || `Lecture ${lec.order || 1}`,
-          durationMinutes: durMinutes,
-          videoDurationSec: durSec,
-          isCompleted: !!lec.isCompleted,
-          watchPercentage: hasVideo ? (lec.watchPercentage ?? 0) : 0
-        };
-      }) : []
-    }));
+    const mappedUnits: ChildUnitWatchMetric[] = rawUnits
+      .map((u: any, unitIdx: number) => ({
+        unitId: u.unitPackageId || u.unitId || '',
+        order: u.unitOrder ?? u.order_index ?? u.order ?? unitIdx + 1,
+        unitTitleAr: u.unitTitleAr || 'الوحدة الدراسية',
+        unitTitleEn: sanitizeEnglishText(u.unitTitleEn, u.unitTitleAr, 'Course Unit'),
+        watchPercentage: u.watchPercentage ?? 0,
+        completedLectures: u.completedLectures ?? 0,
+        totalLectures: u.totalLectures ?? 0,
+        subscriptionExpiresAt: u.expiresAt
+          ? new Date(u.expiresAt).toLocaleDateString(this.langService.isArabic() ? 'ar-EG' : 'en-US')
+          : (u.subscriptionExpiresAt || ''),
+        subscriptionExpiresAtIso: u.expiresAt || undefined,
+        isExpired: u.isExpired ?? (u.daysRemaining !== undefined ? u.daysRemaining <= 0 : false),
+        lectures: Array.isArray(u.lectures)
+          ? u.lectures
+              .map((lec: any, lecIdx: number) => {
+                const hasVideo =
+                  lec.hasVideo !== undefined
+                    ? Boolean(lec.hasVideo)
+                    : Boolean(
+                        lec.encryptedVideoId ||
+                          lec.youtube_video_id ||
+                          lec.youtube_url ||
+                          lec.youtubeUrl ||
+                          lec.video_duration_sec
+                      );
+                const hasPdf =
+                  lec.hasPdf !== undefined
+                    ? Boolean(lec.hasPdf)
+                    : Boolean(
+                        lec.google_drive_pdf_id ||
+                          lec.googleDrivePdfFileId ||
+                          (Array.isArray(lec.pdf_materials) && lec.pdf_materials.length > 0)
+                      );
+                const pdfPagesCount = Number(lec.pdfPagesCount) || 0;
+                const durMinutes = hasVideo
+                  ? (lec.video_duration_sec ? Math.max(1, Math.round(lec.video_duration_sec / 60)) : (lec.durationMinutes || 0))
+                  : 0;
+                const durSec = hasVideo ? (lec.video_duration_sec || (durMinutes ? durMinutes * 60 : 0)) : 0;
+                return {
+                  lectureId: lec.lectureId || lec._id,
+                  order: lec.order ?? lec.order_index ?? lecIdx + 1,
+                  titleAr: lec.titleAr || lec.lecture_title_ar || 'محاضرة',
+                  titleEn:
+                    (lec.titleEn || lec.lecture_title_en || lec.titleAr || lec.lecture_title_ar || '').trim() ||
+                    `Lecture ${lec.order ?? lecIdx + 1}`,
+                  hasVideo,
+                  hasPdf,
+                  pdfPagesCount,
+                  durationMinutes: durMinutes,
+                  videoDurationSec: durSec,
+                  isCompleted: hasVideo ? !!lec.isCompleted : false,
+                  watchPercentage: hasVideo ? (lec.watchPercentage ?? 0) : 0
+                };
+              })
+              .sort((a: any, b: any) => (a.order ?? 0) - (b.order ?? 0))
+          : []
+      }))
+      .sort((a: ChildUnitWatchMetric, b: ChildUnitWatchMetric) => (a.order ?? 0) - (b.order ?? 0));
 
     const isOnline = !!data.presence?.isOnline;
     const lastSeenAt = data.presence?.lastSeenAt || data.student?.lastSeenAt || null;

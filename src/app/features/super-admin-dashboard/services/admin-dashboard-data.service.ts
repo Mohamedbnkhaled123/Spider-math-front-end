@@ -164,34 +164,41 @@ export class AdminDashboardDataService {
         map((cRes) => {
           if (!cRes?.data) return null;
           return {
-            lectures: (cRes.data.lectures || []).map((l: any) => ({
-              id: l._id || l.id,
-              order: l.order_index || l.order || 1,
-              titleAr:
-                l.lecture_title_ar ||
-                l.title_ar ||
-                l.title ||
-                'محاضرة ' + (l.order_index || l.order || 1),
-              titleEn:
-                l.lecture_title_en ||
-                l.title_en ||
-                l.lecture_title_ar ||
-                l.title_ar ||
-                l.title ||
-                'Lecture ' + (l.order_index || l.order || 1),
-              youtubeUrl: l.youtube_url || '',
-              encryptedVideoId: l.encrypted_video_id || l.youtube_video_id || '',
-              googleDrivePdfFileId: l.google_drive_pdf_id || l.pdf_drive_file_id || '',
-              isPrintAllowed: !!l.is_print_allowed,
-              durationMinutes: l.video_duration_sec
-                ? Math.round(l.video_duration_sec / 60)
-                : l.duration_minutes || 45,
-              isFree: !!(l.is_free ?? l.isFree ?? l.is_free_trial),
-              isFreeTrial: !!(l.is_free ?? l.isFree ?? l.is_free_trial),
-              xpReward: l.xp_reward_on_complete ?? null,
-              hasAssessment: !!(l.hasAssessment || l.linked_assessment_id),
-              assessmentId: l.linked_assessment_id || l.assessmentId || null
-            })),
+            lectures: (cRes.data.lectures || [])
+              .map((l: any, idx: number) => {
+                const hasVideo = Boolean(
+                  l.youtube_url || l.encrypted_video_id || l.youtube_video_id || l.youtube_encrypted_id
+                );
+                return {
+                  id: l._id || l.id,
+                  order: l.order_index ?? l.order ?? idx + 1,
+                  titleAr:
+                    l.lecture_title_ar ||
+                    l.title_ar ||
+                    l.title ||
+                    'محاضرة ' + (l.order_index || l.order || idx + 1),
+                  titleEn:
+                    l.lecture_title_en ||
+                    l.title_en ||
+                    l.lecture_title_ar ||
+                    l.title_ar ||
+                    l.title ||
+                    'Lecture ' + (l.order_index || l.order || idx + 1),
+                  youtubeUrl: l.youtube_url || '',
+                  encryptedVideoId: l.encrypted_video_id || l.youtube_video_id || '',
+                  googleDrivePdfFileId: l.google_drive_pdf_id || l.pdf_drive_file_id || '',
+                  isPrintAllowed: !!l.is_print_allowed,
+                  durationMinutes: hasVideo
+                    ? (l.video_duration_sec ? Math.round(l.video_duration_sec / 60) : l.duration_minutes || 0)
+                    : 0,
+                  isFree: !!(l.is_free ?? l.isFree ?? l.is_free_trial),
+                  isFreeTrial: !!(l.is_free ?? l.isFree ?? l.is_free_trial),
+                  xpReward: l.xp_reward_on_complete ?? null,
+                  hasAssessment: !!(l.hasAssessment || l.linked_assessment_id),
+                  assessmentId: l.linked_assessment_id || l.assessmentId || null
+                };
+              })
+              .sort((a: LectureAdminItem, b: LectureAdminItem) => (a.order ?? 0) - (b.order ?? 0)),
             assessments: (cRes.data.assessments || []).map((a: any) => {
               let fromIso: string | null = null;
               let untilIso: string | null = null;

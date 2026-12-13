@@ -1580,4 +1580,38 @@ describe('AssessmentStudioComponent', () => {
       expect(hostEl.querySelector('[data-testid="assessment-studio-see-more-btn"]')).toBeNull();
     });
   });
+
+  describe('Live total score badge at top of quiz editor', () => {
+    it('should display live total points in modal header and questions toolbar and update dynamically as questions are added or edited', () => {
+      component.openEditor(sampleAssessment, 'QUESTIONS');
+      fixture.detectChanges();
+
+      const hostEl: HTMLElement = fixture.nativeElement;
+      const headerBadge = hostEl.querySelector('[data-testid="editor-header-total-points-badge"]') as HTMLElement | null;
+      const toolbarBadge = hostEl.querySelector('[data-testid="questions-toolbar-total-points-badge"]') as HTMLElement | null;
+
+      expect(headerBadge?.textContent).toContain('10');
+      expect(toolbarBadge?.textContent).toContain('10');
+
+      // Add a new question worth 7 points -> total becomes 17
+      component.newQuestionType.set('MCQ');
+      component.newQuestionTextAr.set('سؤال جديد بـ 7 درجات');
+      component.newQuestionOptions.set(['1', '2', '3', '4']);
+      component.newQuestionCorrectIndex.set(0);
+      component.newQuestionPoints.set(7);
+      component.saveQuestion();
+      fixture.detectChanges();
+
+      expect(headerBadge?.textContent).toContain('17');
+      expect(toolbarBadge?.textContent).toContain('17');
+
+      // Edit first question (was 5 pts) to 12 pts -> live total updates immediately to 24
+      component.editQuestion(component.activeAssessment()!.questions[0]);
+      component.newQuestionPoints.set(12);
+      fixture.detectChanges();
+
+      expect(headerBadge?.textContent).toContain('24');
+      expect(toolbarBadge?.textContent).toContain('24');
+    });
+  });
 });

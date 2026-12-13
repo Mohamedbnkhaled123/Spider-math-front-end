@@ -1,5 +1,5 @@
 @if (!authService.isLoggingOut()) {
-<div class="student-overview-container max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-10">
+<div class="student-overview-container max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-8 sm:space-y-10">
 
   <!-- ========================================================================= -->
   <!-- 1. Header Bar: Identity Badges, Profile Edit, Term Switcher & Notifications-->
@@ -240,22 +240,16 @@
       [units]="units()"
       [filteredUnits]="filteredUnits()"
       [lectures]="lectures()"
+      [lectureQuizzes]="lectureLinkedQuizzes()"
+      [isSubmissionsSynced]="isSubmissionsSynced()"
       [isLoadingUnits]="isLoadingUnits()"
       [hasAcademicTerms]="hasAcademicTerms()"
       [selectedTerm]="selectedTerm()"
       [expandedUnitId]="expandedUnitId()"
       (unitClicked)="handleUnitClick($event.unit, $event.event)"
       (toggleLectures)="toggleUnitLectures($event)"
-    >
-      <app-student-quizzes-grades-section
-        [dueQuizzes]="dueQuizzes()"
-        [completedGrades]="completedGrades()"
-        [isLoadingUnits]="isLoadingUnits()"
-        [isSubmissionsSynced]="isSubmissionsSynced()"
-        [gradedCompletedCount]="gradedCompletedCount()"
-        (quizStartRequested)="startQuiz($event)"
-      />
-    </app-student-units-section>
+      (quizStartRequested)="startQuiz($event)"
+    />
   }
 
   <!-- ========================================================================= -->

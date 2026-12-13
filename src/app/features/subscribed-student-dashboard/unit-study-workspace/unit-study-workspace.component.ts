@@ -268,7 +268,7 @@ export class UnitStudyWorkspaceComponent implements OnInit, OnDestroy {
         lockReason: l.lockReason ?? (lockedByQuiz ? 'QUIZ_REQUIRED' : isAccessible ? null : 'SUBSCRIPTION_REQUIRED'),
         blockingAssessments: Array.isArray(l.blockingAssessments) ? l.blockingAssessments : []
       };
-    });
+    }).sort((a: LessonLectureItem, b: LessonLectureItem) => (a.order ?? 0) - (b.order ?? 0));
 
     const mappedAssessments: UnitAssessmentItem[] = rawAssessments.map((a: any) => {
       const matchedLec = rawLectures.find((l: any) =>

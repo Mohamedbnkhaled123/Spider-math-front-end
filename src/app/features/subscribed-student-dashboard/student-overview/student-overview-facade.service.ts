@@ -47,6 +47,8 @@ export class StudentOverviewFacadeService implements OnDestroy {
   readonly isLoadingActiveGrades = signal<boolean>(true);
   readonly activeGrades = signal<string[]>([]);
   readonly isLoadingUnits = signal<boolean>(true);
+  readonly isLoadingQuizzes = signal<boolean>(false);
+  readonly isLoadingGrades = signal<boolean>(false);
   readonly units = signal<EnrolledUnitSummary[]>([]);
   readonly lectures = signal<StudentLectureItem[]>([]);
   readonly dueQuizzes = signal<StudentDueQuizItem[]>([]);
@@ -127,15 +129,21 @@ export class StudentOverviewFacadeService implements OnDestroy {
 
   private extractLecturesFromUnits(mappedUnits: ReadonlyArray<EnrolledUnitSummary>): StudentLectureItem[] {
     const flattened: StudentLectureItem[] = [];
-    mappedUnits.forEach((u) => {
-      (u.lectures || []).forEach((lec: any) => {
+    const sortedUnits = [...mappedUnits].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+    sortedUnits.forEach((u) => {
+      const sortedLecs = [...(u.lectures || [])].sort((a: any, b: any) => (a.order ?? 0) - (b.order ?? 0));
+      sortedLecs.forEach((lec: any, idx: number) => {
         flattened.push({
           id: lec.id,
+          order: lec.order ?? idx + 1,
           unitId: lec.unitId || u._id,
           unitTitleAr: lec.unitTitleAr || u.titleAr,
           unitTitleEn: lec.unitTitleEn || u.titleEn || u.titleAr,
           titleAr: lec.titleAr,
           titleEn: lec.titleEn,
+          hasVideo: lec.hasVideo !== undefined ? lec.hasVideo : Boolean(lec.videoDurationSec && lec.videoDurationSec > 0),
+          hasPdf: lec.hasPdf,
+          pdfPagesCount: lec.pdfPagesCount,
           durationMinutes: lec.durationMinutes ?? 0,
           videoDurationSec: lec.videoDurationSec ?? 0,
           isWatched: !!lec.isWatched,
@@ -148,7 +156,7 @@ export class StudentOverviewFacadeService implements OnDestroy {
     return flattened;
   }
 
-  initialize(): void {
+  private syncActiveTermFromLanding(onTermSynced?: () => void): void {
     const landingRes: any = this.discoveryService?.getLandingData?.();
     const activeTerm = landingRes?.activeAcademicTerm;
     if (activeTerm) {
@@ -158,17 +166,36 @@ export class StudentOverviewFacadeService implements OnDestroy {
       this.landingSub = landingRes.subscribe({
         next: (data: any) => {
           if (data?.activeAcademicTerm && data.activeAcademicTerm !== this.selectedTerm()) {
-            this.setTerm(data.activeAcademicTerm as AcademicTermCode);
+            this.selectedTerm.set(data.activeAcademicTerm as AcademicTermCode);
+            onTermSynced?.();
           }
         },
         error: () => {}
       });
     }
+  }
+
+  initialize(): void {
+    this.syncActiveTermFromLanding(() => {
+      this.setTerm(this.selectedTerm());
+    });
 
     this.loadActiveGrades();
     this.fetchRealStudentData();
     this.fetchRealAssessments();
     this.fetchLeaderboard();
+    this.fetchCompletedGrades();
+  }
+
+  initializeQuizzesOnly(): void {
+    this.syncActiveTermFromLanding(() => {
+      this.fetchRealAssessments();
+    });
+    this.fetchRealAssessments();
+    this.fetchCompletedGrades();
+  }
+
+  initializeGradesOnly(): void {
     this.fetchCompletedGrades();
   }
 
@@ -184,6 +211,9 @@ export class StudentOverviewFacadeService implements OnDestroy {
   fetchCompletedGrades(): void {
     const uid = this.authService.currentUser()?._id || 'me';
     const cacheKey = `student_submissions_${uid}`;
+    if (this.completedGrades().length === 0 && !this.isSubmissionsSynced()) {
+      this.isLoadingGrades.set(true);
+    }
     const fetcher$ = this.http
       .get<{ success: boolean; data: any[] }>('/api/v1/assessments/my-submissions')
       .pipe(map((res) => res?.data || []));
@@ -194,6 +224,7 @@ export class StudentOverviewFacadeService implements OnDestroy {
         if (fromCache && list.length === 0) return;
         this.allMySubmissions.set(list);
         this.completedGrades.set(list.filter((s) => !isInProgressSubmission(s)));
+        this.isLoadingGrades.set(false);
         if (!fromCache) {
           this.isSubmissionsSynced.set(true);
         }
@@ -202,9 +233,11 @@ export class StudentOverviewFacadeService implements OnDestroy {
       onError: () => {
         this.allMySubmissions.set([]);
         this.completedGrades.set([]);
+        this.isLoadingGrades.set(false);
       },
       onFinally: () => {
         this.isSubmissionsSynced.set(true);
+        this.isLoadingGrades.set(false);
         this.processDueQuizzes();
       }
     });
@@ -284,21 +317,21 @@ export class StudentOverviewFacadeService implements OnDestroy {
   }
 
   private hydrateUnitLectures(mappedUnits: EnrolledUnitSummary[], unitsKey: string, generation: number): void {
-    const allLectures: StudentLectureItem[] = [];
-
     mappedUnits.forEach((u) => {
       const sub = this.http.get<{ success: boolean; data: any }>(`/api/v1/units/${u._id}/curriculum-contents`).subscribe({
         next: (cRes) => {
           if (generation !== this.unitsGeneration || !cRes?.data) return;
           const unitLectures = mapUnitLecturesFromContents(u, cRes.data.lectures || []);
-          allLectures.push(...unitLectures);
-
-          const completedCount = unitLectures.filter(l => l.isWatched).length;
+          const videoLectures = unitLectures.filter((l) => l.hasVideo !== false);
+          const completedCount = videoLectures.filter((l) => l.isWatched).length;
           const totalCount = unitLectures.length;
-          const pct = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
+          const pct =
+            videoLectures.length > 0
+              ? Math.round((completedCount / videoLectures.length) * 100)
+              : 0;
 
-          this.units.update(prevUnits =>
-            prevUnits.map(unitItem =>
+          this.units.update((prevUnits) =>
+            prevUnits.map((unitItem) =>
               unitItem._id === u._id
                 ? {
                     ...unitItem,
@@ -319,7 +352,8 @@ export class StudentOverviewFacadeService implements OnDestroy {
             )
           );
 
-          this.lectures.set([...allLectures]);
+          // Always derive flattened lectures in strict unit order -> lecture order
+          this.lectures.set(this.extractLecturesFromUnits(this.units()));
           this.swrCache.set(unitsKey, this.units());
         }
       });
@@ -335,6 +369,10 @@ export class StudentOverviewFacadeService implements OnDestroy {
     const asmsKey = `student_asms_${uid}_${curr}_${grade}_${term}`;
     const termQuery = this.hasAcademicTerms() ? `&term=${term}` : '';
 
+    if (this.dueQuizzes().length === 0) {
+      this.isLoadingQuizzes.set(true);
+    }
+
     const fetcher$ = this.http
       .get<{ success: boolean; data: any }>(`/api/v1/assessments?curriculum=${curr}&gradeLevel=${grade}${termQuery}&limit=30`)
       .pipe(map((res) => (Array.isArray(res?.data) ? res.data : (res?.data?.assessments || []))));
@@ -343,11 +381,16 @@ export class StudentOverviewFacadeService implements OnDestroy {
       onData: (rawList, fromCache) => {
         if (fromCache && rawList.length === 0) return;
         this.rawAssessmentsList.set(rawList);
+        this.isLoadingQuizzes.set(false);
         this.processDueQuizzes();
       },
       onError: () => {
         this.rawAssessmentsList.set([]);
         this.dueQuizzes.set([]);
+        this.isLoadingQuizzes.set(false);
+      },
+      onFinally: () => {
+        this.isLoadingQuizzes.set(false);
       }
     });
     this.assessmentsSubs.push(sub);

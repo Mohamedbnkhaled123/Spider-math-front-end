@@ -1,14 +1,49 @@
-@keyframes drawerSlideDown05 {
+@keyframes asideSlideInEnd {
   from {
     opacity: 0;
-    transform: translateY(-12px);
+    transform: translateX(100%);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translateX(0);
   }
 }
 
+@keyframes asideSlideInRtlEnd {
+  from {
+    opacity: 0;
+    transform: translateX(-100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes asideBackdropFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.aside-backdrop-fade {
+  animation: asideBackdropFade 0.25s ease-out both;
+}
+
 .drawer-smooth-05 {
-  animation: drawerSlideDown05 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+  background-color: var(--surface-bg-modal);
+  animation: asideSlideInEnd 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+:host-context([dir='rtl']) .drawer-smooth-05 {
+  animation: asideSlideInRtlEnd 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.aside-nav-link-active {
+  border-color: var(--color-brand-gold) !important;
+  background: rgba(196, 154, 69, 0.12) !important;
+  box-shadow: 0 4px 16px -6px rgba(196, 154, 69, 0.35);
 }

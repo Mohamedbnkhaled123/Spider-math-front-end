@@ -135,35 +135,27 @@
         }
       }
 
-      <!-- Mobile Hamburger Menu Button -->
+      <!-- Top Navigation Menu Button (Always visible for Students across all screens; mobile/tablet for others) -->
+      @let isActiveStudentMenu = authService.isAuthenticated() && authService.isStudent() && !authService.isPendingDeviceApproval();
       <button
         type="button"
         (click)="toggleMobileMenu()"
-        class="xl:hidden p-1.5 rounded-lg border border-surface-border/60 bg-surface-card/60 hover:border-brand-gold/50 text-text-primary transition-all shadow-sm active:scale-95 flex items-center justify-center w-8 h-8 cursor-pointer shrink-0"
-        aria-label="Toggle Mobile Navigation"
+        data-testid="header-menu-toggle-btn"
+        [class]="isActiveStudentMenu
+          ? 'px-2 sm:px-3 py-1.5 rounded-lg border border-surface-border/70 bg-surface-card/70 hover:border-brand-gold text-text-primary transition-all shadow-sm active:scale-95 flex items-center justify-center gap-1.5 h-8 cursor-pointer shrink-0'
+          : 'xl:hidden p-1.5 rounded-lg border border-surface-border/60 bg-surface-card/60 hover:border-brand-gold/50 text-text-primary transition-all shadow-sm active:scale-95 flex items-center justify-center w-8 h-8 cursor-pointer shrink-0'"
+        [attr.aria-expanded]="isMobileMenuOpen()"
+        [attr.aria-label]="langService.isArabic() ? 'فتح القائمة الجانبية' : 'Toggle Navigation Menu'"
+        [title]="langService.isArabic() ? 'القائمة' : 'Menu'"
       >
-        <app-icon [name]="isMobileMenuOpen() ? 'x' : 'menu'" [size]="16" />
+        <app-icon [name]="isMobileMenuOpen() ? 'x' : 'menu'" [size]="16" className="text-brand-gold" />
+        @if (isActiveStudentMenu) {
+          <span class="hidden sm:inline text-xs font-bold">{{ langService.isArabic() ? 'القائمة' : 'Menu' }}</span>
+        }
       </button>
 
     </div>
   </div>
-
-  <!-- 4. Mobile Navigation Drawer / Dropdown (Deferred until opened) -->
-  @if (isMobileMenuOpen()) {
-    @defer (when isMobileMenuOpen()) {
-      <app-header-mobile-drawer
-        [isOpen]="isMobileMenuOpen()"
-        [headerUnreadCount]="headerUnreadCount()"
-        [activePortal]="activePortal()"
-        (closed)="closeMobileMenu()"
-        (toggleLanguageRequested)="toggleLanguage()"
-        (toggleThemeRequested)="toggleTheme()"
-        (toggleNotificationsRequested)="toggleNotifications()"
-        (navigateSectionRequested)="navigateToSection($event)"
-        (logoutRequested)="logout()"
-      />
-    }
-  }
 
   <!-- Responsive Notifications Dropdown & Live Toast (Deferred until authenticated or bell clicked) -->
   @if (authService.isAuthenticated() || isNotificationsActivated()) {
@@ -184,3 +176,20 @@
     }
   }
 </header>
+
+<!-- 4. Slide-In Aside Navigation Drawer (Outside header backdrop-filter so position:fixed spans full viewport) -->
+@if (isMobileMenuOpen()) {
+  @defer (when isMobileMenuOpen()) {
+    <app-header-mobile-drawer
+      [isOpen]="isMobileMenuOpen()"
+      [headerUnreadCount]="headerUnreadCount()"
+      [activePortal]="activePortal()"
+      (closed)="closeMobileMenu()"
+      (toggleLanguageRequested)="toggleLanguage()"
+      (toggleThemeRequested)="toggleTheme()"
+      (toggleNotificationsRequested)="toggleNotifications()"
+      (navigateSectionRequested)="navigateToSection($event)"
+      (logoutRequested)="logout()"
+    />
+  }
+}

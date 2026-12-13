@@ -1,8 +1,7 @@
-import { Component, ChangeDetectionStrategy, inject, input, output } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Component, ChangeDetectionStrategy, HostListener, computed, inject, input, output } from '@angular/core';
+import { RouterLink, RouterLinkActive } from '@angular/router';
 
 import { AppIconComponent } from '../../app-icon/app-icon.component';
-import { ClickOutsideDirective } from '../../../directives/click-outside.directive';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
 import { ThemeService } from '../../../../core/seo-theme-i18n/theme.service';
@@ -11,7 +10,7 @@ import type { IHeaderActivePortal } from '../header-auth-controls/header-auth-co
 @Component({
   selector: 'app-header-mobile-drawer',
   standalone: true,
-  imports: [RouterLink, AppIconComponent, ClickOutsideDirective],
+  imports: [RouterLink, RouterLinkActive, AppIconComponent],
   templateUrl: './header-mobile-drawer.component.html',
   styleUrl: './header-mobile-drawer.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -31,4 +30,18 @@ export class HeaderMobileDrawerComponent {
   readonly toggleNotificationsRequested = output<void>();
   readonly navigateSectionRequested = output<string>();
   readonly logoutRequested = output<void>();
+
+  readonly isActiveStudent = computed(
+    () =>
+      this.authService.isAuthenticated() &&
+      this.authService.isStudent() &&
+      !this.authService.isPendingDeviceApproval()
+  );
+
+  @HostListener('document:keydown.escape')
+  onEscapePressed(): void {
+    if (this.isOpen()) {
+      this.closed.emit();
+    }
+  }
 }

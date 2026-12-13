@@ -105,6 +105,7 @@
       @if (isExpanded()) {
         <div data-testid="enrolled-unit-lectures-list" class="mt-2.5 space-y-2 animate-fade-in">
           @for (lec of u.lectures; track lec.id) {
+            @let isFileOnly = isFilesOnlyLecture(lec);
             <div class="p-2.5 rounded-xl bg-surface-bg/70 border border-surface-border flex items-center justify-between gap-2 text-xs">
               <div class="flex items-center gap-2.5 min-w-0">
                 <span class="w-6 h-6 rounded-lg bg-brand-primary/10 text-brand-primary dark:text-brand-accent font-numeric font-bold text-[11px] flex items-center justify-center shrink-0">
@@ -125,12 +126,21 @@
                       {{ pickTitle(lec.titleAr, lec.titleEn, 'Lecture') }}
                     </span>
                   }
-                  <span class="text-[10px] text-text-muted font-numeric">{{ formatDuration(lec.videoDurationSec) }}</span>
+                  @if (isFileOnly) {
+                    <span class="text-[10px] text-sky-500 font-bold">{{ getFileSubtitle(lec) }}</span>
+                  } @else {
+                    <span class="text-[10px] text-text-muted font-numeric">{{ formatDuration(lec.videoDurationSec) }}</span>
+                  }
                 </div>
               </div>
 
               <div class="shrink-0 flex items-center gap-2">
-                @if (lec.isCompleted) {
+                @if (isFileOnly) {
+                  <span class="px-2 py-0.5 rounded-full bg-sky-500/10 text-sky-500 border border-sky-500/20 text-[10px] font-bold flex items-center gap-1">
+                    <app-icon name="file-text" [size]="11" />
+                    <span>{{ langService.isArabic() ? 'ملف' : 'PDF' }}</span>
+                  </span>
+                } @else if (lec.isCompleted) {
                   <span class="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-500 text-[10px] font-bold flex items-center gap-1">
                     <app-icon name="check-circle" [size]="12" />
                     <span>{{ langService.isArabic() ? 'مكتملة' : 'Completed' }}</span>
@@ -146,9 +156,9 @@
                     [queryParams]="lec.id ? { lectureId: lec.id } : null"
                     (click)="$event.stopPropagation()"
                     class="p-1.5 rounded-lg bg-brand-primary/10 hover:bg-brand-primary/20 text-brand-primary dark:text-brand-accent transition-colors cursor-pointer"
-                    [title]="langService.isArabic() ? 'الانتقال للمحاضرة' : 'Go to lecture'"
+                    [title]="isFileOnly ? (langService.isArabic() ? 'فتح الملف' : 'Open File') : (langService.isArabic() ? 'الانتقال للمحاضرة' : 'Go to lecture')"
                   >
-                    <app-icon name="play" [size]="12" />
+                    <app-icon [name]="isFileOnly ? 'file-text' : 'play'" [size]="12" />
                   </a>
                 }
               </div>

@@ -1,0 +1,35 @@
+@if (!authService.isLoggingOut()) {
+<div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6" data-testid="student-quizzes-page">
+  <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-surface-border">
+    <div class="space-y-1 min-w-0">
+      <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/25 text-xs font-bold">
+        <app-icon name="target" [size]="14" />
+        <span>{{ langService.isArabic() ? 'بنك الكويزات والاختبارات' : 'Quizzes & Assessments' }}</span>
+      </div>
+      <h1 class="text-xl sm:text-3xl font-black text-text-primary tracking-tight font-academic-serif">
+        {{ langService.isArabic() ? 'جميع الكويزات' : 'All Quizzes' }}
+      </h1>
+      <p class="text-xs sm:text-sm text-text-secondary">
+        {{ langService.isArabic() ? 'تصفح جميع الكويزات والواجبات والامتحانات الشاملة حسب التصنيف.' : 'Browse all quizzes, homework, and comprehensive exams by category.' }}
+      </p>
+    </div>
+
+    <a
+      routerLink="/student"
+      class="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl border border-surface-border bg-surface-card hover:border-brand-primary text-xs font-bold text-text-primary transition-all shadow-sm self-start sm:self-center shrink-0"
+    >
+      <app-icon [name]="langService.isArabic() ? 'arrow-right' : 'arrow-left'" [size]="14" className="text-brand-primary" />
+      <span>{{ langService.isArabic() ? 'العودة للمحاضرات' : 'Back to Lectures' }}</span>
+    </a>
+  </header>
+
+  <app-student-quizzes-grades-section
+    mode="QUIZZES_ONLY"
+    [dueQuizzes]="dueQuizzes()"
+    [isLoadingUnits]="isLoadingQuizzes()"
+    [isSubmissionsSynced]="isSubmissionsSynced()"
+    [gradedCompletedCount]="gradedCompletedCount()"
+    (quizStartRequested)="startQuiz($event)"
+  />
+</div>
+}

@@ -263,16 +263,34 @@ describe('StudentOverviewComponent', () => {
       }
     ]);
 
+    component.lectures.set([
+      {
+        id: 'lec_en_1',
+        unitId: 'u_en_1',
+        unitTitleAr: 'رياضه',
+        unitTitleEn: 'Math Unit',
+        titleAr: 'محاضرة 1',
+        titleEn: 'Lecture 1',
+        durationMinutes: 15,
+        videoDurationSec: 900,
+        isWatched: true,
+        watchProgressPercentage: 100,
+        xpReward: 50,
+        actionUrl: '/student/units/u_en_1?lectureId=lec_en_1'
+      }
+    ]);
+
     component.dueQuizzes.set([
       {
         id: 'asm_1',
+        lectureId: 'lec_en_1',
         titleAr: 'رياضه',
         titleEn: '',
         unitTitleAr: 'رياضه',
         unitTitleEn: 'Course Unit',
-        categoryType: 'GENERAL_QUIZ',
-        categoryLabelAr: 'كويز عام',
-        categoryLabelEn: 'General Quiz',
+        categoryType: 'LECTURE_QUIZ',
+        categoryLabelAr: 'كويز درس',
+        categoryLabelEn: 'Lesson Quiz',
         questionsCount: 1,
         totalPoints: 5,
         xpReward: 50,
@@ -296,8 +314,8 @@ describe('StudentOverviewComponent', () => {
     const containerText = (fixture.nativeElement.querySelector('.student-overview-container')?.textContent || '') as string;
 
     expect(/[\u0600-\u06FF\u0660-\u0669]/.test(containerText)).toBeFalse();
-    expect(containerText).toContain('Pending Manual Review');
-    expect(containerText).toContain('Submitted Successfully');
+    expect(containerText).toContain('Pending Review');
+    expect(containerText).toContain('Submitted (Pending Review)');
     expect(containerText).toContain('Omar Ali (You)');
   });
 
@@ -417,19 +435,125 @@ describe('StudentOverviewComponent', () => {
     expect(component.dueQuizzes()[0].canStart).toBeTrue();
   });
 
-  it('should render extracted student section hosts as block elements so vertical space-y margins apply', () => {
-    component.isLoadingUnits.set(true);
+  it('should render student-units-section as block, omit standalone quizzes/grades section, and attach only lecture-linked quizzes to lectures', () => {
+    component.isLoadingUnits.set(false);
+    component.isSubmissionsSynced.set(true);
+    component.units.set([
+      {
+        _id: 'unit_1',
+        titleAr: 'الوحدة الأولى',
+        titleEn: 'Unit 1',
+        descriptionAr: '',
+        descriptionEn: '',
+        type: 'STUDY_UNIT',
+        curriculum: 'EGYPTIAN',
+        gradeLevel: 'SEC_3',
+        term: 'TERM_1',
+        totalLectures: 1,
+        completedLectures: 0,
+        completionPercentage: 0,
+        totalQuizzes: 1,
+        completedQuizzes: 0,
+        isActive: true
+      }
+    ]);
+    component.lectures.set([
+      {
+        id: 'lec_1',
+        unitId: 'unit_1',
+        unitTitleAr: 'الوحدة الأولى',
+        titleAr: 'المحاضرة الأولى',
+        durationMinutes: 20,
+        videoDurationSec: 1200,
+        isWatched: false,
+        watchProgressPercentage: 0,
+        xpReward: 50,
+        actionUrl: '/student/units/unit_1?lectureId=lec_1'
+      }
+    ]);
+    (component as any).rawAssessmentsList.set([
+      {
+        _id: 'asm_lec_1',
+        lecture_id: 'lec_1',
+        unit_package_id: { _id: 'unit_1', title_ar: 'الوحدة الأولى' },
+        title_ar: 'كويز المحاضرة الأولى',
+        assessment_type: 'QUIZ',
+        total_points: 10,
+        questions: [{ _id: 'q1', points: 10 }]
+      },
+      {
+        _id: 'asm_gen_1',
+        title_ar: 'كويز عام خارج المحاضرة',
+        assessment_type: 'QUIZ',
+        total_points: 20,
+        questions: [{ _id: 'q2', points: 20 }]
+      }
+    ]);
+    component.processDueQuizzes();
     fixture.detectChanges();
 
     const hostEl: HTMLElement = fixture.nativeElement;
     const unitsHost = hostEl.querySelector('app-student-units-section') as HTMLElement | null;
-    const quizzesHost = hostEl.querySelector('app-student-quizzes-grades-section') as HTMLElement | null;
+    const quizzesGradesHost = hostEl.querySelector('app-student-quizzes-grades-section');
 
     expect(unitsHost).toBeTruthy();
-    expect(quizzesHost).toBeTruthy();
     expect(unitsHost!.classList.contains('block')).toBeTrue();
-    expect(quizzesHost!.classList.contains('block')).toBeTrue();
     expect(getComputedStyle(unitsHost!).display).toBe('block');
-    expect(getComputedStyle(quizzesHost!).display).toBe('block');
+    expect(quizzesGradesHost).toBeNull();
+
+    const linkedQuizItems = hostEl.querySelectorAll('[data-testid="lecture-linked-quiz-item"]');
+    expect(linkedQuizItems.length).toBe(1);
+    expect(linkedQuizItems[0].textContent).toContain('كويز المحاضرة الأولى');
+    expect(hostEl.textContent).not.toContain('كويز عام خارج المحاضرة');
+  });
+
+  it('should render files-only lectures as PDF files without watch duration or Watch button', () => {
+    component.isLoadingUnits.set(false);
+    component.units.set([
+      {
+        _id: 'unit_pdf_1',
+        order: 1,
+        titleAr: 'وحدة الملازم',
+        titleEn: 'Handouts Unit',
+        descriptionAr: '',
+        descriptionEn: '',
+        type: 'STUDY_UNIT',
+        curriculum: 'EGYPTIAN',
+        gradeLevel: 'SEC_3',
+        term: 'TERM_1',
+        totalLectures: 1,
+        completedLectures: 0,
+        completionPercentage: 0,
+        totalQuizzes: 0,
+        completedQuizzes: 0,
+        isActive: true
+      }
+    ]);
+    component.lectures.set([
+      {
+        id: 'lec_pdf_only',
+        order: 1,
+        unitId: 'unit_pdf_1',
+        unitTitleAr: 'وحدة الملازم',
+        titleAr: 'ملزمة القوانين الشاملة',
+        hasVideo: false,
+        hasPdf: true,
+        pdfPagesCount: 12,
+        durationMinutes: 0,
+        videoDurationSec: 0,
+        isWatched: false,
+        watchProgressPercentage: 0,
+        xpReward: 50,
+        actionUrl: '/student/units/unit_pdf_1?lectureId=lec_pdf_only'
+      }
+    ]);
+    fixture.detectChanges();
+
+    const hostEl: HTMLElement = fixture.nativeElement;
+    expect(hostEl.querySelector('[data-testid="lecture-files-only-badge"]')).toBeTruthy();
+    expect(hostEl.querySelector('[data-testid="lecture-files-only-meta"]')?.textContent).toContain('12 صفحات');
+    expect(hostEl.querySelector('[data-testid="lecture-open-file-cta"]')?.textContent).toContain('عرض الملف');
+    expect(hostEl.textContent).not.toContain('مشاهدة المحاضرة');
+    expect(hostEl.textContent).not.toContain('لم تُشاهد بعد');
   });
 });

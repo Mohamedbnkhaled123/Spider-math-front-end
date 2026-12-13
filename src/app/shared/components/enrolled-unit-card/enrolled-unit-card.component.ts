@@ -18,6 +18,9 @@ export interface IEnrolledUnitLectureRow {
   readonly order: number;
   readonly titleAr?: string | null;
   readonly titleEn?: string | null;
+  readonly hasVideo?: boolean;
+  readonly hasPdf?: boolean;
+  readonly pdfPagesCount?: number;
   readonly videoDurationSec?: number | null;
   readonly watchPercentage: number;
   readonly isCompleted: boolean;
@@ -64,6 +67,21 @@ export class EnrolledUnitCardComponent {
 
   pickTitle(arVal?: string | null, enVal?: string | null, fallback = 'Course Unit'): string {
     return pickLocalizedLabel(this.langService.isArabic(), arVal, enVal, fallback);
+  }
+
+  isFilesOnlyLecture(lec: IEnrolledUnitLectureRow): boolean {
+    if (lec.hasVideo === true) return false;
+    if (lec.hasVideo === false) return true;
+    return (!lec.videoDurationSec || lec.videoDurationSec <= 0) && !!lec.hasPdf;
+  }
+
+  getFileSubtitle(lec: IEnrolledUnitLectureRow): string {
+    const isAr = this.langService.isArabic();
+    const pages = Number(lec.pdfPagesCount) || 0;
+    if (pages > 1) {
+      return isAr ? `${pages} صفحات • PDF` : `${pages} pages • PDF`;
+    }
+    return isAr ? 'ملف PDF' : 'PDF File';
   }
 
   formatDuration(seconds?: number | null): string {

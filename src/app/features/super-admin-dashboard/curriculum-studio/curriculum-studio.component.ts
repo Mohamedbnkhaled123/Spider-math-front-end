@@ -34,6 +34,7 @@ import {
 } from '../../../core/constants/curriculum-tree.constant';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
 import { ViewTransitionService } from '../../../core/services/view-transition.service';
+import { SwrCacheService } from '../../../core/services/swr-cache.service';
 import { AssessmentDraftService } from '../../../core/offline-db/assessment-draft.service';
 import { AssessmentDraft } from '../../../core/offline-db/assessment-draft.models';
 import { AiExtractionSessionService } from '../../../core/offline-db/ai-extraction-session.service';
@@ -107,6 +108,7 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
   readonly gradesStore = inject(CurriculumGradesStore);
   readonly editorStore = inject(AssessmentEditorStore);
   private readonly viewTransition = inject(ViewTransitionService);
+  private readonly swrCache = inject(SwrCacheService);
 
   readonly editorModalRef = viewChild(AssessmentEditorModalComponent);
 
@@ -1127,8 +1129,11 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
     this.http.put<{ success: boolean }>('/api/v1/admin/lectures/reorder', payload).subscribe({
       next: () => {
         this.isReorderingLecture.set(false);
+        this.swrCache.remove(`unit_contents_${unit.id}`);
+        this.swrCache.removeByPrefix('student_units_');
+        this.swrCache.removeByPrefix('child_report_');
         this.toastTriggered.emit({
-          text: this.langService.isArabic() ? 'تم حفظ ترتيب المحاضرات بنجاح' : 'Lectures order saved successfully',
+          text: this.langService.isArabic() ? 'تم حفظ ترتيب المحاضرات والملفات بنجاح' : 'Lectures & files order saved successfully',
           type: 'success'
         });
       },

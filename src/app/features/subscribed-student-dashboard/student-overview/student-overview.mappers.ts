@@ -22,60 +22,76 @@ export function mapApiUnitsToSummaries(rawApiUnits: ReadonlyArray<any>): Enrolle
     ? rawApiUnits.filter((u: any) => u.isSubscribed === true)
     : rawApiUnits;
 
-  return apiUnits.map((u: any): EnrolledUnitSummary => ({
-    _id: u._id,
-    titleAr: u.title_ar,
-    titleEn: u.title_en || '',
-    descriptionAr: u.description_ar || '',
-    descriptionEn: u.description_en || '',
-    type: u.package_type || 'STUDY_UNIT',
-    curriculum: u.curriculum,
-    gradeLevel: u.grade_level,
-    term: u.academic_term || 'TERM_1',
-    totalLectures: u.lectures_count || 0,
-    completedLectures: 0,
-    completionPercentage: 0,
-    totalQuizzes: u.quizzes_count || 0,
-    completedQuizzes: 0,
-    accessScope: u.accessScope || (u.access_scope ?? 'FULL'),
-    isActive: u.isSubscribed !== undefined ? !!u.isSubscribed : true
-  }));
+  return apiUnits
+    .map((u: any, idx: number): EnrolledUnitSummary => ({
+      _id: u._id,
+      order: u.order_index ?? u.order ?? idx + 1,
+      titleAr: u.title_ar,
+      titleEn: u.title_en || '',
+      descriptionAr: u.description_ar || '',
+      descriptionEn: u.description_en || '',
+      type: u.package_type || 'STUDY_UNIT',
+      curriculum: u.curriculum,
+      gradeLevel: u.grade_level,
+      term: u.academic_term || 'TERM_1',
+      totalLectures: u.lectures_count || 0,
+      completedLectures: 0,
+      completionPercentage: 0,
+      totalQuizzes: u.quizzes_count || 0,
+      completedQuizzes: 0,
+      accessScope: u.accessScope || (u.access_scope ?? 'FULL'),
+      isActive: u.isSubscribed !== undefined ? !!u.isSubscribed : true
+    }))
+    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 }
 
 export function mapUnitLecturesFromContents(
   unit: EnrolledUnitSummary,
   rawLectures: ReadonlyArray<any>
 ): Array<StudentLectureItem & { order: number }> {
-  return rawLectures.map((lec: any, idx: number) => {
-    const hasVideo = !!(
-      lec.youtube_video_id ||
-      lec.youtube_encrypted_id ||
-      lec.youtube_url ||
-      lec.youtubeUrl ||
-      lec.encryptedVideoId
-    );
-    const durMinutes = hasVideo
-      ? (lec.video_duration_sec ? Math.max(1, Math.round(lec.video_duration_sec / 60)) : 0)
-      : 0;
-    const lecId = (lec._id || lec.id)?.toString();
-    return {
-      id: lecId,
-      order: lec.order_index ?? idx + 1,
-      unitId: unit._id,
-      unitTitleAr: unit.titleAr,
-      unitTitleEn: cleanEnglishText(unit.titleEn, unit.titleAr, 'Course Unit'),
-      titleAr: lec.lecture_title_ar || lec.title_ar,
-      titleEn:
-        (lec.lecture_title_en || lec.title_en || lec.lecture_title_ar || lec.title_ar || '').trim() ||
-        `Lecture ${lec.order_index ?? idx + 1}`,
-      durationMinutes: durMinutes,
-      videoDurationSec: hasVideo ? (lec.video_duration_sec || durMinutes * 60) : 0,
-      isWatched: !!lec.isCompleted,
-      watchProgressPercentage: hasVideo ? (lec.watchPercentage || 0) : 0,
-      xpReward: lec.xp_reward_on_complete || 50,
-      actionUrl: lecId ? `/student/units/${unit._id}?lectureId=${lecId}` : `/student/units/${unit._id}`
-    };
-  });
+  return rawLectures
+    .map((lec: any, idx: number) => {
+      const hasVideo = !!(
+        lec.youtube_video_id ||
+        lec.youtube_encrypted_id ||
+        lec.youtube_url ||
+        lec.youtubeUrl ||
+        lec.encryptedVideoId
+      );
+      const hasPdf = !!(
+        lec.google_drive_pdf_id ||
+        lec.googleDrivePdfFileId ||
+        (Array.isArray(lec.pdf_materials) && lec.pdf_materials.length > 0)
+      );
+      const pdfPagesCount = Array.isArray(lec.pdf_materials)
+        ? lec.pdf_materials.reduce((sum: number, item: any) => sum + (Number(item?.pages_count) || 0), 0)
+        : 0;
+      const durMinutes = hasVideo
+        ? (lec.video_duration_sec ? Math.max(1, Math.round(lec.video_duration_sec / 60)) : 0)
+        : 0;
+      const lecId = (lec._id || lec.id)?.toString();
+      return {
+        id: lecId,
+        order: lec.order_index ?? lec.order ?? idx + 1,
+        unitId: unit._id,
+        unitTitleAr: unit.titleAr,
+        unitTitleEn: cleanEnglishText(unit.titleEn, unit.titleAr, 'Course Unit'),
+        titleAr: lec.lecture_title_ar || lec.title_ar,
+        titleEn:
+          (lec.lecture_title_en || lec.title_en || lec.lecture_title_ar || lec.title_ar || '').trim() ||
+          `Lecture ${lec.order_index ?? idx + 1}`,
+        hasVideo,
+        hasPdf,
+        pdfPagesCount,
+        durationMinutes: durMinutes,
+        videoDurationSec: hasVideo ? (lec.video_duration_sec || durMinutes * 60) : 0,
+        isWatched: hasVideo ? !!lec.isCompleted : false,
+        watchProgressPercentage: hasVideo ? (lec.watchPercentage || 0) : 0,
+        xpReward: lec.xp_reward_on_complete || 50,
+        actionUrl: lecId ? `/student/units/${unit._id}?lectureId=${lecId}` : `/student/units/${unit._id}`
+      };
+    })
+    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 }
 
 export function buildDueQuizzesList(
@@ -213,8 +229,15 @@ function mapDueQuizItem(
     unitTitleEn = 'General Quiz';
   }
 
+  const rawLectureId = asm.lecture_id?._id || asm.lecture_id || asm.lectureId;
+  const lectureId = rawLectureId ? String(rawLectureId) : undefined;
+  const rawUnitId = asm.unit_package_id?._id || asm.unit_package_id || asm.unitId;
+  const unitId = rawUnitId ? String(rawUnitId) : undefined;
+
   return {
     id: asm._id,
+    lectureId,
+    unitId,
     titleAr: asm.title_ar,
     titleEn: cleanEnglishText(asm.title_en, asm.title_ar, categoryLabelEn),
     unitTitleAr,

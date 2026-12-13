@@ -10,6 +10,22 @@ export const STUDENT_ROUTES: Routes = [
     title: 'Student Dashboard | لوحة تحكم الطالب المشترك — سبايدر ماث'
   },
   {
+    path: 'quizzes',
+    loadComponent: () =>
+      import('./student-quizzes-page/student-quizzes-page.component').then(
+        m => m.StudentQuizzesPageComponent
+      ),
+    title: 'All Quizzes & Assessments | جميع الكويزات والاختبارات — سبايدر ماث'
+  },
+  {
+    path: 'grades',
+    loadComponent: () =>
+      import('./student-grades-page/student-grades-page.component').then(
+        m => m.StudentGradesPageComponent
+      ),
+    title: 'Grade Log & Feedback | سجل الدرجات والتصحيح — سبايدر ماث'
+  },
+  {
     path: 'units/:id',
     loadComponent: () =>
       import('./unit-study-workspace/unit-study-workspace.component').then(

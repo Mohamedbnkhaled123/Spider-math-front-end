@@ -267,7 +267,9 @@
                         type="button"
                         (click)="moveLectureUp(unit, $index)"
                         [disabled]="$index === 0 || isReorderingLecture()"
-                        class="p-1 rounded-lg border border-surface-border hover:bg-surface-bg disabled:opacity-30 text-text-muted cursor-pointer shrink-0"
+                        data-testid="move-lecture-up-btn"
+                        class="p-1.5 rounded-lg border border-surface-border hover:bg-surface-bg disabled:opacity-30 disabled:pointer-events-none text-text-muted hover:text-text-primary transition-colors cursor-pointer shrink-0"
+                        [title]="langService.isArabic() ? 'رفع ترتيب المحاضرة / الملف للأعلى' : 'Move Lecture / File Up'"
                       >
                         <app-icon name="arrow-up" [size]="12" />
                       </button>
@@ -275,7 +277,9 @@
                         type="button"
                         (click)="moveLectureDown(unit, $index)"
                         [disabled]="$index === unit.lectures.length - 1 || isReorderingLecture()"
-                        class="p-1 rounded-lg border border-surface-border hover:bg-surface-bg disabled:opacity-30 text-text-muted cursor-pointer shrink-0"
+                        data-testid="move-lecture-down-btn"
+                        class="p-1.5 rounded-lg border border-surface-border hover:bg-surface-bg disabled:opacity-30 disabled:pointer-events-none text-text-muted hover:text-text-primary transition-colors cursor-pointer shrink-0"
+                        [title]="langService.isArabic() ? 'خفض ترتيب المحاضرة / الملف للأسفل' : 'Move Lecture / File Down'"
                       >
                         <app-icon name="arrow-down" [size]="12" />
                       </button>

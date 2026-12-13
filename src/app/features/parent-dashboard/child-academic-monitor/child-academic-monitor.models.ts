@@ -16,6 +16,7 @@ export interface ChildPresenceStatus {
 
 export interface ChildUnitWatchMetric {
   unitId: string;
+  order?: number;
   unitTitleAr: string;
   unitTitleEn: string;
   watchPercentage: number;
@@ -29,6 +30,9 @@ export interface ChildUnitWatchMetric {
     order: number;
     titleAr: string;
     titleEn: string;
+    hasVideo?: boolean;
+    hasPdf?: boolean;
+    pdfPagesCount?: number;
     durationMinutes: number;
     videoDurationSec?: number;
     isCompleted: boolean;

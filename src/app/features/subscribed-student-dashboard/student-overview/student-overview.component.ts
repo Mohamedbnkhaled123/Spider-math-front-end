@@ -32,7 +32,6 @@ import {
 } from './student-overview.models';
 import { StudentOverviewFacadeService } from './student-overview-facade.service';
 import { StudentProfileEditorModalComponent } from './student-profile-editor-modal/student-profile-editor-modal.component';
-import { StudentQuizzesGradesSectionComponent } from './student-quizzes-grades-section/student-quizzes-grades-section.component';
 import { StudentUnitsSectionComponent } from './student-units-section/student-units-section.component';
 
 /**
@@ -48,7 +47,6 @@ import { StudentUnitsSectionComponent } from './student-units-section/student-un
     AppIconComponent,
     ComingSoonModalComponent,
     StudentProfileEditorModalComponent,
-    StudentQuizzesGradesSectionComponent,
     StudentUnitsSectionComponent
   ],
   providers: [StudentOverviewFacadeService],
@@ -81,6 +79,9 @@ export class StudentOverviewComponent implements OnInit {
   readonly overallWatchPercentage = this.facade.overallWatchPercentage;
   readonly lectures = this.facade.lectures;
   readonly dueQuizzes = this.facade.dueQuizzes;
+  readonly lectureLinkedQuizzes = computed(() =>
+    this.dueQuizzes().filter((q) => Boolean(q.lectureId))
+  );
   private readonly rawAssessmentsList = this.facade.rawAssessmentsList;
   readonly isSubmissionsSynced = this.facade.isSubmissionsSynced;
   readonly completedGrades = this.facade.completedGrades;

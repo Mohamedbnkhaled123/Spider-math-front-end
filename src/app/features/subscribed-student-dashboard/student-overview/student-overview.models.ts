@@ -12,6 +12,7 @@ import {
 
 export interface EnrolledUnitSummary {
   _id: string;
+  order?: number;
   titleAr: string;
   titleEn: string;
   descriptionAr: string;
@@ -36,6 +37,9 @@ export interface EnrolledUnitSummary {
     order: number;
     titleAr: string;
     titleEn?: string;
+    hasVideo?: boolean;
+    hasPdf?: boolean;
+    pdfPagesCount?: number;
     durationMinutes: number;
     videoDurationSec?: number;
     isWatched: boolean;
@@ -58,11 +62,15 @@ export type StudentNotificationItem = INotificationViewModel;
 
 export interface StudentLectureItem {
   id: string;
+  order?: number;
   unitId: string;
   unitTitleAr: string;
   unitTitleEn?: string;
   titleAr: string;
   titleEn?: string;
+  hasVideo?: boolean;
+  hasPdf?: boolean;
+  pdfPagesCount?: number;
   durationMinutes: number;
   videoDurationSec?: number;
   isWatched: boolean;
@@ -73,6 +81,8 @@ export interface StudentLectureItem {
 
 export interface StudentDueQuizItem {
   id: string;
+  lectureId?: string;
+  unitId?: string;
   titleAr: string;
   titleEn?: string;
   unitTitleAr: string;

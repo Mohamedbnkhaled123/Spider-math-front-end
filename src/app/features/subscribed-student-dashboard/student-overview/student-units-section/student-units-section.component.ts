@@ -25,7 +25,11 @@ import {
   getUnitMathTheme,
   isUnitContentEmpty
 } from '../../../../core/utils/unit-math-art.util';
-import { EnrolledUnitSummary, StudentLectureItem } from '../student-overview.models';
+import {
+  EnrolledUnitSummary,
+  StudentDueQuizItem,
+  StudentLectureItem
+} from '../student-overview.models';
 
 @Component({
   selector: 'app-student-units-section',
@@ -41,6 +45,8 @@ export class StudentUnitsSectionComponent {
   readonly units = input<ReadonlyArray<EnrolledUnitSummary>>([]);
   readonly filteredUnits = input<ReadonlyArray<EnrolledUnitSummary>>([]);
   readonly lectures = input<ReadonlyArray<StudentLectureItem>>([]);
+  readonly lectureQuizzes = input<ReadonlyArray<StudentDueQuizItem>>([]);
+  readonly isSubmissionsSynced = input<boolean>(false);
   readonly isLoadingUnits = input<boolean>(false);
   readonly hasAcademicTerms = input<boolean>(false);
   readonly selectedTerm = input<AcademicTermCode>('TERM_1');
@@ -48,8 +54,21 @@ export class StudentUnitsSectionComponent {
 
   readonly unitClicked = output<{ unit: EnrolledUnitSummary; event?: Event }>();
   readonly toggleLectures = output<string>();
+  readonly quizStartRequested = output<StudentDueQuizItem>();
 
   readonly lecturesFilter = signal<'ALL' | 'WATCHED' | 'UNWATCHED'>('ALL');
+
+  readonly quizzesByLectureId = computed<Map<string, StudentDueQuizItem[]>>(() => {
+    const map = new Map<string, StudentDueQuizItem[]>();
+    for (const quiz of this.lectureQuizzes()) {
+      if (!quiz.lectureId) continue;
+      const key = String(quiz.lectureId);
+      const list = map.get(key) || [];
+      list.push(quiz);
+      map.set(key, list);
+    }
+    return map;
+  });
 
   readonly enrolledUnitCards = computed<Array<{ raw: EnrolledUnitSummary; card: IEnrolledUnitCardData }>>(() =>
     this.units().map((unit) => ({
@@ -68,6 +87,9 @@ export class StudentUnitsSectionComponent {
           order: lec.order,
           titleAr: lec.titleAr,
           titleEn: lec.titleEn,
+          hasVideo: lec.hasVideo,
+          hasPdf: lec.hasPdf,
+          pdfPagesCount: lec.pdfPagesCount,
           videoDurationSec: lec.videoDurationSec,
           watchPercentage: lec.watchProgressPercentage,
           isCompleted: lec.isWatched
@@ -79,14 +101,33 @@ export class StudentUnitsSectionComponent {
   readonly filteredLectures = computed(() => {
     const filter = this.lecturesFilter();
     const all = this.lectures();
-    if (filter === 'WATCHED') return all.filter(l => l.isWatched);
-    if (filter === 'UNWATCHED') return all.filter(l => !l.isWatched);
+    if (filter === 'WATCHED') return all.filter((l) => !this.isFilesOnlyLecture(l) && l.isWatched);
+    if (filter === 'UNWATCHED') return all.filter((l) => !this.isFilesOnlyLecture(l) && !l.isWatched);
     return all;
   });
 
   readonly totalLecturesCount = computed(() => this.lectures().length);
-  readonly watchedLecturesCount = computed(() => this.lectures().filter(l => l.isWatched).length);
-  readonly unwatchedLecturesCount = computed(() => this.lectures().filter(l => !l.isWatched).length);
+  readonly watchedLecturesCount = computed(
+    () => this.lectures().filter((l) => !this.isFilesOnlyLecture(l) && l.isWatched).length
+  );
+  readonly unwatchedLecturesCount = computed(
+    () => this.lectures().filter((l) => !this.isFilesOnlyLecture(l) && !l.isWatched).length
+  );
+
+  isFilesOnlyLecture(lec: StudentLectureItem): boolean {
+    if (lec.hasVideo === true) return false;
+    if (lec.hasVideo === false) return true;
+    return !lec.videoDurationSec && !!lec.hasPdf;
+  }
+
+  getFilesOnlyLabel(lec: StudentLectureItem): string {
+    const isAr = this.langService.isArabic();
+    const pages = Number(lec.pdfPagesCount) || 0;
+    if (pages > 1) {
+      return isAr ? `${pages} صفحات • PDF` : `${pages} pages • PDF`;
+    }
+    return isAr ? 'ملف PDF' : 'PDF File';
+  }
 
   setLecturesFilter(filter: 'ALL' | 'WATCHED' | 'UNWATCHED'): void {
     this.lecturesFilter.set(filter);
@@ -130,5 +171,13 @@ export class StudentUnitsSectionComponent {
 
   onToggleUnitLectures(unitId: string): void {
     this.toggleLectures.emit(unitId);
+  }
+
+  getQuizzesForLecture(lectureId: string): StudentDueQuizItem[] {
+    return this.quizzesByLectureId().get(String(lectureId)) || [];
+  }
+
+  onStartQuiz(quiz: StudentDueQuizItem): void {
+    this.quizStartRequested.emit(quiz);
   }
 }

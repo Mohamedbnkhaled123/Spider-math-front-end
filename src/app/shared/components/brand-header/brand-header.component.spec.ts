@@ -160,4 +160,42 @@ describe('BrandHeaderComponent', () => {
       expect(fixture.nativeElement.querySelector('[data-testid="enable-push-btn"]')).toBeTruthy();
     });
   });
+
+  describe('Student Top Menu Aside Navigation Drawer', () => {
+    it('should render an aside navigation panel with dedicated links to Lectures, All Quizzes, and Grade Log for active students', async () => {
+      const fixture = TestBed.createComponent(BrandHeaderComponent);
+      const component = fixture.componentInstance;
+
+      component.authService.currentUser.set({
+        _id: 'std_aside_1',
+        role: 'STUDENT',
+        full_name: 'Aside Student',
+        email: 'aside@spidermath.edu',
+        student_ha_code: 'HA7777',
+        total_xp: 250
+      });
+      fixture.detectChanges();
+
+      const toggleBtn = fixture.nativeElement.querySelector('[data-testid="header-menu-toggle-btn"]') as HTMLButtonElement | null;
+      expect(toggleBtn).toBeTruthy();
+      expect(toggleBtn!.classList.contains('xl:hidden')).toBeFalse();
+
+      toggleBtn!.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const asideEl = fixture.nativeElement.querySelector('aside[data-testid="header-aside-drawer"]') as HTMLElement | null;
+      expect(asideEl).toBeTruthy();
+      expect(asideEl!.classList.contains('xl:hidden')).toBeFalse();
+
+      const quizzesLink = asideEl!.querySelector('[data-testid="aside-student-quizzes-link"]') as HTMLAnchorElement | null;
+      const gradesLink = asideEl!.querySelector('[data-testid="aside-student-grades-link"]') as HTMLAnchorElement | null;
+      const homeLink = asideEl!.querySelector('[data-testid="aside-student-home-link"]') as HTMLAnchorElement | null;
+
+      expect(homeLink?.getAttribute('href')).toBe('/student');
+      expect(quizzesLink?.getAttribute('href')).toBe('/student/quizzes');
+      expect(gradesLink?.getAttribute('href')).toBe('/student/grades');
+    });
+  });
 });
