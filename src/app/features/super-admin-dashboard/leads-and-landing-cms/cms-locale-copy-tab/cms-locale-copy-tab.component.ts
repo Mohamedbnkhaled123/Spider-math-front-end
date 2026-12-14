@@ -11,6 +11,7 @@ import { FormsModule } from '@angular/forms';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
 import { CmsConfigAdminItem } from '../leads-and-landing-cms.models';
+import { CmsLocaleSectionsCopyComponent } from './cms-locale-sections-copy/cms-locale-sections-copy.component';
 
 export type CmsCopyLocale = 'AR' | 'EN';
 
@@ -63,7 +64,7 @@ type CmsStringFieldKey =
 @Component({
   selector: 'app-cms-locale-copy-tab',
   standalone: true,
-  imports: [CommonModule, FormsModule, AppIconComponent],
+  imports: [CommonModule, FormsModule, AppIconComponent, CmsLocaleSectionsCopyComponent],
   templateUrl: './cms-locale-copy-tab.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush
 })

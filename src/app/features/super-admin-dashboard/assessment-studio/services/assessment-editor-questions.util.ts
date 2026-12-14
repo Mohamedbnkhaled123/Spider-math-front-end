@@ -1,0 +1,193 @@
+import { AcademicTermCode, CurriculumCode, IAdminAssessmentQuestion } from '@core/models';
+import { AssessmentDraft } from '../../../../core/offline-db/assessment-draft.models';
+import { AssessmentItem, AssessmentSettingsFormValue } from '../assessment-studio.models';
+
+export function buildEditorSettingsFormValue(asm: AssessmentItem): AssessmentSettingsFormValue {
+  return {
+    assessmentType: (asm.assessmentType as any) || 'QUIZ',
+    titleAr: asm.titleAr || '',
+    titleEn: asm.titleEn || '',
+    curriculum: asm.curriculum,
+    gradeLevel: asm.gradeLevel,
+    term: asm.term,
+    unitPackageId: asm.unitId || null,
+    lectureId: asm.lectureId || null,
+    durationMinutes: asm.durationMinutes || 45,
+    isMultiModule: !!asm.isMultiModule,
+    module1TimeMinutes: asm.module1TimeMinutes ?? 35,
+    module2TimeMinutes: asm.module2TimeMinutes ?? 35,
+    passPercentage: asm.passPercentage ?? 60,
+    maxAttempts: asm.maxAttempts ?? 1,
+    isScheduled: !!asm.isScheduled,
+    availableFrom: asm.availableFrom || null,
+    availableUntil: asm.availableUntil || null,
+    calculatorType: asm.calculatorType || 'NONE',
+    referenceSheetUrl: asm.referenceSheetUrl || null,
+    isPlacementTest: !!asm.isPlacementTest,
+    requiresTeacherReview: !!asm.requiresTeacherReview,
+    requiresPassToUnlockNext: asm.requiresPassToUnlockNext !== false,
+    xpReward: asm.xpReward ?? null
+  };
+}
+
+export function applySettingsToAssessment(
+  asm: AssessmentItem,
+  next: AssessmentSettingsFormValue
+): AssessmentItem {
+  return {
+    ...asm,
+    titleAr: next.titleAr,
+    titleEn: next.titleEn,
+    curriculum: next.curriculum,
+    gradeLevel: next.gradeLevel,
+    term: next.term,
+    lectureId: next.lectureId,
+    durationMinutes: next.durationMinutes,
+    isMultiModule: next.isMultiModule,
+    module1TimeMinutes: next.module1TimeMinutes,
+    module2TimeMinutes: next.module2TimeMinutes,
+    passPercentage: next.passPercentage,
+    maxAttempts: next.maxAttempts,
+    isScheduled: next.isScheduled,
+    availableFrom: next.availableFrom,
+    availableUntil: next.availableUntil,
+    calculatorType: next.calculatorType,
+    referenceSheetUrl: next.referenceSheetUrl,
+    isPlacementTest: next.isPlacementTest,
+    requiresTeacherReview: next.requiresTeacherReview,
+    requiresPassToUnlockNext: next.requiresPassToUnlockNext !== false,
+    xpReward: next.xpReward ?? null
+  };
+}
+
+export function findAdjacentQuestionIndexInScope(
+  questions: readonly IAdminAssessmentQuestion[],
+  fromIndex: number,
+  direction: -1 | 1,
+  isMultiModule: boolean
+): number {
+  if (fromIndex < 0 || fromIndex >= questions.length) return -1;
+  if (!isMultiModule) {
+    const target = fromIndex + direction;
+    return target >= 0 && target < questions.length ? target : -1;
+  }
+  const moduleKey: 1 | 2 = questions[fromIndex].moduleIndex === 2 ? 2 : 1;
+  for (let i = fromIndex + direction; i >= 0 && i < questions.length; i += direction) {
+    if ((questions[i].moduleIndex === 2 ? 2 : 1) === moduleKey) {
+      return i;
+    }
+  }
+  return -1;
+}
+
+export function swapQuestionsAndReindex(
+  questions: readonly IAdminAssessmentQuestion[],
+  fromIndex: number,
+  toIndex: number
+): IAdminAssessmentQuestion[] | null {
+  const list = [...questions];
+  const current = list[fromIndex];
+  const target = list[toIndex];
+  if (!current || !target) return null;
+  list[fromIndex] = target;
+  list[toIndex] = current;
+  return list.map((item, idx) => ({ ...item, order: idx + 1 }));
+}
+
+export function buildExtractedQuestionsAssessment(
+  asm: AssessmentItem,
+  extractedQuestions: readonly IAdminAssessmentQuestion[],
+  moduleFilterTab: 'ALL' | 1 | 2,
+  newQuestionModuleIndex: 1 | 2
+): {
+  updatedAsm: AssessmentItem;
+  formatted: IAdminAssessmentQuestion[];
+} {
+  const currentQuestions = asm.questions || [];
+  const defaultMod: 1 | 2 =
+    asm.isMultiModule && (moduleFilterTab === 2 || newQuestionModuleIndex === 2) ? 2 : 1;
+  const formatted: IAdminAssessmentQuestion[] = extractedQuestions.map((q, idx) => ({
+    ...q,
+    order: currentQuestions.length + idx + 1,
+    moduleIndex: (asm.isMultiModule
+      ? q.moduleIndex === 2
+        ? 2
+        : q.moduleIndex === 1
+          ? 1
+          : defaultMod
+      : 1) as 1 | 2
+  }));
+
+  const updatedQuestions = [...currentQuestions, ...formatted];
+  const hasEssay = updatedQuestions.some(
+    (q) => q.type === 'ESSAY' || (q.type as string) === 'ESSAY_PHOTO'
+  );
+  return {
+    formatted,
+    updatedAsm: {
+      ...asm,
+      questions: updatedQuestions,
+      requiresTeacherReview: hasEssay ? true : asm.requiresTeacherReview,
+      totalPoints: updatedQuestions.reduce((sum, q) => sum + (q.points || 1), 0)
+    }
+  };
+}
+
+export function buildAssessmentDraftPayload(
+  asm: AssessmentItem,
+  composerSnapshot: AssessmentDraft['composerSnapshot'],
+  scope?: { curriculum: CurriculumCode; gradeLevel: string; term: AcademicTermCode },
+  studioContext?: 'ASSESSMENT_STUDIO' | 'CURRICULUM_STUDIO'
+): AssessmentDraft {
+  return {
+    draftId: asm.id || 'new_assessment_draft',
+    assessmentId: asm.id || null,
+    draftType: 'EDIT',
+    titleAr: asm.titleAr || '',
+    titleEn: asm.titleEn || '',
+    curriculum: asm.curriculum || scope?.curriculum || 'EGYPTIAN',
+    gradeLevel: asm.gradeLevel || scope?.gradeLevel || 'SEC_3',
+    term: asm.term || scope?.term || 'TERM_1',
+    calculatorType: asm.calculatorType || 'NONE',
+    referenceSheetUrl: asm.referenceSheetUrl || null,
+    durationMinutes: asm.durationMinutes || 30,
+    isMultiModule: !!asm.isMultiModule,
+    module1TimeMinutes: asm.module1TimeMinutes ?? 35,
+    module2TimeMinutes: asm.module2TimeMinutes ?? 35,
+    passPercentage: asm.passPercentage ?? 60,
+    maxAttempts: asm.maxAttempts ?? 1,
+    isScheduled: !!asm.isScheduled,
+    availableFrom: asm.availableFrom || null,
+    availableUntil: asm.availableUntil || null,
+    isPlacementTest: !!asm.isPlacementTest,
+    requiresTeacherReview: !!asm.requiresTeacherReview,
+    requiresPassToUnlockNext: asm.requiresPassToUnlockNext !== false,
+    totalPoints: asm.totalPoints || (asm.questions || []).reduce((sum, q) => sum + (q.points || 1), 0),
+    questions: asm.questions || [],
+    composerSnapshot,
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
+    ...(asm.unitId ? { unitId: asm.unitId } : {}),
+    ...(asm.lectureId !== undefined ? { lectureId: asm.lectureId } : {}),
+    ...(asm.type || asm.assessmentType ? { assessmentType: asm.type || asm.assessmentType } : {}),
+    ...(studioContext ? { studioContext } : {})
+  };
+}
+
+export function reconcileQuestionsWithServerIds(
+  questions: readonly IAdminAssessmentQuestion[],
+  serverQuestions: readonly any[],
+  currentEditId: string | null
+): { updatedQuestions: IAdminAssessmentQuestion[]; nextEditId: string | null } {
+  let nextEditId = currentEditId;
+  const updatedQuestions = questions.map((q, idx) => {
+    const matched = serverQuestions.find((sq: any) => sq.order === q.order) || serverQuestions[idx];
+    if (matched && (matched._id || matched.id)) {
+      const newId = (matched._id || matched.id).toString();
+      if (currentEditId === q.id && newId !== q.id) nextEditId = newId;
+      return { ...q, id: newId };
+    }
+    return q;
+  });
+  return { updatedQuestions, nextEditId };
+}

@@ -1,0 +1,155 @@
+<!-- Title Edit Modal (Track / Division / Stage) -->
+@if (store.titleEditModal().isOpen) {
+  <div class="fixed inset-0 z-layer-submodal bg-black/40 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="w-full max-w-md rounded-3xl border border-surface-border bg-surface-card p-5 shadow-2xl space-y-4 animate-scale-up text-xs">
+      <div class="flex items-center justify-between pb-3 border-b border-surface-border">
+        <h4 class="text-sm font-black text-text-primary">
+          {{ langService.isArabic() ? store.titleEditModal().labelAr : store.titleEditModal().labelEn }}
+        </h4>
+        <button type="button" (click)="store.closeTitleEditModal()" class="p-1 rounded-lg hover:bg-surface-bg text-text-muted cursor-pointer">
+          <app-icon name="x" [size]="16" />
+        </button>
+      </div>
+
+      <div>
+        <label class="block font-bold text-text-secondary mb-1">{{ langService.isArabic() ? 'الاسم بالعربية *' : 'Arabic Title *' }}</label>
+        <input
+          type="text"
+          [(ngModel)]="store.titleEditModal().titleAr"
+          class="w-full px-3.5 py-2 rounded-xl border border-surface-border bg-surface-bg text-xs text-text-primary focus:outline-none focus:border-brand-primary"
+        />
+      </div>
+
+      <div>
+        <label class="block font-bold text-text-secondary mb-1">{{ langService.isArabic() ? 'الاسم بالإنجليزية' : 'English Title' }}</label>
+        <input
+          type="text"
+          [(ngModel)]="store.titleEditModal().titleEn"
+          class="w-full px-3.5 py-2 rounded-xl border border-surface-border bg-surface-bg text-xs text-text-primary focus:outline-none focus:border-brand-primary dir-ltr text-left"
+        />
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-2 border-t border-surface-border">
+        <button type="button" (click)="store.closeTitleEditModal()" class="px-4 py-2 rounded-xl border border-surface-border font-bold text-text-muted cursor-pointer">
+          {{ langService.isArabic() ? 'إلغاء' : 'Cancel' }}
+        </button>
+        <button type="button" (click)="store.saveTitleEditModal()" class="px-5 py-2 rounded-xl bg-brand-primary text-white font-black cursor-pointer">
+          {{ langService.isArabic() ? 'حفظ' : 'Save' }}
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Add / Edit Grade Modal -->
+@if (store.gradeModal().isOpen) {
+  @let gm = store.gradeModal();
+  <div class="fixed inset-0 z-layer-submodal bg-black/40 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="w-full max-w-md max-h-[85vh] overflow-y-auto rounded-3xl border border-surface-border bg-surface-card p-5 shadow-2xl space-y-4 animate-scale-up text-xs">
+      <div class="flex items-center justify-between pb-3 border-b border-surface-border">
+        <h4 class="text-sm font-black text-text-primary">
+          {{ gm.mode === 'add' ? (langService.isArabic() ? 'إضافة صف دراسي جديد' : 'Add Grade Level') : (langService.isArabic() ? 'تعديل الصف الدراسي' : 'Edit Grade Level') }}
+        </h4>
+        <button type="button" (click)="store.closeGradeModal()" class="p-1 rounded-lg hover:bg-surface-bg text-text-muted cursor-pointer">
+          <app-icon name="x" [size]="16" />
+        </button>
+      </div>
+
+      @if (gm.mode === 'add') {
+        <div>
+          <label class="block font-bold text-text-secondary mb-1">{{ langService.isArabic() ? 'القسم / المنهج:' : 'Curriculum:' }}</label>
+          <select
+            [ngModel]="gm.trackCode"
+            (ngModelChange)="store.onModalCurriculumChange($event)"
+            class="w-full px-3 py-2 rounded-xl border border-surface-border bg-surface-bg text-xs font-bold text-text-primary"
+          >
+            @for (t of store.allCurriculaTracks(); track t.code) {
+              <option [value]="t.code">{{ langService.isArabic() ? t.nameAr : (t.nameEn || t.nameAr) }}</option>
+            }
+          </select>
+        </div>
+
+        @if (gm.trackCode === 'GULF') {
+          <div>
+            <label class="block font-bold text-text-secondary mb-1">{{ langService.isArabic() ? 'دولة الخليج:' : 'Gulf Country:' }}</label>
+            <select
+              [ngModel]="store.modalAddGradeCountry()"
+              (ngModelChange)="store.onModalAddGradeCountryChange($event)"
+              class="w-full px-3 py-2 rounded-xl border border-surface-border bg-surface-bg text-xs font-bold text-text-primary"
+            >
+              @for (c of store.GULF_COUNTRIES; track c.code) {
+                <option [value]="c.code">{{ langService.isArabic() ? c.nameAr : c.nameEn }}</option>
+              }
+            </select>
+          </div>
+        } @else if (gm.trackCode === 'INTERNATIONAL') {
+          <div>
+            <label class="block font-bold text-text-secondary mb-1">{{ langService.isArabic() ? 'القسم الدولي:' : 'International Division:' }}</label>
+            <select
+              [ngModel]="store.modalAddGradeIntlDivision()"
+              (ngModelChange)="store.onModalAddGradeIntlDivisionChange($event)"
+              class="w-full px-3 py-2 rounded-xl border border-surface-border bg-surface-bg text-xs font-bold text-text-primary"
+            >
+              @for (d of store.getIntlDivisionsForAddModal(); track d.code) {
+                <option [value]="d.code">{{ langService.isArabic() ? d.nameAr : (d.nameEn || d.nameAr) }}</option>
+              }
+            </select>
+          </div>
+        }
+
+        <div>
+          <label class="block font-bold text-text-secondary mb-1">{{ langService.isArabic() ? 'اختر الصف الدراسي:' : 'Select Grade:' }}</label>
+          <select
+            [ngModel]="gm.selectedCanonicalCode"
+            (ngModelChange)="store.onModalGradeChange($event)"
+            class="w-full px-3 py-2 rounded-xl border border-surface-border bg-surface-bg text-xs font-bold text-text-primary"
+          >
+            @for (g of store.canonicalGradesForModal(); track g.code) {
+              <option [value]="g.code">{{ langService.isArabic() ? g.titleAr : (g.titleEn || g.titleAr) }}</option>
+            }
+            <option value="__CUSTOM__">{{ langService.isArabic() ? '+ صف مخصص جديد...' : '+ Custom Grade...' }}</option>
+          </select>
+        </div>
+
+        @if (gm.selectedCanonicalCode === '__CUSTOM__') {
+          <div>
+            <label class="block font-bold text-text-secondary mb-1">{{ langService.isArabic() ? 'كود الصف (إنجليزي):' : 'Custom Grade Code:' }}</label>
+            <input
+              type="text"
+              [ngModel]="gm.code"
+              (ngModelChange)="store.onCustomGradeCodeChange($event)"
+              class="w-full px-3.5 py-2 rounded-xl border border-surface-border bg-surface-bg text-xs font-mono text-text-primary dir-ltr text-left"
+            />
+          </div>
+        }
+      }
+
+      <div>
+        <label class="block font-bold text-text-secondary mb-1">{{ langService.isArabic() ? 'اسم العرض للطلاب (بالعربية) *' : 'Student Display Name (Arabic) *' }}</label>
+        <input
+          type="text"
+          [(ngModel)]="gm.titleAr"
+          class="w-full px-3.5 py-2 rounded-xl border border-surface-border bg-surface-bg text-xs text-text-primary"
+        />
+      </div>
+
+      <div>
+        <label class="block font-bold text-text-secondary mb-1">{{ langService.isArabic() ? 'اسم العرض (بالإنجليزية)' : 'Display Name (English)' }}</label>
+        <input
+          type="text"
+          [(ngModel)]="gm.titleEn"
+          class="w-full px-3.5 py-2 rounded-xl border border-surface-border bg-surface-bg text-xs text-text-primary dir-ltr text-left"
+        />
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-2 border-t border-surface-border">
+        <button type="button" (click)="store.closeGradeModal()" class="px-4 py-2 rounded-xl border border-surface-border font-bold text-text-muted cursor-pointer">
+          {{ langService.isArabic() ? 'إلغاء' : 'Cancel' }}
+        </button>
+        <button type="button" (click)="store.saveGradeModal()" class="px-5 py-2 rounded-xl bg-brand-primary text-white font-black cursor-pointer">
+          {{ gm.mode === 'add' ? (langService.isArabic() ? 'إضافة وحفظ' : 'Add & Save') : (langService.isArabic() ? 'حفظ التعديل' : 'Save Changes') }}
+        </button>
+      </div>
+    </div>
+  </div>
+}

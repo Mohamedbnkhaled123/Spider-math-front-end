@@ -14,7 +14,6 @@ import { AcademicTermCode, CurriculumCode, IAdminAssessmentQuestion } from '@cor
 import { curriculumHasTerms } from '../../../../core/constants/curriculum-tree.constant';
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
-import { MathFormulaComponent } from '../../../../shared/components/math-formula/math-formula.component';
 import { MathVirtualKeyboardComponent } from '../../../../shared/components/math-virtual-keyboard/math-virtual-keyboard.component';
 import { IVisualMathEditorTarget } from '../../../../shared/components/math-virtual-keyboard/math-virtual-keyboard.models';
 import {
@@ -23,7 +22,6 @@ import {
 } from '../../../../shared/components/visual-math-editor/visual-math-editor.component';
 import { ManualImageSlicerModalComponent } from '../../../../shared/components/manual-image-slicer-modal/manual-image-slicer-modal.component';
 import { ImageLightboxModalComponent } from '../../../../shared/components/image-lightbox-modal/image-lightbox-modal.component';
-import { cleanOptionText } from '../../../../shared/utils/option-formatter.util';
 import {
   buildSpiderMathClipboardHtml,
   formatQuestionAndOptionsForExternalCopy,
@@ -42,6 +40,7 @@ import { AssessmentLectureOption } from '../assessment-studio.models';
 import { AssessmentEditorStore } from '../services/assessment-editor.store';
 import { AssessmentSettingsFormComponent } from '../assessment-settings-form/assessment-settings-form.component';
 import { AiQuestionExtractionModalComponent } from '../ai-question-extraction-modal/ai-question-extraction-modal.component';
+import { AssessmentQuestionsListComponent } from './assessment-questions-list/assessment-questions-list.component';
 
 @Component({
   selector: 'app-assessment-editor-modal',
@@ -49,14 +48,14 @@ import { AiQuestionExtractionModalComponent } from '../ai-question-extraction-mo
   imports: [
     CommonModule,
     AppIconComponent,
-    MathFormulaComponent,
     MathVirtualKeyboardComponent,
     ManualImageSlicerModalComponent,
     ImageLightboxModalComponent,
     AdminConfirmDialogComponent,
     AdminQuestionComposerComponent,
     AssessmentSettingsFormComponent,
-    AiQuestionExtractionModalComponent
+    AiQuestionExtractionModalComponent,
+    AssessmentQuestionsListComponent
   ],
   templateUrl: './assessment-editor-modal.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -74,13 +73,13 @@ export class AssessmentEditorModalComponent {
   readonly testIdVariant = input<'assessment' | 'curriculum'>('assessment');
 
   readonly mathKeyboardRef = viewChild(MathVirtualKeyboardComponent);
+  readonly questionsListRef = viewChild(AssessmentQuestionsListComponent);
   readonly questionComposers = viewChildren(AdminQuestionComposerComponent);
-  readonly visualEditors = computed<readonly VisualMathEditorComponent[]>(() =>
-    this.questionComposers().flatMap((composer) => [...composer.visualEditors()])
-  );
+  readonly visualEditors = computed<readonly VisualMathEditorComponent[]>(() => [
+    ...this.questionComposers().flatMap((composer) => [...composer.visualEditors()]),
+    ...(this.questionsListRef()?.visualEditors() ?? [])
+  ]);
 
-  readonly cleanOptionText = cleanOptionText;
-  readonly optionPrefixes = ['a:', 'b:', 'c:', 'd:'];
   readonly lightboxImageUrl = signal<string | null>(null);
   readonly copiedQuestionId = signal<string | null>(null);
   readonly isUndoOriginalConfirmOpen = signal<boolean>(false);
@@ -213,7 +212,15 @@ export class AssessmentEditorModalComponent {
       this.store.isMathKeyboardOpen.set(false);
       return;
     }
-    if (!this.store.mathKeyboardTarget()) {
+    const currentTarget = this.store.mathKeyboardTarget();
+    const isTargetStale =
+      !currentTarget ||
+      (currentTarget instanceof VisualMathEditorComponent &&
+        !this.visualEditors().includes(currentTarget)) ||
+      (typeof HTMLElement !== 'undefined' &&
+        currentTarget instanceof HTMLElement &&
+        !currentTarget.isConnected);
+    if (isTargetStale) {
       if (fallbackTarget) {
         this.store.mathKeyboardTarget.set(fallbackTarget);
       } else {

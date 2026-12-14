@@ -1,0 +1,318 @@
+<div class="space-y-6">
+  <!-- 4. Placement Test Section -->
+  <div class="p-4 sm:p-5 rounded-2xl border border-surface-border bg-surface-bg space-y-4">
+    <div class="flex items-center gap-2 text-cyan-600 font-black text-sm pb-2 border-b border-surface-border">
+      <app-icon name="target" [size]="16" />
+      <h4>
+        {{
+          isEn()
+            ? 'Placement Test Section (English)'
+            : (langService.isArabic() ? 'قسم امتحان تحديد المستوى' : 'Placement Test Section (Arabic)')
+        }}
+      </h4>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div>
+        <label class="block font-bold text-text-secondary mb-1">
+          {{
+            isEn()
+              ? 'Corner Gold Ribbon (Optional):'
+              : (langService.isArabic() ? 'شريط الزاوية الذهبي (اختياري):' : 'Corner Gold Ribbon (Optional):')
+          }}
+        </label>
+        <input
+          type="text"
+          [attr.data-testid]="'cms-placement-ribbon-' + testIdSuffix()"
+          [ngModel]="getField('placementRibbonAr', 'placementRibbonEn')"
+          (ngModelChange)="setField('placementRibbonAr', 'placementRibbonEn', $event)"
+          [placeholder]="
+            isEn()
+              ? 'Free (leave blank to hide ribbon)'
+              : (langService.isArabic() ? 'مجاني (اتركيه فارغاً لإخفاء الشريط)' : 'Free (leave blank to hide ribbon)')
+          "
+          class="w-full px-4 py-2.5 rounded-xl border border-surface-border bg-surface-card text-text-primary font-bold"
+        />
+      </div>
+    </div>
+
+    <div>
+      <label class="block font-bold text-text-secondary mb-1">
+        {{
+          isEn()
+            ? 'Start Test Button Text (English):'
+            : (langService.isArabic() ? 'نص زر بدء الاختبار:' : 'Start Test Button Text (Arabic):')
+        }}
+      </label>
+      <input
+        type="text"
+        [ngModel]="getField('placementCtaAr', 'placementCtaEn')"
+        (ngModelChange)="setField('placementCtaAr', 'placementCtaEn', $event)"
+        [placeholder]="
+          isEn()
+            ? 'e.g.: Start Placement Test Now'
+            : (langService.isArabic() ? 'مثال: ابدأ اختبار تحديد المستوى الآن' : 'e.g.: Start Placement Test Now')
+        "
+        class="w-full px-4 py-2.5 rounded-xl border border-surface-border bg-surface-card text-text-primary font-bold"
+      />
+    </div>
+
+    <div>
+      <label class="block font-bold text-text-secondary mb-1">
+        {{
+          isEn()
+            ? 'Section Headline (English):'
+            : (langService.isArabic() ? 'العنوان الرئيسي للقسم:' : 'Section Headline (Arabic):')
+        }}
+      </label>
+      <input
+        type="text"
+        [ngModel]="getField('placementHeadlineAr', 'placementHeadlineEn')"
+        (ngModelChange)="setField('placementHeadlineAr', 'placementHeadlineEn', $event)"
+        [placeholder]="
+          isEn()
+            ? 'Engaging headline to take test...'
+            : (langService.isArabic() ? 'العنوان المشجع على خوض الاختبار...' : 'Engaging headline to take test...')
+        "
+        class="w-full px-4 py-2.5 rounded-xl border border-surface-border bg-surface-card text-text-primary font-black"
+      />
+    </div>
+
+    <div>
+      <label class="block font-bold text-text-secondary mb-1">
+        {{
+          isEn()
+            ? 'Detailed Subtitle (English):'
+            : (langService.isArabic() ? 'الوصف الفرعي التفصيلي:' : 'Detailed Subtitle (Arabic):')
+        }}
+      </label>
+      <textarea
+        rows="2"
+        [ngModel]="getField('placementSubtitleAr', 'placementSubtitleEn')"
+        (ngModelChange)="setField('placementSubtitleAr', 'placementSubtitleEn', $event)"
+        [placeholder]="
+          isEn()
+            ? 'Diagnostic test description...'
+            : (langService.isArabic() ? 'وصف مميزات الاختبار التشخيصي...' : 'Diagnostic test description...')
+        "
+        class="w-full px-4 py-2.5 rounded-xl border border-surface-border bg-surface-card text-text-primary leading-relaxed"
+      ></textarea>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div>
+        <label class="block font-bold text-text-secondary mb-1">
+          {{
+            isEn()
+              ? 'Feature 1 (English):'
+              : (langService.isArabic() ? 'الميزة الأولى:' : 'Feature 1 (Arabic):')
+          }}
+        </label>
+        <input
+          type="text"
+          [ngModel]="getField('placementFeature1Ar', 'placementFeature1En')"
+          (ngModelChange)="setField('placementFeature1Ar', 'placementFeature1En', $event)"
+          [placeholder]="
+            isEn()
+              ? 'e.g.: Instant intelligent assessment'
+              : (langService.isArabic() ? 'مثال: تقييم ذكي ومباشر' : 'e.g.: Instant intelligent assessment')
+          "
+          class="w-full px-3.5 py-2 rounded-xl border border-surface-border bg-surface-card text-text-primary font-bold"
+        />
+      </div>
+      <div>
+        <label class="block font-bold text-text-secondary mb-1">
+          {{
+            isEn()
+              ? 'Feature 2 (English):'
+              : (langService.isArabic() ? 'الميزة الثانية:' : 'Feature 2 (Arabic):')
+          }}
+        </label>
+        <input
+          type="text"
+          [ngModel]="getField('placementFeature2Ar', 'placementFeature2En')"
+          (ngModelChange)="setField('placementFeature2Ar', 'placementFeature2En', $event)"
+          [placeholder]="
+            isEn()
+              ? 'e.g.: Detailed strengths and weaknesses report'
+              : (langService.isArabic() ? 'مثال: تقرير مفصل بنقاط القوة والضعف' : 'e.g.: Detailed strengths and weaknesses report')
+          "
+          class="w-full px-3.5 py-2 rounded-xl border border-surface-border bg-surface-card text-text-primary font-bold"
+        />
+      </div>
+      <div>
+        <label class="block font-bold text-text-secondary mb-1">
+          {{
+            isEn()
+              ? 'Feature 3 (English):'
+              : (langService.isArabic() ? 'الميزة الثالثة:' : 'Feature 3 (Arabic):')
+          }}
+        </label>
+        <input
+          type="text"
+          [ngModel]="getField('placementFeature3Ar', 'placementFeature3En')"
+          (ngModelChange)="setField('placementFeature3Ar', 'placementFeature3En', $event)"
+          [placeholder]="
+            isEn()
+              ? 'e.g.: 1-on-1 follow-up with Eng. Heba'
+              : (langService.isArabic() ? 'مثال: متابعة شخصية من م/ هبة عبدالوهاب' : 'e.g.: 1-on-1 follow-up with Eng. Heba')
+          "
+          class="w-full px-3.5 py-2 rounded-xl border border-surface-border bg-surface-card text-text-primary font-bold"
+        />
+      </div>
+    </div>
+  </div>
+
+  <!-- 5. Curricula & Academic Tracks Section -->
+  <div class="p-5 rounded-2xl border border-surface-border bg-surface-bg space-y-4">
+    <div class="flex items-center gap-2 text-emerald-600 font-black text-sm pb-2 border-b border-surface-border">
+      <app-icon name="book-open" [size]="16" />
+      <h4>
+        {{
+          isEn()
+            ? 'Curricula & Academic Tracks (English)'
+            : (langService.isArabic() ? 'قسم المناهج والمسارات الأكاديمية' : 'Curricula & Academic Tracks (Arabic)')
+        }}
+      </h4>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div>
+        <label class="block font-bold text-text-secondary mb-1">
+          {{ isEn() ? 'Section Badge (English):' : (langService.isArabic() ? 'شارة القسم:' : 'Section Badge:') }}
+        </label>
+        <input
+          type="text"
+          [ngModel]="getField('curriculumBadgeAr', 'curriculumBadgeEn')"
+          (ngModelChange)="setField('curriculumBadgeAr', 'curriculumBadgeEn', $event)"
+          [placeholder]="
+            isEn()
+              ? 'e.g.: Academic Curricula & Tracks'
+              : (langService.isArabic() ? 'مثال: المسارات الأكاديمية والمناهج' : 'e.g.: Academic Curricula & Tracks')
+          "
+          class="w-full px-4 py-2.5 rounded-xl border border-surface-border bg-surface-card text-text-primary font-bold"
+        />
+      </div>
+      <div>
+        <label class="block font-bold text-text-secondary mb-1">
+          {{
+            isEn()
+              ? 'Curricula Section Title (English):'
+              : (langService.isArabic() ? 'عنوان قسم المناهج:' : 'Curricula Section Title (Arabic):')
+          }}
+        </label>
+        <input
+          type="text"
+          [ngModel]="getField('curriculumTitleAr', 'curriculumTitleEn')"
+          (ngModelChange)="setField('curriculumTitleAr', 'curriculumTitleEn', $event)"
+          [placeholder]="
+            isEn()
+              ? 'e.g.: Choose your curriculum and start excellence'
+              : (langService.isArabic() ? 'مثال: اختر منهجك الدراسي وابدأ رحلة التفوق' : 'e.g.: Choose your curriculum and start excellence')
+          "
+          class="w-full px-4 py-2.5 rounded-xl border border-surface-border bg-surface-card text-text-primary font-bold"
+        />
+      </div>
+    </div>
+
+    <div>
+      <label class="block font-bold text-text-secondary mb-1">
+        {{
+          isEn()
+            ? 'Curricula Section Subtitle (English):'
+            : (langService.isArabic() ? 'الوصف الفرعي لقسم المناهج:' : 'Curricula Section Subtitle (Arabic):')
+        }}
+      </label>
+      <input
+        type="text"
+        [ngModel]="getField('curriculumSubtitleAr', 'curriculumSubtitleEn')"
+        (ngModelChange)="setField('curriculumSubtitleAr', 'curriculumSubtitleEn', $event)"
+        [placeholder]="
+          isEn()
+            ? 'e.g.: Comprehensive curricula designed with highest quality'
+            : (langService.isArabic() ? 'مثال: مناهج تعليمية متكاملة مصممة بأعلى معايير الجودة' : 'e.g.: Comprehensive curricula designed with highest quality')
+        "
+        class="w-full px-4 py-2.5 rounded-xl border border-surface-border bg-surface-card text-text-primary"
+      />
+    </div>
+  </div>
+
+  <!-- 6. Testimonials Section Copy -->
+  <div class="p-4 sm:p-5 rounded-2xl border border-surface-border bg-surface-bg space-y-4">
+    <div class="flex items-center gap-2 text-brand-gold font-black text-sm pb-2 border-b border-surface-border">
+      <app-icon name="message-circle" [size]="16" />
+      <h4>
+        {{
+          isEn()
+            ? 'Testimonials Section (English)'
+            : (langService.isArabic() ? 'قسم آراء الطلاب وأولياء الأمور' : 'Testimonials Section (Arabic)')
+        }}
+      </h4>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div>
+        <label class="block font-bold text-text-secondary mb-1">
+          {{
+            isEn()
+              ? 'Section Badge (English):'
+              : (langService.isArabic() ? 'شارة القسم:' : 'Section Badge (Arabic):')
+          }}
+        </label>
+        <input
+          type="text"
+          [ngModel]="getField('testimonialsBadgeAr', 'testimonialsBadgeEn')"
+          (ngModelChange)="setField('testimonialsBadgeAr', 'testimonialsBadgeEn', $event)"
+          [placeholder]="
+            isEn()
+              ? 'e.g.: Success Stories'
+              : (langService.isArabic() ? 'مثال: قصص النجاح' : 'e.g.: Success Stories')
+          "
+          class="w-full px-4 py-2.5 rounded-xl border border-surface-border bg-surface-card text-text-primary font-bold"
+        />
+      </div>
+      <div>
+        <label class="block font-bold text-text-secondary mb-1">
+          {{
+            isEn()
+              ? 'Section Title (English):'
+              : (langService.isArabic() ? 'عنوان القسم:' : 'Section Title (Arabic):')
+          }}
+        </label>
+        <input
+          type="text"
+          [attr.data-testid]="'cms-testimonials-title-' + testIdSuffix()"
+          [ngModel]="getField('testimonialsTitleAr', 'testimonialsTitleEn')"
+          (ngModelChange)="setField('testimonialsTitleAr', 'testimonialsTitleEn', $event)"
+          [placeholder]="
+            isEn()
+              ? 'e.g.: Student & Parent Reviews'
+              : (langService.isArabic() ? 'مثال: آراء الطلاب وأولياء الأمور' : 'e.g.: Student & Parent Reviews')
+          "
+          class="w-full px-4 py-2.5 rounded-xl border border-surface-border bg-surface-card text-text-primary font-bold"
+        />
+      </div>
+    </div>
+
+    <div>
+      <label class="block font-bold text-text-secondary mb-1">
+        {{
+          isEn()
+            ? 'Testimonials Subtitle (English):'
+            : (langService.isArabic() ? 'الوصف التقديمي لقسم الآراء:' : 'Testimonials Subtitle (Arabic):')
+        }}
+      </label>
+      <input
+        type="text"
+        [ngModel]="getField('testimonialsSubtitleAr', 'testimonialsSubtitleEn')"
+        (ngModelChange)="setField('testimonialsSubtitleAr', 'testimonialsSubtitleEn', $event)"
+        [placeholder]="
+          isEn()
+            ? 'e.g.: Real student reviews.'
+            : (langService.isArabic() ? 'مثال: تجارب طلابنا وأولياء الأمور.' : 'e.g.: Real student reviews.')
+        "
+        class="w-full px-4 py-2.5 rounded-xl border border-surface-border bg-surface-card text-text-primary"
+      />
+    </div>
+  </div>
+</div>

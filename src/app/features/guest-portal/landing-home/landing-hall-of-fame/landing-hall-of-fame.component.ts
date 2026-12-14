@@ -33,13 +33,7 @@ export interface IPodiumSlotView {
   standalone: true,
   imports: [CommonModule, RouterLink, AppIconComponent, ProgressiveBlurImgDirective],
   templateUrl: './landing-hall-of-fame.component.html',
-  styles: [`
-    .landing-deep-section {
-      contain: layout style;
-      content-visibility: auto;
-      contain-intrinsic-size: auto 900px;
-    }
-  `],
+  styleUrl: './landing-hall-of-fame.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class LandingHallOfFameComponent {

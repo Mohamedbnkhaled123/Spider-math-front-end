@@ -10,7 +10,6 @@ import {
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
 import { ImageCompressorUploaderComponent } from '../../../../shared/components/image-compressor-uploader/image-compressor-uploader.component';
-import { ScheduleAlarmPickerComponent } from '../../../../shared/components/schedule-alarm-picker/schedule-alarm-picker.component';
 import {
   ADMIN_GULF_COUNTRIES,
   AdminCurriculumCatalogService,
@@ -18,6 +17,10 @@ import {
   AdminIntlDivisionCode
 } from '../../shared/admin-curriculum-catalog.service';
 import { AssessmentLectureOption, AssessmentSettingsFormValue } from '../assessment-studio.models';
+import {
+  AssessmentScheduleAndModulesComponent,
+  AssessmentSettingsFieldPatch
+} from './assessment-schedule-and-modules/assessment-schedule-and-modules.component';
 
 @Component({
   selector: 'app-assessment-settings-form',
@@ -27,7 +30,7 @@ import { AssessmentLectureOption, AssessmentSettingsFormValue } from '../assessm
     FormsModule,
     AppIconComponent,
     ImageCompressorUploaderComponent,
-    ScheduleAlarmPickerComponent
+    AssessmentScheduleAndModulesComponent
   ],
   templateUrl: './assessment-settings-form.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -130,6 +133,10 @@ export class AssessmentSettingsFormComponent {
       ...this.formValue(),
       [key]: value
     });
+  }
+
+  onChildFieldPatched(patch: AssessmentSettingsFieldPatch): void {
+    this.patchField(patch.key, patch.value);
   }
 
   isAttemptSelected(val: number): boolean {

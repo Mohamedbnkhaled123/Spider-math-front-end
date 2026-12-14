@@ -49,17 +49,7 @@ export interface IDirectRegistrationSuccess {
   standalone: true,
   imports: [CommonModule, FormsModule, AppIconComponent],
   templateUrl: './login-student-signup-tab.component.html',
-  styles: [`
-    @keyframes shake {
-      0%, 100% { transform: translateX(0); }
-      20%, 60% { transform: translateX(-4px); }
-      40%, 80% { transform: translateX(4px); }
-    }
-
-    .animate-shake {
-      animation: shake 0.4s ease-in-out;
-    }
-  `],
+  styleUrl: './login-student-signup-tab.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class LoginStudentSignupTabComponent {

@@ -22,7 +22,7 @@ import { PreventContextCopyDirective } from '../../directives/prevent-context-co
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
 import { loadPdfJsLib } from '../../../core/utils/pdfjs-loader.util';
 import { IPdfPrintEvent } from './protected-pdf-canvas.models';
-import { printProtectedPdfDocument, stampCanvasWatermark } from './protected-pdf-print.util';
+import { printProtectedPdfDocument } from './protected-pdf-print.util';
 import {
   DEFAULT_PAGE_BASE_SIZE,
   PageBaseSize,
@@ -30,13 +30,18 @@ import {
   applyViewportCenter,
   buildPdfStreamUrl,
   captureViewportCenter,
-  clampPinchZoomScale,
   collectVisiblePages,
   computeTargetPageScrollTop,
   detectActivePage,
-  getTouchPinchMetrics,
   parsePdfStreamError
 } from './protected-pdf-viewport.util';
+import {
+  ProtectedPdfGestureController,
+  createSheetsIntersectionObserver,
+  pickClosestQueuedPage,
+  pruneStaleRenderedPages,
+  renderProtectedPdfSinglePage
+} from './protected-pdf-canvas.engine';
 
 const SCROLL_PRELOAD_MARGIN_PX = 700;
 const LARGE_PDF_PRUNE_THRESHOLD = 24;
@@ -107,15 +112,7 @@ export class ProtectedPdfCanvasComponent implements OnDestroy {
   private scrollLockTimer: ReturnType<typeof setTimeout> | null = null;
   private scrollLockTarget: number | null = null;
   private isDestroyed = false;
-
-  private panPointerId: number | null = null;
-  private panOrigin = { x: 0, y: 0, scrollLeft: 0, scrollTop: 0 };
-  private pinchState: {
-    startDistance: number;
-    startZoom: number;
-    center: ViewportCenter | null;
-    changed: boolean;
-  } | null = null;
+  private readonly gestures = new ProtectedPdfGestureController();
 
   constructor() {
     effect(() => {
@@ -166,14 +163,14 @@ export class ProtectedPdfCanvasComponent implements OnDestroy {
   zoomIn(): void {
     if (this.zoomScale() >= 2.5) return;
     const center = captureViewportCenter(this.pdfViewport()?.nativeElement);
-    this.zoomScale.update(s => Math.min(2.5, Math.round((s + 0.25) * 100) / 100));
+    this.zoomScale.update((s) => Math.min(2.5, Math.round((s + 0.25) * 100) / 100));
     this.handleZoomChange(center);
   }
 
   zoomOut(): void {
     if (this.zoomScale() <= 0.75) return;
     const center = captureViewportCenter(this.pdfViewport()?.nativeElement);
-    this.zoomScale.update(s => Math.max(0.75, Math.round((s - 0.25) * 100) / 100));
+    this.zoomScale.update((s) => Math.max(0.75, Math.round((s - 0.25) * 100) / 100));
     this.handleZoomChange(center);
   }
 
@@ -185,31 +182,24 @@ export class ProtectedPdfCanvasComponent implements OnDestroy {
   }
 
   onViewportPointerDown(event: PointerEvent): void {
-    if (event.pointerType !== 'mouse' || event.button !== 0) return;
-    const el = this.pdfViewport()?.nativeElement;
-    if (!el || (el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1)) return;
-
-    this.onUserManualScrollIntent();
-    this.panPointerId = event.pointerId;
-    this.panOrigin = { x: event.clientX, y: event.clientY, scrollLeft: el.scrollLeft, scrollTop: el.scrollTop };
-    this.isPanning.set(true);
-    try { el.setPointerCapture?.(event.pointerId); } catch {}
-    event.preventDefault();
+    this.gestures.onPointerDown(
+      event,
+      this.pdfViewport()?.nativeElement,
+      () => this.onUserManualScrollIntent(),
+      (panning) => this.isPanning.set(panning)
+    );
   }
 
   onViewportPointerMove(event: PointerEvent): void {
-    if (this.panPointerId !== event.pointerId) return;
-    const el = this.pdfViewport()?.nativeElement;
-    if (!el) return;
-    el.scrollLeft = this.panOrigin.scrollLeft - (event.clientX - this.panOrigin.x);
-    el.scrollTop = this.panOrigin.scrollTop - (event.clientY - this.panOrigin.y);
+    this.gestures.onPointerMove(event, this.pdfViewport()?.nativeElement);
   }
 
   onViewportPointerUp(event: PointerEvent): void {
-    if (this.panPointerId !== event.pointerId) return;
-    try { this.pdfViewport()?.nativeElement?.releasePointerCapture?.(event.pointerId); } catch {}
-    this.panPointerId = null;
-    this.isPanning.set(false);
+    this.gestures.onPointerUp(
+      event,
+      this.pdfViewport()?.nativeElement,
+      (panning) => this.isPanning.set(panning)
+    );
   }
 
   onUserManualScrollIntent(): void {
@@ -217,42 +207,23 @@ export class ProtectedPdfCanvasComponent implements OnDestroy {
   }
 
   onViewportTouchStart(event: TouchEvent): void {
-    this.clearScrollLock();
-    const metrics = getTouchPinchMetrics(event.touches);
-    if (!metrics) {
-      this.pinchState = null;
-      return;
-    }
-    this.pinchState = {
-      startDistance: metrics.distance,
-      startZoom: this.zoomScale(),
-      center: captureViewportCenter(this.pdfViewport()?.nativeElement),
-      changed: false
-    };
+    this.gestures.onTouchStart(
+      event,
+      this.pdfViewport()?.nativeElement,
+      this.zoomScale(),
+      () => this.clearScrollLock()
+    );
   }
 
   onViewportTouchMove(event: TouchEvent): void {
-    if (!this.pinchState) return;
-    const metrics = getTouchPinchMetrics(event.touches);
-    if (!metrics) return;
-
-    event.preventDefault();
-    const nextZoom = clampPinchZoomScale(this.pinchState.startZoom * (metrics.distance / this.pinchState.startDistance));
-    if (nextZoom === this.zoomScale()) return;
-
-    this.pinchState.changed = true;
-    this.zoomScale.set(nextZoom);
-    this.restoreViewportCenterDeferred(this.pinchState.center);
+    this.gestures.onTouchMove(event, this.zoomScale(), (nextZoom, center) => {
+      this.zoomScale.set(nextZoom);
+      this.restoreViewportCenterDeferred(center);
+    });
   }
 
   onViewportTouchEnd(event: TouchEvent): void {
-    if (!this.pinchState || (event.touches && event.touches.length >= 2)) return;
-    const didZoomChange = this.pinchState.changed;
-    const center = this.pinchState.center;
-    this.pinchState = null;
-    if (didZoomChange) {
-      this.handleZoomChange(center);
-    }
+    this.gestures.onTouchEnd(event, (center) => this.handleZoomChange(center));
   }
 
   onViewportScroll(): void {
@@ -283,7 +254,7 @@ export class ProtectedPdfCanvasComponent implements OnDestroy {
     if (this.hasLoadedDoc()) this.enqueuePagesAround(target);
 
     const viewportEl = this.pdfViewport()?.nativeElement;
-    const sheetEl = this.pageSheets().find(r => Number(r.nativeElement.getAttribute('data-page')) === target)?.nativeElement;
+    const sheetEl = this.pageSheets().find((r) => Number(r.nativeElement.getAttribute('data-page')) === target)?.nativeElement;
     if (!viewportEl || !sheetEl) return;
 
     const top = computeTargetPageScrollTop(viewportEl, sheetEl);
@@ -329,7 +300,7 @@ export class ProtectedPdfCanvasComponent implements OnDestroy {
     const viewportEl = this.pdfViewport()?.nativeElement;
     if (!viewportEl || !this.hasLoadedDoc() || this.isDestroyed) return;
 
-    const sheetEls = this.pageSheets().map(r => r.nativeElement);
+    const sheetEls = this.pageSheets().map((r) => r.nativeElement);
     const detected = detectActivePage(viewportEl, sheetEls, this.totalPages(), this.currentPage());
 
     if (this.scrollLockTarget !== null) {
@@ -376,7 +347,7 @@ export class ProtectedPdfCanvasComponent implements OnDestroy {
     this.errorMessage.set(null);
 
     loadPdfJsLib()
-      .then(lib => {
+      .then((lib) => {
         if (!this.isDestroyed && docGen === this.documentGeneration) this.fetchBinaryPdfStream(lib, docGen);
       })
       .catch(() => {
@@ -439,20 +410,16 @@ export class ProtectedPdfCanvasComponent implements OnDestroy {
 
   private setupIntersectionObserver(sheets: readonly ElementRef<HTMLDivElement>[]): void {
     const vpEl = this.pdfViewport()?.nativeElement;
-    if (typeof IntersectionObserver === 'undefined' || !vpEl) return;
+    if (!vpEl) return;
     this.observer?.disconnect();
-    this.observer = new IntersectionObserver(
-      entries => {
-        if (this.isDestroyed || !this.hasLoadedDoc()) return;
-        const visible = entries
-          .filter(e => e.isIntersecting)
-          .map(e => Number(e.target.getAttribute('data-page')))
-          .filter(p => p >= 1 && p <= this.totalPages());
-        if (visible.length > 0) this.enqueuePages(visible);
-      },
-      { root: vpEl, rootMargin: `${SCROLL_PRELOAD_MARGIN_PX}px 0px`, threshold: 0.01 }
+    this.observer = createSheetsIntersectionObserver(
+      vpEl,
+      sheets,
+      SCROLL_PRELOAD_MARGIN_PX,
+      () => this.totalPages(),
+      () => !this.isDestroyed && this.hasLoadedDoc(),
+      (visible) => this.enqueuePages(visible)
     );
-    sheets.forEach(ref => this.observer!.observe(ref.nativeElement));
   }
 
   private enqueuePagesAround(center: number): void {
@@ -480,14 +447,14 @@ export class ProtectedPdfCanvasComponent implements OnDestroy {
     try {
       while (!this.isDestroyed && docGen === this.documentGeneration && this.pdfDoc && this.queuedPages.size > 0) {
         const anchor = this.currentPage();
-        const nextPage = [...this.queuedPages].sort((a, b) => Math.abs(a - anchor) - Math.abs(b - anchor) || a - b)[0];
+        const nextPage = pickClosestQueuedPage(this.queuedPages, anchor);
         this.queuedPages.delete(nextPage);
 
         const targetScale = this.zoomScale();
         if (this.renderedZoomByPage.get(nextPage) === targetScale) continue;
         if (this.totalPages() > LARGE_PDF_PRUNE_THRESHOLD && Math.abs(nextPage - anchor) > LARGE_PDF_KEEP_RADIUS) continue;
 
-        const canvas = this.pageCanvases().find(r => Number(r.nativeElement.getAttribute('data-page')) === nextPage)?.nativeElement;
+        const canvas = this.pageCanvases().find((r) => Number(r.nativeElement.getAttribute('data-page')) === nextPage)?.nativeElement;
         if (!canvas) continue;
 
         this.activeRenderPage = nextPage;
@@ -503,64 +470,53 @@ export class ProtectedPdfCanvasComponent implements OnDestroy {
     }
   }
 
-  private async renderSinglePage(pageNum: number, canvas: HTMLCanvasElement, targetScale: number, docGen: number): Promise<void> {
+  private async renderSinglePage(
+    pageNum: number,
+    canvas: HTMLCanvasElement,
+    targetScale: number,
+    docGen: number
+  ): Promise<void> {
     try {
-      const page = await this.pdfDoc.getPage(pageNum);
-      if (this.isDestroyed || docGen !== this.documentGeneration) return;
+      const rendered = await renderProtectedPdfSinglePage({
+        pdfDoc: this.pdfDoc,
+        pageNum,
+        canvas,
+        targetScale,
+        watermarkText: this.watermarkText(),
+        basePageSizes: this.basePageSizes,
+        isStale: () => this.isDestroyed || docGen !== this.documentGeneration,
+        getCurrentZoomScale: () => this.zoomScale(),
+        onBaseSizeChanged: () => this.pageDimensionsVersion.update((v) => v + 1),
+        onTaskCreated: (task) => {
+          this.activeRenderTask = task;
+        },
+        onTaskCleared: () => {
+          this.activeRenderTask = null;
+        },
+        onZoomChangedMidRender: (p) => {
+          this.queuedPages.add(p);
+        }
+      });
+      if (!rendered) return;
 
-      const baseVp = page.getViewport({ scale: 1.0 });
-      const prev = this.basePageSizes.get(pageNum);
-      if (!prev || Math.abs(prev.width - baseVp.width) > 1 || Math.abs(prev.height - baseVp.height) > 1) {
-        this.basePageSizes.set(pageNum, { width: baseVp.width, height: baseVp.height });
-        this.pageDimensionsVersion.update(v => v + 1);
-      }
-
-      const dpr = typeof window !== 'undefined' ? Math.min(Math.max(window.devicePixelRatio || 1, 1), 2) : 1;
-      const bitmapScale = Math.min(targetScale * dpr, 3.0);
-      const dprRatio = bitmapScale / targetScale;
-      const viewport = page.getViewport({ scale: bitmapScale });
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
-
-      canvas.width = Math.round(viewport.width);
-      canvas.height = Math.round(viewport.height);
-      ctx.direction = 'ltr';
-
-      this.activeRenderTask = page.render({ canvasContext: ctx, viewport });
-      await this.activeRenderTask.promise;
-      this.activeRenderTask = null;
-
-      if (this.isDestroyed || docGen !== this.documentGeneration) return;
-      if (this.zoomScale() !== targetScale) { this.queuedPages.add(pageNum); return; }
-
-      stampCanvasWatermark(ctx, viewport.width / dprRatio, viewport.height / dprRatio, this.watermarkText(), dprRatio);
       this.renderedZoomByPage.set(pageNum, targetScale);
-      this.renderedPages.update(s => (s.has(pageNum) ? s : new Set(s).add(pageNum)));
-      this.pruneDistantPages();
+      this.renderedPages.update((s) => (s.has(pageNum) ? s : new Set(s).add(pageNum)));
+      const pruned = pruneStaleRenderedPages(
+        this.renderedZoomByPage,
+        this.renderedPages(),
+        this.pageCanvases(),
+        this.totalPages(),
+        this.currentPage(),
+        LARGE_PDF_PRUNE_THRESHOLD,
+        LARGE_PDF_KEEP_RADIUS
+      );
+      if (pruned) this.renderedPages.set(pruned);
       this.pageRendered.emit({ currentPage: this.currentPage(), totalPages: this.totalPages() });
     } catch (err: any) {
       if (err?.name !== 'RenderingCancelledException') console.error('PDF rendering failed:', err);
     } finally {
       this.activeRenderTask = null;
     }
-  }
-
-  private pruneDistantPages(): void {
-    if (this.totalPages() <= LARGE_PDF_PRUNE_THRESHOLD) return;
-    const anchor = this.currentPage();
-    const stale = [...this.renderedZoomByPage.keys()].filter(p => Math.abs(p - anchor) > LARGE_PDF_KEEP_RADIUS);
-    if (stale.length === 0) return;
-
-    this.renderedPages.update(prev => {
-      const next = new Set(prev);
-      for (const p of stale) {
-        this.renderedZoomByPage.delete(p);
-        next.delete(p);
-        const canvas = this.pageCanvases().find(r => Number(r.nativeElement.getAttribute('data-page')) === p)?.nativeElement;
-        if (canvas) { canvas.width = 0; canvas.height = 0; }
-      }
-      return next;
-    });
   }
 
   private resetDocumentState(): void {
@@ -573,7 +529,7 @@ export class ProtectedPdfCanvasComponent implements OnDestroy {
     this.renderedZoomByPage.clear();
     this.queuedPages.clear();
     this.renderedPages.set(new Set());
-    this.pageDimensionsVersion.update(v => v + 1);
+    this.pageDimensionsVersion.update((v) => v + 1);
   }
 
   private setScrollLock(targetPage: number): void {

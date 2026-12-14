@@ -1,0 +1,51 @@
+import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { LangService } from '../../../../../core/seo-theme-i18n/lang.service';
+import { AppIconComponent } from '../../../../../shared/components/app-icon/app-icon.component';
+import { ScheduleAlarmPickerComponent } from '../../../../../shared/components/schedule-alarm-picker/schedule-alarm-picker.component';
+import { AssessmentSettingsFormValue } from '../../assessment-studio.models';
+
+export interface AttemptOptionItem {
+  value: number;
+  labelAr: string;
+  labelEn: string;
+}
+
+export interface AssessmentSettingsFieldPatch {
+  key: keyof AssessmentSettingsFormValue;
+  value: any;
+}
+
+@Component({
+  selector: 'app-assessment-schedule-and-modules',
+  standalone: true,
+  imports: [CommonModule, FormsModule, AppIconComponent, ScheduleAlarmPickerComponent],
+  templateUrl: './assessment-schedule-and-modules.component.html',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'block' }
+})
+export class AssessmentScheduleAndModulesComponent {
+  readonly langService = inject(LangService);
+
+  readonly mode = input<'create' | 'edit'>('create');
+  readonly formValue = input.required<AssessmentSettingsFormValue>();
+  readonly hasEssayQuestions = input<boolean>(false);
+  readonly isLectureGateActive = input<boolean>(false);
+  readonly attemptOptions = input<readonly AttemptOptionItem[]>([]);
+
+  readonly fieldPatched = output<AssessmentSettingsFieldPatch>();
+  readonly multiModuleToggled = output<void>();
+
+  patchField<K extends keyof AssessmentSettingsFormValue>(
+    key: K,
+    value: AssessmentSettingsFormValue[K]
+  ): void {
+    this.fieldPatched.emit({ key, value });
+  }
+
+  isAttemptSelected(val: number): boolean {
+    const current = this.formValue().maxAttempts;
+    return val === 99 ? current >= 90 : current === val;
+  }
+}

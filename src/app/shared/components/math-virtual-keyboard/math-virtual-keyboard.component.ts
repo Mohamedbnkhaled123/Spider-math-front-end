@@ -15,14 +15,9 @@ import {
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
-import katex from 'katex';
 import { AppIconComponent } from '../app-icon/app-icon.component';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
-import {
-  ensureKatexStylesLoaded,
-  normalizeForKaTeX,
-  sanitizeKatexRenderedHtml
-} from '../math-formula/math-formula.models';
+import { ensureKatexStylesLoaded } from '../math-formula/math-formula.models';
 import {
   MathKeyboardCategory,
   MATH_CATEGORY_TABS,
@@ -55,28 +50,13 @@ import {
   updateMatrixTemplateStyle,
   updateTemplateSlotValue
 } from './math-template-session.helper';
-
-const KEY_KATEX_HTML_CACHE = new Map<string, string>();
-
-function renderStaticKeyKatex(displayLatex: string): string {
-  const cached = KEY_KATEX_HTML_CACHE.get(displayLatex);
-  if (cached !== undefined) return cached;
-  ensureKatexStylesLoaded();
-  try {
-    const html = sanitizeKatexRenderedHtml(
-      katex.renderToString(displayLatex, {
-        displayMode: false,
-        throwOnError: false,
-        strict: 'ignore',
-        output: 'html'
-      })
-    );
-    KEY_KATEX_HTML_CACHE.set(displayLatex, html);
-    return html;
-  } catch {
-    return '';
-  }
-}
+import {
+  copyLatexTextToClipboard,
+  doesCursorSymbolMatchTemplate,
+  renderLiveTemplateKatex,
+  renderStaticKeyKatex,
+  shouldPreventKeyboardFocusLoss
+} from './math-keyboard-render.util';
 
 @Component({
   selector: 'app-math-virtual-keyboard',
@@ -125,22 +105,8 @@ export class MathVirtualKeyboardComponent implements OnDestroy {
     return tmpl ? compileTemplateLatex(tmpl) : '';
   });
   readonly templateLivePreviewHtml = computed<SafeHtml | null>(() => {
-    const latex = this.templateKaTeXPreview();
-    if (!latex) return null;
-    ensureKatexStylesLoaded();
-    try {
-      const html = sanitizeKatexRenderedHtml(
-        katex.renderToString(normalizeForKaTeX(latex), {
-          displayMode: false,
-          throwOnError: false,
-          strict: 'ignore',
-          output: 'html'
-        })
-      );
-      return this.sanitizer.bypassSecurityTrustHtml(html);
-    } catch {
-      return null;
-    }
+    const html = renderLiveTemplateKatex(this.templateKaTeXPreview());
+    return html ? this.sanitizer.bypassSecurityTrustHtml(html) : null;
   });
   readonly isVisualEditorTarget = computed(() => isVisualMathEditorTarget(this.targetInput()));
   readonly categoryTabs = computed(() => MATH_CATEGORY_TABS);
@@ -228,43 +194,14 @@ export class MathVirtualKeyboardComponent implements OnDestroy {
     const latexToCopy = tmpl ? compileTemplateLatex(tmpl) : atomCtx?.originalLatex || '';
     if (!latexToCopy) return;
 
-    const markCopied = () => {
+    copyLatexTextToClipboard(latexToCopy, () => {
       this.justCopiedSymbol.set(true);
       if (this.copyFeedbackTimer) clearTimeout(this.copyFeedbackTimer);
       this.copyFeedbackTimer = setTimeout(() => {
         this.justCopiedSymbol.set(false);
         this.copyFeedbackTimer = null;
       }, 1500);
-    };
-
-    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-      navigator.clipboard.writeText(latexToCopy).then(markCopied, () => {
-        this.fallbackCopyText(latexToCopy);
-        markCopied();
-      });
-      return;
-    }
-
-    this.fallbackCopyText(latexToCopy);
-    markCopied();
-  }
-
-  private fallbackCopyText(text: string): void {
-    if (typeof document === 'undefined') return;
-    const ta = document.createElement('textarea');
-    ta.value = text;
-    ta.setAttribute('readonly', 'true');
-    ta.style.position = 'fixed';
-    ta.style.opacity = '0';
-    document.body.appendChild(ta);
-    ta.select();
-    try {
-      document.execCommand('copy');
-    } catch {
-      // Ignore unsupported execCommand environments
-    } finally {
-      document.body.removeChild(ta);
-    }
+    });
   }
 
   deleteEditingSymbol(): void {
@@ -382,14 +319,9 @@ export class MathVirtualKeyboardComponent implements OnDestroy {
   }
 
   preventFocusLoss(event: Event): void {
-    if (
-      typeof PointerEvent !== 'undefined' &&
-      event instanceof PointerEvent &&
-      event.pointerType === 'touch'
-    ) {
-      return;
+    if (shouldPreventKeyboardFocusLoss(event)) {
+      event.preventDefault();
     }
-    event.preventDefault();
   }
 
   getKeyDisplayHtml(key: IMathSymbolKey): SafeHtml | null {
@@ -421,12 +353,11 @@ export class MathVirtualKeyboardComponent implements OnDestroy {
 
     if (effectiveTemplate) {
       const atCursor = this.symbolAtCursor();
-      const matchesCursorType =
-        !!atCursor &&
-        (atCursor.type === effectiveTemplate ||
-          (atCursor.type === 'LOG' && effectiveTemplate === 'LOG_BASE'));
-      if (matchesCursorType) this.editExistingSymbol(atCursor);
-      else this.openVisualTemplate(effectiveTemplate);
+      if (doesCursorSymbolMatchTemplate(atCursor, effectiveTemplate)) {
+        this.editExistingSymbol(atCursor);
+      } else {
+        this.openVisualTemplate(effectiveTemplate);
+      }
       return;
     }
 

@@ -1,0 +1,148 @@
+import {
+  AcademicTermCode,
+  CurriculumCode
+} from '../../core/constants/curriculum-tree.constant';
+import {
+  AdminTab,
+  AssessmentAdminItem,
+  BatchedNotificationItem,
+  UnitPackageAdminItem
+} from './super-admin-dashboard.models';
+
+export const VALID_ADMIN_TABS: readonly AdminTab[] = [
+  'analytics',
+  'curriculum',
+  'assessments',
+  'grading',
+  'students',
+  'leads_cms'
+];
+
+export interface PersistedAdminShellPrefs {
+  tab: AdminTab | null;
+  curriculum: CurriculumCode | null;
+  grade: string;
+  term: AcademicTermCode | null;
+}
+
+export function readPersistedAdminPrefs(): PersistedAdminShellPrefs {
+  const prefs: PersistedAdminShellPrefs = {
+    tab: null,
+    curriculum: null,
+    grade: '',
+    term: null
+  };
+  try {
+    const savedTab = localStorage.getItem('spider_admin_active_tab') as AdminTab | null;
+    if (savedTab && VALID_ADMIN_TABS.includes(savedTab)) {
+      prefs.tab = savedTab;
+    }
+    const savedCurriculum = localStorage.getItem(
+      'spider_admin_selected_curriculum'
+    ) as CurriculumCode | null;
+    if (savedCurriculum) {
+      prefs.curriculum = savedCurriculum;
+    }
+    prefs.grade = localStorage.getItem('spider_admin_selected_grade') || '';
+    const savedTerm = localStorage.getItem(
+      'spider_admin_selected_term'
+    ) as AcademicTermCode | null;
+    if (savedTerm) {
+      prefs.term = savedTerm;
+    }
+  } catch {}
+  return prefs;
+}
+
+export function persistAdminStorageKey(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value);
+  } catch {}
+}
+
+export function mapAdminBatchedNotifications(
+  list: any[],
+  isAr: boolean
+): BatchedNotificationItem[] {
+  return list.map((n) => {
+    let curriculum = isAr ? 'إشعار النظام' : 'System Alert';
+    if (n.alert_category === 'ADMIN_DEVICE_APPROVAL_REQ') {
+      curriculum = isAr ? 'اعتماد الأجهزة' : 'Device Approval';
+    } else if (n.alert_category === 'ADMIN_BATCHED_SUBMISSIONS') {
+      curriculum = isAr ? 'تصحيح الواجبات' : 'Submissions';
+    } else if (n.alert_category === 'ADMIN_NEW_LEAD_INSTANT') {
+      curriculum = isAr ? 'عملاء جدد' : 'New Leads';
+    }
+
+    return {
+      id: n._id,
+      batchCount: (n as any).batch_counter || 1,
+      assessmentTitle: isAr ? n.title_ar : (n.title_en || n.title_ar),
+      curriculum,
+      gradeLevel: '—',
+      timestamp: n.created_at
+        ? new Date(n.created_at).toLocaleTimeString(isAr ? 'ar-EG' : 'en-US', {
+            hour: '2-digit',
+            minute: '2-digit'
+          })
+        : '',
+      isRead: !!n.is_read,
+      actionUrl: n.action_url || null,
+      alertCategory: n.alert_category,
+      body: isAr ? n.body_ar : (n.body_en || n.body_ar)
+    };
+  });
+}
+
+export function resolveAdminNotificationTarget(
+  item: BatchedNotificationItem
+): { type: 'tab'; tab: AdminTab } | { type: 'url'; url: string } | null {
+  const cat = item.alertCategory || '';
+  const url = item.actionUrl || '';
+  if (cat === 'ADMIN_BATCHED_SUBMISSIONS' || url.includes('grading')) {
+    return { type: 'tab', tab: 'grading' };
+  }
+  if (cat === 'ADMIN_DEVICE_APPROVAL_REQ' || url.includes('device') || url.includes('student')) {
+    return { type: 'tab', tab: 'students' };
+  }
+  if (cat === 'ADMIN_NEW_LEAD_INSTANT' || url.includes('lead')) {
+    return { type: 'tab', tab: 'leads_cms' };
+  }
+  if (url && !url.startsWith('/admin')) {
+    return { type: 'url', url };
+  }
+  return null;
+}
+
+export function downloadAdminBackupFile(data: unknown): void {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = window.URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `spider_math_complete_backup_${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+  window.URL.revokeObjectURL(url);
+}
+
+export function mergeSavedAssessmentIntoUnits(
+  list: UnitPackageAdminItem[],
+  asm: AssessmentAdminItem
+): UnitPackageAdminItem[] {
+  return list.map((u) => {
+    const exists = (u.assessments || []).some((a) => a.id === asm.id);
+    const updatedAssessments = exists
+      ? u.assessments.map((a) => (a.id === asm.id ? asm : a))
+      : u.id === asm.unitId
+        ? [...(u.assessments || []), asm]
+        : u.assessments || [];
+    const updatedLectures = (u.lectures || []).map((l) => {
+      const hasThisAsm = updatedAssessments.find((a) => a.lectureId === l.id);
+      return {
+        ...l,
+        hasAssessment: !!hasThisAsm,
+        assessmentId: hasThisAsm ? hasThisAsm.id : undefined
+      };
+    });
+    return { ...u, lectures: updatedLectures, assessments: updatedAssessments };
+  });
+}

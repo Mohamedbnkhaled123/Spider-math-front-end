@@ -43,6 +43,7 @@ import {
   resolveDefaultPlayerMode
 } from './grade-student-preview-modal.models';
 import { GradeStudentPreviewService } from './grade-student-preview.service';
+import { GradePreviewQuizzesTabComponent } from './grade-preview-quizzes-tab/grade-preview-quizzes-tab.component';
 
 @Component({
   selector: 'app-grade-student-preview-modal',
@@ -52,7 +53,8 @@ import { GradeStudentPreviewService } from './grade-student-preview.service';
     FormsModule,
     AppIconComponent,
     ProtectedYoutubePlayerComponent,
-    ProtectedPdfCanvasComponent
+    ProtectedPdfCanvasComponent,
+    GradePreviewQuizzesTabComponent
   ],
   templateUrl: './grade-student-preview-modal.component.html',
   styleUrl: './grade-student-preview-modal.component.scss',

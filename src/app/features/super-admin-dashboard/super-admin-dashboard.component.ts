@@ -38,6 +38,15 @@ import {
   AdminDashboardDataService,
   DEFAULT_ADMIN_CMS_CONFIG
 } from './services/admin-dashboard-data.service';
+import {
+  VALID_ADMIN_TABS,
+  downloadAdminBackupFile,
+  mapAdminBatchedNotifications,
+  mergeSavedAssessmentIntoUnits,
+  persistAdminStorageKey,
+  readPersistedAdminPrefs,
+  resolveAdminNotificationTarget
+} from './admin-shell-navigation.helper';
 
 import {
   AdminTab,
@@ -120,38 +129,9 @@ export class SuperAdminDashboardComponent implements OnInit {
   readonly cmsConfig = signal<CmsConfigAdminItem>({ ...DEFAULT_ADMIN_CMS_CONFIG });
 
   // Batched Notifications Center
-  readonly batchedNotifications = computed<BatchedNotificationItem[]>(() => {
-    const list = this.notificationsService.notifications();
-    const isAr = this.langService.isArabic();
-    return list.map((n) => {
-      let curriculum = isAr ? 'إشعار النظام' : 'System Alert';
-      if (n.alert_category === 'ADMIN_DEVICE_APPROVAL_REQ') {
-        curriculum = isAr ? 'اعتماد الأجهزة' : 'Device Approval';
-      } else if (n.alert_category === 'ADMIN_BATCHED_SUBMISSIONS') {
-        curriculum = isAr ? 'تصحيح الواجبات' : 'Submissions';
-      } else if (n.alert_category === 'ADMIN_NEW_LEAD_INSTANT') {
-        curriculum = isAr ? 'عملاء جدد' : 'New Leads';
-      }
-
-      return {
-        id: n._id,
-        batchCount: (n as any).batch_counter || 1,
-        assessmentTitle: isAr ? n.title_ar : (n.title_en || n.title_ar),
-        curriculum,
-        gradeLevel: '—',
-        timestamp: n.created_at
-          ? new Date(n.created_at).toLocaleTimeString(isAr ? 'ar-EG' : 'en-US', {
-              hour: '2-digit',
-              minute: '2-digit'
-            })
-          : '',
-        isRead: !!n.is_read,
-        actionUrl: n.action_url || null,
-        alertCategory: n.alert_category,
-        body: isAr ? n.body_ar : (n.body_en || n.body_ar)
-      };
-    });
-  });
+  readonly batchedNotifications = computed<BatchedNotificationItem[]>(() =>
+    mapAdminBatchedNotifications(this.notificationsService.notifications(), this.langService.isArabic())
+  );
 
   // Dynamic Analytics KPI Snapshot
   readonly analyticsSnapshot = computed<AnalyticsSnapshot>(() => ({
@@ -176,49 +156,23 @@ export class SuperAdminDashboardComponent implements OnInit {
       return;
     }
 
-    const validTabs: AdminTab[] = [
-      'analytics',
-      'curriculum',
-      'assessments',
-      'grading',
-      'students',
-      'leads_cms'
-    ];
-    let savedGrade = '';
-    try {
-      const savedTab = localStorage.getItem('spider_admin_active_tab') as AdminTab | null;
-      if (savedTab && validTabs.includes(savedTab)) {
-        this.activeTab.set(savedTab);
-      }
-      const savedCurriculum = localStorage.getItem(
-        'spider_admin_selected_curriculum'
-      ) as CurriculumCode | null;
-      if (savedCurriculum) {
-        this.selectedCurriculum.set(savedCurriculum);
-      }
-      savedGrade = localStorage.getItem('spider_admin_selected_grade') || '';
-      if (savedGrade) {
-        this.selectedGrade.set(savedGrade);
-      }
-      const savedTerm = localStorage.getItem(
-        'spider_admin_selected_term'
-      ) as AcademicTermCode | null;
-      if (savedTerm) {
-        this.selectedTerm.set(savedTerm);
-      }
-    } catch {}
+    const prefs = readPersistedAdminPrefs();
+    if (prefs.tab) this.activeTab.set(prefs.tab);
+    if (prefs.curriculum) this.selectedCurriculum.set(prefs.curriculum);
+    if (prefs.grade) this.selectedGrade.set(prefs.grade);
+    if (prefs.term) this.selectedTerm.set(prefs.term);
 
     this.route.queryParamMap
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((params) => {
         const tabParam = params.get('tab') as AdminTab | null;
-        if (tabParam && validTabs.includes(tabParam)) {
+        if (tabParam && VALID_ADMIN_TABS.includes(tabParam)) {
           this.activeTab.set(tabParam);
         }
       });
 
     this.hydrateFromSwrCache();
-    this.fetchActiveGrades(savedGrade);
+    this.fetchActiveGrades(prefs.grade);
     this.fetchRealAtlasData();
     this.fetchCurriculumUnits();
     this.fetchLeads();
@@ -228,34 +182,25 @@ export class SuperAdminDashboardComponent implements OnInit {
 
   private hydrateFromSwrCache(): void {
     const cachedActiveGrades = this.swrCache.get<string[]>('admin_active_grades');
-    if (cachedActiveGrades && cachedActiveGrades.length > 0) {
-      this.activeGrades.set(cachedActiveGrades);
-    }
+    if (cachedActiveGrades && cachedActiveGrades.length > 0) this.activeGrades.set(cachedActiveGrades);
+
     const cachedStudents = this.swrCache.get<StudentAdminSummary[]>('admin_students_list');
-    if (cachedStudents && cachedStudents.length > 0) {
-      this.studentsList.set(cachedStudents);
-    }
+    if (cachedStudents && cachedStudents.length > 0) this.studentsList.set(cachedStudents);
+
     const cachedDevices = this.swrCache.get<PendingDeviceRequest[]>('admin_pending_devices');
-    if (cachedDevices) {
-      this.pendingDevices.set(cachedDevices);
-    }
+    if (cachedDevices) this.pendingDevices.set(cachedDevices);
+
     const cachedGrading = this.swrCache.get<PendingEssayGrading[]>('admin_pending_grading');
-    if (cachedGrading) {
-      this.pendingGrading.set(cachedGrading);
-    }
+    if (cachedGrading) this.pendingGrading.set(cachedGrading);
+
     const cachedLeads = this.swrCache.get<LeadAdminItem[]>('admin_leads_list');
-    if (cachedLeads && cachedLeads.length > 0) {
-      this.leadsList.set(cachedLeads);
-    }
+    if (cachedLeads && cachedLeads.length > 0) this.leadsList.set(cachedLeads);
+
     const cachedCms = this.swrCache.get<CmsConfigAdminItem>('admin_cms_config');
-    if (cachedCms) {
-      this.cmsConfig.set(cachedCms);
-    }
-    const unitsKey = this.currentUnitsCacheKey();
-    const cachedUnits = this.swrCache.get<UnitPackageAdminItem[]>(unitsKey);
-    if (cachedUnits && cachedUnits.length > 0) {
-      this.unitsList.set(cachedUnits);
-    }
+    if (cachedCms) this.cmsConfig.set(cachedCms);
+
+    const cachedUnits = this.swrCache.get<UnitPackageAdminItem[]>(this.currentUnitsCacheKey());
+    if (cachedUnits && cachedUnits.length > 0) this.unitsList.set(cachedUnits);
   }
 
   private currentUnitsCacheKey(): string {
@@ -367,8 +312,8 @@ export class SuperAdminDashboardComponent implements OnInit {
     this.viewTransition.run(() => {
       this.activeTab.set(tab);
       if (isPlatformBrowser(this.platformId)) {
+        persistAdminStorageKey('spider_admin_active_tab', tab);
         try {
-          localStorage.setItem('spider_admin_active_tab', tab);
           window.scrollTo({ top: 0, behavior: 'instant' });
         } catch {}
       }
@@ -392,13 +337,7 @@ export class SuperAdminDashboardComponent implements OnInit {
     this.dataService.exportPlatformBackup().subscribe({
       next: (data) => {
         this.isExportingBackup.set(false);
-        const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `spider_math_complete_backup_${new Date().toISOString().slice(0, 10)}.json`;
-        a.click();
-        window.URL.revokeObjectURL(url);
+        downloadAdminBackupFile(data);
         this.triggerToast('تم تصدير النسخة الاحتياطية', 'success');
       },
       error: () => {
@@ -476,20 +415,11 @@ export class SuperAdminDashboardComponent implements OnInit {
       this.markNotificationAsRead(item.id);
     }
     this.isDesktopNotificationsOpen.set(false);
-    const cat = item.alertCategory || '';
-    const url = item.actionUrl || '';
-    if (cat === 'ADMIN_BATCHED_SUBMISSIONS' || url.includes('grading')) {
-      this.setTab('grading');
-    } else if (
-      cat === 'ADMIN_DEVICE_APPROVAL_REQ' ||
-      url.includes('device') ||
-      url.includes('student')
-    ) {
-      this.setTab('students');
-    } else if (cat === 'ADMIN_NEW_LEAD_INSTANT' || url.includes('lead')) {
-      this.setTab('leads_cms');
-    } else if (url && !url.startsWith('/admin')) {
-      this.router.navigateByUrl(url);
+    const target = resolveAdminNotificationTarget(item);
+    if (target?.type === 'tab') {
+      this.setTab(target.tab);
+    } else if (target?.type === 'url') {
+      this.router.navigateByUrl(target.url);
     }
   }
 
@@ -497,9 +427,7 @@ export class SuperAdminDashboardComponent implements OnInit {
   onCurriculumChanged(curr: CurriculumCode): void {
     this.selectedCurriculum.set(curr);
     if (isPlatformBrowser(this.platformId)) {
-      try {
-        localStorage.setItem('spider_admin_selected_curriculum', curr);
-      } catch {}
+      persistAdminStorageKey('spider_admin_selected_curriculum', curr);
     }
     const track = CANONICAL_CURRICULUM_TREE.find((c) => c.code === curr);
     const active = this.activeGrades();
@@ -508,9 +436,7 @@ export class SuperAdminDashboardComponent implements OnInit {
     if (newGrade) {
       this.selectedGrade.set(newGrade);
       if (isPlatformBrowser(this.platformId)) {
-        try {
-          localStorage.setItem('spider_admin_selected_grade', newGrade);
-        } catch {}
+        persistAdminStorageKey('spider_admin_selected_grade', newGrade);
       }
     }
     this.fetchCurriculumUnits();
@@ -519,9 +445,7 @@ export class SuperAdminDashboardComponent implements OnInit {
   onGradeChanged(grade: string): void {
     this.selectedGrade.set(grade);
     if (isPlatformBrowser(this.platformId)) {
-      try {
-        localStorage.setItem('spider_admin_selected_grade', grade);
-      } catch {}
+      persistAdminStorageKey('spider_admin_selected_grade', grade);
     }
     this.fetchCurriculumUnits();
   }
@@ -529,9 +453,7 @@ export class SuperAdminDashboardComponent implements OnInit {
   onTermChanged(term: AcademicTermCode): void {
     this.selectedTerm.set(term);
     if (isPlatformBrowser(this.platformId)) {
-      try {
-        localStorage.setItem('spider_admin_selected_term', term);
-      } catch {}
+      persistAdminStorageKey('spider_admin_selected_term', term);
     }
     this.fetchCurriculumUnits();
   }
@@ -565,23 +487,7 @@ export class SuperAdminDashboardComponent implements OnInit {
 
   onAssessmentSaved(asm: AssessmentAdminItem): void {
     this.unitsList.update((list) => {
-      const updated = list.map((u) => {
-        const exists = (u.assessments || []).some((a) => a.id === asm.id);
-        const updatedAssessments = exists
-          ? u.assessments.map((a) => (a.id === asm.id ? asm : a))
-          : u.id === asm.unitId
-            ? [...(u.assessments || []), asm]
-            : u.assessments || [];
-        const updatedLectures = (u.lectures || []).map((l) => {
-          const hasThisAsm = updatedAssessments.find((a) => a.lectureId === l.id);
-          return {
-            ...l,
-            hasAssessment: !!hasThisAsm,
-            assessmentId: hasThisAsm ? hasThisAsm.id : undefined
-          };
-        });
-        return { ...u, lectures: updatedLectures, assessments: updatedAssessments };
-      });
+      const updated = mergeSavedAssessmentIntoUnits(list, asm);
       this.swrCache.set(this.currentUnitsCacheKey(), updated);
       return updated;
     });

@@ -1,0 +1,283 @@
+@let asm = assessment();
+<!-- Existing Questions List -->
+<div class="space-y-3">
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <h4 class="font-black text-text-primary">
+      {{
+        langService.isArabic()
+          ? ('الأسئلة الحالية بالامتحان (' + asm.questions.length + ' أسئلة):')
+          : ('Current Assessment Questions (' + asm.questions.length + ' questions):')
+      }}
+    </h4>
+
+    @if (asm.isMultiModule) {
+      <div class="p-1 rounded-2xl bg-surface-bg border border-surface-border flex items-center gap-1 text-xs">
+        <button
+          type="button"
+          (click)="store.selectModuleFilterTab('ALL')"
+          class="py-1 px-3 rounded-xl font-bold transition-all cursor-pointer flex items-center gap-1.5"
+          [class.bg-brand-primary]="store.moduleFilterTab() === 'ALL'"
+          [class.text-white]="store.moduleFilterTab() === 'ALL'"
+          [class.text-text-secondary]="store.moduleFilterTab() !== 'ALL'"
+          data-testid="module-filter-all-btn"
+        >
+          <span>{{ langService.isArabic() ? 'كل الأسئلة' : 'All' }}</span>
+          <span class="px-1.5 rounded-full text-[10px] font-mono">{{ asm.questions.length }}</span>
+        </button>
+        <button
+          type="button"
+          (click)="store.selectModuleFilterTab(1)"
+          class="py-1 px-3 rounded-xl font-bold transition-all cursor-pointer flex items-center gap-1.5"
+          [class.bg-brand-primary]="store.moduleFilterTab() === 1"
+          [class.text-white]="store.moduleFilterTab() === 1"
+          [class.text-text-secondary]="store.moduleFilterTab() !== 1"
+          data-testid="module-filter-1-btn"
+        >
+          <span>{{ langService.isArabic() ? 'الموديول 1' : 'Mod 1' }}</span>
+          <span class="px-1.5 rounded-full text-[10px] font-mono">{{ store.module1QuestionsCount() }}</span>
+        </button>
+        <button
+          type="button"
+          (click)="store.selectModuleFilterTab(2)"
+          class="py-1 px-3 rounded-xl font-bold transition-all cursor-pointer flex items-center gap-1.5"
+          [class.bg-brand-primary]="store.moduleFilterTab() === 2"
+          [class.text-white]="store.moduleFilterTab() === 2"
+          [class.text-text-secondary]="store.moduleFilterTab() !== 2"
+          data-testid="module-filter-2-btn"
+        >
+          <span>{{ langService.isArabic() ? 'الموديول 2' : 'Mod 2' }}</span>
+          <span class="px-1.5 rounded-full text-[10px] font-mono">{{ store.module2QuestionsCount() }}</span>
+        </button>
+      </div>
+    }
+  </div>
+
+  @for (q of store.editorFilteredQuestions(); track q.id; let idx = $index) {
+    <div
+      [id]="cardIdPrefix() + q.id"
+      (copy)="savedCardCopied.emit($event)"
+      class="p-4 rounded-2xl border-[2.5px] bg-surface-card space-y-3 transition-all shadow-xs"
+      [class.border-surface-border]="store.editingQuestionId() !== q.id"
+      [class.border-amber-500]="store.editingQuestionId() === q.id"
+      [class.ring-1]="store.editingQuestionId() === q.id"
+      [class.ring-amber-500/30]="store.editingQuestionId() === q.id"
+    >
+      @if (store.editingQuestionId() === q.id) {
+        <div [attr.data-testid]="inlineEditorTestId()">
+          <app-admin-question-composer
+            mode="inline-edit"
+            [draft]="store.composerDraft()"
+            [questionNumber]="editingQuestionOrder() ?? (q.order || (idx + 1))"
+            [isMultiModule]="!!asm.isMultiModule"
+            [cachedFilePageNumber]="store.cachedFileSession()?.pageNumber ?? null"
+            [showTypeSwitcher]="true"
+            [useExternalLightbox]="true"
+            [originalSnapshot]="store.composerOriginalSnapshot()"
+            [canUndoToOriginal]="store.isComposerDirtyFromOriginal()"
+            [radioGroupName]="'inlineCorrectChoice_' + q.id"
+            (draftChange)="store.applyComposerDraft($event)"
+            (saveRequested)="saveQuestionRequested.emit()"
+            (cancelRequested)="cancelEditRequested.emit()"
+            (undoToOriginalRequested)="undoToOriginalRequested.emit()"
+            (pasted)="store.onComposerPasted()"
+            (mcqKeyChanged)="store.onMcqKeyChanged()"
+            (manualSliceRequested)="store.openManualSlicerForExistingQuestion(q)"
+            (changeCachedFileRequested)="store.isAiExtractionModalOpen.set(true)"
+            (editorFocused)="store.mathKeyboardTarget.set($event)"
+            (keyboardRequested)="keyboardRequested.emit($event)"
+            (atomEditRequested)="atomEditRequested.emit($event)"
+            (imagePreviewRequested)="imagePreviewRequested.emit($event)"
+          />
+        </div>
+      } @else {
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="w-6 h-6 rounded-lg bg-surface-bg border border-surface-border flex items-center justify-center font-mono font-bold text-xs text-text-primary">
+              {{ q.order }}
+            </span>
+            @if (asm.isMultiModule) {
+              <span
+                class="px-2 py-0.5 rounded-full text-[10px] font-bold border"
+                [class.bg-blue-500/10]="q.moduleIndex !== 2"
+                [class.border-blue-500/20]="q.moduleIndex !== 2"
+                [class.text-blue-500]="q.moduleIndex !== 2"
+                [class.bg-purple-500/10]="q.moduleIndex === 2"
+                [class.border-purple-500/20]="q.moduleIndex === 2"
+                [class.text-purple-500]="q.moduleIndex === 2"
+              >
+                {{ q.moduleIndex === 2 ? (langService.isArabic() ? 'الموديول 2' : 'Module 2') : (langService.isArabic() ? 'الموديول 1' : 'Module 1') }}
+              </span>
+            }
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-surface-bg text-text-muted">
+              @if (q.type === 'MCQ') {
+                {{ langService.isArabic() ? 'اختيار من متعدد' : 'Multiple Choice' }}
+              } @else if (q.type === 'INPUT_TEXT') {
+                {{ langService.isArabic() ? 'إدخال نص / إجابة قصيرة' : 'Short Answer / Text Input' }}
+              } @else {
+                {{ langService.isArabic() ? 'مسألة مقالية أو بيانية' : 'Essay / Graphing' }}
+              }
+            </span>
+            <span class="font-bold text-emerald-500 font-mono text-xs">
+              {{ q.points }} {{ langService.isArabic() ? 'درجات' : 'Pts' }}
+            </span>
+          </div>
+
+          <div class="flex items-center gap-1">
+            <button
+              type="button"
+              (click)="store.moveQuestionUp(q)"
+              [disabled]="!store.canMoveQuestionUp(q)"
+              class="p-1.5 rounded-xl border border-surface-border hover:bg-surface-bg disabled:opacity-30 disabled:pointer-events-none text-text-muted hover:text-text-primary transition-colors cursor-pointer"
+              [title]="langService.isArabic() ? 'رفع ترتيب السؤال للأعلى' : 'Move Question Up'"
+              data-testid="move-question-up-btn"
+            >
+              <app-icon name="arrow-up" [size]="13" />
+            </button>
+            <button
+              type="button"
+              (click)="store.moveQuestionDown(q)"
+              [disabled]="!store.canMoveQuestionDown(q)"
+              class="p-1.5 rounded-xl border border-surface-border hover:bg-surface-bg disabled:opacity-30 disabled:pointer-events-none text-text-muted hover:text-text-primary transition-colors cursor-pointer"
+              [title]="langService.isArabic() ? 'خفض ترتيب السؤال للأسفل' : 'Move Question Down'"
+              data-testid="move-question-down-btn"
+            >
+              <app-icon name="arrow-down" [size]="13" />
+            </button>
+            @if (store.cachedFileSession()) {
+              <button
+                type="button"
+                (click)="store.openManualSlicerForExistingQuestion(q)"
+                class="p-1.5 rounded-lg text-text-muted hover:text-amber-500 hover:bg-amber-500/10 transition-all cursor-pointer flex items-center gap-1 text-xs"
+              >
+                <app-icon name="image" [size]="14" />
+                <span class="text-[11px] font-bold hidden sm:inline">{{ langService.isArabic() ? 'قص من الملف' : 'Crop' }}</span>
+              </button>
+            }
+            <button
+              type="button"
+              (click)="copyQuestionRequested.emit(q)"
+              class="p-1.5 rounded-lg transition-all cursor-pointer flex items-center gap-1 text-xs"
+              [class.text-emerald-600]="copiedQuestionId() === q.id"
+              [class.bg-emerald-500/10]="copiedQuestionId() === q.id"
+              [class.text-text-muted]="copiedQuestionId() !== q.id"
+              [class.hover:text-brand-primary]="copiedQuestionId() !== q.id"
+              [class.hover:bg-brand-primary/10]="copiedQuestionId() !== q.id"
+              [title]="langService.isArabic() ? 'نسخ السؤال والخيارات' : 'Copy Question + Options'"
+              data-testid="copy-question-options-btn"
+            >
+              <app-icon [name]="copiedQuestionId() === q.id ? 'check' : 'copy'" [size]="14" />
+              <span class="text-[11px] font-bold hidden sm:inline">
+                {{ langService.isArabic() ? 'نسخ السؤال والخيارات' : 'Copy Question + Options' }}
+              </span>
+            </button>
+            <button
+              type="button"
+              (click)="editQuestionRequested.emit(q)"
+              class="p-1.5 rounded-lg transition-all cursor-pointer flex items-center gap-1 text-xs text-text-muted hover:text-amber-500 hover:bg-amber-500/10"
+            >
+              <app-icon name="edit" [size]="14" />
+              <span class="text-[11px] font-bold hidden sm:inline">{{ langService.isArabic() ? 'تعديل' : 'Edit' }}</span>
+            </button>
+            <button
+              type="button"
+              (click)="store.deleteQuestion(q.order)"
+              class="p-1.5 text-text-muted hover:text-rose-500 hover:bg-rose-500/10 rounded-lg transition-all cursor-pointer"
+            >
+              <app-icon name="trash" [size]="14" />
+            </button>
+          </div>
+        </div>
+
+        <div class="text-xs text-text-primary leading-relaxed">
+          <app-math-formula [text]="q.textAr" />
+        </div>
+
+        @if (q.questionImageUrl; as qImgUrl) {
+          <button
+            type="button"
+            (click)="imagePreviewRequested.emit(qImgUrl)"
+            class="group inline-flex flex-col items-start rounded-xl border border-surface-border hover:border-brand-primary/60 bg-surface-bg/60 p-1.5 cursor-zoom-in transition-all focus:outline-none focus:ring-2 focus:ring-brand-primary/40"
+            [title]="langService.isArabic() ? 'انقر لتكبير صورة المسألة' : 'Click to enlarge question image'"
+            data-testid="editor-question-image-trigger"
+          >
+            <img
+              [src]="qImgUrl"
+              [alt]="langService.isArabic() ? 'صورة المسألة' : 'Question image'"
+              loading="lazy"
+              decoding="async"
+              class="max-h-48 rounded-lg object-contain transition-transform duration-200 group-hover:scale-[1.02]"
+            />
+            <span class="mt-1 inline-flex items-center gap-1 text-[10px] font-bold text-text-muted group-hover:text-brand-primary transition-colors">
+              <app-icon name="maximize" [size]="11" />
+              <span>{{ langService.isArabic() ? 'انقر لتكبير الصورة' : 'Click to enlarge' }}</span>
+            </span>
+          </button>
+        }
+
+        @if (q.type === 'MCQ') {
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            @for (opt of q.options; track $index) {
+              <div
+                class="p-2.5 rounded-xl border text-xs flex items-center justify-between"
+                [class.border-emerald-500]="q.correctOptionIndex === $index"
+                [class.bg-emerald-500/10]="q.correctOptionIndex === $index"
+                [class.text-emerald-600]="q.correctOptionIndex === $index"
+                [class.border-surface-border]="q.correctOptionIndex !== $index"
+              >
+                <div class="flex items-center gap-2 min-w-0">
+                  <span
+                    class="font-bold font-mono text-xs lowercase shrink-0"
+                    [class.text-emerald-600]="q.correctOptionIndex === $index"
+                    [class.text-text-muted]="q.correctOptionIndex !== $index"
+                  >
+                    {{ optionPrefixes[$index] || (($index + 1) + ':') }}
+                  </span>
+                  <app-math-formula [text]="cleanOptionText(opt)" />
+                </div>
+                @if (q.correctOptionIndex === $index) {
+                  <span class="text-[10px] font-bold flex items-center gap-1 shrink-0">
+                    <app-icon name="check" [size]="12" />
+                    <span>{{ langService.isArabic() ? 'الإجابة الصحيحة' : 'Correct Answer' }}</span>
+                  </span>
+                }
+              </div>
+            }
+          </div>
+        } @else if (q.type === 'INPUT_TEXT') {
+          <div class="p-2.5 rounded-xl border border-emerald-500/25 bg-emerald-500/5 space-y-1.5">
+            <span class="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 block">
+              {{ langService.isArabic() ? 'الإجابات المقبولة للتصحيح التلقائي:' : 'Accepted Auto-Graded Answers:' }}
+            </span>
+            <div class="flex flex-wrap gap-1.5">
+              @for (ans of (q.acceptedAnswers || []); track $index) {
+                <span class="px-2.5 py-0.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 font-mono text-xs font-bold">
+                  {{ ans }}
+                </span>
+              } @empty {
+                <span class="text-[11px] text-amber-600 dark:text-amber-400">
+                  {{ langService.isArabic() ? 'لم تُحدد إجابات مقبولة بعد' : 'No accepted answers configured' }}
+                </span>
+              }
+            </div>
+          </div>
+        }
+      }
+    </div>
+  } @empty {
+    <div class="py-8 text-center text-text-muted">
+      {{ langService.isArabic() ? 'لا توجد أسئلة بعد.' : 'No questions yet.' }}
+    </div>
+  }
+
+  <div class="pt-4 pb-2 flex flex-col sm:flex-row items-center justify-center gap-3">
+    <button
+      type="button"
+      (click)="store.resetQuestionForm(); scrollToComposerRequested.emit()"
+      class="w-full sm:w-auto px-6 py-3.5 rounded-2xl border-2 border-dashed border-brand-primary/50 hover:border-brand-primary bg-brand-primary/5 hover:bg-brand-primary/10 text-brand-primary font-black text-xs sm:text-sm flex items-center justify-center gap-2 transition-all cursor-pointer shadow-sm"
+      data-testid="bottom-add-question-btn"
+    >
+      <app-icon name="plus" [size]="16" />
+      <span>{{ langService.isArabic() ? 'إضافة سؤال جديد' : 'Add Question' }}</span>
+    </button>
+  </div>
+</div>

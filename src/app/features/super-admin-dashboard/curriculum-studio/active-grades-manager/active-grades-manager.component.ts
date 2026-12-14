@@ -4,11 +4,12 @@ import { FormsModule } from '@angular/forms';
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
 import { CurriculumGradesStore } from '../services/curriculum-grades.store';
+import { ActiveGradesModalsComponent } from './active-grades-modals/active-grades-modals.component';
 
 @Component({
   selector: 'app-active-grades-manager',
   standalone: true,
-  imports: [CommonModule, FormsModule, AppIconComponent],
+  imports: [CommonModule, FormsModule, AppIconComponent, ActiveGradesModalsComponent],
   templateUrl: './active-grades-manager.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' }

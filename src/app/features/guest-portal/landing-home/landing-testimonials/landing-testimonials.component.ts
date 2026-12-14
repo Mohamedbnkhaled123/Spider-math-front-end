@@ -31,13 +31,7 @@ const STAGE_LABEL_REPLACEMENTS: Record<string, string> = {
   standalone: true,
   imports: [CommonModule, RouterLink, AppIconComponent],
   templateUrl: './landing-testimonials.component.html',
-  styles: [`
-    .landing-deep-section {
-      contain: layout style;
-      content-visibility: auto;
-      contain-intrinsic-size: auto 900px;
-    }
-  `],
+  styleUrl: './landing-testimonials.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class LandingTestimonialsComponent {

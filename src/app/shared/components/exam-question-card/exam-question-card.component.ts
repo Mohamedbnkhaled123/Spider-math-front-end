@@ -34,32 +34,7 @@ export interface IExamQuestionOption {
     ProgressiveBlurImgDirective
   ],
   templateUrl: './exam-question-card.component.html',
-  styles: [`
-    .question-container {
-      animation: questionSlideIn 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
-    }
-
-    @keyframes questionSlideIn {
-      from {
-        opacity: 0;
-        transform: translateY(10px);
-      }
-      to {
-        opacity: 1;
-        transform: none;
-      }
-    }
-
-    .mcq-option-card {
-      transition: transform 0.12s cubic-bezier(0.2, 0.9, 0.3, 1),
-                  background-color 0.15s ease,
-                  border-color 0.15s ease;
-    }
-
-    .mcq-option-card:active {
-      transform: scale(0.985);
-    }
-  `],
+  styleUrl: './exam-question-card.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class ExamQuestionCardComponent {
