@@ -425,9 +425,50 @@
           </span>
         </div>
 
+        <!-- Mixed Unit Filter (Videos vs Files) -->
+        @if (isMixedUnit()) {
+          <div
+            data-testid="workspace-playlist-type-filter"
+            class="flex items-center gap-1 p-1 rounded-xl bg-surface-bg border border-surface-border mb-3 overflow-x-auto no-scrollbar"
+          >
+            <button
+              type="button"
+              (click)="playlistFilter.set('ALL')"
+              class="flex-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer shrink-0"
+              [class.bg-brand-gold]="playlistFilter() === 'ALL'"
+              [class.text-slate-950]="playlistFilter() === 'ALL'"
+              [class.text-text-secondary]="playlistFilter() !== 'ALL'"
+            >
+              {{ langService.isArabic() ? 'الكل' : 'All' }}
+            </button>
+            <button
+              type="button"
+              (click)="playlistFilter.set('VIDEOS')"
+              class="flex-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer shrink-0 flex items-center justify-center gap-1"
+              [class.bg-brand-gold]="playlistFilter() === 'VIDEOS'"
+              [class.text-slate-950]="playlistFilter() === 'VIDEOS'"
+              [class.text-text-secondary]="playlistFilter() !== 'VIDEOS'"
+            >
+              <app-icon name="video" [size]="11" />
+              <span>{{ langService.isArabic() ? 'فيديوهات' : 'Videos' }}</span>
+            </button>
+            <button
+              type="button"
+              (click)="playlistFilter.set('FILES')"
+              class="flex-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer shrink-0 flex items-center justify-center gap-1"
+              [class.bg-brand-gold]="playlistFilter() === 'FILES'"
+              [class.text-slate-950]="playlistFilter() === 'FILES'"
+              [class.text-text-secondary]="playlistFilter() !== 'FILES'"
+            >
+              <app-icon name="file-text" [size]="11" />
+              <span>{{ langService.isArabic() ? 'ملازم وملفات' : 'Files' }}</span>
+            </button>
+          </div>
+        }
+
         <!-- Lessons List -->
         <div class="space-y-3">
-          @for (item of workspaceData().lectures; track item._id) {
+          @for (item of filteredPlaylistLectures(); track item._id) {
             <div
               (click)="selectLecture(item._id, true)"
               class="lesson-card p-4 rounded-2xl border transition-all duration-200 cursor-pointer flex flex-col gap-2"
@@ -438,7 +479,7 @@
             >
               <div class="flex items-center justify-between">
                 <span class="text-[11px] font-black font-numeric text-text-muted">
-                  0{{ item.order }}
+                  {{ (item.order < 10 ? '0' : '') + item.order }}
                 </span>
 
                 <div class="flex items-center gap-1.5">
@@ -470,7 +511,7 @@
                       <span>{{ langService.isArabic() ? 'ملف' : 'PDF' }}</span>
                     </span>
                   }
-                  @if (item.isCompleted && item.videoDurationSec && item.videoDurationSec > 0) {
+                  @if (item.isCompleted) {
                     <app-icon name="check-circle" [size]="14" className="text-emerald-500" />
                   }
                 </div>

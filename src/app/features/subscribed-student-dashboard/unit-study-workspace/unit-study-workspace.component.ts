@@ -77,6 +77,7 @@ export class UnitStudyWorkspaceComponent implements OnInit, OnDestroy {
 
   // Active view tab: video lecture or PDF handout
   readonly activeTab = signal<'video' | 'pdf'>('video');
+  readonly playlistFilter = signal<'ALL' | 'VIDEOS' | 'FILES'>('ALL');
   readonly isLoading = signal<boolean>(true);
   readonly playbackToken = signal<string>('');
   readonly isLectureLocked = signal<boolean>(false);
@@ -86,6 +87,23 @@ export class UnitStudyWorkspaceComponent implements OnInit, OnDestroy {
     return getUnitMathTheme(this.workspaceData());
   });
   readonly isAssessmentsOnly = computed(() => this.workspaceData().accessScope === 'ASSESSMENTS_ONLY');
+  readonly isMixedUnit = computed(() => {
+    const lecs = this.workspaceData().lectures || [];
+    const hasVideo = lecs.some((l) => Boolean(l.encryptedVideoId || (l.videoDurationSec && l.videoDurationSec > 0)));
+    const hasPdfOnly = lecs.some((l) => !l.encryptedVideoId && (!l.videoDurationSec || l.videoDurationSec <= 0) && Boolean(l.googleDrivePdfFileId));
+    return hasVideo && hasPdfOnly;
+  });
+  readonly filteredPlaylistLectures = computed(() => {
+    const lecs = this.workspaceData().lectures || [];
+    const filter = this.playlistFilter();
+    if (filter === 'VIDEOS') {
+      return lecs.filter((l) => Boolean(l.encryptedVideoId || (l.videoDurationSec && l.videoDurationSec > 0)));
+    }
+    if (filter === 'FILES') {
+      return lecs.filter((l) => !l.encryptedVideoId && (!l.videoDurationSec || l.videoDurationSec <= 0));
+    }
+    return lecs;
+  });
 
   // Workspace Data
   readonly workspaceData = signal<UnitWorkspaceData>({

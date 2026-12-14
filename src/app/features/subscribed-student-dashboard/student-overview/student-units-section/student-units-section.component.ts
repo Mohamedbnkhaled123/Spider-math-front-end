@@ -57,6 +57,14 @@ export class StudentUnitsSectionComponent {
   readonly quizStartRequested = output<StudentDueQuizItem>();
 
   readonly lecturesFilter = signal<'ALL' | 'WATCHED' | 'UNWATCHED'>('ALL');
+  readonly contentTypeFilter = signal<'ALL' | 'VIDEOS' | 'FILES'>('ALL');
+
+  readonly hasVideoLectures = computed(() => this.lectures().some((l) => !this.isFilesOnlyLecture(l)));
+  readonly hasPdfOnlyLectures = computed(() => this.lectures().some((l) => this.isFilesOnlyLecture(l)));
+  readonly isAllFilesOnly = computed(() => this.lectures().length > 0 && !this.hasVideoLectures());
+  readonly isMixedContent = computed(() => this.hasVideoLectures() && this.hasPdfOnlyLectures());
+  readonly videoLecturesCount = computed(() => this.lectures().filter((l) => !this.isFilesOnlyLecture(l)).length);
+  readonly filesOnlyLecturesCount = computed(() => this.lectures().filter((l) => this.isFilesOnlyLecture(l)).length);
 
   readonly quizzesByLectureId = computed<Map<string, StudentDueQuizItem[]>>(() => {
     const map = new Map<string, StudentDueQuizItem[]>();
@@ -100,19 +108,29 @@ export class StudentUnitsSectionComponent {
 
   readonly filteredLectures = computed(() => {
     const filter = this.lecturesFilter();
-    const all = this.lectures();
-    if (filter === 'WATCHED') return all.filter((l) => !this.isFilesOnlyLecture(l) && l.isWatched);
-    if (filter === 'UNWATCHED') return all.filter((l) => !this.isFilesOnlyLecture(l) && !l.isWatched);
-    return all;
+    const typeFilter = this.contentTypeFilter();
+    let list = this.lectures();
+    if (typeFilter === 'VIDEOS') {
+      list = list.filter((l) => !this.isFilesOnlyLecture(l));
+    } else if (typeFilter === 'FILES') {
+      list = list.filter((l) => this.isFilesOnlyLecture(l));
+    }
+    if (filter === 'WATCHED') return list.filter((l) => l.isWatched);
+    if (filter === 'UNWATCHED') return list.filter((l) => !l.isWatched);
+    return list;
   });
 
   readonly totalLecturesCount = computed(() => this.lectures().length);
   readonly watchedLecturesCount = computed(
-    () => this.lectures().filter((l) => !this.isFilesOnlyLecture(l) && l.isWatched).length
+    () => this.lectures().filter((l) => l.isWatched).length
   );
   readonly unwatchedLecturesCount = computed(
-    () => this.lectures().filter((l) => !this.isFilesOnlyLecture(l) && !l.isWatched).length
+    () => this.lectures().filter((l) => !l.isWatched).length
   );
+
+  setContentTypeFilter(filter: 'ALL' | 'VIDEOS' | 'FILES'): void {
+    this.contentTypeFilter.set(filter);
+  }
 
   isFilesOnlyLecture(lec: StudentLectureItem): boolean {
     if (lec.hasVideo === true) return false;

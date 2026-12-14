@@ -323,10 +323,14 @@ export class StudentOverviewFacadeService implements OnDestroy {
           if (generation !== this.unitsGeneration || !cRes?.data) return;
           const unitLectures = mapUnitLecturesFromContents(u, cRes.data.lectures || []);
           const videoLectures = unitLectures.filter((l) => l.hasVideo !== false);
-          const completedCount = videoLectures.filter((l) => l.isWatched).length;
+          const isPdfOnlyUnit = unitLectures.length > 0 && videoLectures.length === 0;
+          const completedCount = isPdfOnlyUnit
+            ? unitLectures.filter((l) => l.isWatched).length
+            : videoLectures.filter((l) => l.isWatched).length;
           const totalCount = unitLectures.length;
-          const pct =
-            videoLectures.length > 0
+          const pct = isPdfOnlyUnit
+            ? Math.round((completedCount / totalCount) * 100)
+            : videoLectures.length > 0
               ? Math.round((completedCount / videoLectures.length) * 100)
               : 0;
 

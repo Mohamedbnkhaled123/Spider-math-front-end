@@ -64,6 +64,10 @@ export class EnrolledUnitCardComponent {
     const raw = Number(this.unit().watchPercentage ?? 0);
     return Number.isFinite(raw) ? Math.min(100, Math.max(0, raw)) : 0;
   });
+  readonly isPdfOnlyUnit = computed(() => {
+    const lecs = this.unit().lectures || [];
+    return lecs.length > 0 && lecs.every((l) => this.isFilesOnlyLecture(l));
+  });
 
   pickTitle(arVal?: string | null, enVal?: string | null, fallback = 'Course Unit'): string {
     return pickLocalizedLabel(this.langService.isArabic(), arVal, enVal, fallback);

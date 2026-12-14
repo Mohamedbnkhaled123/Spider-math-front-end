@@ -1,8 +1,10 @@
-import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, input, output, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
+
+export type LectureContentTypeMode = 'VIDEO' | 'PDF';
 
 export interface UnitFormValue {
   titleAr: string;
@@ -53,6 +55,33 @@ export class UnitAndLectureModalsComponent {
   readonly isSavingLecture = input<boolean>(false);
   readonly lectureClosed = output<void>();
   readonly lectureSaved = output<void>();
+  readonly switchToCreateQuiz = output<void>();
+
+  readonly contentType = signal<LectureContentTypeMode>('VIDEO');
+
+  constructor() {
+    effect(() => {
+      if (!this.isLectureModalOpen()) return;
+      const mode = this.lectureModalMode();
+      const form = this.lectureForm();
+      if (mode === 'edit' && !form.youtubeUrl?.trim() && form.googleDrivePdfFileId?.trim()) {
+        this.contentType.set('PDF');
+      } else {
+        this.contentType.set('VIDEO');
+      }
+    });
+  }
+
+  selectContentType(next: LectureContentTypeMode): void {
+    this.contentType.set(next);
+    if (next === 'PDF') {
+      this.lectureForm().youtubeUrl = '';
+    }
+  }
+
+  onSelectQuizOnly(): void {
+    this.switchToCreateQuiz.emit();
+  }
 
   isFormDiscountValid(): boolean {
     const f = this.unitForm();

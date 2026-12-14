@@ -61,52 +61,120 @@
     <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
       <div>
         <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand-primary/10 text-brand-primary dark:text-brand-accent text-xs font-bold mb-2">
-          <app-icon name="play" [size]="14" />
-          <span>{{ langService.isArabic() ? 'سجل المحاضرات' : 'Lectures Log' }}</span>
+          <app-icon [name]="isAllFilesOnly() ? 'file-text' : 'play'" [size]="14" />
+          <span>
+            {{
+              isAllFilesOnly()
+                ? (langService.isArabic() ? 'الملفات والملازم' : 'Files & Handouts')
+                : (langService.isArabic() ? 'سجل المحاضرات' : 'Lectures Log')
+            }}
+          </span>
         </div>
         <h2 class="text-xl sm:text-2xl font-black text-text-primary">
-          {{ langService.isArabic() ? 'المحاضرات' : 'Lectures' }}
+          {{
+            isAllFilesOnly()
+              ? (langService.isArabic() ? 'الملفات الدراسية' : 'Study Files')
+              : (langService.isArabic() ? 'المحاضرات' : 'Lectures')
+          }}
         </h2>
-        <p class="text-xs text-text-secondary mt-1">
-          {{ langService.isArabic() ? 'مشاهدة 85% تمنحك نقاط تميز وتفتح الكويز.' : 'Watching 85% unlocks quiz & XP.' }}
-        </p>
+        @if (!isAllFilesOnly()) {
+          <p class="text-xs text-text-secondary mt-1" data-testid="lectures-watch-threshold-hint">
+            {{ langService.isArabic() ? 'مشاهدة 85% تمنحك نقاط تميز وتفتح الكويز.' : 'Watching 85% unlocks quiz & XP.' }}
+          </p>
+        } @else {
+          <p class="text-xs text-text-secondary mt-1">
+            {{ langService.isArabic() ? 'افتح الملفات الدراسية وحل الكويزات المرتبطة بها لإتمام الوحدة.' : 'Open study files and complete linked quizzes to finish the unit.' }}
+          </p>
+        }
       </div>
 
-      <div class="flex items-center gap-1 p-1 rounded-2xl bg-surface-bg border border-surface-border self-start md:self-center max-w-full overflow-x-auto no-scrollbar">
-        <button
-          type="button"
-          (click)="setLecturesFilter('ALL')"
-          class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0"
-          [class.bg-brand-primary]="lecturesFilter() === 'ALL'"
-          [class.text-white]="lecturesFilter() === 'ALL'"
-          [class.text-text-secondary]="lecturesFilter() !== 'ALL'"
-        >
-          {{ langService.isArabic() ? ('جميع المحاضرات (' + totalLecturesCount() + ')') : ('All Lectures (' + totalLecturesCount() + ')') }}
-        </button>
+      <div class="flex flex-col items-start md:items-end gap-2 max-w-full">
+        @if (isMixedContent()) {
+          <div
+            data-testid="lectures-content-type-filter"
+            class="flex items-center gap-1 p-1 rounded-2xl bg-surface-bg border border-surface-border max-w-full overflow-x-auto no-scrollbar"
+          >
+            <button
+              type="button"
+              (click)="setContentTypeFilter('ALL')"
+              class="px-3 py-1 rounded-xl text-[11px] font-bold transition-all cursor-pointer shrink-0"
+              [class.bg-brand-gold]="contentTypeFilter() === 'ALL'"
+              [class.text-slate-950]="contentTypeFilter() === 'ALL'"
+              [class.text-text-secondary]="contentTypeFilter() !== 'ALL'"
+            >
+              {{ langService.isArabic() ? 'الكل' : 'All' }}
+            </button>
+            <button
+              type="button"
+              (click)="setContentTypeFilter('VIDEOS')"
+              class="px-3 py-1 rounded-xl text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1 shrink-0"
+              [class.bg-brand-gold]="contentTypeFilter() === 'VIDEOS'"
+              [class.text-slate-950]="contentTypeFilter() === 'VIDEOS'"
+              [class.text-text-secondary]="contentTypeFilter() !== 'VIDEOS'"
+            >
+              <app-icon name="video" [size]="12" />
+              <span>{{ langService.isArabic() ? ('فيديوهات (' + videoLecturesCount() + ')') : ('Videos (' + videoLecturesCount() + ')') }}</span>
+            </button>
+            <button
+              type="button"
+              (click)="setContentTypeFilter('FILES')"
+              class="px-3 py-1 rounded-xl text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1 shrink-0"
+              [class.bg-brand-gold]="contentTypeFilter() === 'FILES'"
+              [class.text-slate-950]="contentTypeFilter() === 'FILES'"
+              [class.text-text-secondary]="contentTypeFilter() !== 'FILES'"
+            >
+              <app-icon name="file-text" [size]="12" />
+              <span>{{ langService.isArabic() ? ('ملازم وملفات (' + filesOnlyLecturesCount() + ')') : ('PDF & Files (' + filesOnlyLecturesCount() + ')') }}</span>
+            </button>
+          </div>
+        }
 
-        <button
-          type="button"
-          (click)="setLecturesFilter('WATCHED')"
-          class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 shrink-0"
-          [class.bg-emerald-600]="lecturesFilter() === 'WATCHED'"
-          [class.text-white]="lecturesFilter() === 'WATCHED'"
-          [class.text-text-secondary]="lecturesFilter() !== 'WATCHED'"
-        >
-          <app-icon name="check-circle" [size]="13" />
-          <span>{{ langService.isArabic() ? ('تمت المشاهدة (' + watchedLecturesCount() + ')') : ('Watched (' + watchedLecturesCount() + ')') }}</span>
-        </button>
+        <div class="flex items-center gap-1 p-1 rounded-2xl bg-surface-bg border border-surface-border max-w-full overflow-x-auto no-scrollbar">
+          <button
+            type="button"
+            (click)="setLecturesFilter('ALL')"
+            class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0"
+            [class.bg-brand-primary]="lecturesFilter() === 'ALL'"
+            [class.text-white]="lecturesFilter() === 'ALL'"
+            [class.text-text-secondary]="lecturesFilter() !== 'ALL'"
+          >
+            {{
+              isAllFilesOnly()
+                ? (langService.isArabic() ? ('الكل (' + totalLecturesCount() + ')') : ('All (' + totalLecturesCount() + ')'))
+                : (langService.isArabic() ? ('جميع المحاضرات (' + totalLecturesCount() + ')') : ('All Lectures (' + totalLecturesCount() + ')'))
+            }}
+          </button>
 
-        <button
-          type="button"
-          (click)="setLecturesFilter('UNWATCHED')"
-          class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 shrink-0"
-          [class.bg-amber-500]="lecturesFilter() === 'UNWATCHED'"
-          [class.text-white]="lecturesFilter() === 'UNWATCHED'"
-          [class.text-text-secondary]="lecturesFilter() !== 'UNWATCHED'"
-        >
-          <app-icon name="clock" [size]="13" />
-          <span>{{ langService.isArabic() ? ('قيد الانتظار (' + unwatchedLecturesCount() + ')') : ('Pending (' + unwatchedLecturesCount() + ')') }}</span>
-        </button>
+          <button
+            type="button"
+            (click)="setLecturesFilter('WATCHED')"
+            class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 shrink-0"
+            [class.bg-emerald-600]="lecturesFilter() === 'WATCHED'"
+            [class.text-white]="lecturesFilter() === 'WATCHED'"
+            [class.text-text-secondary]="lecturesFilter() !== 'WATCHED'"
+          >
+            <app-icon name="check-circle" [size]="13" />
+            <span>
+              {{
+                isAllFilesOnly()
+                  ? (langService.isArabic() ? ('مكتمل (' + watchedLecturesCount() + ')') : ('Completed (' + watchedLecturesCount() + ')'))
+                  : (langService.isArabic() ? ('تمت المشاهدة (' + watchedLecturesCount() + ')') : ('Watched (' + watchedLecturesCount() + ')'))
+              }}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            (click)="setLecturesFilter('UNWATCHED')"
+            class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 shrink-0"
+            [class.bg-amber-500]="lecturesFilter() === 'UNWATCHED'"
+            [class.text-white]="lecturesFilter() === 'UNWATCHED'"
+            [class.text-text-secondary]="lecturesFilter() !== 'UNWATCHED'"
+          >
+            <app-icon name="clock" [size]="13" />
+            <span>{{ langService.isArabic() ? ('قيد الانتظار (' + unwatchedLecturesCount() + ')') : ('Pending (' + unwatchedLecturesCount() + ')') }}</span>
+          </button>
+        </div>
       </div>
     </div>
 
@@ -125,7 +193,15 @@
                 {{ pickBilingual(lec.unitTitleAr, lec.unitTitleEn, 'Course Unit') }}
               </span>
 
-              @if (isFilesOnly) {
+              @if (isFilesOnly && lec.isWatched) {
+                <span
+                  data-testid="lecture-files-only-completed-badge"
+                  class="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 flex items-center gap-1 shrink-0"
+                >
+                  <app-icon name="check-circle" [size]="11" />
+                  <span>{{ langService.isArabic() ? 'مكتمل' : 'Completed' }}</span>
+                </span>
+              } @else if (isFilesOnly) {
                 <span
                   data-testid="lecture-files-only-badge"
                   class="px-2 py-0.5 rounded-full text-[10px] font-black bg-sky-500/10 text-sky-500 border border-sky-500/20 flex items-center gap-1 shrink-0"

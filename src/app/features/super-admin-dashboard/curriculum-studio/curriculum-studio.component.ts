@@ -504,6 +504,11 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
   showLessUnitAssessments = (unitId: string) => this.lecturesStore.showLessUnitAssessments(unitId);
 
   // Assessment Creator & Draft Facade
+  openQuizModalFromLectureModal(): void {
+    const unit = this.lecturesStore.activeUnitForLecture();
+    this.isLectureModalOpen.set(false);
+    if (unit) this.creatorStore.openCreateAssessmentModal(unit);
+  }
   checkForPendingDrafts = () => this.creatorStore.checkForPendingDrafts();
   openCreateAssessmentModal = (unit: UnitPackageAdminItem, targetLectureId?: string) =>
     this.creatorStore.openCreateAssessmentModal(unit, targetLectureId);

@@ -85,8 +85,8 @@ export function mapUnitLecturesFromContents(
         pdfPagesCount,
         durationMinutes: durMinutes,
         videoDurationSec: hasVideo ? (lec.video_duration_sec || durMinutes * 60) : 0,
-        isWatched: hasVideo ? !!lec.isCompleted : false,
-        watchProgressPercentage: hasVideo ? (lec.watchPercentage || 0) : 0,
+        isWatched: !!lec.isCompleted,
+        watchProgressPercentage: hasVideo ? (lec.watchPercentage || 0) : (lec.isCompleted ? 100 : 0),
         xpReward: lec.xp_reward_on_complete || 50,
         actionUrl: lecId ? `/student/units/${unit._id}?lectureId=${lecId}` : `/student/units/${unit._id}`
       };

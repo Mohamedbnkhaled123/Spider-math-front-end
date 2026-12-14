@@ -527,6 +527,7 @@
     [isSavingLecture]="isSavingLecture()"
     (lectureClosed)="isLectureModalOpen.set(false); isEditLectureModalOpen.set(false)"
     (lectureSaved)="isEditLectureModalOpen() ? saveEditedLecture() : saveLecture()"
+    (switchToCreateQuiz)="openQuizModalFromLectureModal()"
   />
 
   <!-- 4. Unified Create Assessment Modal (Section 7 #1) -->

@@ -51,27 +51,34 @@
     </div>
   </div>
 
-  <!-- Watch Percentage Bar -->
-  <div class="space-y-1.5 mb-4">
-    <div class="flex items-center justify-between text-xs">
-      <span class="text-text-secondary font-medium">{{ langService.isArabic() ? 'نسبة المشاهدة' : 'Watch Rate' }}</span>
-      <span data-testid="enrolled-unit-watch-pct" class="font-numeric font-black text-brand-primary dark:text-brand-accent">
-        {{ u.watchPercentage }}%
-      </span>
+  <!-- Watch Percentage Bar (hidden for PDF-only units) -->
+  @if (!isPdfOnlyUnit()) {
+    <div class="space-y-1.5 mb-4" data-testid="enrolled-unit-watch-rate">
+      <div class="flex items-center justify-between text-xs">
+        <span class="text-text-secondary font-medium">{{ langService.isArabic() ? 'نسبة المشاهدة' : 'Watch Rate' }}</span>
+        <span data-testid="enrolled-unit-watch-pct" class="font-numeric font-black text-brand-primary dark:text-brand-accent">
+          {{ u.watchPercentage }}%
+        </span>
+      </div>
+      <div class="w-full h-2 rounded-full bg-surface-bg overflow-hidden relative">
+        <div
+          class="h-full rounded-full transition-all duration-500 bg-gradient-to-r from-brand-primary to-brand-accent"
+          [style.width.%]="clampedWatchPercentage()"
+        ></div>
+      </div>
     </div>
-    <div class="w-full h-2 rounded-full bg-surface-bg overflow-hidden relative">
-      <div
-        class="h-full rounded-full transition-all duration-500 bg-gradient-to-r from-brand-primary to-brand-accent"
-        [style.width.%]="clampedWatchPercentage()"
-      ></div>
-    </div>
-  </div>
+  }
 
-  <!-- Completed Lectures Stats -->
+  <!-- Completed Lectures / Files Stats -->
   <div class="flex items-center justify-between pt-3 border-t border-surface-border text-xs text-text-secondary">
     <span class="flex items-center gap-1.5">
-      <app-icon name="video" [size]="14" className="text-brand-secondary" />
-      <span>{{ langService.isArabic() ? 'المكتملة' : 'Completed' }}</span>
+      @if (isPdfOnlyUnit()) {
+        <app-icon name="check-circle" [size]="14" className="text-emerald-500" />
+        <span>{{ langService.isArabic() ? 'المكتمل' : 'Completed' }}</span>
+      } @else {
+        <app-icon name="video" [size]="14" className="text-brand-secondary" />
+        <span>{{ langService.isArabic() ? 'المكتملة' : 'Completed' }}</span>
+      }
     </span>
     <span data-testid="enrolled-unit-lectures-count" class="font-numeric font-bold text-text-primary">
       {{ u.completedLectures }} / {{ u.totalLectures }}
@@ -90,9 +97,15 @@
         <span class="flex items-center gap-1.5">
           <app-icon [name]="isExpanded() ? 'chevron-up' : 'chevron-down'" [size]="14" />
           <span>
-            {{ isExpanded()
-              ? (langService.isArabic() ? 'إخفاء المحاضرات' : 'Hide Lectures')
-              : (langService.isArabic() ? ('المحاضرات (' + u.lectures.length + ')') : ('Lectures (' + u.lectures.length + ')')) }}
+            @if (isPdfOnlyUnit()) {
+              {{ isExpanded()
+                ? (langService.isArabic() ? 'إخفاء الملفات' : 'Hide Files')
+                : (langService.isArabic() ? ('الملفات (' + u.lectures.length + ')') : ('Files (' + u.lectures.length + ')')) }}
+            } @else {
+              {{ isExpanded()
+                ? (langService.isArabic() ? 'إخفاء المحاضرات' : 'Hide Lectures')
+                : (langService.isArabic() ? ('المحاضرات (' + u.lectures.length + ')') : ('Lectures (' + u.lectures.length + ')')) }}
+            }
           </span>
         </span>
         <span class="text-[10px] font-numeric px-2 py-0.5 rounded-full bg-surface-bg border border-surface-border">
@@ -135,7 +148,12 @@
               </div>
 
               <div class="shrink-0 flex items-center gap-2">
-                @if (isFileOnly) {
+                @if (isFileOnly && lec.isCompleted) {
+                  <span class="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-500 text-[10px] font-bold flex items-center gap-1">
+                    <app-icon name="check-circle" [size]="12" />
+                    <span>{{ langService.isArabic() ? 'مكتمل' : 'Completed' }}</span>
+                  </span>
+                } @else if (isFileOnly) {
                   <span class="px-2 py-0.5 rounded-full bg-sky-500/10 text-sky-500 border border-sky-500/20 text-[10px] font-bold flex items-center gap-1">
                     <app-icon name="file-text" [size]="11" />
                     <span>{{ langService.isArabic() ? 'ملف' : 'PDF' }}</span>

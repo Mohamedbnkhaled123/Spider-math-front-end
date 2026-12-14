@@ -160,12 +160,16 @@
     <div class="w-full max-w-lg max-h-[calc(100dvh-5.5rem)] overflow-y-auto rounded-3xl border border-surface-border bg-surface-card p-5 sm:p-6 shadow-2xl space-y-4 animate-scale-up text-xs">
       <div class="flex items-center justify-between pb-3 border-b border-surface-border">
         <div class="flex items-center gap-2">
-          <app-icon [name]="lectureModalMode() === 'create' ? 'book-open' : 'edit'" [size]="18" className="text-brand-primary" />
+          <app-icon
+            [name]="lectureModalMode() === 'create' ? (contentType() === 'PDF' ? 'file-text' : 'video') : 'edit'"
+            [size]="18"
+            className="text-brand-primary"
+          />
           <h3 class="text-sm font-black text-text-primary">
             {{
               lectureModalMode() === 'create'
-                ? (langService.isArabic() ? 'إضافة درس / محاضرة جديدة (فيديو أو ملفات)' : 'Add New Lesson / Lecture')
-                : (langService.isArabic() ? 'تعديل بيانات المحاضرة' : 'Edit Lecture Details')
+                ? (langService.isArabic() ? 'إضافة عنصر جديد للوحدة' : 'Add New Unit Item')
+                : (langService.isArabic() ? 'تعديل بيانات العنصر' : 'Edit Item Details')
             }}
           </h3>
         </div>
@@ -174,36 +178,111 @@
         </button>
       </div>
 
+      <!-- Content Type Selector -->
       <div>
-        <label class="block font-bold text-text-secondary mb-1">{{ langService.isArabic() ? 'عنوان الدرس أو المحاضرة *' : 'Lesson / Lecture Title *' }}</label>
+        <label class="block font-bold text-text-secondary mb-1.5">
+          {{ langService.isArabic() ? 'نوع المحتوى:' : 'Content Type:' }}
+        </label>
+        <div
+          class="grid gap-2"
+          [class.grid-cols-3]="lectureModalMode() === 'create'"
+          [class.grid-cols-2]="lectureModalMode() === 'edit'"
+          data-testid="lecture-content-type-selector"
+        >
+          <button
+            type="button"
+            (click)="selectContentType('VIDEO')"
+            data-testid="content-type-video-btn"
+            class="p-2.5 rounded-xl border text-center transition-all cursor-pointer flex flex-col items-center gap-1"
+            [class.border-brand-primary]="contentType() === 'VIDEO'"
+            [class.bg-brand-primary/10]="contentType() === 'VIDEO'"
+            [class.text-brand-primary]="contentType() === 'VIDEO'"
+            [class.border-surface-border]="contentType() !== 'VIDEO'"
+            [class.bg-surface-bg]="contentType() !== 'VIDEO'"
+            [class.text-text-secondary]="contentType() !== 'VIDEO'"
+          >
+            <app-icon name="video" [size]="16" />
+            <span class="text-[11px] font-black">{{ langService.isArabic() ? 'محاضرة فيديو' : 'Video Lesson' }}</span>
+          </button>
+
+          <button
+            type="button"
+            (click)="selectContentType('PDF')"
+            data-testid="content-type-pdf-btn"
+            class="p-2.5 rounded-xl border text-center transition-all cursor-pointer flex flex-col items-center gap-1"
+            [class.border-sky-500]="contentType() === 'PDF'"
+            [class.bg-sky-500/10]="contentType() === 'PDF'"
+            [class.text-sky-500]="contentType() === 'PDF'"
+            [class.border-surface-border]="contentType() !== 'PDF'"
+            [class.bg-surface-bg]="contentType() !== 'PDF'"
+            [class.text-text-secondary]="contentType() !== 'PDF'"
+          >
+            <app-icon name="file-text" [size]="16" />
+            <span class="text-[11px] font-black">{{ langService.isArabic() ? 'ملف / ملزمة' : 'PDF / Material' }}</span>
+          </button>
+
+          @if (lectureModalMode() === 'create') {
+            <button
+              type="button"
+              (click)="onSelectQuizOnly()"
+              data-testid="content-type-quiz-btn"
+              class="p-2.5 rounded-xl border border-surface-border bg-surface-bg hover:border-amber-500/60 hover:bg-amber-500/10 text-text-secondary hover:text-amber-500 text-center transition-all cursor-pointer flex flex-col items-center gap-1"
+            >
+              <app-icon name="target" [size]="16" />
+              <span class="text-[11px] font-black">{{ langService.isArabic() ? 'كويز فقط' : 'Quiz Only' }}</span>
+            </button>
+          }
+        </div>
+      </div>
+
+      <div>
+        <label class="block font-bold text-text-secondary mb-1">
+          {{
+            contentType() === 'PDF'
+              ? (langService.isArabic() ? 'عنوان الملف أو الملزمة *' : 'File / Handout Title *')
+              : (langService.isArabic() ? 'عنوان الدرس أو المحاضرة *' : 'Lesson / Lecture Title *')
+          }}
+        </label>
         <input
           type="text"
           [(ngModel)]="l.titleAr"
-          [placeholder]="langService.isArabic() ? 'مثال: 01 اشتقاق الدوال المثلثية وتطبيقات السلسلة' : 'e.g.: 01 Trigonometric Derivatives'"
+          [placeholder]="
+            contentType() === 'PDF'
+              ? (langService.isArabic() ? 'مثال: Model 1 أو ملخص قوانين الجبر' : 'e.g.: Model 1 or Algebra Formula Sheet')
+              : (langService.isArabic() ? 'مثال: 01 اشتقاق الدوال المثلثية وتطبيقات السلسلة' : 'e.g.: 01 Trigonometric Derivatives')
+          "
           class="w-full px-3.5 py-2 rounded-xl border border-surface-border bg-surface-bg text-xs text-text-primary focus:outline-none focus:border-brand-primary"
         />
       </div>
 
-      <div>
-        <div class="flex items-center justify-between mb-1">
-          <label class="block font-bold text-text-secondary">{{ langService.isArabic() ? 'رابط فيديو الشرح (اختياري)' : 'Unlisted YouTube URL (Optional)' }}</label>
-          <span class="text-[10px] font-bold text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
-            {{ langService.isArabic() ? 'اختياري' : 'Optional' }}
-          </span>
+      @if (contentType() === 'VIDEO') {
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label class="block font-bold text-text-secondary">{{ langService.isArabic() ? 'رابط فيديو الشرح (يوتيوب)' : 'Unlisted YouTube URL' }}</label>
+            <span class="text-[10px] font-bold text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
+              {{ langService.isArabic() ? 'اختياري' : 'Optional' }}
+            </span>
+          </div>
+          <input
+            type="url"
+            [(ngModel)]="l.youtubeUrl"
+            placeholder="https://www.youtube.com/watch?v=..."
+            class="w-full px-3.5 py-2 rounded-xl border border-surface-border bg-surface-bg text-xs font-mono text-text-primary focus:outline-none focus:border-brand-primary"
+          />
+          <p class="mt-1 text-[10px] text-text-muted">
+            {{ langService.isArabic() ? 'تُحسب مدة الفيديو تلقائياً من يوتيوب عند الحفظ.' : 'Video duration is automatically fetched from YouTube on save.' }}
+          </p>
         </div>
-        <input
-          type="url"
-          [(ngModel)]="l.youtubeUrl"
-          placeholder="https://www.youtube.com/watch?v=..."
-          class="w-full px-3.5 py-2 rounded-xl border border-surface-border bg-surface-bg text-xs font-mono text-text-primary focus:outline-none focus:border-brand-primary"
-        />
-        <p class="mt-1 text-[10px] text-text-muted">
-          {{ langService.isArabic() ? 'تُحسب مدة الفيديو تلقائياً من يوتيوب عند الحفظ.' : 'Video duration is automatically fetched from YouTube on save.' }}
-        </p>
-      </div>
+      }
 
       <div>
-        <label class="block font-bold text-text-secondary mb-1">{{ langService.isArabic() ? 'معرّف أو رابط ملف الشرح (PDF / Google Drive)' : 'Google Drive PDF File ID or Link' }}</label>
+        <label class="block font-bold text-text-secondary mb-1">
+          {{
+            contentType() === 'PDF'
+              ? (langService.isArabic() ? 'معرّف أو رابط ملف الـ PDF (Google Drive) *' : 'Google Drive PDF File ID or Link *')
+              : (langService.isArabic() ? 'معرّف أو رابط ملف الشرح (اختياري — PDF / Google Drive)' : 'Google Drive PDF File ID or Link (Optional)')
+          }}
+        </label>
         <input
           type="text"
           [(ngModel)]="l.googleDrivePdfFileId"
