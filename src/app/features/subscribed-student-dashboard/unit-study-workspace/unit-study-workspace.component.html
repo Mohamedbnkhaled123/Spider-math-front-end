@@ -565,9 +565,15 @@
 
     </div>
 
-    <!-- ========================================================================= -->
-    <!-- Unit Assessments & Quizzes Section (Extracted Grid Component)             -->
-    <!-- ========================================================================= -->
+    <!-- General Unit Assessments (excluding lecture-linked quizzes) -->
+    @if (generalUnitAssessments().length > 0) {
+      <app-unit-assessments-grid
+        [assessments]="generalUnitAssessments()"
+        [returnToHome]="returnToHome()"
+        (startRequested)="startAssessment($event.assessmentId, $event.title, $event.returnHome)"
+      />
+    }
+  } @else if (workspaceData().assessments.length > 0) {
     <app-unit-assessments-grid
       [assessments]="workspaceData().assessments"
       [returnToHome]="returnToHome()"

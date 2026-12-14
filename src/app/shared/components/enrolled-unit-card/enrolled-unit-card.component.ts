@@ -33,6 +33,7 @@ export interface IEnrolledUnitCardData {
   readonly watchPercentage: number;
   readonly completedLectures: number;
   readonly totalLectures: number;
+  readonly totalQuizzes?: number;
   readonly isExpired?: boolean;
   readonly accessScope?: string | null;
   readonly lectures?: ReadonlyArray<IEnrolledUnitLectureRow>;
@@ -67,6 +68,11 @@ export class EnrolledUnitCardComponent {
   readonly isPdfOnlyUnit = computed(() => {
     const lecs = this.unit().lectures || [];
     return lecs.length > 0 && lecs.every((l) => this.isFilesOnlyLecture(l));
+  });
+  readonly isQuizOnlyUnit = computed(() => {
+    const u = this.unit();
+    const lecCount = Math.max(Number(u.totalLectures) || 0, (u.lectures || []).length);
+    return lecCount === 0 && (Number(u.totalQuizzes) || 0) > 0;
   });
 
   pickTitle(arVal?: string | null, enVal?: string | null, fallback = 'Course Unit'): string {

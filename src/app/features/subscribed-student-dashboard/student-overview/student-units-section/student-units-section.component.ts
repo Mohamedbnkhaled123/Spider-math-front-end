@@ -8,7 +8,6 @@ import {
   signal
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { RouterLink } from '@angular/router';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
 import {
   EnrolledUnitCardComponent,
@@ -34,7 +33,7 @@ import {
 @Component({
   selector: 'app-student-units-section',
   standalone: true,
-  imports: [CommonModule, RouterLink, AppIconComponent, EnrolledUnitCardComponent],
+  imports: [CommonModule, AppIconComponent, EnrolledUnitCardComponent],
   templateUrl: './student-units-section.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' }
@@ -88,6 +87,7 @@ export class StudentUnitsSectionComponent {
         watchPercentage: unit.completionPercentage,
         completedLectures: unit.completedLectures,
         totalLectures: unit.totalLectures,
+        totalQuizzes: unit.totalQuizzes,
         isExpired: unit.isExpired,
         accessScope: unit.accessScope,
         lectures: (unit.lectures || []).map((lec) => ({

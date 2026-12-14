@@ -51,8 +51,8 @@
     </div>
   </div>
 
-  <!-- Watch Percentage Bar (hidden for PDF-only units) -->
-  @if (!isPdfOnlyUnit()) {
+  <!-- Watch Percentage Bar (hidden for PDF-only and Quiz-only units) -->
+  @if (!isPdfOnlyUnit() && !isQuizOnlyUnit()) {
     <div class="space-y-1.5 mb-4" data-testid="enrolled-unit-watch-rate">
       <div class="flex items-center justify-between text-xs">
         <span class="text-text-secondary font-medium">{{ langService.isArabic() ? 'نسبة المشاهدة' : 'Watch Rate' }}</span>
@@ -69,10 +69,13 @@
     </div>
   }
 
-  <!-- Completed Lectures / Files Stats -->
+  <!-- Completed Lectures / Files / Quizzes Stats -->
   <div class="flex items-center justify-between pt-3 border-t border-surface-border text-xs text-text-secondary">
     <span class="flex items-center gap-1.5">
-      @if (isPdfOnlyUnit()) {
+      @if (isQuizOnlyUnit()) {
+        <app-icon name="target" [size]="14" className="text-brand-gold" />
+        <span>{{ langService.isArabic() ? 'الاختبارات والكويزات' : 'Quizzes & Tests' }}</span>
+      } @else if (isPdfOnlyUnit()) {
         <app-icon name="check-circle" [size]="14" className="text-emerald-500" />
         <span>{{ langService.isArabic() ? 'المكتمل' : 'Completed' }}</span>
       } @else {
@@ -81,7 +84,11 @@
       }
     </span>
     <span data-testid="enrolled-unit-lectures-count" class="font-numeric font-bold text-text-primary">
-      {{ u.completedLectures }} / {{ u.totalLectures }}
+      @if (isQuizOnlyUnit()) {
+        {{ u.totalQuizzes }} {{ langService.isArabic() ? 'اختبارات' : 'Quizzes' }}
+      } @else {
+        {{ u.completedLectures }} / {{ u.totalLectures }}
+      }
     </span>
   </div>
 

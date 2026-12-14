@@ -342,6 +342,7 @@ export class StudentOverviewFacadeService implements OnDestroy {
                     totalLectures: totalCount,
                     completedLectures: completedCount,
                     completionPercentage: pct,
+                    totalQuizzes: Math.max(unitItem.totalQuizzes || 0, (cRes.data.assessments || []).length),
                     isActive: !!cRes.data.isSubscribed,
                     subscriptionExpiresAt: undefined,
                     subscriptionExpiresAtIso: undefined,

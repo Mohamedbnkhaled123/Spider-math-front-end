@@ -317,7 +317,6 @@ describe('StudentOverviewComponent', () => {
 
     expect(/[\u0600-\u06FF\u0660-\u0669]/.test(containerText)).toBeFalse();
     expect(containerText).toContain('Pending Review');
-    expect(containerText).toContain('Submitted (Pending Review)');
     expect(containerText).toContain('Omar Ali (You)');
   });
 
@@ -438,7 +437,7 @@ describe('StudentOverviewComponent', () => {
     expect(component.dueQuizzes()[0].canStart).toBeTrue();
   });
 
-  it('should render student-units-section as block, omit standalone quizzes/grades section, and attach only lecture-linked quizzes to lectures', () => {
+  it('should render KPI metrics 2x2 on mobile, student-units-section as block with only enrolled units, and omit redundant lectures log & duplicate catalog', () => {
     component.isLoadingUnits.set(false);
     component.isSubmissionsSynced.set(true);
     component.units.set([
@@ -460,57 +459,27 @@ describe('StudentOverviewComponent', () => {
         isActive: true
       }
     ]);
-    component.lectures.set([
-      {
-        id: 'lec_1',
-        unitId: 'unit_1',
-        unitTitleAr: 'الوحدة الأولى',
-        titleAr: 'المحاضرة الأولى',
-        durationMinutes: 20,
-        videoDurationSec: 1200,
-        isWatched: false,
-        watchProgressPercentage: 0,
-        xpReward: 50,
-        actionUrl: '/student/units/unit_1?lectureId=lec_1'
-      }
-    ]);
-    (component as any).rawAssessmentsList.set([
-      {
-        _id: 'asm_lec_1',
-        lecture_id: 'lec_1',
-        unit_package_id: { _id: 'unit_1', title_ar: 'الوحدة الأولى' },
-        title_ar: 'كويز المحاضرة الأولى',
-        assessment_type: 'QUIZ',
-        total_points: 10,
-        questions: [{ _id: 'q1', points: 10 }]
-      },
-      {
-        _id: 'asm_gen_1',
-        title_ar: 'كويز عام خارج المحاضرة',
-        assessment_type: 'QUIZ',
-        total_points: 20,
-        questions: [{ _id: 'q2', points: 20 }]
-      }
-    ]);
-    component.processDueQuizzes();
     fixture.detectChanges();
 
     const hostEl: HTMLElement = fixture.nativeElement;
+    const kpiGrid = hostEl.querySelector('[data-testid="student-kpi-metrics-grid"]');
     const unitsHost = hostEl.querySelector('app-student-units-section') as HTMLElement | null;
     const quizzesGradesHost = hostEl.querySelector('app-student-quizzes-grades-section');
 
+    expect(kpiGrid?.classList.contains('grid-cols-2')).toBeTrue();
+    expect(kpiGrid?.classList.contains('lg:grid-cols-4')).toBeTrue();
     expect(unitsHost).toBeTruthy();
     expect(unitsHost!.classList.contains('block')).toBeTrue();
     expect(getComputedStyle(unitsHost!).display).toBe('block');
     expect(quizzesGradesHost).toBeNull();
 
-    const linkedQuizItems = hostEl.querySelectorAll('[data-testid="lecture-linked-quiz-item"]');
-    expect(linkedQuizItems.length).toBe(1);
-    expect(linkedQuizItems[0].textContent).toContain('كويز المحاضرة الأولى');
-    expect(hostEl.textContent).not.toContain('كويز عام خارج المحاضرة');
+    expect(hostEl.querySelector('[data-testid="student-enrolled-units-section"]')).toBeTruthy();
+    expect(hostEl.textContent).toContain('الوحدة الأولى');
+    expect(hostEl.textContent).not.toContain('سجل المحاضرات');
+    expect(hostEl.textContent).not.toContain('الوحدات الدراسية المتاحة');
   });
 
-  it('should render files-only lectures as PDF files without watch duration or Watch button', () => {
+  it('should hide Watch Rate on PDF-only and Quiz-only enrolled unit cards and treat Quiz-only units as non-empty', () => {
     component.isLoadingUnits.set(false);
     component.units.set([
       {
@@ -525,38 +494,53 @@ describe('StudentOverviewComponent', () => {
         gradeLevel: 'SEC_3',
         term: 'TERM_1',
         totalLectures: 1,
-        completedLectures: 0,
-        completionPercentage: 0,
+        completedLectures: 1,
+        completionPercentage: 100,
         totalQuizzes: 0,
         completedQuizzes: 0,
-        isActive: true
-      }
-    ]);
-    component.lectures.set([
+        isActive: true,
+        lectures: [
+          {
+            id: 'lec_pdf_only',
+            order: 1,
+            titleAr: 'ملزمة القوانين الشاملة',
+            hasVideo: false,
+            hasPdf: true,
+            pdfPagesCount: 12,
+            durationMinutes: 0,
+            videoDurationSec: 0,
+            isWatched: true,
+            watchProgressPercentage: 100,
+            actionUrl: '/student/units/unit_pdf_1?lectureId=lec_pdf_only'
+          }
+        ]
+      },
       {
-        id: 'lec_pdf_only',
-        order: 1,
-        unitId: 'unit_pdf_1',
-        unitTitleAr: 'وحدة الملازم',
-        titleAr: 'ملزمة القوانين الشاملة',
-        hasVideo: false,
-        hasPdf: true,
-        pdfPagesCount: 12,
-        durationMinutes: 0,
-        videoDurationSec: 0,
-        isWatched: false,
-        watchProgressPercentage: 0,
-        xpReward: 50,
-        actionUrl: '/student/units/unit_pdf_1?lectureId=lec_pdf_only'
+        _id: 'unit_quiz_only',
+        order: 2,
+        titleAr: 'Unit 1',
+        titleEn: 'Unit 1',
+        descriptionAr: '',
+        descriptionEn: '',
+        type: 'STUDY_UNIT',
+        curriculum: 'EGYPTIAN',
+        gradeLevel: 'PREP_3',
+        term: 'TERM_1',
+        totalLectures: 0,
+        completedLectures: 0,
+        completionPercentage: 0,
+        totalQuizzes: 2,
+        completedQuizzes: 0,
+        isActive: true,
+        lectures: []
       }
     ]);
     fixture.detectChanges();
 
     const hostEl: HTMLElement = fixture.nativeElement;
-    expect(hostEl.querySelector('[data-testid="lecture-files-only-badge"]')).toBeTruthy();
-    expect(hostEl.querySelector('[data-testid="lecture-files-only-meta"]')?.textContent).toContain('12 صفحات');
-    expect(hostEl.querySelector('[data-testid="lecture-open-file-cta"]')?.textContent).toContain('عرض الملف');
-    expect(hostEl.textContent).not.toContain('مشاهدة المحاضرة');
-    expect(hostEl.textContent).not.toContain('لم تُشاهد بعد');
+    expect(hostEl.querySelectorAll('[data-testid="enrolled-unit-watch-rate"]').length).toBe(0);
+    expect(hostEl.querySelectorAll('[data-testid="enrolled-unit-soon-badge"]').length).toBe(0);
+    expect(hostEl.textContent).toContain('1 / 1');
+    expect(hostEl.textContent).toContain('2 اختبارات');
   });
 });

@@ -60,41 +60,41 @@
   </header>
 
   <!-- ========================================================================= -->
-  <!-- 2. Academic Summary Metrics Bar (4 Responsive Metric Cards)               -->
+  <!-- 2. Academic Summary Metrics Bar (4 Responsive Metric Cards — 2x2 Mobile)  -->
   <!-- ========================================================================= -->
-  <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+  <section data-testid="student-kpi-metrics-grid" class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
     <!-- Card 1: Overall Lecture Completion Rate -->
-    <div class="spider-rim-glass-card p-5 sm:p-6 rounded-3xl flex flex-col justify-between hover:-translate-y-1 transition-all duration-300">
-      <div class="flex items-center justify-between mb-3">
-        <span class="text-xs font-bold text-text-secondary">{{ langService.isArabic() ? 'إنجاز المحاضرات' : 'Lecture Progress' }}</span>
-        <span class="p-2 rounded-xl bg-brand-primary/10 text-brand-primary dark:text-brand-accent">
-          <app-icon name="play" [size]="16" />
+    <div class="spider-rim-glass-card p-3.5 sm:p-6 rounded-2xl sm:rounded-3xl flex flex-col justify-between hover:-translate-y-1 transition-all duration-300">
+      <div class="flex items-center justify-between gap-2 mb-2.5 sm:mb-3">
+        <span class="text-[11px] sm:text-xs font-bold text-text-secondary leading-tight">{{ langService.isArabic() ? 'إنجاز المحاضرات' : 'Lecture Progress' }}</span>
+        <span class="p-1.5 sm:p-2 rounded-xl bg-brand-primary/10 text-brand-primary dark:text-brand-accent shrink-0">
+          <app-icon name="play" [size]="15" />
         </span>
       </div>
       <div>
-        <div class="flex items-baseline gap-2 mb-2">
+        <div class="flex items-baseline gap-1.5 sm:gap-2 mb-2 flex-wrap">
           @if (isLoadingUnits() && units().length === 0) {
-            <span class="inline-block skeleton-gold h-8 w-16 rounded-lg"></span>
+            <span class="inline-block skeleton-gold h-7 sm:h-8 w-14 sm:w-16 rounded-lg"></span>
           } @else {
-            <span class="text-2xl sm:text-3xl font-black font-numeric text-text-primary">
+            <span class="text-xl sm:text-3xl font-black font-numeric text-text-primary">
               {{ overallWatchPercentage() }}%
             </span>
           }
-          <span class="text-[11px] text-text-muted">{{ hasAcademicTerms() ? (langService.isArabic() ? 'من دروس الفصل' : 'of term lessons') : (langService.isArabic() ? 'من إجمالي الدروس' : 'of all lessons') }}</span>
+          <span class="text-[10px] sm:text-[11px] text-text-muted">{{ hasAcademicTerms() ? (langService.isArabic() ? 'من دروس الفصل' : 'of term lessons') : (langService.isArabic() ? 'من إجمالي الدروس' : 'of all lessons') }}</span>
         </div>
-        <div class="w-full h-2 rounded-full bg-surface-border overflow-hidden">
+        <div class="w-full h-1.5 sm:h-2 rounded-full bg-surface-border overflow-hidden">
           <div class="h-full bg-gradient-spider transition-all duration-500" [style.width.%]="overallWatchPercentage()"></div>
         </div>
       </div>
     </div>
 
     <!-- Card 2: XP Progress Ring -->
-    <div class="spider-rim-glass-card p-5 sm:p-6 rounded-3xl flex flex-col justify-between relative overflow-hidden hover:-translate-y-1 transition-all duration-300">
+    <div class="spider-rim-glass-card p-3.5 sm:p-6 rounded-2xl sm:rounded-3xl flex flex-col justify-between relative overflow-hidden hover:-translate-y-1 transition-all duration-300">
       <div class="flex items-center justify-between mb-2">
-        <span class="text-xs font-bold text-text-secondary">{{ langService.isArabic() ? 'نقاط التميز' : 'XP Points' }}</span>
+        <span class="text-[11px] sm:text-xs font-bold text-text-secondary leading-tight">{{ langService.isArabic() ? 'نقاط التميز' : 'XP Points' }}</span>
       </div>
-      <div class="flex items-center gap-3">
-        <div class="relative w-14 h-14 shrink-0 flex items-center justify-center">
+      <div class="flex items-center gap-2 sm:gap-3">
+        <div class="relative w-11 h-11 sm:w-14 sm:h-14 shrink-0 flex items-center justify-center">
           <svg class="w-full h-full -rotate-90 transform" viewBox="0 0 84 84">
             <circle cx="42" cy="42" r="36" stroke="currentColor" stroke-width="7" fill="transparent" class="text-surface-border" />
             <circle
@@ -110,44 +110,44 @@
             </defs>
           </svg>
           <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
-            <span class="text-[11px] font-black font-numeric text-brand-primary dark:text-brand-accent">
+            <span class="text-[10px] sm:text-[11px] font-black font-numeric text-brand-primary dark:text-brand-accent">
               {{ xpLevelProgressPct() }}%
             </span>
           </div>
         </div>
-        <div>
-          <div class="flex items-baseline gap-1">
-            <span class="text-xl sm:text-2xl font-black font-numeric text-brand-primary dark:text-brand-accent">
+        <div class="min-w-0">
+          <div class="flex items-baseline gap-1 flex-wrap">
+            <span class="text-lg sm:text-2xl font-black font-numeric text-brand-primary dark:text-brand-accent">
               {{ userTotalXp() | number }}
             </span>
-            <span class="text-xs font-bold text-brand-accent">{{ langService.isArabic() ? 'نقطة' : 'XP' }}</span>
+            <span class="text-[10px] sm:text-xs font-bold text-brand-accent">{{ langService.isArabic() ? 'نقطة' : 'XP' }}</span>
           </div>
-          <p class="text-[10px] text-text-muted mt-0.5">{{ langService.isArabic() ? '+50 نقطة لكل محاضرة' : '+50 XP per lecture' }}</p>
+          <p class="text-[10px] text-text-muted mt-0.5 leading-tight">{{ langService.isArabic() ? '+50 نقطة لكل محاضرة' : '+50 XP per lecture' }}</p>
         </div>
       </div>
     </div>
 
     <!-- Card 3: Average Quiz Score -->
-    <div class="spider-rim-glass-card p-5 sm:p-6 rounded-3xl flex flex-col justify-between hover:-translate-y-1 transition-all duration-300">
-      <div class="flex items-center justify-between mb-3">
-        <span class="text-xs font-bold text-text-secondary">{{ langService.isArabic() ? 'متوسط درجات الكويزات' : 'Quiz Average' }}</span>
-        <span class="p-2 rounded-xl bg-emerald-500/10 text-emerald-500">
-          <app-icon name="check-circle" [size]="16" />
+    <div class="spider-rim-glass-card p-3.5 sm:p-6 rounded-2xl sm:rounded-3xl flex flex-col justify-between hover:-translate-y-1 transition-all duration-300">
+      <div class="flex items-center justify-between gap-2 mb-2.5 sm:mb-3">
+        <span class="text-[11px] sm:text-xs font-bold text-text-secondary leading-tight">{{ langService.isArabic() ? 'متوسط درجات الكويزات' : 'Quiz Average' }}</span>
+        <span class="p-1.5 sm:p-2 rounded-xl bg-emerald-500/10 text-emerald-500 shrink-0">
+          <app-icon name="check-circle" [size]="15" />
         </span>
       </div>
       <div>
-        <div class="flex items-baseline gap-2 mb-1">
+        <div class="flex items-baseline gap-1.5 sm:gap-2 mb-1 flex-wrap">
           @if (isLoadingUnits() && completedGrades().length === 0) {
-            <span class="inline-block skeleton-gold h-8 w-16 rounded-lg"></span>
+            <span class="inline-block skeleton-gold h-7 sm:h-8 w-14 sm:w-16 rounded-lg"></span>
           } @else {
-            <span class="text-2xl sm:text-3xl font-black font-numeric"
+            <span class="text-xl sm:text-3xl font-black font-numeric"
               [class.text-emerald-600]="gradedCompletedCount() > 0"
               [class.dark:text-emerald-400]="gradedCompletedCount() > 0"
               [class.text-text-muted]="gradedCompletedCount() === 0"
             >
               {{ gradedCompletedCount() > 0 ? (averageScorePercentage() + '%') : '—' }}
             </span>
-            <span class="text-xs font-bold" [class]="averageScoreRating().colorClass">
+            <span class="text-[11px] sm:text-xs font-bold" [class]="averageScoreRating().colorClass">
               @if (gradedCompletedCount() === 0 && completedGrades().length === 0) {
                 {{ langService.isArabic() ? 'لا توجد درجات بعد' : 'No grades yet' }}
               } @else {
@@ -156,9 +156,9 @@
             </span>
           }
         </div>
-        <p class="text-[11px] text-text-muted">
+        <p class="text-[10px] sm:text-[11px] text-text-muted">
           @if (isLoadingUnits() && completedGrades().length === 0) {
-            <span class="inline-block skeleton-shimmer h-3 w-32 rounded"></span>
+            <span class="inline-block skeleton-shimmer h-3 w-24 sm:w-32 rounded"></span>
           } @else {
             {{ langService.isArabic() ? (gradedCompletedCount() + ' اختبارات مصححة') : (gradedCompletedCount() + ' Graded Tests') }}
           }
@@ -167,27 +167,27 @@
     </div>
 
     <!-- Card 4: Leaderboard Position -->
-    <div class="spider-rim-glass-card p-5 sm:p-6 rounded-3xl flex flex-col justify-between hover:-translate-y-1 transition-all duration-300">
-      <div class="flex items-center justify-between mb-3">
-        <span class="text-xs font-bold text-text-secondary">{{ langService.isArabic() ? 'لوحة الشرف' : 'Hall of Fame' }}</span>
-        <span class="p-2 rounded-xl bg-amber-500/10 text-amber-500">
-          <app-icon name="award" [size]="16" />
+    <div class="spider-rim-glass-card p-3.5 sm:p-6 rounded-2xl sm:rounded-3xl flex flex-col justify-between hover:-translate-y-1 transition-all duration-300">
+      <div class="flex items-center justify-between gap-2 mb-2.5 sm:mb-3">
+        <span class="text-[11px] sm:text-xs font-bold text-text-secondary leading-tight">{{ langService.isArabic() ? 'لوحة الشرف' : 'Hall of Fame' }}</span>
+        <span class="p-1.5 sm:p-2 rounded-xl bg-amber-500/10 text-amber-500 shrink-0">
+          <app-icon name="award" [size]="15" />
         </span>
       </div>
       <div>
-        <div class="flex items-baseline gap-2 mb-1">
+        <div class="flex items-baseline gap-1.5 sm:gap-2 mb-1 flex-wrap">
           @if (isLoadingLeaderboard() && leaderboard().length === 0) {
-            <span class="inline-block skeleton-gold h-8 w-14 rounded-lg"></span>
+            <span class="inline-block skeleton-gold h-7 sm:h-8 w-12 sm:w-14 rounded-lg"></span>
           } @else {
-            <span class="text-2xl sm:text-3xl font-black font-numeric text-amber-500">
+            <span class="text-xl sm:text-3xl font-black font-numeric text-amber-500">
               #{{ currentUserRank()?.rank ?? 1 }}
             </span>
           }
-          <span class="text-[11px] text-text-muted">{{ langService.isArabic() ? 'بين طلاب الدفعة' : 'among peers' }}</span>
+          <span class="text-[10px] sm:text-[11px] text-text-muted">{{ langService.isArabic() ? 'بين طلاب الدفعة' : 'among peers' }}</span>
         </div>
-        <p class="text-[11px] text-text-muted">
+        <p class="text-[10px] sm:text-[11px] text-text-muted">
           @if (isLoadingUnits() && dueQuizzes().length === 0) {
-            <span class="inline-block skeleton-gold h-3 w-28 rounded align-middle"></span>
+            <span class="inline-block skeleton-gold h-3 w-24 sm:w-28 rounded align-middle"></span>
           } @else {
             {{ langService.isArabic() ? (dueQuizzes().length + ' كويزات مستحقة') : (dueQuizzes().length + ' Due Quizzes') }}
           }

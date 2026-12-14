@@ -105,6 +105,25 @@ export class UnitStudyWorkspaceComponent implements OnInit, OnDestroy {
     return lecs;
   });
 
+  /**
+   * General unit assessments that are NOT already linked to a specific lecture in this unit,
+   * preventing lecture quizzes from repeating twice inside the unit workspace.
+   */
+  readonly generalUnitAssessments = computed(() => {
+    const lectures = this.workspaceData().lectures || [];
+    const lectureIds = new Set(lectures.map((l) => l._id));
+    const linkedIds = new Set<string>();
+    for (const lec of lectures) {
+      for (const id of lec.assessmentIds || []) linkedIds.add(id);
+      if (lec.assessmentId) linkedIds.add(lec.assessmentId);
+    }
+    return (this.workspaceData().assessments || []).filter((a) => {
+      if (a.lectureId && lectureIds.has(a.lectureId)) return false;
+      if (linkedIds.has(a._id)) return false;
+      return true;
+    });
+  });
+
   // Workspace Data
   readonly workspaceData = signal<UnitWorkspaceData>({
     unitId: '',
