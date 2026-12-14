@@ -4,6 +4,7 @@ import {
 } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { Router } from '@angular/router';
+import { Subscription } from 'rxjs';
 
 import { AppIconName } from '../app-icon/app-icon.component';
 import { ComingSoonModalComponent } from '../coming-soon-modal/coming-soon-modal.component';
@@ -228,6 +229,8 @@ export class CurriculumSelectorCardsComponent implements OnInit, AfterViewInit, 
   }
 
   ngOnDestroy(): void {
+    this.unitsSelectionSub?.unsubscribe();
+    this.gradeQuizzesSub?.unsubscribe();
     this.silkEngine.destroy();
     this.timers.forEach((id) => clearTimeout(id));
     this.timers.clear();
@@ -311,30 +314,49 @@ export class CurriculumSelectorCardsComponent implements OnInit, AfterViewInit, 
     return resolveOtherEgyptianStageLabelFromCard(this.selectedCurriculum(), (c) => this.discoveryService.isGradeActive(c), isAr);
   }
 
+  private unitsSelectionSub?: Subscription;
+  private gradeQuizzesSub?: Subscription;
+  private unitsLoadGeneration = 0;
+  private gradeQuizzesGeneration = 0;
+
   loadUnitsForSelection(): void {
+    this.unitsSelectionSub?.unsubscribe();
+    const generation = ++this.unitsLoadGeneration;
     this.isLoadingUnits.set(true);
     this.loadGradeQuizzes();
     const term = this.currentCurriculumHasTerms() ? this.selectedTermCode() : undefined;
-    this.discoveryService.getUnitsCatalog(this.selectedCurriculumCode(), this.selectedGradeCode(), term).subscribe({
+    this.unitsSelectionSub = this.discoveryService.getUnitsCatalog(this.selectedCurriculumCode(), this.selectedGradeCode(), term).subscribe({
       next: (units) => {
+        if (generation !== this.unitsLoadGeneration) return;
         const allowedIds = this.landingUnitIds();
         this.publishedUnits.set(allowedIds && allowedIds.length > 0 ? (units || []).filter((u) => allowedIds.includes(u._id)) : units || []);
         this.isLoadingUnits.set(false);
       },
-      error: () => { this.publishedUnits.set([]); this.isLoadingUnits.set(false); }
+      error: () => {
+        if (generation !== this.unitsLoadGeneration) return;
+        this.publishedUnits.set([]);
+        this.isLoadingUnits.set(false);
+      }
     });
   }
 
   loadGradeQuizzes(): void {
+    this.gradeQuizzesSub?.unsubscribe();
+    const generation = ++this.gradeQuizzesGeneration;
     this.isLoadingGradeQuizzes.set(true);
     const term = this.currentCurriculumHasTerms() ? this.selectedTermCode() : undefined;
-    this.discoveryService.getGradeQuizzes(this.selectedCurriculumCode(), this.selectedGradeCode(), term).subscribe({
+    this.gradeQuizzesSub = this.discoveryService.getGradeQuizzes(this.selectedCurriculumCode(), this.selectedGradeCode(), term).subscribe({
       next: (res) => {
+        if (generation !== this.gradeQuizzesGeneration) return;
         this.gradeQuizzesData.set(res || { units: [], generalQuizzes: [] });
         this.expandedUnitAccordions.set(buildInitialExpandedAccordions(res));
         this.isLoadingGradeQuizzes.set(false);
       },
-      error: () => { this.gradeQuizzesData.set({ units: [], generalQuizzes: [] }); this.isLoadingGradeQuizzes.set(false); }
+      error: () => {
+        if (generation !== this.gradeQuizzesGeneration) return;
+        this.gradeQuizzesData.set({ units: [], generalQuizzes: [] });
+        this.isLoadingGradeQuizzes.set(false);
+      }
     });
   }
 

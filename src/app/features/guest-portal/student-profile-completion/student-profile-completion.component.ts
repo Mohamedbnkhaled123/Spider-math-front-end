@@ -1,12 +1,15 @@
 import {
   Component,
   ChangeDetectionStrategy,
+  DestroyRef,
+  PLATFORM_ID,
   signal,
   computed,
   inject,
   OnInit
 } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 
@@ -49,6 +52,8 @@ export class StudentProfileCompletionComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly discoveryService = inject(PublicDiscoveryService);
   private readonly authService = inject(AuthService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly platformId = inject(PLATFORM_ID);
   readonly langService = inject(LangService);
 
   // Form Signals
@@ -138,7 +143,7 @@ export class StudentProfileCompletionComponent implements OnInit {
       this.gradeLevel.set(pending.gradeLevel);
     }
 
-    this.route.queryParams.subscribe(params => {
+    this.route.queryParams.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
       if (params['fullName']) {
         this.fullName.set(params['fullName']);
       }
@@ -350,6 +355,8 @@ export class StudentProfileCompletionComponent implements OnInit {
     const msg = encodeURIComponent(
       `مرحباً م/ هبة عبدالوهاب، قمت بالتسجيل في منصة Spider Math وأرغب في تفعيل اشتراكي.\nكود الطالب: ${haCode}\nالاسم: ${name}\nالمسار: ${curr} (${grade})`
     );
-    window.open(`https://wa.me/201000000000?text=${msg}`, '_blank');
+    if (isPlatformBrowser(this.platformId)) {
+      window.open(`https://wa.me/201000000000?text=${msg}`, '_blank');
+    }
   }
 }

@@ -141,7 +141,7 @@
               </button>
             </div>
 
-            @for (mistake of current.mistakes; track $index) {
+            @for (mistake of current.mistakes; track mistake.id ?? mistake) {
               <div class="p-3.5 rounded-2xl border border-rose-500/20 bg-rose-500/[0.02] space-y-2">
                 <div class="flex items-center justify-between">
                   <span class="font-bold text-rose-500 text-[10px]">

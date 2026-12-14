@@ -897,24 +897,31 @@ export class InteractiveGradingStudioComponent implements OnInit {
     this.isDragging = false;
   }
 
+  private mistakeSeq = 0;
+
   addMistakeCase(): void {
     const item = this.currentGradingItem();
     if (!item) return;
     const newMistake: GradingMistake = {
+      id: `mistake_${Date.now()}_${++this.mistakeSeq}`,
       questionOrder: item.questionNumber || 1,
       questionPromptText: item.questionText || '',
       errorNote: '',
       youtubeSolutionUrl: ''
     };
-    item.mistakes = [...item.mistakes, newMistake];
-    this.currentGradingItem.set({ ...item });
+    this.currentGradingItem.set({
+      ...item,
+      mistakes: [...item.mistakes, newMistake]
+    });
   }
 
   removeMistakeCase(index: number): void {
     const item = this.currentGradingItem();
     if (!item) return;
-    item.mistakes = item.mistakes.filter((_, idx) => idx !== index);
-    this.currentGradingItem.set({ ...item });
+    this.currentGradingItem.set({
+      ...item,
+      mistakes: item.mistakes.filter((_, idx) => idx !== index)
+    });
   }
 
   publishFinalGrade(): void {

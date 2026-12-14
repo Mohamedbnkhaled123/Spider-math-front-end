@@ -10,6 +10,7 @@ import {
 } from '@core/models';
 
 export interface GradingMistake extends IBaseQuestionMistake {
+  id?: string;
   solutionType?: 'VIDEO' | 'POST';
 }
 

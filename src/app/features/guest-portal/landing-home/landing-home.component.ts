@@ -4,6 +4,7 @@ import {
 } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { Router, RouterLink, ActivatedRoute } from '@angular/router';
+import { Subscription } from 'rxjs';
 import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.component';
 import { CurriculumSelectorCardsComponent } from '../../../shared/components/curriculum-selector-cards/curriculum-selector-cards.component';
 import { ProtectedYoutubePlayerComponent } from '../../../shared/components/protected-youtube-player/protected-youtube-player.component';
@@ -306,6 +307,7 @@ export class LandingHomeComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.studentUnitsSub?.unsubscribe();
     this.testimonialsObserver?.disconnect();
     this.testimonialsObserver = undefined;
     if (this.mascotFloatTimer !== null) {
@@ -401,7 +403,12 @@ export class LandingHomeComponent implements OnInit, AfterViewInit, OnDestroy {
     this.placementGrade.set(gradeCode);
   }
 
+  private studentUnitsSub?: Subscription;
+  private studentUnitsGeneration = 0;
+
   loadStudentUnits(): void {
+    this.studentUnitsSub?.unsubscribe();
+    const generation = ++this.studentUnitsGeneration;
     const cacheKey = `pub_units_${this.selectedCurriculum()}|${this.selectedGradeLevel()}|${this.selectedTerm()}|`;
     const cached = this.swrCache.get<any[]>(cacheKey);
     if (cached && cached.length > 0) {
@@ -411,16 +418,18 @@ export class LandingHomeComponent implements OnInit, AfterViewInit, OnDestroy {
       this.isLoadingStudentUnits.set(true);
     }
 
-    this.discoveryService
+    this.studentUnitsSub = this.discoveryService
       .getUnitsCatalog(this.selectedCurriculum(), this.selectedGradeLevel(), this.selectedTerm())
       .subscribe({
         next: (units) => {
+          if (generation !== this.studentUnitsGeneration) return;
           const list = units || [];
           this.studentUnits.set(list);
           this.swrCache.set(cacheKey, list);
           this.isLoadingStudentUnits.set(false);
         },
         error: () => {
+          if (generation !== this.studentUnitsGeneration) return;
           if (!this.swrCache.has(cacheKey)) this.studentUnits.set([]);
           this.isLoadingStudentUnits.set(false);
         }

@@ -187,11 +187,14 @@
         } @else {
           <div class="space-y-3 max-h-[550px] overflow-y-auto px-0.5 sm:px-0 sm:pe-1.5">
             @for (unitGroup of gradeQuizzesData().units; track unitGroup.unitId) {
-              <div class="rounded-xl border border-surface-border bg-surface-bg/60 overflow-hidden shadow-xs">
+              <div
+                data-testid="curriculum-quiz-unit-group"
+                class="rounded-2xl border-2 border-brand-gold/45 bg-surface-bg/80 overflow-hidden shadow-md transition-colors"
+              >
                 <button
                   type="button"
                   (click)="toggleAccordion.emit(unitGroup.unitId)"
-                  class="w-full p-3 sm:p-4 flex items-center justify-between gap-2 text-start hover:bg-surface-secondary/50 transition-colors cursor-pointer"
+                  class="w-full p-3 sm:p-4 flex items-center justify-between gap-2 text-start bg-surface-card/40 hover:bg-surface-secondary/50 transition-colors cursor-pointer"
                 >
                   <div class="flex items-center gap-2 min-w-0 flex-1">
                     <span class="font-mono text-xs font-bold text-brand-gold bg-brand-gold/10 px-1.5 py-0.5 rounded shrink-0">
@@ -208,7 +211,7 @@
                 </button>
 
                 @if (isExpanded(unitGroup.unitId)) {
-                  <div class="p-2.5 sm:p-3.5 sm:pt-4 border-t border-surface-border/60 space-y-2.5 sm:space-y-3 animate-fade-in">
+                  <div class="p-2.5 sm:p-3.5 border-t border-brand-gold/25 bg-surface-bg/40 space-y-2.5 animate-fade-in">
                     @if (unitGroup.quizzes.length === 0) {
                       <p class="text-[11px] text-text-muted text-center py-2">{{ langService.isArabic() ? 'لا توجد كويزات حالياً' : 'No quizzes yet' }}</p>
                     } @else {
@@ -222,11 +225,14 @@
             }
 
             @if (gradeQuizzesData().generalQuizzes.length > 0) {
-              <div class="rounded-xl border border-surface-border bg-surface-bg/60 overflow-hidden shadow-xs">
+              <div
+                data-testid="curriculum-quiz-general-group"
+                class="rounded-2xl border-2 border-brand-gold/45 bg-surface-bg/80 overflow-hidden shadow-md transition-colors"
+              >
                 <button
                   type="button"
                   (click)="toggleAccordion.emit('general')"
-                  class="w-full p-3 sm:p-4 flex items-center justify-between gap-2 text-start hover:bg-surface-secondary/50 transition-colors cursor-pointer"
+                  class="w-full p-3 sm:p-4 flex items-center justify-between gap-2 text-start bg-surface-card/40 hover:bg-surface-secondary/50 transition-colors cursor-pointer"
                 >
                   <div class="flex items-center gap-2 min-w-0 flex-1">
                     <app-icon name="award" [size]="14" className="text-purple-400 shrink-0" />
@@ -239,7 +245,7 @@
                 </button>
 
                 @if (isExpanded('general')) {
-                  <div class="p-2.5 sm:p-3.5 sm:pt-4 border-t border-surface-border/60 space-y-2.5 sm:space-y-3 animate-fade-in">
+                  <div class="p-2.5 sm:p-3.5 border-t border-brand-gold/25 bg-surface-bg/40 space-y-2.5 animate-fade-in">
                     @for (quiz of gradeQuizzesData().generalQuizzes; track quiz.id) {
                       <ng-container *ngTemplateOutlet="quizRowTemplate; context: { quiz: quiz, compactUnits: true }" />
                     }
@@ -258,7 +264,8 @@
 <ng-template #quizRowTemplate let-quiz="quiz" let-compactUnits="compactUnits">
   <div
     (click)="quizClicked.emit(quiz)"
-    class="p-2.5 sm:p-3 rounded-xl border border-surface-border/60 bg-surface-card hover:bg-surface-secondary/80 transition-all flex items-center justify-between gap-2.5 min-w-0 group cursor-pointer shadow-xs"
+    data-testid="curriculum-quiz-row"
+    class="p-2.5 sm:p-3 rounded-xl border border-surface-border/50 bg-surface-card hover:border-brand-gold/40 hover:bg-surface-secondary/80 transition-all flex items-center justify-between gap-2.5 min-w-0 group cursor-pointer shadow-xs"
   >
     <div class="min-w-0 flex-1 space-y-1">
       <h6 class="text-xs font-bold text-text-primary group-hover:text-brand-gold transition-colors line-clamp-2 break-words leading-snug">

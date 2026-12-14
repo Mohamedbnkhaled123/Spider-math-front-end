@@ -44,13 +44,13 @@ export interface IStageGradesGroup {
 
 export function buildInitialExpandedAccordions(res: IGradeQuizzesResponse | null | undefined): Set<string> {
   const initialExpanded = new Set<string>();
-  (res?.units || []).forEach((u) => {
-    if (u.quizzes && u.quizzes.length > 0) initialExpanded.add(u.unitId);
-  });
-  if (initialExpanded.size === 0 && res?.units?.length) {
-    initialExpanded.add(res.units[0].unitId);
-  }
-  if (res?.generalQuizzes?.length) {
+  const units = res?.units || [];
+  const firstUnitWithQuizzes = units.find((u) => u.quizzes && u.quizzes.length > 0);
+  if (firstUnitWithQuizzes) {
+    initialExpanded.add(firstUnitWithQuizzes.unitId);
+  } else if (units.length > 0) {
+    initialExpanded.add(units[0].unitId);
+  } else if (res?.generalQuizzes?.length) {
     initialExpanded.add('general');
   }
   return initialExpanded;

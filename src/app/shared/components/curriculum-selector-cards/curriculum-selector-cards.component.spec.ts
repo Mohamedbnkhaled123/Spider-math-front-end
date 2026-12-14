@@ -4,7 +4,10 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { Router } from '@angular/router';
 
 import { CurriculumSelectorCardsComponent } from './curriculum-selector-cards.component';
-import { IGradeLevelAvailability } from './curriculum-selector-cards.models';
+import {
+  IGradeLevelAvailability,
+  buildInitialExpandedAccordions
+} from './curriculum-selector-cards.models';
 import { IGradeQuizItem } from '../../../core/services/public-discovery.models';
 import { ConfirmDialogService } from '../../../core/services/confirm-dialog.service';
 import { PublicDiscoveryService } from '../../../core/services/public-discovery.service';
@@ -103,6 +106,71 @@ describe('CurriculumSelectorCardsComponent', () => {
   });
 
   describe('Accordion & Quizzes logic', () => {
+    it('should expand only the first unit quiz list by default and keep remaining units collapsed until clicked', () => {
+      const expanded = buildInitialExpandedAccordions({
+        units: [
+          {
+            unitId: 'u_1',
+            orderIndex: 1,
+            titleAr: 'الوحدة الأولى',
+            titleEn: 'Unit 1',
+            quizzes: [
+              {
+                id: 'q_1',
+                titleAr: 'Quiz 11',
+                titleEn: 'Quiz 11',
+                assessmentType: 'QUIZ',
+                timeLimitMinutes: 45,
+                totalPoints: 16,
+                questionsCount: 5,
+                isFree: false,
+                isPlacementTest: false,
+                xpReward: 50
+              }
+            ]
+          },
+          {
+            unitId: 'u_2',
+            orderIndex: 2,
+            titleAr: 'الوحدة الثانية',
+            titleEn: 'Unit 2',
+            quizzes: [
+              {
+                id: 'q_2',
+                titleAr: 'Quiz Model 1',
+                titleEn: 'Quiz Model 1',
+                assessmentType: 'QUIZ',
+                timeLimitMinutes: 60,
+                totalPoints: 27,
+                questionsCount: 10,
+                isFree: false,
+                isPlacementTest: false,
+                xpReward: 50
+              }
+            ]
+          }
+        ],
+        generalQuizzes: [
+          {
+            id: 'q_gen',
+            titleAr: 'كويز عام',
+            titleEn: 'General Quiz',
+            assessmentType: 'QUIZ',
+            timeLimitMinutes: 30,
+            totalPoints: 20,
+            questionsCount: 8,
+            isFree: false,
+            isPlacementTest: false,
+            xpReward: 50
+          }
+        ]
+      });
+
+      expect(Array.from(expanded)).toEqual(['u_1']);
+      expect(expanded.has('u_2')).toBeFalse();
+      expect(expanded.has('general')).toBeFalse();
+    });
+
     it('should toggle unit accordion correctly', () => {
       const unitId = 'unit_123';
       expect(component.isUnitExpanded(unitId)).toBeFalse();
