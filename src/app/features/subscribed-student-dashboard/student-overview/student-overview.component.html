@@ -1,11 +1,11 @@
 @if (!authService.isLoggingOut()) {
-<div class="student-overview-container max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-8 sm:space-y-10">
+<div class="student-overview-container max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-8 space-y-6 sm:space-y-10">
 
   <!-- ========================================================================= -->
   <!-- 1. Header Bar: Identity Badges, Profile Edit, Term Switcher & Notifications-->
   <!-- ========================================================================= -->
-  <header class="flex flex-col lg:flex-row lg:items-center justify-between gap-6 pb-6 border-b border-surface-border">
-    <div class="flex items-start sm:items-center gap-4">
+  <header class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 sm:gap-6 pb-4 sm:pb-6 border-b border-surface-border">
+    <div class="flex items-start sm:items-center gap-3 sm:gap-4">
       <div class="relative shrink-0">
         <img
           [src]="authService.currentUser()?.avatar_url || authService.currentUser()?.avatarUrl || presetAvatars[0].url"
@@ -13,7 +13,7 @@
           width="80"
           height="80"
           decoding="async"
-          class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl border-2 border-brand-primary/40 object-cover bg-surface-bg shadow-brand-glow"
+          class="w-14 h-14 sm:w-20 sm:h-20 rounded-2xl border-2 border-brand-primary/40 object-cover bg-surface-bg shadow-brand-glow"
         />
       </div>
 
@@ -239,8 +239,8 @@
   <!-- ========================================================================= -->
   <!-- 6. Animation 4.5: Leaderboard Podiums                                     -->
   <!-- ========================================================================= -->
-  <section class="p-6 sm:p-10 rounded-3xl spider-rim-glass-card shadow-glass">
-    <div class="text-center max-w-xl mx-auto mb-8">
+  <section class="p-4 sm:p-10 rounded-2xl sm:rounded-3xl spider-rim-glass-card shadow-glass">
+    <div class="text-center max-w-xl mx-auto mb-5 sm:mb-8">
       <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/10 text-amber-500 text-xs font-bold mb-2">
         <app-icon name="award" [size]="14" />
         <span>{{ langService.isArabic() ? 'لوحة الشرف' : 'Hall of Fame' }}</span>

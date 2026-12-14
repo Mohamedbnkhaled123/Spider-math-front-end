@@ -442,6 +442,8 @@ describe('Phase 5 Portals Deliverable & Behavioral Contract Verification', () =>
       fixture.detectChanges();
 
       expect(component.isLoading()).toBeFalse();
+      expect(component.activeLecture()).toBeNull();
+      expect(fixture.nativeElement.querySelector('[data-testid="unit-lessons-directory"]')).toBeTruthy();
       expect(component.workspaceData().assessments.length).toBe(2);
       const htmlText = (fixture.nativeElement.textContent || '') as string;
       expect(htmlText).toContain('استئناف المحاولة');
@@ -449,7 +451,7 @@ describe('Phase 5 Portals Deliverable & Behavioral Contract Verification', () =>
 
       // Flush background requests
       httpMock.match('/api/v1/units/unit_cta_1/curriculum-contents').forEach((r) => r.flush({ success: true, data: {} }));
-      httpMock.match('/api/v1/lectures/lec_1/secure-playback').forEach((r) => r.flush({ success: true, data: {} }));
+      httpMock.expectNone('/api/v1/lectures/lec_1/secure-playback');
     });
 
     it('preserves user PDF tab across SWR background revalidation without duplicate secure-playback calls and forwards returnToHome from grid CTA', async () => {
@@ -496,7 +498,7 @@ describe('Phase 5 Portals Deliverable & Behavioral Contract Verification', () =>
 
       fixture = TestBed.createComponent(UnitStudyWorkspaceComponent);
       component = fixture.componentInstance;
-      component.loadUnitCurriculum('unit_swr_tab');
+      component.loadUnitCurriculum('unit_swr_tab?lectureId=lec_tab_1');
       fixture.detectChanges();
 
       // First secure-playback call happens on cache hydration
@@ -551,7 +553,7 @@ describe('Phase 5 Portals Deliverable & Behavioral Contract Verification', () =>
 
       fixture = TestBed.createComponent(UnitStudyWorkspaceComponent);
       component = fixture.componentInstance;
-      component.loadUnitCurriculum('unit_swr_tab');
+      component.loadUnitCurriculum('unit_swr_tab?lectureId=lec_tab_1');
       fixture.detectChanges();
 
       const gridStartBtn = fixture.nativeElement.querySelector('#assessments-section button') as HTMLButtonElement | null;

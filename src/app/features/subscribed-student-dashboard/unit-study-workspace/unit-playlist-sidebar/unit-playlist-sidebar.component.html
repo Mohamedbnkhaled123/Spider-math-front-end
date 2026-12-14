@@ -1,0 +1,153 @@
+<div class="rounded-2xl sm:rounded-3xl spider-rim-glass-card p-3.5 sm:p-6 shadow-sm">
+  <div class="flex items-center justify-between pb-3 sm:pb-4 border-b border-surface-border mb-3 sm:mb-4">
+    <div>
+      <h3 class="text-sm font-black text-text-primary">
+        {{ langService.isArabic() ? 'محاضرات الوحدة' : 'Unit Lectures' }}
+      </h3>
+      <p class="text-[11px] text-text-muted mt-0.5">
+        {{ langService.isArabic() ? (totalLecturesCount() + ' محاضرات') : (totalLecturesCount() + ' Lectures') }}
+      </p>
+    </div>
+
+    <span class="p-2 rounded-xl bg-brand-primary/10 text-brand-primary">
+      <app-icon name="book-open" [size]="16" />
+    </span>
+  </div>
+
+  <!-- Mixed Unit Filter (Videos vs Files) -->
+  @if (isMixedUnit()) {
+    <div
+      data-testid="workspace-playlist-type-filter"
+      class="flex items-center gap-1 p-1 rounded-xl bg-surface-bg border border-surface-border mb-3 overflow-x-auto no-scrollbar"
+    >
+      <button
+        type="button"
+        (click)="filterChanged.emit('ALL')"
+        class="flex-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer shrink-0"
+        [class.bg-brand-gold]="playlistFilter() === 'ALL'"
+        [class.text-slate-950]="playlistFilter() === 'ALL'"
+        [class.text-text-secondary]="playlistFilter() !== 'ALL'"
+      >
+        {{ langService.isArabic() ? 'الكل' : 'All' }}
+      </button>
+      <button
+        type="button"
+        (click)="filterChanged.emit('VIDEOS')"
+        class="flex-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer shrink-0 flex items-center justify-center gap-1"
+        [class.bg-brand-gold]="playlistFilter() === 'VIDEOS'"
+        [class.text-slate-950]="playlistFilter() === 'VIDEOS'"
+        [class.text-text-secondary]="playlistFilter() !== 'VIDEOS'"
+      >
+        <app-icon name="video" [size]="11" />
+        <span>{{ langService.isArabic() ? 'فيديوهات' : 'Videos' }}</span>
+      </button>
+      <button
+        type="button"
+        (click)="filterChanged.emit('FILES')"
+        class="flex-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer shrink-0 flex items-center justify-center gap-1"
+        [class.bg-brand-gold]="playlistFilter() === 'FILES'"
+        [class.text-slate-950]="playlistFilter() === 'FILES'"
+        [class.text-text-secondary]="playlistFilter() !== 'FILES'"
+      >
+        <app-icon name="file-text" [size]="11" />
+        <span>{{ langService.isArabic() ? 'ملازم وملفات' : 'Files' }}</span>
+      </button>
+    </div>
+  }
+
+  <!-- Lessons List -->
+  <div class="space-y-2.5 sm:space-y-3">
+    @for (item of filteredLectures(); track item._id) {
+      <div
+        (click)="lectureSelected.emit(item._id)"
+        class="lesson-card p-3 sm:p-4 rounded-xl sm:rounded-2xl border transition-all duration-200 hover:-translate-x-0.5 cursor-pointer flex flex-col gap-2"
+        [class.border-brand-accent]="selectedLectureId() === item._id"
+        [class.bg-brand-primary/5]="selectedLectureId() === item._id"
+        [class.border-surface-border]="selectedLectureId() !== item._id"
+        [class.hover:border-brand-accent/50]="selectedLectureId() !== item._id"
+      >
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[11px] font-black font-numeric text-text-muted">
+            {{ formatOrder(item.order) }}
+          </span>
+
+          <div class="flex items-center gap-1.5 flex-wrap justify-end">
+            @if (item.isFreeTrial) {
+              <span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                {{ langService.isArabic() ? 'مجانية' : 'Free' }}
+              </span>
+            } @else if (item.lockedByQuiz) {
+              <span
+                class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-amber-500/15 text-amber-500 border border-amber-500/30 flex items-center gap-1"
+                data-testid="playlist-quiz-locked-badge"
+              >
+                <app-icon name="lock" [size]="10" />
+                <span>{{ langService.isArabic() ? 'مقفولة بالكويز' : 'Quiz Locked' }}</span>
+              </span>
+            } @else if (item.isAccessible === false) {
+              <span class="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-surface-bg text-text-muted border border-surface-border flex items-center gap-1">
+                <app-icon name="lock" [size]="10" />
+                <span>{{ isAssessmentsOnly() ? (langService.isArabic() ? 'للوحدة الكاملة' : 'Full Unit') : (langService.isArabic() ? 'مشتركين' : 'Subscribers') }}</span>
+              </span>
+            }
+            @if (item.videoDurationSec && item.videoDurationSec > 0) {
+              <span class="text-[10px] font-bold text-text-muted font-numeric">
+                {{ formatDuration(item.videoDurationSec) }}
+              </span>
+            } @else if (item.googleDrivePdfFileId) {
+              <span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-brand-primary/10 text-brand-primary dark:text-brand-accent border border-brand-primary/25 flex items-center gap-1">
+                <app-icon name="file-text" [size]="9" />
+                <span>{{ langService.isArabic() ? 'ملف' : 'PDF' }}</span>
+              </span>
+            }
+            @if (item.isCompleted) {
+              <app-icon name="check-circle" [size]="14" className="text-emerald-500" />
+            }
+          </div>
+        </div>
+
+        <h4
+          class="text-xs font-bold text-text-primary leading-snug break-words"
+          [class.text-brand-primary]="selectedLectureId() === item._id"
+        >
+          {{ pickText(item.titleAr, item.titleEn, 'Lecture') }}
+        </h4>
+
+        <!-- Mini Progress Bar (Only for video lectures) -->
+        @if (item.videoDurationSec && item.videoDurationSec > 0) {
+          <div class="w-full h-1.5 rounded-full bg-surface-border overflow-hidden mt-1">
+            <div
+              class="h-full bg-brand-primary transition-all duration-300"
+              [style.width.%]="item.watchPercentage"
+            ></div>
+          </div>
+        }
+
+        <!-- Lesson Action: Start Assessment / Quiz (supports multiple quizzes per lecture) -->
+        @if (getAssessmentsForLecture(item).length > 0) {
+          <div class="mt-2 pt-2 border-t border-surface-border/60 space-y-1.5">
+            @for (linkedAsm of getAssessmentsForLecture(item); track linkedAsm._id) {
+              <app-assessment-action-cta
+                [assessment]="linkedAsm"
+                [assessmentId]="linkedAsm._id"
+                variant="compact"
+                [stopClickPropagation]="true"
+                (startRequested)="onStartRequested($event)"
+              />
+            }
+          </div>
+        } @else if (item.hasAssessment) {
+          <div class="mt-2 pt-2 border-t border-surface-border/60">
+            <app-assessment-action-cta
+              [assessment]="getAssessmentForLecture(item.assessmentId)"
+              [assessmentId]="item.assessmentId ?? ('asm_' + item._id)"
+              variant="compact"
+              [stopClickPropagation]="true"
+              (startRequested)="onStartRequested($event)"
+            />
+          </div>
+        }
+      </div>
+    }
+  </div>
+</div>

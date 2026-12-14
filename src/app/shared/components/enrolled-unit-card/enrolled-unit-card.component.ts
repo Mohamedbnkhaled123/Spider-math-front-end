@@ -2,14 +2,17 @@ import {
   Component,
   ChangeDetectionStrategy,
   computed,
+  effect,
   input,
   output,
-  inject
+  inject,
+  signal
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { AppIconComponent } from '../app-icon/app-icon.component';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
+import { ViewTransitionService } from '../../../core/services/view-transition.service';
 import { pickLocalizedLabel } from '../../../core/utils/bilingual-display.util';
 import { getUnitMathTheme } from '../../../core/utils/unit-math-art.util';
 
@@ -48,6 +51,7 @@ export interface IEnrolledUnitCardData {
 })
 export class EnrolledUnitCardComponent {
   readonly langService = inject(LangService);
+  private readonly viewTransition = inject(ViewTransitionService);
 
   readonly unit = input.required<IEnrolledUnitCardData>();
   readonly index = input<number>(0);
@@ -59,6 +63,10 @@ export class EnrolledUnitCardComponent {
 
   readonly cardClicked = output<MouseEvent>();
   readonly toggleLectures = output<string>();
+
+  readonly lecturesPageStep = 5;
+  readonly visibleLecturesLimit = signal<number>(this.lecturesPageStep);
+  private lastTrackedUnitId = '';
 
   readonly mathTheme = computed(() => getUnitMathTheme(this.unit(), this.index()));
   readonly clampedWatchPercentage = computed(() => {
@@ -74,6 +82,30 @@ export class EnrolledUnitCardComponent {
     const lecCount = Math.max(Number(u.totalLectures) || 0, (u.lectures || []).length);
     return lecCount === 0 && (Number(u.totalQuizzes) || 0) > 0;
   });
+  readonly visibleLectures = computed<ReadonlyArray<IEnrolledUnitLectureRow>>(() =>
+    (this.unit().lectures || []).slice(0, this.visibleLecturesLimit())
+  );
+  readonly remainingLecturesCount = computed<number>(() =>
+    Math.max(0, (this.unit().lectures || []).length - this.visibleLecturesLimit())
+  );
+  readonly nextLecturesBatchCount = computed<number>(() =>
+    Math.min(this.lecturesPageStep, this.remainingLecturesCount())
+  );
+  readonly canShowLessLectures = computed<boolean>(() =>
+    (this.unit().lectures || []).length > this.lecturesPageStep &&
+    this.visibleLecturesLimit() > this.lecturesPageStep
+  );
+
+  constructor() {
+    effect(() => {
+      const expanded = this.isExpanded();
+      const unitId = this.unit().id;
+      if (!expanded || (this.lastTrackedUnitId && this.lastTrackedUnitId !== unitId)) {
+        this.visibleLecturesLimit.set(this.lecturesPageStep);
+      }
+      this.lastTrackedUnitId = unitId;
+    });
+  }
 
   pickTitle(arVal?: string | null, enVal?: string | null, fallback = 'Course Unit'): string {
     return pickLocalizedLabel(this.langService.isArabic(), arVal, enVal, fallback);
@@ -110,5 +142,19 @@ export class EnrolledUnitCardComponent {
   onToggleLectures(event: MouseEvent): void {
     event.stopPropagation();
     this.toggleLectures.emit(this.unit().id);
+  }
+
+  onShowMoreLectures(event: MouseEvent): void {
+    event.stopPropagation();
+    this.viewTransition.run(() => {
+      this.visibleLecturesLimit.update((c) => c + this.lecturesPageStep);
+    });
+  }
+
+  onShowLessLectures(event: MouseEvent): void {
+    event.stopPropagation();
+    this.viewTransition.run(() => {
+      this.visibleLecturesLimit.set(this.lecturesPageStep);
+    });
   }
 }

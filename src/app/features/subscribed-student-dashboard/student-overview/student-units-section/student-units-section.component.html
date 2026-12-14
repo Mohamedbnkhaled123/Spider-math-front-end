@@ -1,11 +1,11 @@
-<div class="space-y-8">
+<div class="space-y-5 sm:space-y-8">
   <!-- ========================================================================= -->
   <!-- Enrolled Units & Subscriptions (Clean Single Source on Student Home)      -->
   <!-- ========================================================================= -->
   @if (isLoadingUnits()) {
-    <section class="space-y-4">
+    <section class="space-y-3.5 sm:space-y-4">
       <div class="skeleton-gold h-6 w-48 rounded-xl"></div>
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-5">
         @for (i of [1, 2, 3]; track i) {
           <div class="rounded-3xl border border-surface-border bg-surface-card p-6 space-y-4 animate-pulse shadow-glass">
             <div class="flex items-center justify-between">
@@ -36,7 +36,7 @@
         </span>
       </div>
 
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-5">
         @for (item of enrolledUnitCards(); track item.card.id; let idx = $index) {
           <app-enrolled-unit-card
             [unit]="item.card"

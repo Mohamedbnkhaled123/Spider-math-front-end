@@ -19,6 +19,9 @@ import { ProtectedYoutubePlayerComponent } from '../../../shared/components/prot
 import { ProtectedPdfCanvasComponent } from '../../../shared/components/protected-pdf-canvas/protected-pdf-canvas.component';
 import { AssessmentActionCtaComponent } from './assessment-action-cta/assessment-action-cta.component';
 import { UnitAssessmentsGridComponent } from './unit-assessments-grid/unit-assessments-grid.component';
+import { UnitLessonsDirectoryComponent } from './unit-lessons-directory/unit-lessons-directory.component';
+import { UnitPlaylistSidebarComponent } from './unit-playlist-sidebar/unit-playlist-sidebar.component';
+import { resolveAssessmentsForLecture } from './unit-study-workspace.utils';
 import { AuthService } from '../../../core/auth/auth.service';
 import {
   sanitizeEnglishText,
@@ -53,7 +56,9 @@ import { SwrCacheService } from '../../../core/services/swr-cache.service';
     ProtectedYoutubePlayerComponent,
     ProtectedPdfCanvasComponent,
     AssessmentActionCtaComponent,
-    UnitAssessmentsGridComponent
+    UnitAssessmentsGridComponent,
+    UnitLessonsDirectoryComponent,
+    UnitPlaylistSidebarComponent
   ],
   templateUrl: './unit-study-workspace.component.html',
   styleUrls: ['./unit-study-workspace.component.scss'],
@@ -139,11 +144,11 @@ export class UnitStudyWorkspaceComponent implements OnInit, OnDestroy {
   // Selected lecture ID signal
   readonly selectedLectureId = signal<string>('');
 
-  // Currently active lecture
+  // Currently active lecture (explicitly chosen by student or via ?lectureId= query param)
   readonly activeLecture = computed<LessonLectureItem | null>(() => {
     const list = this.workspaceData().lectures;
     const currentId = this.selectedLectureId();
-    return list.find(l => l._id === currentId) ?? (list.length > 0 ? list[0] : null);
+    return currentId ? (list.find((l) => l._id === currentId) ?? null) : null;
   });
 
   readonly isActiveLectureLockedByQuiz = computed<boolean>(() =>
@@ -246,11 +251,13 @@ export class UnitStudyWorkspaceComponent implements OnInit, OnDestroy {
           const target =
             (queryLecId ? workspace.lectures.find(l => l._id === queryLecId) : null) ||
             (currentId ? workspace.lectures.find(l => l._id === currentId) : null) ||
-            workspace.lectures[0];
-          const sameLectureOnRevalidate = !fromCache && previousSelectedId === target._id;
-          const lockStatusChanged = previousLocked !== (target.isAccessible === false);
-          if (!sameLectureOnRevalidate || lockStatusChanged) {
-            this.selectLecture(target._id, !!queryLecId);
+            null;
+          if (target) {
+            const sameLectureOnRevalidate = !fromCache && previousSelectedId === target._id;
+            const lockStatusChanged = previousLocked !== (target.isAccessible === false);
+            if (!sameLectureOnRevalidate || lockStatusChanged) {
+              this.selectLecture(target._id, !!queryLecId);
+            }
           }
         }
       },
@@ -381,6 +388,24 @@ export class UnitStudyWorkspaceComponent implements OnInit, OnDestroy {
     }
   }
 
+  clearSelectedLecture(): void {
+    this.fallbackLectureId = null;
+    this.playbackTokenSub?.unsubscribe();
+    this.viewTransition.run(() => {
+      this.selectedLectureId.set('');
+      this.playbackToken.set('');
+      this.isLectureLocked.set(false);
+    });
+    if (isPlatformBrowser(this.platformId) && this.route.snapshot.queryParams['lectureId']) {
+      this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams: { lectureId: null },
+        queryParamsHandling: 'merge',
+        replaceUrl: true
+      });
+    }
+  }
+
   private scrollPlayerIntoView(): void {
     if (!isPlatformBrowser(this.platformId)) return;
     const scrollFn = () => {
@@ -484,16 +509,7 @@ export class UnitStudyWorkspaceComponent implements OnInit, OnDestroy {
   }
 
   getAssessmentsForLecture(lec: LessonLectureItem): UnitAssessmentItem[] {
-    const all = this.workspaceData().assessments;
-    const byLecture = all.filter((a) => a.lectureId === lec._id);
-    if (byLecture.length > 0) return byLecture;
-    if (lec.assessmentIds && lec.assessmentIds.length > 0) {
-      const idSet = new Set(lec.assessmentIds);
-      const matched = all.filter((a) => idSet.has(a._id));
-      if (matched.length > 0) return matched;
-    }
-    const single = this.getAssessmentForLecture(lec.assessmentId);
-    return single ? [single] : [];
+    return resolveAssessmentsForLecture(lec, this.workspaceData().assessments);
   }
 
   async startAssessment(assessmentId: string, title?: string, returnHome?: boolean): Promise<void> {

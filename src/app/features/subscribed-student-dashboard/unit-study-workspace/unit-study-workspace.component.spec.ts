@@ -321,14 +321,16 @@ describe('UnitStudyWorkspaceComponent', () => {
       }
     });
 
-    // Flush playback request for unlocked Lecture 1
-    httpMock.expectOne('/api/v1/lectures/lec_1/secure-playback').flush({
-      success: true,
-      data: { videoId: 'dQw4w9WgXcQ' }
-    });
+    // Must land on Detailed Lessons Directory first without auto-loading Lecture 1
+    expect(component.activeLecture()).toBeNull();
+    httpMock.expectNone('/api/v1/lectures/lec_1/secure-playback');
     fixture.detectChanges();
 
-    // Playlist shows Quiz Locked badge on Lecture 2 and unlimited retake button for Quiz 1
+    const directoryEl = fixture.nativeElement.querySelector('[data-testid="unit-lessons-directory"]');
+    expect(directoryEl).toBeTruthy();
+    expect(fixture.nativeElement.querySelectorAll('[data-testid="unit-lesson-directory-card"]').length).toBe(2);
+
+    // Directory shows Quiz Locked badge on Lecture 2
     const lockedBadge = fixture.nativeElement.querySelector('[data-testid="playlist-quiz-locked-badge"]');
     expect(lockedBadge).toBeTruthy();
 
@@ -341,5 +343,13 @@ describe('UnitStudyWorkspaceComponent', () => {
     expect(lockScreen).toBeTruthy();
     const ctaBtns = fixture.nativeElement.querySelectorAll('[data-testid="unlock-quiz-cta-btn"]');
     expect(ctaBtns.length).toBe(2);
+
+    // Clicking Back to Lessons returns to the directory
+    const backBtn = fixture.nativeElement.querySelector('[data-testid="back-to-lessons-btn"]') as HTMLButtonElement;
+    expect(backBtn).toBeTruthy();
+    backBtn.click();
+    fixture.detectChanges();
+    expect(component.activeLecture()).toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-testid="unit-lessons-directory"]')).toBeTruthy();
   });
 });

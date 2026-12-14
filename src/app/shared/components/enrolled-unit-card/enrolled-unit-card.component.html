@@ -4,12 +4,12 @@
 <div
   data-testid="enrolled-unit-card"
   (click)="onCardClick($event)"
-  class="unit-metric-card rounded-2xl spider-rim-glass-card p-5 shadow-sm hover:border-gold-accent/40 transition-all duration-300 hover:-translate-y-1 relative overflow-hidden group"
+  class="unit-metric-card rounded-2xl spider-rim-glass-card p-3.5 sm:p-5 shadow-sm hover:border-gold-accent/40 transition-all duration-300 hover:-translate-y-1 relative overflow-hidden group"
   [class.cursor-pointer]="isInteractive()"
 >
   @if (showMathWatermark()) {
-    <div class="absolute -bottom-3 -left-3 rtl:-left-auto rtl:-right-3 pointer-events-none select-none opacity-[0.06] group-hover:opacity-[0.14] font-serif text-6xl font-black text-brand-gold transition-opacity flex items-center gap-2" aria-hidden="true">
-      <svg viewBox="0 0 48 48" class="w-14 h-14 stroke-current fill-none shrink-0" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <div class="absolute -bottom-3 -left-3 rtl:-left-auto rtl:-right-3 pointer-events-none select-none opacity-[0.06] group-hover:opacity-[0.14] font-serif text-4xl sm:text-6xl font-black text-brand-gold transition-opacity flex items-center gap-2" aria-hidden="true">
+      <svg viewBox="0 0 48 48" class="w-10 h-10 sm:w-14 sm:h-14 stroke-current fill-none shrink-0" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
         <path [attr.d]="theme.svgPath" />
       </svg>
       <span>{{ theme.badge }}</span>
@@ -19,7 +19,7 @@
     </div>
   }
 
-  <div class="flex items-start justify-between gap-3 mb-3 relative z-10">
+  <div class="flex items-start justify-between gap-2 sm:gap-3 mb-2.5 sm:mb-3 relative z-10">
     <div class="min-w-0">
       <h4 data-testid="enrolled-unit-title" class="text-sm font-bold text-text-primary leading-snug group-hover:text-brand-gold transition-colors">
         {{ pickTitle(u.titleAr, u.titleEn, 'Course Unit') }}
@@ -117,17 +117,17 @@
         </span>
         <span class="text-[10px] font-numeric px-2 py-0.5 rounded-full bg-surface-bg border border-surface-border">
           {{ isExpanded()
-            ? (langService.isArabic() ? 'طي' : 'Collapse')
+            ? (langService.isArabic() ? 'عرض أقل' : 'Collapse')
             : (langService.isArabic() ? 'تفاصيل' : 'Details') }}
         </span>
       </button>
 
       @if (isExpanded()) {
         <div data-testid="enrolled-unit-lectures-list" class="mt-2.5 space-y-2 animate-fade-in">
-          @for (lec of u.lectures; track lec.id) {
+          @for (lec of visibleLectures(); track lec.id) {
             @let isFileOnly = isFilesOnlyLecture(lec);
-            <div class="p-2.5 rounded-xl bg-surface-bg/70 border border-surface-border flex items-center justify-between gap-2 text-xs">
-              <div class="flex items-center gap-2.5 min-w-0">
+            <div class="animate-fade-slide-up p-2 sm:p-2.5 rounded-xl bg-surface-bg/70 border border-surface-border flex items-center justify-between gap-1.5 sm:gap-2 text-xs">
+              <div class="flex items-center gap-2 min-w-0">
                 <span class="w-6 h-6 rounded-lg bg-brand-primary/10 text-brand-primary dark:text-brand-accent font-numeric font-bold text-[11px] flex items-center justify-center shrink-0">
                   {{ lec.order }}
                 </span>
@@ -147,30 +147,30 @@
                     </span>
                   }
                   @if (isFileOnly) {
-                    <span class="text-[10px] text-sky-500 font-bold">{{ getFileSubtitle(lec) }}</span>
+                    <span class="text-[10px] text-brand-primary dark:text-brand-accent font-bold">{{ getFileSubtitle(lec) }}</span>
                   } @else {
                     <span class="text-[10px] text-text-muted font-numeric">{{ formatDuration(lec.videoDurationSec) }}</span>
                   }
                 </div>
               </div>
 
-              <div class="shrink-0 flex items-center gap-2">
+              <div class="shrink-0 flex items-center gap-1.5 sm:gap-2">
                 @if (isFileOnly && lec.isCompleted) {
                   <span class="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-500 text-[10px] font-bold flex items-center gap-1">
                     <app-icon name="check-circle" [size]="12" />
                     <span>{{ langService.isArabic() ? 'مكتمل' : 'Completed' }}</span>
                   </span>
-                } @else if (isFileOnly) {
-                  <span class="px-2 py-0.5 rounded-full bg-sky-500/10 text-sky-500 border border-sky-500/20 text-[10px] font-bold flex items-center gap-1">
+                } @else if (isFileOnly && !isInteractive()) {
+                  <span class="px-2 py-0.5 rounded-full bg-brand-primary/10 text-brand-primary dark:text-brand-accent border border-brand-primary/25 text-[10px] font-bold flex items-center gap-1">
                     <app-icon name="file-text" [size]="11" />
                     <span>{{ langService.isArabic() ? 'ملف' : 'PDF' }}</span>
                   </span>
-                } @else if (lec.isCompleted) {
+                } @else if (!isFileOnly && lec.isCompleted) {
                   <span class="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-500 text-[10px] font-bold flex items-center gap-1">
                     <app-icon name="check-circle" [size]="12" />
                     <span>{{ langService.isArabic() ? 'مكتملة' : 'Completed' }}</span>
                   </span>
-                } @else {
+                } @else if (!isFileOnly) {
                   <span class="text-[11px] font-numeric font-bold text-text-muted">
                     {{ lec.watchPercentage }}%
                   </span>
@@ -180,13 +180,49 @@
                     [routerLink]="['/student/units', u.id]"
                     [queryParams]="lec.id ? { lectureId: lec.id } : null"
                     (click)="$event.stopPropagation()"
-                    class="p-1.5 rounded-lg bg-brand-primary/10 hover:bg-brand-primary/20 text-brand-primary dark:text-brand-accent transition-colors cursor-pointer"
+                    class="p-1.5 rounded-lg bg-brand-primary/10 hover:bg-brand-primary/20 text-brand-primary dark:text-brand-accent border border-brand-primary/25 transition-colors cursor-pointer"
                     [title]="isFileOnly ? (langService.isArabic() ? 'فتح الملف' : 'Open File') : (langService.isArabic() ? 'الانتقال للمحاضرة' : 'Go to lecture')"
                   >
                     <app-icon [name]="isFileOnly ? 'file-text' : 'play'" [size]="12" />
                   </a>
                 }
               </div>
+            </div>
+          }
+
+          @if (remainingLecturesCount() > 0 || canShowLessLectures()) {
+            <div class="pt-1 flex items-center justify-center gap-2 flex-wrap">
+              @if (remainingLecturesCount() > 0) {
+                @let remaining = remainingLecturesCount();
+                @let nextBatch = nextLecturesBatchCount();
+                <button
+                  type="button"
+                  (click)="onShowMoreLectures($event)"
+                  data-testid="enrolled-unit-see-more-btn"
+                  class="px-3 py-1.5 rounded-xl text-[11px] font-bold border border-brand-primary/35 bg-brand-primary/10 hover:bg-brand-primary/20 text-brand-primary dark:text-brand-accent transition-all flex items-center gap-1 cursor-pointer"
+                >
+                  <app-icon name="chevron-down" [size]="13" />
+                  <span>
+                    @if (langService.isArabic()) {
+                      {{ remaining > lecturesPageStep ? ('عرض المزيد (+' + nextBatch + ') • متبقي ' + remaining) : ('عرض المزيد (+' + remaining + ')') }}
+                    } @else {
+                      {{ remaining > lecturesPageStep ? ('Show More (+' + nextBatch + ') • ' + remaining + ' left') : ('Show More (+' + remaining + ')') }}
+                    }
+                  </span>
+                </button>
+              }
+
+              @if (canShowLessLectures()) {
+                <button
+                  type="button"
+                  (click)="onShowLessLectures($event)"
+                  data-testid="enrolled-unit-show-less-btn"
+                  class="px-3 py-1.5 rounded-xl text-[11px] font-bold border border-surface-border bg-surface-bg hover:border-brand-primary/40 text-text-secondary hover:text-text-primary transition-all flex items-center gap-1 cursor-pointer"
+                >
+                  <app-icon name="chevron-up" [size]="13" />
+                  <span>{{ langService.isArabic() ? 'عرض أقل' : 'Show Less' }}</span>
+                </button>
+              }
             </div>
           }
         </div>

@@ -393,6 +393,66 @@ describe('Phase 3 Reusable Shared Components (Contract & Behavior Verification)'
       fixture.detectChanges();
       expect(fixture.componentInstance.clampedWatchPercentage()).toBe(0);
     });
+
+    it('paginates lectures over 5 items, shows عرض أقل in Arabic when expanded, and removes duplicate blue PDF badge', () => {
+      const pdfLectures = Array.from({ length: 12 }, (_, idx) => ({
+        id: `pdf_${idx + 1}`,
+        order: idx + 1,
+        titleAr: `Model ${idx + 1}`,
+        titleEn: `Model ${idx + 1}`,
+        hasVideo: false,
+        hasPdf: true,
+        videoDurationSec: 0,
+        watchPercentage: 0,
+        isCompleted: false
+      }));
+
+      fixture.componentRef.setInput('unit', {
+        ...sampleUnit,
+        completedLectures: 0,
+        totalLectures: 12,
+        lectures: pdfLectures
+      });
+      fixture.componentRef.setInput('isExpanded', true);
+      fixture.componentRef.setInput('isInteractive', true);
+      fixture.detectChanges();
+
+      // Arabic toggle button says عرض أقل instead of طي
+      const toggleEl = fixture.nativeElement.querySelector('[data-testid="enrolled-unit-toggle-lectures"]') as HTMLElement;
+      expect(toggleEl.textContent).toContain('عرض أقل');
+      expect(toggleEl.textContent).not.toContain('طي');
+
+      // Initially renders 5 rows + Show More button
+      const listEl = fixture.nativeElement.querySelector('[data-testid="enrolled-unit-lectures-list"]') as HTMLElement;
+      const rows = Array.from(listEl.querySelectorAll('.animate-fade-slide-up')) as HTMLElement[];
+      expect(rows.length).toBe(5);
+      expect(listEl.querySelectorAll('a[href]').length).toBeGreaterThan(0);
+      expect(listEl.querySelectorAll('[class*="sky-500"]').length).toBe(0);
+      // Exactly 1 paper icon per row (gold action link), never duplicated twice per row
+      expect(rows.every((row) => row.querySelectorAll('app-icon').length === 1)).toBeTrue();
+
+      let cardClicks = 0;
+      fixture.componentInstance.cardClicked.subscribe(() => cardClicks++);
+      const seeMoreBtn = listEl.querySelector('[data-testid="enrolled-unit-see-more-btn"]') as HTMLButtonElement;
+      expect(seeMoreBtn).toBeTruthy();
+      seeMoreBtn.click();
+      fixture.detectChanges();
+
+      expect(cardClicks).toBe(0);
+      expect(listEl.querySelectorAll('.animate-fade-slide-up').length).toBe(10);
+      const showLessBtn = listEl.querySelector('[data-testid="enrolled-unit-show-less-btn"]') as HTMLButtonElement;
+      expect(showLessBtn).toBeTruthy();
+      showLessBtn.click();
+      fixture.detectChanges();
+      expect(listEl.querySelectorAll('.animate-fade-slide-up').length).toBe(5);
+
+      // Read-only parent mode shows single gold PDF pill per row without sky background
+      fixture.componentRef.setInput('isInteractive', false);
+      fixture.detectChanges();
+      const readOnlyRows = Array.from(listEl.querySelectorAll('.animate-fade-slide-up')) as HTMLElement[];
+      expect(listEl.querySelectorAll('[class*="sky-500"]').length).toBe(0);
+      expect(readOnlyRows.every((row) => row.querySelectorAll('app-icon').length === 1)).toBeTrue();
+    });
   });
 
   describe('Phase 3 Decomposed Helper & Lifecycle Invariants', () => {

@@ -1,0 +1,241 @@
+<div class="rounded-2xl sm:rounded-3xl spider-rim-glass-card p-3.5 sm:p-6 shadow-sm space-y-4 sm:space-y-5" data-testid="unit-lessons-directory">
+  <!-- Header & Progress Summary -->
+  <div class="flex flex-wrap items-center justify-between gap-2.5 pb-3 sm:pb-4 border-b border-surface-border">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-brand-primary/10 border border-brand-primary/25 text-brand-primary dark:text-brand-accent flex items-center justify-center shrink-0">
+        <app-icon [name]="isPdfOnlyDirectory() ? 'file-text' : 'book-open'" [size]="18" />
+      </div>
+      <div class="min-w-0">
+        <h2 class="text-sm sm:text-base font-black text-text-primary leading-snug">
+          {{
+            isPdfOnlyDirectory()
+              ? (langService.isArabic() ? 'ملفات وملازم الوحدة' : 'Unit Study Files')
+              : (langService.isArabic() ? 'قائمة دروس الوحدة' : 'Unit Lessons')
+          }}
+        </h2>
+        <p class="text-[11px] sm:text-xs text-text-muted">
+          {{ langService.isArabic() ? 'اختاري الدرس أو الملف للبدء في المذاكرة.' : 'Select a lesson or file to start studying.' }}
+        </p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2 shrink-0">
+      <span class="px-2.5 py-1 rounded-full text-[11px] font-numeric font-bold bg-brand-primary/10 text-brand-primary dark:text-brand-accent border border-brand-primary/25">
+        {{ completedCount() }} / {{ lectures().length }} {{ langService.isArabic() ? 'مكتمل' : 'Completed' }}
+      </span>
+    </div>
+  </div>
+
+  <!-- Mixed Unit Filter (All / Videos / Files) -->
+  @if (isMixedUnit()) {
+    <div
+      data-testid="directory-playlist-type-filter"
+      class="flex items-center gap-1 p-1 rounded-xl bg-surface-bg border border-surface-border w-full sm:w-fit overflow-x-auto no-scrollbar"
+    >
+      <button
+        type="button"
+        (click)="filterChanged.emit('ALL')"
+        class="flex-1 sm:flex-initial px-3 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer shrink-0"
+        [class.bg-brand-gold]="playlistFilter() === 'ALL'"
+        [class.text-slate-950]="playlistFilter() === 'ALL'"
+        [class.text-text-secondary]="playlistFilter() !== 'ALL'"
+      >
+        {{ langService.isArabic() ? 'الكل' : 'All' }}
+      </button>
+      <button
+        type="button"
+        (click)="filterChanged.emit('VIDEOS')"
+        class="flex-1 sm:flex-initial px-3 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer shrink-0 flex items-center justify-center gap-1"
+        [class.bg-brand-gold]="playlistFilter() === 'VIDEOS'"
+        [class.text-slate-950]="playlistFilter() === 'VIDEOS'"
+        [class.text-text-secondary]="playlistFilter() !== 'VIDEOS'"
+      >
+        <app-icon name="video" [size]="11" />
+        <span>{{ langService.isArabic() ? 'فيديوهات' : 'Videos' }}</span>
+      </button>
+      <button
+        type="button"
+        (click)="filterChanged.emit('FILES')"
+        class="flex-1 sm:flex-initial px-3 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer shrink-0 flex items-center justify-center gap-1"
+        [class.bg-brand-gold]="playlistFilter() === 'FILES'"
+        [class.text-slate-950]="playlistFilter() === 'FILES'"
+        [class.text-text-secondary]="playlistFilter() !== 'FILES'"
+      >
+        <app-icon name="file-text" [size]="11" />
+        <span>{{ langService.isArabic() ? 'ملازم وملفات' : 'Files' }}</span>
+      </button>
+    </div>
+  }
+
+  <!-- Detailed Lesson Cards Grid -->
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
+    @for (item of filteredLectures(); track item._id) {
+      @let hasVideo = hasVideoContent(item);
+      @let hasPdf = hasPdfContent(item);
+      @let linkedQuizzes = getAssessmentsForLecture(item);
+      <article
+        (click)="onSelectLecture(item._id)"
+        data-testid="unit-lesson-directory-card"
+        class="p-3 sm:p-4 rounded-xl sm:rounded-2xl border border-surface-border bg-surface-bg/75 hover:border-brand-accent/60 transition-all duration-200 flex flex-col justify-between gap-3 cursor-pointer group shadow-xs"
+      >
+        <div class="space-y-2.5">
+          <!-- Order, Title, Access/Completion Badges -->
+          <div class="flex items-start justify-between gap-2">
+            <div class="flex items-start gap-2.5 min-w-0 flex-1">
+              <span class="px-2 py-1 rounded-lg bg-brand-primary/10 border border-brand-primary/25 text-brand-primary dark:text-brand-accent font-numeric font-black text-[11px] shrink-0">
+                {{ formatOrder(item.order) }}
+              </span>
+              <div class="min-w-0 flex-1">
+                <h3 class="text-xs sm:text-sm font-black text-text-primary group-hover:text-brand-accent transition-colors leading-snug break-words">
+                  {{ pickText(item.titleAr, item.titleEn, 'Lecture') }}
+                </h3>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
+              @if (item.isCompleted) {
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 flex items-center gap-1">
+                  <app-icon name="check-circle" [size]="11" />
+                  <span>{{ langService.isArabic() ? 'مكتمل' : 'Completed' }}</span>
+                </span>
+              }
+              @if (item.isFreeTrial) {
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                  {{ langService.isArabic() ? 'مجانية' : 'Free' }}
+                </span>
+              } @else if (item.lockedByQuiz) {
+                <span
+                  data-testid="playlist-quiz-locked-badge"
+                  class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-500 border border-amber-500/30 flex items-center gap-1"
+                >
+                  <app-icon name="lock" [size]="10" />
+                  <span>{{ langService.isArabic() ? 'مقفولة بالكويز' : 'Quiz Locked' }}</span>
+                </span>
+              } @else if (item.isAccessible === false) {
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-surface-card text-text-muted border border-surface-border flex items-center gap-1">
+                  <app-icon name="lock" [size]="10" />
+                  <span>{{ isAssessmentsOnly() ? (langService.isArabic() ? 'للوحدة الكاملة' : 'Full Unit') : (langService.isArabic() ? 'مشتركين' : 'Subscribers') }}</span>
+                </span>
+              }
+            </div>
+          </div>
+
+          <!-- Detailed Metadata Chips -->
+          <div class="flex flex-wrap items-center gap-1.5 text-[10px] sm:text-[11px]">
+            @if (hasVideo) {
+              <span class="px-2 py-0.5 rounded-lg bg-brand-primary/10 text-brand-primary dark:text-brand-accent border border-brand-primary/25 font-bold font-numeric inline-flex items-center gap-1">
+                <app-icon name="video" [size]="11" />
+                <span>{{ formatDuration(item.videoDurationSec || (item.durationMinutes * 60)) }}</span>
+              </span>
+              <span class="text-text-muted font-bold font-numeric">
+                {{ langService.isArabic() ? ('المشاهدة: ' + item.watchPercentage + '%') : ('Watched: ' + item.watchPercentage + '%') }}
+              </span>
+            }
+
+            @if (hasPdf) {
+              <span class="px-2 py-0.5 rounded-lg bg-brand-primary/10 text-brand-primary dark:text-brand-accent border border-brand-primary/25 font-bold inline-flex items-center gap-1">
+                <app-icon name="file-text" [size]="11" />
+                <span>
+                  {{
+                    hasVideo
+                      ? (langService.isArabic() ? 'ملزمة PDF' : 'PDF Handout')
+                      : (langService.isArabic() ? 'ملف PDF دراسي' : 'PDF Study File')
+                  }}
+                </span>
+              </span>
+            }
+
+            @if (item.isPrintAllowed && hasPdf) {
+              <span class="px-2 py-0.5 rounded-lg bg-surface-card border border-surface-border text-text-secondary font-semibold inline-flex items-center gap-1">
+                <app-icon name="printer" [size]="10" />
+                <span>{{ langService.isArabic() ? 'الطباعة متاحة' : 'Printable' }}</span>
+              </span>
+            }
+
+            @if (linkedQuizzes.length > 0) {
+              <span class="px-2 py-0.5 rounded-lg bg-amber-500/10 text-amber-500 border border-amber-500/20 font-bold inline-flex items-center gap-1">
+                <app-icon name="award" [size]="11" />
+                <span>
+                  {{
+                    linkedQuizzes.length === 1
+                      ? (langService.isArabic() ? 'مرتبط بكويز' : '1 Linked Quiz')
+                      : (langService.isArabic() ? (linkedQuizzes.length + ' تقييمات مرتبطة') : (linkedQuizzes.length + ' Linked Quizzes'))
+                  }}
+                </span>
+              </span>
+            }
+          </div>
+
+          @if (hasVideo) {
+            <div class="w-full h-1.5 rounded-full bg-surface-border overflow-hidden">
+              <div class="h-full bg-gradient-spider transition-all duration-300" [style.width.%]="item.watchPercentage"></div>
+            </div>
+          }
+
+          @if (item.lockedByQuiz && item.blockingAssessments?.length) {
+            <div class="p-2 rounded-xl bg-amber-500/10 border border-amber-500/20 text-[10px] sm:text-[11px] text-amber-400 font-semibold leading-relaxed" data-testid="directory-quiz-lock-hint">
+              {{ langService.isArabic() ? 'مطلوب اجتياز: ' : 'Pass required: ' }}
+              @for (b of item.blockingAssessments; track b.id; let last = $last) {
+                <span class="font-bold">{{ pickText(b.titleAr, b.titleEn, 'Quiz') }}</span>@if (!last) {<span>، </span>}
+              }
+            </div>
+          }
+        </div>
+
+        <!-- Footer: Linked Quiz CTAs & Primary Lesson Open Button -->
+        <div class="pt-2.5 border-t border-surface-border/60 space-y-2">
+          @if (linkedQuizzes.length > 0) {
+            <div class="space-y-1.5">
+              @for (linkedAsm of linkedQuizzes; track linkedAsm._id) {
+                <app-assessment-action-cta
+                  [assessment]="linkedAsm"
+                  [assessmentId]="linkedAsm._id"
+                  variant="compact"
+                  [stopClickPropagation]="true"
+                  [returnToHome]="returnToHome()"
+                  (startRequested)="onStartRequested($event)"
+                />
+              }
+            </div>
+          } @else if (item.hasAssessment) {
+            <app-assessment-action-cta
+              [assessment]="getAssessmentForLecture(item.assessmentId)"
+              [assessmentId]="item.assessmentId ?? ('asm_' + item._id)"
+              variant="compact"
+              [stopClickPropagation]="true"
+              [returnToHome]="returnToHome()"
+              (startRequested)="onStartRequested($event)"
+            />
+          }
+
+          <button
+            type="button"
+            (click)="$event.stopPropagation(); onSelectLecture(item._id)"
+            data-testid="directory-open-lesson-btn"
+            class="w-full py-2 px-3 rounded-xl text-[11px] sm:text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+            [class.btn-gold-metallic]="item.isAccessible !== false"
+            [class.text-slate-950]="item.isAccessible !== false"
+            [class.shadow-sm]="item.isAccessible !== false"
+            [class.bg-surface-card]="item.isAccessible === false"
+            [class.border]="item.isAccessible === false"
+            [class.border-surface-border]="item.isAccessible === false"
+            [class.text-text-primary]="item.isAccessible === false"
+          >
+            <app-icon [name]="item.isAccessible === false ? 'lock' : (hasVideo ? 'play' : 'eye')" [size]="13" />
+            <span>
+              @if (item.isAccessible === false) {
+                {{ langService.isArabic() ? 'عرض تفاصيل الفتح' : 'View Unlock Details' }}
+              } @else if (!hasVideo && hasPdf) {
+                {{ langService.isArabic() ? 'فتح الملف الآن' : 'Open File' }}
+              } @else if (item.watchPercentage > 0 && !item.isCompleted) {
+                {{ langService.isArabic() ? 'استكمال المحاضرة' : 'Continue Lesson' }}
+              } @else {
+                {{ langService.isArabic() ? 'مشاهدة المحاضرة' : 'Watch Lesson' }}
+              }
+            </span>
+          </button>
+        </div>
+      </article>
+    }
+  </div>
+</div>
