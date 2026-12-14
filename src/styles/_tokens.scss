@@ -29,6 +29,7 @@
 :root,
 [data-theme='light'],
 .light {
+  color-scheme: light;
   // Master Color Palette — Luxury Academic Parchment (Light Mode 1 - Cream)
   --surface-bg-primary: #F8F1EB;          // Main Light Cream
   --surface-bg-secondary: #F4EAE1;        // Secondary Cream Beige
@@ -67,6 +68,10 @@
   // Backward compatibility alias tokens
   --surface-bg: var(--surface-bg-primary);
   --surface-card: var(--surface-bg-card);
+  // Custom Scrollbar Tokens
+  --scrollbar-track: rgba(158, 111, 24, 0.08);
+  --scrollbar-thumb: rgba(158, 111, 24, 0.35);
+  --scrollbar-thumb-hover: rgba(158, 111, 24, 0.6);
   // Status & Feedback
   --color-success: #059669;
   --color-warning: #D97706;
@@ -85,6 +90,7 @@
 
 .dark,
 [data-theme='dark'] {
+  color-scheme: dark;
   // Master Color Palette — Academic Luxury Purple (Dark Mode 2)
   --surface-bg-primary: #2A1D37;          // Main Dark Purple
   --surface-bg-secondary: #211931;        // Secondary Darker Purple
@@ -123,6 +129,10 @@
   // Backward compatibility alias tokens
   --surface-bg: var(--surface-bg-primary);
   --surface-card: var(--surface-bg-card);
+  // Custom Scrollbar Tokens
+  --scrollbar-track: rgba(18, 11, 26, 0.45);
+  --scrollbar-thumb: rgba(212, 175, 106, 0.35);
+  --scrollbar-thumb-hover: rgba(212, 175, 106, 0.65);
   // Status & Feedback
   --color-success: #10B981;
   --color-warning: #F59E0B;
