@@ -40,13 +40,14 @@ import {
 } from './curriculum-grade-resolver.util';
 import { CurriculumTrackPanelComponent } from './curriculum-track-panel/curriculum-track-panel.component';
 import { CurriculumModalsComponent } from './curriculum-modals/curriculum-modals.component';
+import { ProgressiveBlurImgDirective } from '../../directives/progressive-blur-img.directive';
 
 export type { StageFilterType } from './curriculum-grade-resolver.util';
 
 @Component({
   selector: 'app-curriculum-selector-cards',
   standalone: true,
-  imports: [CommonModule, ComingSoonModalComponent, CurriculumTrackPanelComponent, CurriculumModalsComponent],
+  imports: [CommonModule, ComingSoonModalComponent, CurriculumTrackPanelComponent, CurriculumModalsComponent, ProgressiveBlurImgDirective],
   templateUrl: './curriculum-selector-cards.component.html',
   styleUrl: './curriculum-selector-cards.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush

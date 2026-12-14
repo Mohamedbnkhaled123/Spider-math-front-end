@@ -2,6 +2,7 @@ import { Component, ChangeDetectionStrategy, computed, inject, input } from '@an
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
+import { ProgressiveBlurImgDirective } from '../../../../shared/directives/progressive-blur-img.directive';
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
 import { IHonorBoardItem } from '../../../../core/services/public-discovery.models';
 import { IHallOfFameCopy } from '../landing-cms-copy.util';
@@ -30,7 +31,7 @@ export interface IPodiumSlotView {
 @Component({
   selector: 'app-landing-hall-of-fame',
   standalone: true,
-  imports: [CommonModule, RouterLink, AppIconComponent],
+  imports: [CommonModule, RouterLink, AppIconComponent, ProgressiveBlurImgDirective],
   templateUrl: './landing-hall-of-fame.component.html',
   styles: [`
     .landing-deep-section {

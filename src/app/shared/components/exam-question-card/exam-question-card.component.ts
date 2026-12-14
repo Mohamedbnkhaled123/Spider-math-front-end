@@ -12,6 +12,7 @@ import { AppIconComponent } from '../app-icon/app-icon.component';
 import { MathFormulaComponent } from '../math-formula/math-formula.component';
 import { ImageCompressorUploaderComponent } from '../image-compressor-uploader/image-compressor-uploader.component';
 import { ImageLightboxModalComponent } from '../image-lightbox-modal/image-lightbox-modal.component';
+import { ProgressiveBlurImgDirective } from '../../directives/progressive-blur-img.directive';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
 
 export type ExamQuestionCardType = 'MCQ' | 'INPUT_TEXT' | 'ESSAY' | 'ESSAY_PHOTO';
@@ -29,7 +30,8 @@ export interface IExamQuestionOption {
     AppIconComponent,
     MathFormulaComponent,
     ImageCompressorUploaderComponent,
-    ImageLightboxModalComponent
+    ImageLightboxModalComponent,
+    ProgressiveBlurImgDirective
   ],
   templateUrl: './exam-question-card.component.html',
   styles: [`

@@ -34,6 +34,7 @@
             <div class="relative w-full aspect-[6/5] overflow-hidden bg-slate-900/60 shrink-0">
               <img
                 [src]="getCurriculumBgImage(curriculum.code)"
+                [appProgressiveBlurImg]="getCurriculumBgImage(curriculum.code)"
                 [srcset]="getCurriculumBgSrcset(curriculum.code)"
                 sizes="(max-width: 640px) 240px, (max-width: 1024px) 360px, 480px"
                 width="512"
@@ -129,6 +130,7 @@
       <div class="relative w-full aspect-[6/5] overflow-hidden bg-slate-900/60 shrink-0">
         <img
           [src]="getCurriculumBgImage(curriculum.code)"
+          [appProgressiveBlurImg]="getCurriculumBgImage(curriculum.code)"
           [srcset]="getCurriculumBgSrcset(curriculum.code)"
           sizes="(max-width: 640px) 240px, (max-width: 1024px) 360px, 480px"
           width="512"

@@ -340,3 +340,21 @@
     transform: translateY(-1px) scale(1.04);
   }
 }
+
+// =============================================================================
+// Progressive Blur-Up Image Reveal (Zero-Library Cloudinary & Static Assets)
+// =============================================================================
+.spider-blur-img {
+  transition: filter 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease;
+  will-change: filter;
+}
+
+.spider-blur-img--loading {
+  filter: blur(10px);
+  background-color: rgba(42, 29, 55, 0.22);
+}
+
+.spider-blur-img--loaded {
+  filter: blur(0);
+  will-change: auto;
+}

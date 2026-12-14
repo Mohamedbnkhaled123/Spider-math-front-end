@@ -19,6 +19,7 @@ import { GraphCalculatorModalComponent } from '../../../../shared/components/gra
 import { CelebrationModalComponent } from '../../../../shared/components/celebration-modal/celebration-modal.component';
 import { YoutubeSolutionModalComponent } from '../../../../shared/components/youtube-solution-modal/youtube-solution-modal.component';
 import { ImageLightboxModalComponent } from '../../../../shared/components/image-lightbox-modal/image-lightbox-modal.component';
+import { ProgressiveBlurImgDirective } from '../../../../shared/directives/progressive-blur-img.directive';
 import { getRandomCelebrationPhrase } from '../../../../shared/components/celebration-modal/celebration-messages.data';
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
 import { ViewTransitionService } from '../../../../core/services/view-transition.service';
@@ -61,6 +62,7 @@ import { AssessmentPreviewResultsComponent } from './assessment-preview-results/
     CelebrationModalComponent,
     YoutubeSolutionModalComponent,
     ImageLightboxModalComponent,
+    ProgressiveBlurImgDirective,
     AssessmentPreviewResultsComponent
   ],
   templateUrl: './assessment-preview-modal.component.html',

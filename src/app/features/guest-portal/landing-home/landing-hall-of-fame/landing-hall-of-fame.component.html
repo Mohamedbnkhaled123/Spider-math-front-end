@@ -63,7 +63,7 @@
               <div [class]="slot.avatarRingClass">
                 <div [class]="slot.avatarInnerBorderClass">
                   @if (slot.item.avatarUrl) {
-                    <img [src]="slot.item.avatarUrl" [alt]="slot.item.nameAr" width="96" height="96" loading="lazy" decoding="async" class="w-full h-full object-cover">
+                    <img [src]="slot.item.avatarUrl" [appProgressiveBlurImg]="slot.item.avatarUrl" [alt]="slot.item.nameAr" width="96" height="96" loading="lazy" decoding="async" class="w-full h-full object-cover">
                   } @else {
                     <app-icon name="user" [size]="slot.avatarIconSize" [className]="slot.avatarIconClass" />
                   }
@@ -111,7 +111,7 @@
                 <div class="relative shrink-0">
                   @if (honoree.avatarUrl) {
                     <div class="w-12 h-12 rounded-xl border border-brand-gold/40 overflow-hidden bg-surface-bg flex items-center justify-center shadow-sm">
-                      <img [src]="honoree.avatarUrl" [alt]="honoree.nameAr" width="48" height="48" loading="lazy" decoding="async" class="w-full h-full object-cover">
+                      <img [src]="honoree.avatarUrl" [appProgressiveBlurImg]="honoree.avatarUrl" [alt]="honoree.nameAr" width="48" height="48" loading="lazy" decoding="async" class="w-full h-full object-cover">
                     </div>
                     <span class="absolute -bottom-1 -right-1 px-1.5 py-0.5 rounded-md bg-brand-gold text-[9px] font-black text-black font-numeric shadow leading-none">
                       #{{ honoree.rank }}

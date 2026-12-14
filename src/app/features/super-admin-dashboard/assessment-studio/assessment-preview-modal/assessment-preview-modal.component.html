@@ -185,6 +185,7 @@
                   >
                     <img
                       [src]="qImgUrl"
+                      [appProgressiveBlurImg]="qImgUrl"
                       [alt]="langService.isArabic() ? 'شكل توضيحي للسؤال' : 'Question illustration'"
                       loading="lazy"
                       decoding="async"
@@ -457,6 +458,7 @@
         <div class="flex-1 overflow-auto rounded-2xl border border-surface-border bg-surface-bg p-2 flex items-center justify-center">
           <img
             [src]="asm.referenceSheetUrl"
+            [appProgressiveBlurImg]="asm.referenceSheetUrl"
             alt="Reference Sheet"
             loading="lazy"
             decoding="async"
