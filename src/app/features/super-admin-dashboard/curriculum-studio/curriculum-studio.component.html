@@ -533,7 +533,7 @@
   />
 
   <!-- 7. Student-Simulation Preview Modal (Section 7 #1) -->
-  @defer (when isPreviewModalOpen()) {
+  @defer (when isPreviewModalOpen(); prefetch on idle) {
     <app-assessment-preview-modal
       [isOpen]="isPreviewModalOpen()"
       [assessment]="previewAssessment()"
@@ -542,7 +542,7 @@
   }
 
   <!-- 8. Grade Content Student-View Preview Modal -->
-  @defer (when isStudentPreviewOpen()) {
+  @defer (when isStudentPreviewOpen(); prefetch on idle) {
     <app-grade-student-preview-modal
       [isOpen]="isStudentPreviewOpen()"
       [initialCurriculum]="selectedCurriculum()"

@@ -37,9 +37,9 @@
     </div>
   </main>
 
-  <!-- Unified Global Brand Footer (Deferred on Viewport, suppressed in exams & studios) -->
+  <!-- Unified Global Brand Footer (Deferred on Viewport with Idle Prefetch, suppressed in exams & studios) -->
   @if (shouldRenderFooter()) {
-    @defer (on viewport) {
+    @defer (on viewport; prefetch on idle) {
       <app-brand-footer class="relative z-10"></app-brand-footer>
     } @placeholder {
       <div class="min-h-[140px] pt-10"></div>

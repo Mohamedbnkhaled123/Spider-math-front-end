@@ -724,7 +724,7 @@
 }
 
 <!-- AI Question Extraction Modal -->
-@defer (when store.isAiExtractionModalOpen()) {
+@defer (when store.isAiExtractionModalOpen(); prefetch on idle) {
   <app-ai-question-extraction-modal
     [isOpen]="store.isAiExtractionModalOpen()"
     (isOpenChange)="store.isAiExtractionModalOpen.set($event)"
@@ -750,7 +750,7 @@
 
 <!-- Manual Image Slicer Modal -->
 @if (store.cachedFileSession()) {
-  @defer (when store.isManualSlicerOpen()) {
+  @defer (when store.isManualSlicerOpen(); prefetch on idle) {
     <app-manual-image-slicer-modal
       [isOpen]="store.isManualSlicerOpen()"
       (isOpenChange)="store.isManualSlicerOpen.set($event)"
