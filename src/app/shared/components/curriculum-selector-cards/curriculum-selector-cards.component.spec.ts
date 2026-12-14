@@ -555,5 +555,31 @@ describe('CurriculumSelectorCardsComponent', () => {
       component.openTrackModal('AMERICAN');
       expect(component.hasOtherGradesForActiveTrack()).toBeFalse();
     });
+
+    it('should scroll to visible .track-panel-glass with sticky header clearance instead of ancestor #curriculum-section', (done) => {
+      const sectionEl = document.createElement('section');
+      sectionEl.id = 'curriculum-section';
+      document.body.insertBefore(sectionEl, document.body.firstChild);
+
+      const scrolledElements: Element[] = [];
+      const scrollSpy = spyOn(Element.prototype, 'scrollIntoView').and.callFake(function (this: Element) {
+        scrolledElements.push(this);
+      });
+
+      component.openTrackModal('EGYPTIAN');
+      fixture.detectChanges();
+
+      const renderedPanel = fixture.nativeElement.querySelector('.track-panel-glass') as HTMLElement | null;
+      expect(renderedPanel?.classList.contains('scroll-mt-24')).toBeTrue();
+      expect(renderedPanel?.classList.contains('sm:scroll-mt-28')).toBeTrue();
+
+      setTimeout(() => {
+        expect(scrollSpy).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' });
+        expect(scrolledElements.some((el) => el.classList.contains('track-panel-glass'))).toBeTrue();
+        expect(scrolledElements.some((el) => el.id === 'curriculum-section')).toBeFalse();
+        sectionEl.remove();
+        done();
+      }, 90);
+    });
   });
 });

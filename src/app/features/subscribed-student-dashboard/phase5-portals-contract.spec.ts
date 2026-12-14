@@ -48,6 +48,7 @@ describe('Phase 5 Portals Deliverable & Behavioral Contract Verification', () =>
     });
 
     afterEach(() => {
+      fixture?.destroy();
       authService.currentUser.set(null);
     });
 
@@ -116,8 +117,8 @@ describe('Phase 5 Portals Deliverable & Behavioral Contract Verification', () =>
       fixture.detectChanges();
 
       expect(component.showComingSoonModal()).toBeTrue();
-      expect(fixture.nativeElement.querySelector('[data-testid="coming-soon-backdrop"]')).toBeTruthy();
-      expect(fixture.nativeElement.querySelector('[data-testid="coming-soon-title"]')?.textContent)
+      expect(document.querySelector('[data-testid="coming-soon-backdrop"]')).toBeTruthy();
+      expect(document.querySelector('[data-testid="coming-soon-title"]')?.textContent)
         .toContain('وحدة قيد التجهيز');
     });
 
@@ -833,6 +834,10 @@ describe('Phase 5 Portals Deliverable & Behavioral Contract Verification', () =>
       swrCache = TestBed.inject(SwrCacheService);
     });
 
+    afterEach(() => {
+      fixture?.destroy();
+    });
+
     it('restores inactive_my_placement from SWR, computes unit discounts via shared pricing util, and wires shared modals', () => {
       swrCache.set('inactive_my_placement', {
         score: 8,
@@ -854,10 +859,10 @@ describe('Phase 5 Portals Deliverable & Behavioral Contract Verification', () =>
       expect(component.getDiscountPct({ price_egp: 150, original_price_egp: 200 })).toBe(25);
       expect(component.getOriginalPrice({ price_egp: 150, discount_percentage: 25 })).toBe(200);
 
-      // Shared ComingSoonModalComponent opens for empty units
+      // Shared ComingSoonModalComponent opens for empty units (portaled to document.body)
       component.triggerComingSoon('الوحدة الأولى');
       fixture.detectChanges();
-      expect(fixture.nativeElement.querySelector('[data-testid="coming-soon-backdrop"]')).toBeTruthy();
+      expect(document.querySelector('[data-testid="coming-soon-backdrop"]')).toBeTruthy();
 
       // Shared YoutubeSolutionModalComponent opens when trial lecture has videoEmbedId
       component.openTrialLecture({

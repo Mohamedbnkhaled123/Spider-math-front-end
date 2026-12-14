@@ -82,6 +82,25 @@ app-brand-header {
   }
 }
 
+// Nested modal/submodal/dialog/backdrop overlays inside an already safe-cleared fixed backdrop
+// inherit that outer backdrop's box (because backdrop-filter creates a fixed containing block),
+// so they must start at top: 0 and fill 100% of it rather than double-offsetting by 4rem/5rem.
+.fixed.inset-0.modal-safe-clearance .fixed.inset-0,
+.fixed.inset-0.z-layer-modal .fixed.inset-0,
+.fixed.inset-0.z-layer-submodal .fixed.inset-0,
+.fixed.inset-0.z-layer-preview .fixed.inset-0,
+.fixed.inset-0.z-layer-preview-submodal .fixed.inset-0,
+.fixed.inset-0.z-layer-slicer .fixed.inset-0,
+.fixed.inset-0.z-layer-dialog .fixed.inset-0,
+.fixed.inset-0[class*="backdrop-blur"] .fixed.inset-0,
+.fixed.inset-0[class*="bg-black/"] .fixed.inset-0,
+.fixed.inset-0[class*="bg-slate-950/"] .fixed.inset-0 {
+  top: 0 !important;
+  height: 100% !important;
+  padding-top: 0.5rem !important;
+  padding-bottom: 0.5rem !important;
+}
+
 // Prevent any modal card from overflowing its safe-clearance flex container on short laptop screens
 .z-layer-modal.fixed.inset-0 > :not(.fixed),
 .z-layer-submodal.fixed.inset-0 > :not(.fixed),

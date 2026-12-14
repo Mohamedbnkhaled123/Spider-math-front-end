@@ -10,9 +10,10 @@ import {
   output,
   viewChild
 } from '@angular/core';
-import { CommonModule, DOCUMENT, isPlatformBrowser } from '@angular/common';
+import { CommonModule, DOCUMENT } from '@angular/common';
 import { AppIconComponent } from '../../app-icon/app-icon.component';
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
+import { BodyPortalHost } from '../../../utils/body-portal.util';
 
 @Component({
   selector: 'app-curriculum-modals',
@@ -51,9 +52,7 @@ export class CurriculumModalsComponent implements OnDestroy {
   private readonly lockedModalOverlay = viewChild<ElementRef<HTMLElement>>('lockedModalOverlay');
   private readonly authGateOverlay = viewChild<ElementRef<HTMLElement>>('authGateOverlay');
 
-  private readonly attachedOverlays = new Set<HTMLElement>();
-  private isScrollLocked = false;
-  private previousBodyOverflow = '';
+  private readonly portal = new BodyPortalHost();
 
   constructor() {
     // Teleport modals directly to document.body so parent sections with
@@ -64,41 +63,13 @@ export class CurriculumModalsComponent implements OnDestroy {
         this.lockedModalOverlay()?.nativeElement ?? null,
         this.authGateOverlay()?.nativeElement ?? null
       ];
-      if (!isPlatformBrowser(this.platformId)) return;
-
-      for (const el of overlays) {
-        if (el && el.parentNode !== this.doc.body) {
-          this.doc.body.appendChild(el);
-          this.attachedOverlays.add(el);
-        }
-      }
-
       const anyOpen =
         !!this.selectedUnitForPreview() || this.showLockedContentModal() || this.showAuthGateModal();
-      this.setBodyScrollLock(anyOpen);
+      this.portal.sync(this.doc, this.platformId, overlays, anyOpen);
     });
   }
 
   ngOnDestroy(): void {
-    this.setBodyScrollLock(false);
-    if (!isPlatformBrowser(this.platformId)) return;
-    for (const el of this.attachedOverlays) {
-      if (el.parentNode === this.doc.body) {
-        this.doc.body.removeChild(el);
-      }
-    }
-    this.attachedOverlays.clear();
-  }
-
-  private setBodyScrollLock(locked: boolean): void {
-    if (!isPlatformBrowser(this.platformId) || this.isScrollLocked === locked) return;
-    if (locked) {
-      this.previousBodyOverflow = this.doc.body.style.overflow;
-      this.doc.body.style.overflow = 'hidden';
-      this.isScrollLocked = true;
-    } else {
-      this.doc.body.style.overflow = this.previousBodyOverflow;
-      this.isScrollLocked = false;
-    }
+    this.portal.destroy(this.doc, this.platformId);
   }
 }

@@ -1,13 +1,14 @@
 @if (isOpen()) {
   <div
+    #comingSoonOverlay
     data-testid="coming-soon-backdrop"
     role="dialog"
     aria-modal="true"
-    class="fixed inset-0 z-layer-modal flex items-center justify-center p-4 pt-16 sm:pt-20 bg-black/35 backdrop-blur-sm animate-fade-in"
+    class="fixed inset-0 z-layer-modal flex items-center justify-center p-4 bg-black/35 backdrop-blur-sm animate-fade-in overscroll-contain"
     (click)="close()"
   >
     <div
-      class="relative w-full max-w-md max-h-[calc(100dvh-5.5rem)] overflow-y-auto p-6 sm:p-8 rounded-3xl bg-surface-card border border-brand-gold/30 shadow-2xl text-center space-y-5 cursor-default spider-rim-glass-card"
+      class="relative w-full !max-w-md max-h-[calc(100dvh-5.5rem)] overflow-y-auto p-6 sm:p-8 rounded-3xl bg-surface-card border border-brand-gold/30 shadow-2xl text-center space-y-5 cursor-default spider-rim-glass-card custom-scrollbar"
       (click)="$event.stopPropagation()"
     >
       <button
@@ -58,9 +59,10 @@
 
 @if (toastMessage(); as msg) {
   <div
+    #comingSoonToast
     data-testid="coming-soon-toast"
     role="status"
-    class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[140] px-5 py-3 rounded-2xl bg-slate-950/95 text-white border border-brand-gold/50 shadow-2xl text-xs sm:text-sm font-bold flex items-center gap-2.5 animate-bounce-subtle backdrop-blur-xl max-w-[90vw]"
+    class="fixed bottom-6 left-1/2 -translate-x-1/2 z-layer-toast px-5 py-3 rounded-2xl bg-slate-950/95 text-white border border-brand-gold/50 shadow-2xl text-xs sm:text-sm font-bold flex items-center gap-2.5 animate-bounce-subtle backdrop-blur-xl max-w-[90vw]"
   >
     <app-icon name="clock" [size]="18" className="text-brand-gold shrink-0" />
     <span>{{ msg }}</span>

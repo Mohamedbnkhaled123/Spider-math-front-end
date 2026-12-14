@@ -1,18 +1,23 @@
 import {
   Component,
   ChangeDetectionStrategy,
+  ElementRef,
+  OnDestroy,
+  PLATFORM_ID,
   model,
   input,
   signal,
   computed,
   effect,
-  forwardRef
+  forwardRef,
+  inject,
+  viewChild
 } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { CommonModule, DOCUMENT } from '@angular/common';
 import { FormsModule, ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
-import { inject } from '@angular/core';
 import { AppIconComponent } from '../app-icon/app-icon.component';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
+import { BodyPortalHost } from '../../utils/body-portal.util';
 
 export interface CalendarDay {
   dayNumber: number;
@@ -37,8 +42,12 @@ export interface CalendarDay {
     }
   ]
 })
-export class ScheduleAlarmPickerComponent implements ControlValueAccessor {
+export class ScheduleAlarmPickerComponent implements ControlValueAccessor, OnDestroy {
   readonly langService = inject(LangService);
+  private readonly platformId = inject(PLATFORM_ID);
+  private readonly doc = inject(DOCUMENT);
+  private readonly pickerOverlay = viewChild<ElementRef<HTMLElement>>('pickerOverlay');
+  private readonly portal = new BodyPortalHost();
   // Two-way binding for ISO string or null
   readonly value = model<string | null>(null);
 
@@ -81,6 +90,16 @@ export class ScheduleAlarmPickerComponent implements ControlValueAccessor {
       },
       { allowSignalWrites: true }
     );
+
+    // Teleport overlay to document.body so parent modals (backdrop-filter / animate-scale-up /
+    // overflow-hidden) cannot create a nested fixed containing block that clips the footer.
+    effect(() => {
+      this.portal.sync(this.doc, this.platformId, [this.pickerOverlay()?.nativeElement ?? null], this.isOpen());
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.portal.destroy(this.doc, this.platformId);
   }
 
   // Parse ISO string using LOCAL getters to completely prevent 3-hour timezone drift

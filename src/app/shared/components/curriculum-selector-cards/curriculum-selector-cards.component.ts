@@ -432,7 +432,7 @@ export class CurriculumSelectorCardsComponent implements OnInit, AfterViewInit, 
       this.isTrackModalOpen.set(true);
     });
     this.emitSelection();
-    this.scrollTrackPanelIntoView('.track-panel-glass, #curriculum-section');
+    this.scrollTrackPanelIntoView(['.track-panel-glass', '#curriculum-section']);
   }
 
   handleGradeCardClick(grade: IGradeLevelAvailability): void {
@@ -462,7 +462,7 @@ export class CurriculumSelectorCardsComponent implements OnInit, AfterViewInit, 
     });
     this.emitSelection();
     this.loadUnitsForSelection();
-    this.scrollTrackPanelIntoView('.track-panel-glass');
+    this.scrollTrackPanelIntoView(['.track-panel-glass']);
   }
   getUnitMathArt(unit: any, idx: number) { return getUnitMathTheme(unit, idx); }
   isUnitEmpty(unit: any): boolean { return isUnitContentEmpty(unit); }
@@ -513,13 +513,37 @@ export class CurriculumSelectorCardsComponent implements OnInit, AfterViewInit, 
     this.router.navigate(['/login'], { queryParams: { mode: 'signup', ...(returnUrl ? { returnUrl } : {}) } });
   }
 
-  private scrollTrackPanelIntoView(selector: string): void {
+  private scrollTrackPanelIntoView(selectors: string | readonly string[], retryCount: number = 0): void {
     if (!isPlatformBrowser(this.platformId)) return;
+    const ordered = Array.isArray(selectors) ? selectors : [selectors];
     this.scheduleTimer('scroll', () => {
-      const matches = Array.from(document.querySelectorAll(selector));
-      const panel = matches.find((el) => (el as HTMLElement).offsetParent !== null) || matches[0];
-      if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      // Iterate selectors in explicit priority order because querySelectorAll('A, B') returns
+      // matches in document tree order (putting ancestor #curriculum-section before .track-panel-glass).
+      const primary = ordered[0];
+      const primaryMatch = this.findVisibleElement(primary);
+      if (primaryMatch) {
+        primaryMatch.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return;
+      }
+
+      if (retryCount === 0 && primary) {
+        this.scrollTrackPanelIntoView(ordered, 1);
+        return;
+      }
+
+      for (let i = 1; i < ordered.length; i++) {
+        const fallback = this.findVisibleElement(ordered[i]) || document.querySelector(ordered[i]);
+        if (fallback) {
+          fallback.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          return;
+        }
+      }
     }, 60);
+  }
+
+  private findVisibleElement(selector: string): Element | null {
+    const matches = Array.from(document.querySelectorAll(selector));
+    return matches.find((el) => (el as HTMLElement).offsetParent !== null) ?? null;
   }
 
   private scheduleTimer(key: string, fn: () => void, ms: number): void {

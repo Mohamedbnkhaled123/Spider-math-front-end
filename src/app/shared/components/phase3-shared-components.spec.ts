@@ -5,6 +5,7 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 
 import { ComingSoonModalComponent } from './coming-soon-modal/coming-soon-modal.component';
+import { ScheduleAlarmPickerComponent } from './schedule-alarm-picker/schedule-alarm-picker.component';
 import { YoutubeSolutionModalComponent } from './youtube-solution-modal/youtube-solution-modal.component';
 import {
   ExamTimerBadgeComponent,
@@ -80,10 +81,14 @@ describe('Phase 3 Reusable Shared Components (Contract & Behavior Verification)'
       fixture = TestBed.createComponent(ComingSoonModalComponent);
     });
 
-    it('renders nothing when closed, shows modal & toast when open, and emits closed on dismiss actions', () => {
+    afterEach(() => {
+      fixture?.destroy();
+    });
+
+    it('renders nothing when closed, portals centered !max-w-md modal & toast to document.body when open, and emits closed on dismiss actions', () => {
       fixture.componentRef.setInput('isOpen', false);
       fixture.detectChanges();
-      expect(fixture.nativeElement.querySelector('[data-testid="coming-soon-backdrop"]')).toBeNull();
+      expect(document.querySelector('[data-testid="coming-soon-backdrop"]')).toBeNull();
 
       let closeCount = 0;
       fixture.componentInstance.closed.subscribe(() => closeCount++);
@@ -93,23 +98,58 @@ describe('Phase 3 Reusable Shared Components (Contract & Behavior Verification)'
       fixture.componentRef.setInput('toastMessage', 'قريباً جداً');
       fixture.detectChanges();
 
-      expect(fixture.nativeElement.querySelector('[data-testid="coming-soon-title"]')?.textContent)
+      const backdrop = document.querySelector('[data-testid="coming-soon-backdrop"]') as HTMLElement | null;
+      const card = backdrop?.querySelector('.spider-rim-glass-card') as HTMLElement | null;
+      expect(backdrop).toBeTruthy();
+      expect(backdrop?.parentElement).toBe(document.body);
+      expect(card?.classList.contains('!max-w-md')).toBeTrue();
+      expect(document.querySelector('[data-testid="coming-soon-title"]')?.textContent)
         .toContain('وحدة التفاضل المتقدم');
-      expect(fixture.nativeElement.querySelector('[data-testid="coming-soon-toast"]')?.textContent)
+      expect(document.querySelector('[data-testid="coming-soon-toast"]')?.textContent)
         .toContain('قريباً جداً');
 
       // Clicking inside dialog card must NOT close modal
-      const card = fixture.nativeElement.querySelector('[role="dialog"] > div') as HTMLElement;
-      card.click();
+      card?.click();
       expect(closeCount).toBe(0);
 
       // Clicking confirm button emits closed
-      (fixture.nativeElement.querySelector('[data-testid="coming-soon-confirm-btn"]') as HTMLElement).click();
+      (document.querySelector('[data-testid="coming-soon-confirm-btn"]') as HTMLElement).click();
       expect(closeCount).toBe(1);
 
       // Pressing Escape while open emits closed
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
       expect(closeCount).toBe(2);
+    });
+  });
+
+  describe('ScheduleAlarmPickerComponent Responsive & Portal', () => {
+    let fixture: ComponentFixture<ScheduleAlarmPickerComponent>;
+
+    beforeEach(async () => {
+      await TestBed.configureTestingModule({
+        imports: [ScheduleAlarmPickerComponent]
+      }).compileComponents();
+      fixture = TestBed.createComponent(ScheduleAlarmPickerComponent);
+      fixture.detectChanges();
+    });
+
+    afterEach(() => {
+      fixture?.destroy();
+    });
+
+    it('portals overlay to document.body and uses md breakpoint for 2-column responsive layout (<=1023px safe)', () => {
+      fixture.componentInstance.openPicker();
+      fixture.detectChanges();
+
+      const overlay = document.body.querySelector('.z-layer-submodal[role="dialog"]') as HTMLElement | null;
+      expect(overlay).toBeTruthy();
+      expect(overlay?.parentElement).toBe(document.body);
+
+      const card = overlay?.querySelector('.md\\:max-w-2xl');
+      const gridBody = overlay?.querySelector('.md\\:grid-cols-12');
+      expect(card).toBeTruthy();
+      expect(gridBody).toBeTruthy();
+      expect(overlay?.querySelector('.lg\\:grid-cols-12')).toBeNull();
     });
   });
 
