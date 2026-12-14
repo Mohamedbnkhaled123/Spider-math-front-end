@@ -183,7 +183,7 @@
 
             <div class="grid grid-cols-1 xl:grid-cols-2 gap-3">
               @for (lec of getVisibleLectures(unit); track lec.id) {
-                <div class="p-3.5 sm:p-4 rounded-2xl border-[2.5px] border-surface-border bg-surface-bg hover:border-brand-primary/60 shadow-xs transition-all flex flex-col justify-between gap-2.5 text-xs">
+                <div class="animate-fade-slide-up p-3.5 sm:p-4 rounded-2xl border-[2.5px] border-surface-border bg-surface-bg hover:border-brand-primary/60 shadow-xs transition-all flex flex-col justify-between gap-2.5 text-xs">
                   <div class="flex items-start justify-between gap-2.5 min-w-0">
                     <div class="flex items-start sm:items-center gap-2.5 min-w-0 flex-1">
                       <span
@@ -366,7 +366,7 @@
             </div>
 
             @for (asm of getVisibleAssessments(unit); track asm.id) {
-              <div class="p-3.5 sm:p-4 rounded-2xl border-[2.5px] border-brand-primary/50 bg-surface-card shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs">
+              <div class="animate-fade-slide-up p-3.5 sm:p-4 rounded-2xl border-[2.5px] border-brand-primary/50 bg-surface-card shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs">
                 <div class="space-y-1.5 min-w-0 flex-1">
                   <div class="flex items-center gap-2 flex-wrap">
                     @if (asm.type === 'HOMEWORK') {
