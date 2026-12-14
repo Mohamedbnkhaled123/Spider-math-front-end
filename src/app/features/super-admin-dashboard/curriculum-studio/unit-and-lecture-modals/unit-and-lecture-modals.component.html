@@ -133,11 +133,19 @@
         <button type="button" (click)="unitClosed.emit()" class="px-4 py-2 rounded-xl border border-surface-border bg-surface-bg font-bold text-text-muted cursor-pointer">
           {{ langService.isArabic() ? 'إلغاء' : 'Cancel' }}
         </button>
-        <button type="button" (click)="unitSaved.emit()" class="px-5 py-2 rounded-xl bg-gradient-spider text-white font-black shadow-sm hover:opacity-95 transition-all cursor-pointer">
+        <button
+          type="button"
+          (click)="unitSaved.emit()"
+          [disabled]="isSavingUnit()"
+          data-testid="unit-modal-save-btn"
+          class="px-5 py-2 rounded-xl bg-gradient-spider text-white font-black shadow-sm hover:opacity-95 disabled:opacity-60 disabled:pointer-events-none transition-all cursor-pointer"
+        >
           {{
-            unitModalMode() === 'create'
-              ? (langService.isArabic() ? 'حفظ وإنشاء الوحدة' : 'Save & Create Unit')
-              : (langService.isArabic() ? 'حفظ تعديل الوحدة' : 'Save Unit Changes')
+            isSavingUnit()
+              ? (langService.isArabic() ? 'جاري الحفظ...' : 'Saving...')
+              : unitModalMode() === 'create'
+                ? (langService.isArabic() ? 'حفظ وإنشاء الوحدة' : 'Save & Create Unit')
+                : (langService.isArabic() ? 'حفظ تعديل الوحدة' : 'Save Unit Changes')
           }}
         </button>
       </div>
@@ -230,11 +238,19 @@
         <button type="button" (click)="lectureClosed.emit()" class="px-4 py-2 rounded-xl border border-surface-border bg-surface-bg font-bold text-text-muted cursor-pointer">
           {{ langService.isArabic() ? 'إلغاء' : 'Cancel' }}
         </button>
-        <button type="button" (click)="lectureSaved.emit()" class="px-5 py-2 rounded-xl bg-gradient-spider text-white font-black shadow-sm hover:opacity-95 transition-all cursor-pointer">
+        <button
+          type="button"
+          (click)="lectureSaved.emit()"
+          [disabled]="isSavingLecture()"
+          data-testid="lecture-modal-save-btn"
+          class="px-5 py-2 rounded-xl bg-gradient-spider text-white font-black shadow-sm hover:opacity-95 disabled:opacity-60 disabled:pointer-events-none transition-all cursor-pointer"
+        >
           {{
-            lectureModalMode() === 'create'
-              ? (langService.isArabic() ? 'حفظ وإضافة المحاضرة' : 'Save & Add Lecture')
-              : (langService.isArabic() ? 'حفظ التعديلات' : 'Save Changes')
+            isSavingLecture()
+              ? (langService.isArabic() ? 'جاري الحفظ...' : 'Saving...')
+              : lectureModalMode() === 'create'
+                ? (langService.isArabic() ? 'حفظ وإضافة المحاضرة' : 'Save & Add Lecture')
+                : (langService.isArabic() ? 'حفظ التعديلات' : 'Save Changes')
           }}
         </button>
       </div>

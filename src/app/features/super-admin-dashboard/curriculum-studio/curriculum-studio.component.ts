@@ -131,9 +131,11 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
   readonly assessmentSaved = output<AssessmentAdminItem>();
   readonly toastTriggered = output<{ text: string; type: 'success' | 'warning' | 'error' }>();
 
-  // Reordering & Assessment List Pagination States
+  // Reordering & Unit Content List Pagination States
   readonly isReorderingUnit = signal<boolean>(false);
   readonly isReorderingLecture = signal<boolean>(false);
+  readonly lecturesPageStep = 5;
+  readonly visibleLecturesByUnit = signal<Record<string, number>>({});
   readonly assessmentsPageStep = 4;
   readonly visibleAssessmentsByUnit = signal<Record<string, number>>({});
 
@@ -179,12 +181,14 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
   // Unit & Lecture Modal State
   readonly isUnitModalOpen = signal<boolean>(false);
   readonly isEditUnitModalOpen = signal<boolean>(false);
+  readonly isSavingUnit = signal<boolean>(false);
   readonly editingUnitId = signal<string>('');
   readonly unitForm = signal<UnitFormValue>(this.emptyUnitForm(300));
   readonly editUnitForm = signal<UnitFormValue>(this.emptyUnitForm(300));
 
   readonly isLectureModalOpen = signal<boolean>(false);
   readonly isEditLectureModalOpen = signal<boolean>(false);
+  readonly isSavingLecture = signal<boolean>(false);
   readonly editingLectureId = signal<string>('');
   readonly activeUnitForLecture = signal<UnitPackageAdminItem | null>(null);
   readonly lectureForm = signal<LectureFormValue>(this.emptyLectureForm());
@@ -844,6 +848,7 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
   }
 
   saveUnitPackage(): void {
+    if (this.isSavingUnit()) return;
     const form = this.unitForm();
     if (!form.titleAr.trim()) {
       this.toastTriggered.emit({ text: 'أدخل عنوان الوحدة', type: 'error' });
@@ -874,8 +879,10 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
       is_published: true
     };
 
+    this.isSavingUnit.set(true);
     this.http.post<{ success: boolean; data: any }>('/api/v1/admin/units', payload).subscribe({
       next: (res) => {
+        this.isSavingUnit.set(false);
         const c = res?.data;
         this.unitCreated.emit({
           id: c?._id || c?.id,
@@ -898,6 +905,7 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
         this.toastTriggered.emit({ text: 'تم إنشاء الوحدة', type: 'success' });
       },
       error: (err) => {
+        this.isSavingUnit.set(false);
         this.toastTriggered.emit({
           text: err?.error?.error?.message || err?.error?.message || 'تعذر الإنشاء. راجع البيانات.',
           type: 'error'
@@ -907,6 +915,7 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
   }
 
   saveEditedUnit(): void {
+    if (this.isSavingUnit()) return;
     const unitId = this.editingUnitId();
     const form = this.editUnitForm();
     if (!unitId || !form.titleAr.trim()) {
@@ -931,8 +940,10 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
       is_discounted: isDiscountActive
     };
 
+    this.isSavingUnit.set(true);
     this.http.patch<{ success: boolean; data: any }>(`/api/v1/admin/units/${unitId}`, payload).subscribe({
       next: (res) => {
+        this.isSavingUnit.set(false);
         const u = res?.data;
         const target = this.units().find((item) => item.id === unitId);
         if (target) {
@@ -951,6 +962,7 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
         this.toastTriggered.emit({ text: 'تم تحديث الوحدة', type: 'success' });
       },
       error: (err) => {
+        this.isSavingUnit.set(false);
         this.toastTriggered.emit({
           text: err?.error?.error?.message || err?.error?.message || 'تعذر تحديث الوحدة.',
           type: 'error'
@@ -989,6 +1001,7 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
   }
 
   saveLecture(): void {
+    if (this.isSavingLecture()) return;
     const unit = this.activeUnitForLecture();
     const form = this.lectureForm();
     if (!unit || !form.titleAr.trim()) return;
@@ -1010,17 +1023,21 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
       xpReward: form.xpReward
     };
 
+    this.isSavingLecture.set(true);
     this.http.post<{ success: boolean; data: any }>('/api/v1/admin/lectures', payload).subscribe({
       next: (res) => {
+        this.isSavingLecture.set(false);
         const c = res?.data;
         const resolvedDurationMinutes = sanitized.hasVideo
           ? c?.video_duration_sec
             ? Math.max(1, Math.round(Number(c.video_duration_sec) / 60))
             : 0
           : 0;
+        const newId = c?._id || c?.id;
+        const existingIdx = unit.lectures.findIndex((l) => l.id === newId);
         const newLec: LectureAdminItem = {
-          id: c?._id || c?.id,
-          order: c?.order_index || unit.lectures.length + 1,
+          id: newId,
+          order: unit.lectures.length + 1,
           titleAr: form.titleAr.trim(),
           titleEn: c?.lecture_title_en || form.titleAr.trim(),
           youtubeUrl: (form.youtubeUrl || '').trim(),
@@ -1031,11 +1048,19 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
           isFreeTrial: !!form.isFreeTrial,
           xpReward: form.xpReward
         };
-        this.unitUpdated.emit({ ...unit, lectures: [...unit.lectures, newLec] });
+        const nextLectures =
+          existingIdx >= 0
+            ? unit.lectures
+            : [...unit.lectures, newLec].map((l, idx) => ({ ...l, order: idx + 1 }));
+        this.unitUpdated.emit({ ...unit, lectures: nextLectures });
+        if (nextLectures.length > this.getVisibleLecturesLimit(unit.id)) {
+          this.visibleLecturesByUnit.update((map) => ({ ...map, [unit.id]: nextLectures.length }));
+        }
         this.isLectureModalOpen.set(false);
         this.toastTriggered.emit({ text: 'تمت إضافة المحاضرة', type: 'success' });
       },
       error: (err) => {
+        this.isSavingLecture.set(false);
         this.toastTriggered.emit({
           text: err?.error?.error?.message || err?.error?.message || 'تعذر إضافة المحاضرة.',
           type: 'error'
@@ -1045,6 +1070,7 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
   }
 
   saveEditedLecture(): void {
+    if (this.isSavingLecture()) return;
     const unit = this.activeUnitForLecture();
     const lectureId = this.editingLectureId();
     const form = this.editLectureForm();
@@ -1062,8 +1088,10 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
       xpReward: form.xpReward
     };
 
+    this.isSavingLecture.set(true);
     this.http.patch<{ success: boolean; data: any }>(`/api/v1/admin/lectures/${lectureId}`, payload).subscribe({
       next: (res) => {
+        this.isSavingLecture.set(false);
         const d = res?.data;
         const updatedLectures = unit.lectures.map((l) =>
           l.id === lectureId
@@ -1090,6 +1118,7 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
         this.toastTriggered.emit({ text: 'تم تحديث المحاضرة', type: 'success' });
       },
       error: (err) => {
+        this.isSavingLecture.set(false);
         this.toastTriggered.emit({
           text: err?.error?.error?.message || err?.error?.message || 'تعذر تحديث المحاضرة.',
           type: 'error'
@@ -1228,6 +1257,44 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
 
   getAssessmentForLecture(unit: UnitPackageAdminItem, lectureId: string): AssessmentAdminItem | undefined {
     return (unit.assessments || []).find((a) => a.lectureId === lectureId);
+  }
+
+  getVisibleLecturesLimit(unitId: string): number {
+    return this.visibleLecturesByUnit()[unitId] ?? this.lecturesPageStep;
+  }
+
+  getVisibleLectures(unit: UnitPackageAdminItem): LectureAdminItem[] {
+    const list = unit.lectures || [];
+    return list.slice(0, this.getVisibleLecturesLimit(unit.id));
+  }
+
+  getRemainingLecturesCount(unit: UnitPackageAdminItem): number {
+    const total = (unit.lectures || []).length;
+    return Math.max(0, total - this.getVisibleLecturesLimit(unit.id));
+  }
+
+  getNextLecturesBatchCount(unit: UnitPackageAdminItem): number {
+    return Math.min(this.lecturesPageStep, this.getRemainingLecturesCount(unit));
+  }
+
+  canShowLessLectures(unit: UnitPackageAdminItem): boolean {
+    const total = (unit.lectures || []).length;
+    return total > this.lecturesPageStep && this.getVisibleLecturesLimit(unit.id) > this.lecturesPageStep;
+  }
+
+  showMoreUnitLectures(unitId: string): void {
+    this.visibleLecturesByUnit.update((map) => ({
+      ...map,
+      [unitId]: (map[unitId] ?? this.lecturesPageStep) + this.lecturesPageStep
+    }));
+  }
+
+  showLessUnitLectures(unitId: string): void {
+    this.visibleLecturesByUnit.update((map) => {
+      const next = { ...map };
+      delete next[unitId];
+      return next;
+    });
   }
 
   getVisibleAssessmentsLimit(unitId: string): number {

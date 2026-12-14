@@ -38,6 +38,7 @@ export class UnitAndLectureModalsComponent {
   readonly isUnitModalOpen = input<boolean>(false);
   readonly unitModalMode = input<'create' | 'edit'>('create');
   readonly unitForm = input.required<UnitFormValue>();
+  readonly isSavingUnit = input<boolean>(false);
   readonly unitClosed = output<void>();
   readonly unitSaved = output<void>();
   readonly unitDiscountToggled = output<void>();
@@ -49,6 +50,7 @@ export class UnitAndLectureModalsComponent {
   readonly isLectureModalOpen = input<boolean>(false);
   readonly lectureModalMode = input<'create' | 'edit'>('create');
   readonly lectureForm = input.required<LectureFormValue>();
+  readonly isSavingLecture = input<boolean>(false);
   readonly lectureClosed = output<void>();
   readonly lectureSaved = output<void>();
 
