@@ -38,6 +38,11 @@ import { LandingHallOfFameComponent } from './landing-hall-of-fame/landing-hall-
 import { LandingTestimonialsComponent } from './landing-testimonials/landing-testimonials.component';
 import { LandingStudentUnitsComponent } from './landing-student-units/landing-student-units.component';
 import { LandingSchedulePricingComponent } from './landing-schedule-pricing/landing-schedule-pricing.component';
+import {
+  CURRICULUM_LQIP_PLACEHOLDER_CARDS,
+  HERO_VIDEO_POSTER_LQIP,
+  SPIDER_MASCOT_CURRICULA_LQIP
+} from '../../../shared/constants/branding-lqip.constant';
 
 @Component({
   selector: 'app-landing-home',
@@ -72,6 +77,13 @@ export class LandingHomeComponent implements OnInit, AfterViewInit, OnDestroy {
   private windowLoadListener: (() => void) | null = null;
 
   readonly enableMascotFloat = signal<boolean>(false);
+
+  // Instant inline blurred LQIP previews for @defer @placeholder blocks (zero empty skeleton flash)
+  readonly heroVideoPosterLqip = HERO_VIDEO_POSTER_LQIP;
+  readonly curriculaMascotLqip = SPIDER_MASCOT_CURRICULA_LQIP;
+  readonly curriculumPlaceholderCards = CURRICULUM_LQIP_PLACEHOLDER_CARDS;
+  readonly curriculumPlaceholderTopCards = CURRICULUM_LQIP_PLACEHOLDER_CARDS.slice(0, 2);
+  readonly curriculumPlaceholderBottomCards = CURRICULUM_LQIP_PLACEHOLDER_CARDS.slice(2, 4);
 
   // Preserved for existing spec compatibility (landing-home.component.spec.ts)
   readonly mouseX = signal<number>(50);

@@ -165,7 +165,16 @@
                   [isPublicHeroPromo]="true"
                 />
               } @placeholder {
-                <div class="w-full aspect-video rounded-[24px] bg-[#0A0D18]"></div>
+                <div class="relative w-full aspect-video rounded-[24px] overflow-hidden bg-[#0A0D18]" aria-hidden="true">
+                  <img
+                    [src]="heroVideoPosterLqip"
+                    alt=""
+                    width="640"
+                    height="360"
+                    class="w-full h-full object-cover scale-105 blur-[12px] pointer-events-none select-none"
+                  />
+                  <div class="absolute inset-0 bg-gradient-to-t from-[#0D0815]/75 via-[#0D0815]/20 to-[#0D0815]/30"></div>
+                </div>
               }
             </div>
           </div>
@@ -273,11 +282,109 @@
             (selectionChange)="onCurriculumSelectionChanged($event)"
           />
         } @placeholder {
-          <div class="w-full min-h-[380px] grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-5 py-6" aria-hidden="true">
-            <div class="rounded-3xl border border-brand-gold/20 bg-surface-card/45 min-h-[260px] sm:min-h-[320px]"></div>
-            <div class="rounded-3xl border border-brand-gold/20 bg-surface-card/45 min-h-[260px] sm:min-h-[320px]"></div>
-            <div class="rounded-3xl border border-brand-gold/20 bg-surface-card/45 min-h-[260px] sm:min-h-[320px]"></div>
-            <div class="rounded-3xl border border-brand-gold/20 bg-surface-card/45 min-h-[260px] sm:min-h-[320px]"></div>
+          <div class="w-full relative" aria-hidden="true">
+            <!-- Desktop (>= 1024px) blurred LQIP placeholder matching final 4-card architecture -->
+            <div class="hidden lg:block relative pt-6 pb-20">
+              <div class="relative flex flex-col items-center select-none">
+                <img
+                  [src]="curriculaMascotLqip"
+                  alt=""
+                  width="480"
+                  height="356"
+                  class="w-80 sm:w-[420px] lg:w-[500px] xl:w-[540px] aspect-[1024/760] h-auto object-contain relative z-20 mx-auto pointer-events-none select-none blur-[12px]"
+                />
+              </div>
+              <div class="h-16 lg:h-24 pointer-events-none"></div>
+              <div dir="ltr" class="grid grid-cols-4 gap-5 relative z-20 mb-8">
+                @for (card of curriculumPlaceholderCards; track card.code) {
+                  <div
+                    [attr.dir]="langService.isArabic() ? 'rtl' : 'ltr'"
+                    class="rounded-3xl flex flex-col justify-between overflow-hidden relative shadow-xl border border-brand-gold/30"
+                  >
+                    <div class="relative w-full aspect-[6/5] overflow-hidden bg-slate-900/60 shrink-0">
+                      <img
+                        [src]="card.lqip"
+                        alt=""
+                        width="512"
+                        height="512"
+                        class="w-full h-full object-cover object-[center_38%] scale-105 blur-[12px] pointer-events-none select-none"
+                      />
+                      <div class="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent pointer-events-none"></div>
+                    </div>
+                    <div class="p-5 sm:p-6 flex flex-col justify-between flex-1 bg-surface-card/95 dark:bg-[#1A1226]/95">
+                      <div>
+                        <p class="text-lg sm:text-xl font-black font-academic-serif text-text-primary dark:text-white leading-snug mb-1.5">
+                          {{ langService.isArabic() ? card.titleAr : card.titleEn }}
+                        </p>
+                        <p class="text-xs font-semibold text-text-secondary dark:text-slate-300 mb-3 leading-relaxed">
+                          {{ langService.isArabic() ? card.summaryAr : card.summaryEn }}
+                        </p>
+                      </div>
+                      <div class="pt-3 border-t border-surface-border/50 dark:border-white/10">
+                        <span class="text-xs sm:text-sm font-bold text-amber-600 dark:text-brand-gold">
+                          {{ langService.isArabic() ? 'عرض المسار ←' : 'View Track →' }}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                }
+              </div>
+            </div>
+
+            <!-- Mobile & Tablet (< 1024px) blurred LQIP placeholder matching 2x2 radial architecture -->
+            <div class="lg:hidden relative pt-4 pb-16 max-w-xl md:max-w-3xl mx-auto px-4 sm:px-8">
+              <div dir="ltr" class="grid grid-cols-2 gap-3.5 sm:gap-5 relative z-20 mb-3 sm:mb-4">
+                @for (card of curriculumPlaceholderTopCards; track card.code) {
+                  <div
+                    [attr.dir]="langService.isArabic() ? 'rtl' : 'ltr'"
+                    class="rounded-2xl flex flex-col justify-between overflow-hidden relative shadow-lg border border-brand-gold/30"
+                  >
+                    <div class="relative w-full aspect-[6/5] overflow-hidden bg-slate-900/60 shrink-0">
+                      <img [src]="card.lqip" alt="" width="512" height="512" class="w-full h-full object-cover object-[center_38%] scale-105 blur-[12px] pointer-events-none select-none" />
+                      <div class="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent pointer-events-none"></div>
+                    </div>
+                    <div class="p-3 sm:p-4 bg-surface-card/95 dark:bg-[#1A1226]/95">
+                      <p class="text-xs sm:text-base font-black font-academic-serif text-text-primary dark:text-white leading-tight mb-1">
+                        {{ langService.isArabic() ? card.titleAr : card.titleEn }}
+                      </p>
+                      <p class="text-[10px] sm:text-xs font-semibold text-text-secondary dark:text-slate-300 leading-snug">
+                        {{ langService.isArabic() ? card.summaryAr : card.summaryEn }}
+                      </p>
+                    </div>
+                  </div>
+                }
+              </div>
+              <div class="relative w-full min-h-[240px] min-[425px]:min-h-[260px] sm:min-h-[300px] md:min-h-[340px] my-5 sm:my-6 flex items-center justify-center select-none">
+                <img
+                  [src]="curriculaMascotLqip"
+                  alt=""
+                  width="364"
+                  height="270"
+                  class="w-60 min-[425px]:w-72 sm:w-80 md:w-[400px] aspect-[1024/760] h-auto object-contain relative z-20 mx-auto pointer-events-none select-none blur-[12px]"
+                />
+              </div>
+              <div dir="ltr" class="grid grid-cols-2 gap-3.5 sm:gap-5 relative z-20 mt-10 sm:mt-12 mb-8">
+                @for (card of curriculumPlaceholderBottomCards; track card.code) {
+                  <div
+                    [attr.dir]="langService.isArabic() ? 'rtl' : 'ltr'"
+                    class="rounded-2xl flex flex-col justify-between overflow-hidden relative shadow-lg border border-brand-gold/30"
+                  >
+                    <div class="relative w-full aspect-[6/5] overflow-hidden bg-slate-900/60 shrink-0">
+                      <img [src]="card.lqip" alt="" width="512" height="512" class="w-full h-full object-cover object-[center_38%] scale-105 blur-[12px] pointer-events-none select-none" />
+                      <div class="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent pointer-events-none"></div>
+                    </div>
+                    <div class="p-3 sm:p-4 bg-surface-card/95 dark:bg-[#1A1226]/95">
+                      <p class="text-xs sm:text-base font-black font-academic-serif text-text-primary dark:text-white leading-tight mb-1">
+                        {{ langService.isArabic() ? card.titleAr : card.titleEn }}
+                      </p>
+                      <p class="text-[10px] sm:text-xs font-semibold text-text-secondary dark:text-slate-300 leading-snug">
+                        {{ langService.isArabic() ? card.summaryAr : card.summaryEn }}
+                      </p>
+                    </div>
+                  </div>
+                }
+              </div>
+            </div>
           </div>
         }
       }
