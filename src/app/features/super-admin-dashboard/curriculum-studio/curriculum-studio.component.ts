@@ -271,8 +271,8 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
   readonly activeUnitLectureOptions = computed<AssessmentLectureOption[]>(() =>
     (this.activeUnitForAssessment()?.lectures || []).map((l, idx) => ({
       id: l.id,
-      order: l.order || idx + 1,
-      titleAr: l.titleAr || l.titleEn || `محاضرة ${l.order || idx + 1}`
+      order: idx + 1,
+      titleAr: l.titleAr || l.titleEn || `محاضرة ${idx + 1}`
     }))
   );
 
@@ -282,8 +282,8 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
     const unit = (this.units() || []).find((u) => u.id === unitId);
     return (unit?.lectures || []).map((l, idx) => ({
       id: l.id,
-      order: l.order || idx + 1,
-      titleAr: l.titleAr || l.titleEn || `محاضرة ${l.order || idx + 1}`
+      order: idx + 1,
+      titleAr: l.titleAr || l.titleEn || `محاضرة ${idx + 1}`
     }));
   });
 
@@ -1283,21 +1283,17 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
   }
 
   showMoreUnitLectures(unitId: string): void {
-    this.viewTransition.run(() => {
-      this.visibleLecturesByUnit.update((map) => ({
-        ...map,
-        [unitId]: (map[unitId] ?? this.lecturesPageStep) + this.lecturesPageStep
-      }));
-    });
+    this.visibleLecturesByUnit.update((map) => ({
+      ...map,
+      [unitId]: (map[unitId] ?? this.lecturesPageStep) + this.lecturesPageStep
+    }));
   }
 
   showLessUnitLectures(unitId: string): void {
-    this.viewTransition.run(() => {
-      this.visibleLecturesByUnit.update((map) => {
-        const next = { ...map };
-        delete next[unitId];
-        return next;
-      });
+    this.visibleLecturesByUnit.update((map) => {
+      const next = { ...map };
+      delete next[unitId];
+      return next;
     });
   }
 
@@ -1325,21 +1321,17 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
   }
 
   showMoreUnitAssessments(unitId: string): void {
-    this.viewTransition.run(() => {
-      this.visibleAssessmentsByUnit.update((map) => ({
-        ...map,
-        [unitId]: (map[unitId] ?? this.assessmentsPageStep) + this.assessmentsPageStep
-      }));
-    });
+    this.visibleAssessmentsByUnit.update((map) => ({
+      ...map,
+      [unitId]: (map[unitId] ?? this.assessmentsPageStep) + this.assessmentsPageStep
+    }));
   }
 
   showLessUnitAssessments(unitId: string): void {
-    this.viewTransition.run(() => {
-      this.visibleAssessmentsByUnit.update((map) => {
-        const next = { ...map };
-        delete next[unitId];
-        return next;
-      });
+    this.visibleAssessmentsByUnit.update((map) => {
+      const next = { ...map };
+      delete next[unitId];
+      return next;
     });
   }
 

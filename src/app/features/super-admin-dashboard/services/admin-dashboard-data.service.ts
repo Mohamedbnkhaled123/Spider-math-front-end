@@ -171,19 +171,19 @@ export class AdminDashboardDataService {
                 );
                 return {
                   id: l._id || l.id,
-                  order: l.order_index ?? l.order ?? idx + 1,
+                  order: idx + 1,
                   titleAr:
                     l.lecture_title_ar ||
                     l.title_ar ||
                     l.title ||
-                    'محاضرة ' + (l.order_index || l.order || idx + 1),
+                    'محاضرة ' + (idx + 1),
                   titleEn:
                     l.lecture_title_en ||
                     l.title_en ||
                     l.lecture_title_ar ||
                     l.title_ar ||
                     l.title ||
-                    'Lecture ' + (l.order_index || l.order || idx + 1),
+                    'Lecture ' + (idx + 1),
                   youtubeUrl: l.youtube_url || '',
                   encryptedVideoId: l.encrypted_video_id || l.youtube_video_id || '',
                   googleDrivePdfFileId: l.google_drive_pdf_id || l.pdf_drive_file_id || '',
