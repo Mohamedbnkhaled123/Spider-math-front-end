@@ -38,6 +38,7 @@
           @if (thumbnailUrl(); as poster) {
             <img
               [src]="poster"
+              [appProgressiveBlurImg]="poster"
               (error)="onThumbnailError()"
               alt=""
               width="640"
@@ -71,6 +72,7 @@
       >
         <img
           [src]="thumbnailUrl()"
+          [appProgressiveBlurImg]="thumbnailUrl()"
           (error)="onThumbnailError()"
           alt=""
           width="480"

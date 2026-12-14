@@ -2,7 +2,9 @@ import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import {
   ProgressiveBlurImgDirective,
-  buildCloudinaryBlurPlaceholderUrl
+  buildCloudinaryBlurPlaceholderUrl,
+  buildLocalBlurPlaceholderUrl,
+  resolveBlurPlaceholderUrl
 } from './progressive-blur-img.directive';
 
 @Component({
@@ -45,6 +47,21 @@ describe('ProgressiveBlurImgDirective', () => {
     });
   });
 
+  describe('buildLocalBlurPlaceholderUrl & resolveBlurPlaceholderUrl', () => {
+    it('returns inline WebP LQIP data URI for known local branding assets (ignoring query strings)', () => {
+      const british = buildLocalBlurPlaceholderUrl('/assets/branding/curriculum-card-british.webp?v=10');
+      expect(british).toMatch(/^data:image\/webp;base64,/);
+
+      const mascot = resolveBlurPlaceholderUrl('/assets/branding/spider-mascot-curricula-v3.webp?v=7');
+      expect(mascot).toMatch(/^data:image\/webp;base64,/);
+
+      const fullOrigin = buildLocalBlurPlaceholderUrl('https://spider-math.com/assets/branding/hero-video-poster-v3.webp?v=4');
+      expect(fullOrigin).toMatch(/^data:image\/webp;base64,/);
+
+      expect(buildLocalBlurPlaceholderUrl('/assets/branding/unknown-file.webp')).toBeNull();
+    });
+  });
+
   describe('directive visual lifecycle', () => {
     let fixture: ComponentFixture<ProgressiveBlurHostComponent>;
     let host: ProgressiveBlurHostComponent;
@@ -78,8 +95,26 @@ describe('ProgressiveBlurImgDirective', () => {
       expect(img.style.backgroundImage).toBe('');
     });
 
-    it('clears loading state cleanly on image error event', () => {
+    it('applies inline WebP LQIP background for local curriculum cards and aligns object-[center_38%]', () => {
       host.src.set('/assets/branding/curriculum-card-egyptian.webp');
+      host.imgClass.set('w-full h-full object-cover object-[center_38%] transition-transform');
+      fixture.detectChanges();
+
+      const img = fixture.nativeElement.querySelector('[data-testid="test-img"]') as HTMLImageElement;
+      expect(img.classList.contains('spider-blur-img--loading')).toBeTrue();
+      expect(img.style.backgroundImage).toContain('data:image/webp;base64,');
+      expect(img.style.backgroundPosition).toContain('38%');
+
+      img.dispatchEvent(new Event('load'));
+      fixture.detectChanges();
+
+      expect(img.classList.contains('spider-blur-img--loading')).toBeFalse();
+      expect(img.classList.contains('spider-blur-img--loaded')).toBeTrue();
+      expect(img.style.backgroundImage).toBe('');
+    });
+
+    it('clears loading state cleanly on image error event for unmapped assets', () => {
+      host.src.set('/assets/branding/unmapped-placeholder-test.webp');
       fixture.detectChanges();
 
       const img = fixture.nativeElement.querySelector('[data-testid="test-img"]') as HTMLImageElement;

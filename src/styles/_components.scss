@@ -345,13 +345,20 @@
 // Progressive Blur-Up Image Reveal (Zero-Library Cloudinary & Static Assets)
 // =============================================================================
 .spider-blur-img {
-  transition: filter 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease;
+  // Combine filter + opacity + transform transitions with !important so Tailwind's
+  // `transition-transform` on cards/question images never cancels the blur-to-sharp reveal.
+  transition: filter 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+              opacity 0.35s ease,
+              transform 0.5s cubic-bezier(0.22, 1, 0.36, 1) !important;
   will-change: filter;
 }
 
 .spider-blur-img--loading {
-  filter: blur(10px);
-  background-color: rgba(42, 29, 55, 0.22);
+  filter: blur(12px);
+
+  &:not(.object-contain) {
+    background-color: rgba(42, 29, 55, 0.22);
+  }
 }
 
 .spider-blur-img--loaded {

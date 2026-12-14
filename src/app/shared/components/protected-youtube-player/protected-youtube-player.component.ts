@@ -9,6 +9,7 @@ import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { AppIconComponent } from '../app-icon/app-icon.component';
 import { AntiTamperWatermarkComponent } from '../anti-tamper-watermark/anti-tamper-watermark.component';
 import { PreventContextCopyDirective } from '../../directives/prevent-context-copy.directive';
+import { ProgressiveBlurImgDirective } from '../../directives/progressive-blur-img.directive';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
 import { IPlaybackProgress, PlaybackRate, VideoQuality } from './protected-youtube-player.models';
 import { ITamperEvent } from '../anti-tamper-watermark/anti-tamper-watermark.models';
@@ -23,7 +24,7 @@ import {
 @Component({
   selector: 'app-protected-youtube-player',
   standalone: true,
-  imports: [CommonModule, AppIconComponent, AntiTamperWatermarkComponent, PreventContextCopyDirective],
+  imports: [CommonModule, AppIconComponent, AntiTamperWatermarkComponent, PreventContextCopyDirective, ProgressiveBlurImgDirective],
   templateUrl: './protected-youtube-player.component.html',
   styleUrl: './protected-youtube-player.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush

@@ -39,9 +39,8 @@ app-brand-header {
 .z-layer-image-lightbox { z-index: 1100 !important; }
 
 // Universal Safe Viewport Clearance for Modal Overlays & Blurred Screen Backdrops
-// Ensures any modal, dialog, preview, slicer or backdrop div that creates screen blur
-// starts strictly BELOW the top brand navbar (top: 4rem / 64px on mobile, top: 5rem / 80px on desktop)
-// so the navbar remains completely visible, crisp, unblurred, and interactive across all screens.
+// Backdrops cover the full viewport (top: 0, 100dvh) so blur never leaves an unblurred strip at the top,
+// while padding-top reserves safe clearance below the elevated top brand navbar (z-layer-header: 1200).
 .modal-safe-clearance,
 .celebration-backdrop,
 .z-layer-modal.fixed.inset-0,
@@ -66,25 +65,21 @@ app-brand-header {
   margin-top: 0 !important;
   margin-bottom: 0 !important;
   box-sizing: border-box !important;
-  top: 4rem !important;
+  top: 0 !important;
   min-height: 0 !important;
-  height: calc(100vh - 4rem) !important;
-  height: calc(100dvh - 4rem) !important;
-  padding-top: 0.5rem !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  padding-top: 4.5rem !important;
   padding-bottom: 0.5rem !important;
 
   @media (min-width: 640px) {
-    top: 5rem !important;
-    height: calc(100vh - 5rem) !important;
-    height: calc(100dvh - 5rem) !important;
-    padding-top: 0.5rem !important;
+    padding-top: 5.5rem !important;
     padding-bottom: 0.5rem !important;
   }
 }
 
 // Nested modal/submodal/dialog/backdrop overlays inside an already safe-cleared fixed backdrop
-// inherit that outer backdrop's box (because backdrop-filter creates a fixed containing block),
-// so they must start at top: 0 and fill 100% of it rather than double-offsetting by 4rem/5rem.
+// inherit that outer backdrop's full-viewport box, so they fill 100% of it cleanly.
 .fixed.inset-0.modal-safe-clearance .fixed.inset-0,
 .fixed.inset-0.z-layer-modal .fixed.inset-0,
 .fixed.inset-0.z-layer-submodal .fixed.inset-0,
@@ -97,8 +92,6 @@ app-brand-header {
 .fixed.inset-0[class*="bg-slate-950/"] .fixed.inset-0 {
   top: 0 !important;
   height: 100% !important;
-  padding-top: 0.5rem !important;
-  padding-bottom: 0.5rem !important;
 }
 
 // Prevent any modal card from overflowing its safe-clearance flex container on short laptop screens
