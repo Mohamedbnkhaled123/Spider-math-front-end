@@ -5,6 +5,7 @@ import { Router } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 import { AppIconComponent } from '../app-icon/app-icon.component';
 import { AuthService } from '../../../core/auth/auth.service';
+import { DeviceFingerprintService } from '../../../core/auth/device-fingerprint.service';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
 import { RolePreset } from './auth-role-modal.models';
 
@@ -25,6 +26,7 @@ export class AuthRoleModalComponent {
   readonly isOpen = model<boolean>(false);
 
   private readonly authService = inject(AuthService);
+  private readonly fingerprintService = inject(DeviceFingerprintService);
   private readonly router = inject(Router);
   private readonly http = inject(HttpClient);
   readonly langService = inject(LangService);
@@ -32,13 +34,22 @@ export class AuthRoleModalComponent {
   readonly activeTab = signal<'presets' | 'student-login' | 'parent-login'>('presets');
   readonly isSubmitting = signal<boolean>(false);
   readonly errorMessage = signal<string | null>(null);
+  readonly infoMessage = signal<string | null>(null);
 
-  // Student login form
+  // Student login form (C-03)
   readonly studentHaCode = signal<string>('');
+  readonly studentPin = signal<string>('');
+  readonly studentPinConfirm = signal<string>('');
+  readonly studentPhone = signal<string>('');
+  readonly studentRequiresPinSetup = signal<boolean>(false);
+  readonly studentRequiresPhoneVerification = signal<boolean>(false);
 
-  // Parent login form
+  // Parent login form (C-02)
   readonly parentPhone = signal<string>('');
   readonly parentChildCode = signal<string>('');
+  readonly parentPin = signal<string>('');
+  readonly parentPinConfirm = signal<string>('');
+  readonly parentRequiresPinSetup = signal<boolean>(false);
 
   readonly rolePresets: RolePreset[] = [
     {
@@ -98,11 +109,16 @@ export class AuthRoleModalComponent {
   setTab(tab: 'presets' | 'student-login' | 'parent-login'): void {
     this.activeTab.set(tab);
     this.errorMessage.set(null);
+    this.infoMessage.set(null);
+    this.studentRequiresPinSetup.set(false);
+    this.studentRequiresPhoneVerification.set(false);
+    this.parentRequiresPinSetup.set(false);
   }
 
   close(): void {
     this.isOpen.set(false);
     this.errorMessage.set(null);
+    this.infoMessage.set(null);
   }
 
   activatePreset(preset: RolePreset): void {
@@ -155,77 +171,136 @@ export class AuthRoleModalComponent {
     this.authService.clearSession('/');
   }
 
-  submitStudentLogin(): void {
+  async submitStudentLogin(): Promise<void> {
     const code = this.studentHaCode().toUpperCase().trim();
+    const pin = this.studentPin().trim();
     if (!code) {
       this.errorMessage.set('أدخل كود الطالب (HAxxxx)');
       return;
     }
+    if (this.studentRequiresPinSetup()) {
+      if (pin.length < 6) {
+        this.errorMessage.set('كلمة مرور الطالب يجب أن لا تقل عن 6 أحرف أو أرقام.');
+        return;
+      }
+      if (pin !== this.studentPinConfirm().trim()) {
+        this.errorMessage.set('تأكيد كلمة مرور الطالب غير متطابق.');
+        return;
+      }
+      if (this.studentRequiresPhoneVerification() && !this.studentPhone().trim()) {
+        this.errorMessage.set('أدخل رقم هاتف الطالب المسجل لتأكيد الهوية.');
+        return;
+      }
+    }
 
     this.isSubmitting.set(true);
     this.errorMessage.set(null);
+    this.infoMessage.set(null);
+    const deviceIdentity = await this.fingerprintService.getOrCreateDeviceIdentity();
 
-    // Call student auth or fallback to mock
-    this.http.post<any>('/api/v1/auth/student-code-login', { student_ha_code: code }).subscribe({
+    this.http.post<any>('/api/v1/auth/student-code-login', {
+      student_ha_code: code,
+      ...(pin ? { studentPin: pin } : {}),
+      ...(this.studentRequiresPhoneVerification() && this.studentPhone().trim()
+        ? { studentPhone: this.studentPhone().trim() }
+        : {}),
+      deviceUuid: deviceIdentity.deviceUuid
+    }).subscribe({
       next: (res) => {
         this.isSubmitting.set(false);
-        this.authService.setSession(res.token, res.user);
-        this.close();
-        this.router.navigateByUrl('/student');
+        const data = res?.data ?? res;
+        if (data?.requiresPinSetup) {
+          this.studentRequiresPinSetup.set(true);
+          this.studentRequiresPhoneVerification.set(Boolean(data.requiresPhoneVerification));
+          this.studentPin.set('');
+          this.studentPinConfirm.set('');
+          this.infoMessage.set('يرجى تعيين كلمة مرور للطالب (6 أحرف أو أرقام على الأقل).');
+          return;
+        }
+        if (data?.token && data?.user) {
+          this.authService.setSession(data.token, data.user);
+          this.close();
+          this.router.navigateByUrl('/student');
+        } else {
+          this.errorMessage.set('كود الطالب أو كلمة المرور غير صحيحة.');
+        }
       },
-      error: () => {
-        // Fallback demo student session
+      error: (err) => {
         this.isSubmitting.set(false);
-        this.authService.setSession('mock_token_' + code, {
-          _id: 'student_' + code,
-          full_name: 'طالب سبايدر ماث',
-          email: `${code.toLowerCase()}@spidermath.com`,
-          role: 'STUDENT',
-          student_ha_code: code,
-          total_xp: 500,
-          has_active_subscription: true,
-          curriculum: 'EGYPTIAN',
-          grade_level: 'SEC_3'
-        });
-        this.close();
-        this.router.navigateByUrl('/student');
+        if (err?.status === 423) {
+          const details = err?.error?.error?.details;
+          this.authService.setPendingDeviceApproval(true, {
+            deviceUuid: deviceIdentity.deviceUuid,
+            studentId: details?.studentId,
+            studentCode: details?.studentCode || code,
+            pollToken: details?.pollToken
+          });
+          this.close();
+          this.router.navigate(['/pending-device-approval']);
+          return;
+        }
+        this.errorMessage.set(err?.error?.error?.message || 'كود الطالب أو كلمة المرور غير صحيحة.');
       }
     });
   }
 
-  submitParentLogin(): void {
+  async submitParentLogin(): Promise<void> {
     const phone = this.parentPhone().trim();
     const code = this.parentChildCode().toUpperCase().trim();
+    const pin = this.parentPin().trim();
 
     if (!phone || !code) {
       this.errorMessage.set('أدخل الهاتف وكود الطالب');
       return;
     }
+    if (this.parentRequiresPinSetup()) {
+      if (pin.length < 6) {
+        this.errorMessage.set('رمز دخول ولي الأمر يجب أن لا يقل عن 6 أحرف أو أرقام.');
+        return;
+      }
+      if (pin !== this.parentPinConfirm().trim()) {
+        this.errorMessage.set('تأكيد رمز دخول ولي الأمر غير متطابق.');
+        return;
+      }
+    }
 
     this.isSubmitting.set(true);
     this.errorMessage.set(null);
+    this.infoMessage.set(null);
+    const deviceIdentity = await this.fingerprintService.getOrCreateDeviceIdentity();
 
     this.http.post<any>('/api/v1/auth/parent-activate-login', {
-      parent_phone: phone,
-      student_ha_code: code
+      parentPhone: phone,
+      studentCode: code,
+      ...(pin ? { parentPin: pin } : {}),
+      deviceUuid: deviceIdentity.deviceUuid
     }).subscribe({
       next: (res) => {
         this.isSubmitting.set(false);
-        this.authService.setSession(res.token, res.user);
-        this.close();
-        this.router.navigateByUrl('/parent');
+        const data = res?.data ?? res;
+        if (data?.requiresPinSetup) {
+          this.parentRequiresPinSetup.set(true);
+          this.parentPin.set('');
+          this.parentPinConfirm.set('');
+          this.infoMessage.set('تفعيل لأول مرة: يرجى تعيين رمز دخول سري لولي الأمر (6+ أحرف/أرقام).');
+          return;
+        }
+        if (data?.token) {
+          this.authService.setSession(data.token, {
+            _id: data.parent?.id || 'parent_user',
+            full_name: data.parent?.fullName || 'ولي أمر الطالب',
+            email: 'parent@spidermath.com',
+            role: 'PARENT'
+          });
+          this.close();
+          this.router.navigateByUrl('/parent');
+        } else {
+          this.errorMessage.set('بيانات ولي الأمر غير صحيحة.');
+        }
       },
-      error: () => {
-        // Fallback demo parent session
+      error: (err) => {
         this.isSubmitting.set(false);
-        this.authService.setSession('mock_token_parent', {
-          _id: 'parent_demo_01',
-          full_name: 'ولي أمر الطالب (' + code + ')',
-          email: 'parent@spidermath.com',
-          role: 'PARENT'
-        });
-        this.close();
-        this.router.navigateByUrl('/parent');
+        this.errorMessage.set(err?.error?.error?.message || 'بيانات ولي الأمر غير صحيحة.');
       }
     });
   }

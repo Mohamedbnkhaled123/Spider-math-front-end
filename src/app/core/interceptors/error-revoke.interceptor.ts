@@ -37,12 +37,17 @@ export const errorRevokeInterceptor: HttpInterceptorFn = (req, next) => {
           typeof details?.deviceUuid === 'string' && details.deviceUuid.trim()
             ? details.deviceUuid.trim()
             : undefined;
+        const pendingPollToken =
+          typeof details?.pollToken === 'string' && details.pollToken.trim()
+            ? details.pollToken.trim()
+            : undefined;
 
-        if (pendingStudentId || pendingStudentCode || pendingDeviceUuid) {
+        if (pendingStudentId || pendingStudentCode || pendingDeviceUuid || pendingPollToken) {
           authService.setPendingDeviceApproval(true, {
             studentId: pendingStudentId,
             studentCode: pendingStudentCode,
-            deviceUuid: pendingDeviceUuid
+            deviceUuid: pendingDeviceUuid,
+            pollToken: pendingPollToken
           });
         } else {
           authService.setPendingDeviceApproval(true);

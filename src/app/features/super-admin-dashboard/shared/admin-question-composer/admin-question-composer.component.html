@@ -192,37 +192,28 @@
       (imageUploaded)="updateField('imageUrl', $event)"
     />
     @if (draft().imageUrl; as attachedImageUrl) {
-      <div class="relative mt-2 inline-flex items-center gap-2.5 p-2 pr-2.5 rounded-xl border border-surface-border bg-surface-card shadow-sm animate-fade-in">
+      <div class="relative mt-2 inline-flex flex-col items-start rounded-xl border border-surface-border bg-surface-card/90 p-2 shadow-sm animate-fade-in max-w-full">
         <button
           type="button"
           (click)="onPreviewAttachedImage(attachedImageUrl)"
-          class="group relative shrink-0 rounded-lg border border-surface-border hover:border-brand-primary bg-surface-bg p-0.5 cursor-zoom-in transition-colors focus:outline-none focus:ring-2 focus:ring-brand-primary/40"
+          class="group inline-flex flex-col items-start rounded-lg cursor-zoom-in transition-all focus:outline-none focus:ring-2 focus:ring-brand-primary/40 max-w-full"
           [title]="langService.isArabic() ? 'انقر لتكبير صورة المسألة' : 'Click to enlarge question image'"
           data-testid="composer-question-image-trigger"
         >
           <img
             [src]="attachedImageUrl"
             [alt]="langService.isArabic() ? 'صورة المسألة المرفقة' : 'Question image preview'"
-            class="h-10 w-10 sm:h-12 sm:w-12 rounded-md object-contain transition-transform group-hover:scale-105"
+            class="max-h-48 max-w-full rounded-lg object-contain transition-transform duration-200 group-hover:scale-[1.01]"
           />
-        </button>
-        <div class="min-w-0 pr-1">
-          <span class="text-xs font-bold text-text-primary block truncate max-w-[160px] sm:max-w-xs">
-            {{ langService.isArabic() ? 'صورة المسألة مرفقة' : 'Question image attached' }}
+          <span class="mt-1.5 inline-flex items-center gap-1 text-[10px] font-bold text-text-muted group-hover:text-brand-primary transition-colors">
+            <app-icon name="maximize" [size]="11" />
+            <span>{{ langService.isArabic() ? 'انقر لتكبير الصورة' : 'Click to enlarge' }}</span>
           </span>
-          <button
-            type="button"
-            (click)="onPreviewAttachedImage(attachedImageUrl)"
-            class="text-[10px] text-brand-primary hover:underline inline-flex items-center gap-1 font-bold cursor-pointer"
-          >
-            <app-icon name="maximize" [size]="10" />
-            <span>{{ langService.isArabic() ? 'تكبير ومعاينة الصورة' : 'Enlarge image preview' }}</span>
-          </button>
-        </div>
+        </button>
         <button
           type="button"
           (click)="updateField('imageUrl', null)"
-          class="p-1.5 rounded-lg text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer shrink-0"
+          class="absolute top-2 end-2 p-1.5 rounded-lg bg-surface-card/90 border border-rose-500/30 text-rose-500 hover:bg-rose-500/15 transition-colors cursor-pointer shadow-xs"
           [title]="langService.isArabic() ? 'حذف صورة المسألة' : 'Remove question image'"
           [attr.aria-label]="langService.isArabic() ? 'حذف صورة المسألة' : 'Remove question image'"
         >

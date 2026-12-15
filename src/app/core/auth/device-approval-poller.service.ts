@@ -39,18 +39,24 @@ export class DeviceApprovalPollerService {
   private readonly platformId = inject(PLATFORM_ID);
 
   /**
-   * Executes a single `/api/v1/auth/device-status` check with `X-Device-UUID` header and context params.
+   * Executes a single `/api/v1/auth/device-status` check with `X-Device-UUID`,
+   * `X-Device-Poll-Token` (C-01), and target student context params.
    */
   checkOnce(context?: IPendingDeviceApprovalContext): Observable<IDeviceApprovalCheckResult> {
     const deviceUuid =
       context?.deviceUuid?.trim() || this.fingerprintService.getExistingDeviceUuidSync();
+    const pollToken = context?.pollToken?.trim() || this.authService.getPendingPollToken();
     const params = this.authService.buildDeviceStatusQueryParams(context);
+    const headers: Record<string, string> = {
+      'X-Device-UUID': deviceUuid,
+      ...(pollToken ? { 'X-Device-Poll-Token': pollToken } : {})
+    };
 
     return this.http
       .get<{ success: boolean; data?: { isApproved?: boolean; token?: string; user?: IUserDto } }>(
         '/api/v1/auth/device-status',
         {
-          headers: { 'X-Device-UUID': deviceUuid },
+          headers,
           params
         }
       )
@@ -109,7 +115,7 @@ export class DeviceApprovalPollerService {
     };
 
     if (isPlatformBrowser(this.platformId)) {
-      const intervalMs = config.intervalMs ?? 4000;
+      const intervalMs = config.intervalMs ?? 10000;
       timerId = setInterval(runCheck, intervalMs);
     }
 

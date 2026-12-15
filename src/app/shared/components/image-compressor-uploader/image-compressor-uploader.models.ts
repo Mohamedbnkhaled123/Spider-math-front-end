@@ -27,6 +27,9 @@ export interface CloudinarySignatureResponse {
     apiKey: string;
     cloudName: string;
     uploadUrl: string;
+    resourceType?: 'image' | 'raw';
+    allowedFormats?: string;
+    allowed_formats?: string;
   };
 }
 

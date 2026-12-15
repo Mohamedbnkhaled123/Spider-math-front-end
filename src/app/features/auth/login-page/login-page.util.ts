@@ -7,7 +7,10 @@ import {
   ensureGoogleGsiScriptLoaded,
   SPIDER_GOOGLE_CLIENT_ID
 } from '../../../core/auth/google-gsi.util';
-import { IPendingPlacementResult } from '../../../core/utils/pending-placement.util';
+import {
+  IPendingPlacementResult,
+  buildPlacementResultReturnUrl
+} from '../../../core/utils/pending-placement.util';
 import { IPlacementLoginInitState, IntlDivisionCode } from './login-page.models';
 
 const GULF_COUNTRY_CODES = ['SA', 'QA', 'AE', 'KW'];
@@ -212,4 +215,38 @@ export async function requestGoogleOAuthAccessToken(
     console.error('Failed to trigger Google OAuth popup:', err);
     onError('تعذر فتح Google: ' + (err?.message || ''));
   }
+}
+
+export function validatePinSetupFields(params: {
+  pin: string;
+  confirmPin: string;
+  labelAr: string;
+  requirePhone?: boolean;
+  phone?: string;
+}): string | null {
+  if (params.pin.length < 6) {
+    return `${params.labelAr} يجب أن لا يقل عن 6 أحرف أو أرقام.`;
+  }
+  if (params.pin !== params.confirmPin) {
+    return `تأكيد ${params.labelAr} غير متطابق.`;
+  }
+  if (params.requirePhone && !(params.phone || '').trim()) {
+    return 'أدخل رقم هاتف الطالب المسجل لتأكيد هويتك.';
+  }
+  return null;
+}
+
+export function resolveStudentPostAuthUrl(params: {
+  returnUrl?: string | null;
+  isFromPlacementTest: boolean;
+  placementAttemptId?: string | null;
+  pendingAttemptId?: string | null;
+}): string {
+  if (params.returnUrl && params.returnUrl.startsWith('/')) {
+    return params.returnUrl;
+  }
+  if (params.isFromPlacementTest || params.pendingAttemptId) {
+    return buildPlacementResultReturnUrl(params.placementAttemptId || params.pendingAttemptId || null);
+  }
+  return '/student';
 }

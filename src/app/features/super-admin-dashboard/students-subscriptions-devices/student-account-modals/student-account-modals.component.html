@@ -136,6 +136,41 @@
         }
       </div>
 
+      <div class="px-4 py-3 border-t border-surface-border bg-surface-bg/35 space-y-2 shrink-0">
+        <p class="text-[11px] font-black text-text-secondary">
+          {{ langService.isArabic() ? 'إعادة تعيين رموز الدخول السرية (PIN):' : 'Reset Login PINs:' }}
+        </p>
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            (click)="resetStudentPin(devStudent)"
+            [disabled]="isResettingStudentPin() || isResettingParentPin()"
+            data-testid="reset-student-pin-btn"
+            class="px-3 py-1.5 rounded-xl border border-brand-primary/35 bg-brand-primary/10 text-brand-primary dark:text-brand-accent hover:bg-brand-primary/20 font-bold text-[11px] cursor-pointer disabled:opacity-50"
+          >
+            {{
+              isResettingStudentPin()
+                ? (langService.isArabic() ? 'جارٍ إعادة تعيين رمز الطالب...' : 'Resetting Student PIN...')
+                : (langService.isArabic() ? 'إعادة تعيين رمز الطالب' : 'Reset Student PIN')
+            }}
+          </button>
+
+          <button
+            type="button"
+            (click)="resetParentPin(devStudent)"
+            [disabled]="isResettingParentPin() || isResettingStudentPin()"
+            data-testid="reset-parent-pin-btn"
+            class="px-3 py-1.5 rounded-xl border border-amber-500/35 bg-amber-500/10 text-amber-600 dark:text-amber-400 hover:bg-amber-500/20 font-bold text-[11px] cursor-pointer disabled:opacity-50"
+          >
+            {{
+              isResettingParentPin()
+                ? (langService.isArabic() ? 'جارٍ إعادة تعيين رمز ولي الأمر...' : 'Resetting Parent PIN...')
+                : (langService.isArabic() ? 'إعادة تعيين رمز ولي الأمر' : 'Reset Parent PIN')
+            }}
+          </button>
+        </div>
+      </div>
+
       <div class="px-4 py-3 border-t border-surface-border bg-surface-bg/50 flex items-center justify-between gap-2 shrink-0">
         @if ((devStudent.approvedDevicesList || []).length > 0) {
           <button

@@ -1,6 +1,7 @@
 import {
   Component,
   ChangeDetectionStrategy,
+  computed,
   signal,
   inject,
   OnInit,
@@ -117,6 +118,28 @@ export class AssessmentStudioComponent implements OnInit, OnDestroy {
   readonly createErrorMessage = this.catalogStore.createErrorMessage;
   readonly isRefSheetActiveInCreate = this.catalogStore.isRefSheetActiveInCreate;
   readonly createForm = this.catalogStore.createForm;
+
+  // Duplicate placement test conflict detection per (curriculum, gradeLevel)
+  readonly createPlacementConflictTitle = computed<string | null>(() => {
+    const form = this.createForm();
+    const conflict = this.assessmentsList().find(
+      (a) => a.isPlacementTest && a.curriculum === form.curriculum && a.gradeLevel === form.gradeLevel
+    );
+    return conflict ? conflict.titleAr || conflict.titleEn || 'اختبار تحديد مستوى' : null;
+  });
+
+  readonly editorPlacementConflictTitle = computed<string | null>(() => {
+    const active = this.activeAssessment();
+    if (!active) return null;
+    const conflict = this.assessmentsList().find(
+      (a) =>
+        a.id !== active.id &&
+        a.isPlacementTest &&
+        a.curriculum === active.curriculum &&
+        a.gradeLevel === active.gradeLevel
+    );
+    return conflict ? conflict.titleAr || conflict.titleEn || 'اختبار تحديد مستوى' : null;
+  });
 
   // Direct Signal References to Editor Store
   readonly isSaving = this.editorStore.isSaving;

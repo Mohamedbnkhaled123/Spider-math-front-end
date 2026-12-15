@@ -1,11 +1,15 @@
 import { Component, ChangeDetectionStrategy, inject, signal, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
-import { HttpClient } from '@angular/common/http';
 
 import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.component';
 import { AuthService } from '../../../core/auth/auth.service';
 import { DeviceFingerprintService } from '../../../core/auth/device-fingerprint.service';
+import {
+  DeviceApprovalPollerService,
+  IDeviceApprovalCheckResult,
+  IDeviceApprovalPollHandle
+} from '../../../core/auth/device-approval-poller.service';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
 
 @Component({
@@ -19,7 +23,7 @@ import { LangService } from '../../../core/seo-theme-i18n/lang.service';
 export class PendingDeviceApprovalComponent implements OnInit, OnDestroy {
   readonly authService = inject(AuthService);
   readonly langService = inject(LangService);
-  private readonly http = inject(HttpClient);
+  private readonly devicePoller = inject(DeviceApprovalPollerService);
   private readonly fingerprintService = inject(DeviceFingerprintService);
   private readonly router = inject(Router);
 
@@ -27,23 +31,28 @@ export class PendingDeviceApprovalComponent implements OnInit, OnDestroy {
   readonly deviceUuid = signal<string>(this.fingerprintService.getExistingDeviceUuidSync());
   readonly statusMessage = signal<string | null>(null);
 
-  private pollIntervalId: any = null;
+  private pollHandle: IDeviceApprovalPollHandle | null = null;
 
   ngOnInit(): void {
-    // Initial check on mount
-    this.checkApprovalStatus(false);
+    const ctx = this.authService.pendingDeviceContext();
+    if (ctx?.deviceUuid) {
+      this.deviceUuid.set(ctx.deviceUuid);
+    }
 
-    // Auto-poll every 5 seconds to unlock immediately once approved by Eng. Heba
-    this.pollIntervalId = setInterval(() => {
-      this.checkApprovalStatus(false);
-    }, 5000);
+    // Initial check on mount + auto-poll every 10 seconds with X-Device-Poll-Token (C-01)
+    this.pollHandle = this.devicePoller.startPolling({
+      intervalMs: 10000,
+      context: {
+        ...(ctx || {}),
+        deviceUuid: this.deviceUuid()
+      },
+      onApproved: (result) => this.handleApproved(result)
+    });
+    this.pollHandle.checkNow();
   }
 
   ngOnDestroy(): void {
-    if (this.pollIntervalId) {
-      clearInterval(this.pollIntervalId);
-      this.pollIntervalId = null;
-    }
+    this.stopPolling();
   }
 
   checkApprovalStatus(isManual = true): void {
@@ -52,50 +61,61 @@ export class PendingDeviceApprovalComponent implements OnInit, OnDestroy {
       this.statusMessage.set(null);
     }
 
-    const params = this.authService.buildDeviceStatusQueryParams();
-    this.http.get<{ success: boolean; data: any }>('/api/v1/auth/device-status', {
-      headers: { 'X-Device-UUID': this.deviceUuid() },
-      params
-    }).subscribe({
-      next: (res) => {
-        if (isManual) {
-          this.isCheckingStatus.set(false);
-        }
+    const ctx = this.authService.pendingDeviceContext();
+    this.devicePoller
+      .checkOnce({
+        ...(ctx || {}),
+        deviceUuid: this.deviceUuid()
+      })
+      .subscribe({
+        next: (res) => {
+          if (isManual) {
+            this.isCheckingStatus.set(false);
+          }
 
-        if (res?.data?.isApproved) {
-          // Device has been authorized by Eng. Heba!
-          this.authService.setPendingDeviceApproval(false);
-          if (res.data.token && res.data.user) {
-            this.authService.setSession(res.data.token, res.data.user);
+          if (res.isApproved) {
+            this.handleApproved(res);
+          } else if (res.failed && isManual) {
+            const msg = this.langService.isArabic()
+              ? 'تعذر التحقق. حاول لاحقاً.'
+              : 'Unable to check status. Try again shortly.';
+            this.statusMessage.set(msg);
+          } else if (isManual) {
+            const msg = this.langService.isArabic()
+              ? 'قيد المراجعة. التفعيل فور الاعتماد.'
+              : 'Request pending approval.';
+            this.statusMessage.set(msg);
           }
-          if (this.pollIntervalId) {
-            clearInterval(this.pollIntervalId);
-            this.pollIntervalId = null;
+        },
+        error: () => {
+          if (isManual) {
+            this.isCheckingStatus.set(false);
+            const msg = this.langService.isArabic()
+              ? 'تعذر التحقق. حاول لاحقاً.'
+              : 'Unable to check status. Try again shortly.';
+            this.statusMessage.set(msg);
           }
-          this.router.navigate(['/student']);
-        } else if (isManual) {
-          const msg = this.langService.isArabic()
-            ? 'قيد المراجعة. التفعيل فور الاعتماد.'
-            : 'Request pending approval.';
-          this.statusMessage.set(msg);
         }
-      },
-      error: () => {
-        if (isManual) {
-          this.isCheckingStatus.set(false);
-          const msg = this.langService.isArabic()
-            ? 'تعذر التحقق. حاول لاحقاً.'
-            : 'Unable to check status. Try again shortly.';
-          this.statusMessage.set(msg);
-        }
-      }
-    });
+      });
   }
 
   logout(): void {
-    if (this.pollIntervalId) {
-      clearInterval(this.pollIntervalId);
-    }
+    this.stopPolling();
+    this.authService.setPendingDeviceApproval(false);
     this.authService.clearSession('/');
+  }
+
+  private handleApproved(result: IDeviceApprovalCheckResult): void {
+    this.stopPolling();
+    this.authService.setPendingDeviceApproval(false);
+    if (result.token && result.user) {
+      this.authService.setSession(result.token, result.user);
+    }
+    this.router.navigate(['/student']);
+  }
+
+  private stopPolling(): void {
+    this.pollHandle?.stop();
+    this.pollHandle = null;
   }
 }

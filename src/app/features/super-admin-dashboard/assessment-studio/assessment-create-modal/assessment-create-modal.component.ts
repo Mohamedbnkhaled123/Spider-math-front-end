@@ -27,6 +27,7 @@ export class AssessmentCreateModalComponent {
   readonly subtitleText = input<string | null>(null);
   readonly showScopeSelectors = input<boolean>(true);
   readonly showPlacementToggle = input<boolean>(true);
+  readonly placementConflictTitle = input<string | null>(null);
   readonly showXpReward = input<boolean>(false);
   readonly availableLectures = input<AssessmentLectureOption[]>([]);
 

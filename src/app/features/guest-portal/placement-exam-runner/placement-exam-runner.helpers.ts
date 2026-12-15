@@ -23,7 +23,8 @@ import { IPlacementFinalResult } from './placement-result-report/placement-resul
 export type PlacementGulfCountry = 'SA' | 'QA' | 'AE' | 'KW';
 export type PlacementIntlDivision = 'AMERICAN_CURRICULUM' | 'BRITISH_CURRICULUM';
 
-export type PlacementResultPayload = IPlacementFinalResult & {
+export type PlacementResultPayload = Partial<IPlacementFinalResult> & {
+  totalQuestions: number;
   curriculum?: CurriculumCode | string;
   gradeLevel?: string;
   academicTerm?: AcademicTermCode | string;
@@ -203,7 +204,9 @@ export function buildPendingPlacementSnapshot(
     percentage: result.percentage,
     passed: result.passed,
     totalQuestions: result.totalQuestions,
-    correctAnswersCount: result.correctAnswersCount
+    correctAnswersCount: result.correctAnswersCount,
+    isLocked: !result.isUnlocked || result.status === 'LOCKED_BEHIND_GATE',
+    unlockToken: result.unlockToken
   };
 }
 

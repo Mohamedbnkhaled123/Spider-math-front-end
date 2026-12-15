@@ -62,6 +62,7 @@ export class AdminAccessModalComponent implements OnDestroy {
 
   readonly accessCodeInput = signal<string>('');
   readonly confirmCodeInput = signal<string>('');
+  readonly bootstrapSecretInput = signal<string>('');
 
   private get modalId(): string {
     return `admin-secret-access-${this.portalMode()}`;
@@ -98,6 +99,7 @@ export class AdminAccessModalComponent implements OnDestroy {
   private resetFormState(): void {
     this.accessCodeInput.set('');
     this.confirmCodeInput.set('');
+    this.bootstrapSecretInput.set('');
     this.errorMessage.set(null);
     this.showPassword.set(false);
     this.teacherTab.set('code');
@@ -193,20 +195,30 @@ export class AdminAccessModalComponent implements OnDestroy {
 
   submitCode(): void {
     const code = this.accessCodeInput().trim();
-    if (code.length < 4) {
+    const isSetup = this.portalMode() === 'developer'
+      ? this.isDevFirstTimeSetup()
+      : this.isTeacherFirstTimeSetup();
+    const minLen = isSetup ? 12 : 4;
+
+    if (code.length < minLen) {
       this.errorMessage.set(
         this.langService.isArabic()
-          ? 'الكود السري يجب أن لا يقل عن 4 أحرف.'
-          : 'Access code must be at least 4 characters.'
+          ? `الكود السري يجب أن لا يقل عن ${minLen} حرفاً.`
+          : `Access code must be at least ${minLen} characters.`
       );
       return;
     }
 
-    const isSetup = this.portalMode() === 'developer'
-      ? this.isDevFirstTimeSetup()
-      : this.isTeacherFirstTimeSetup();
-
+    const bootstrapSecret = this.bootstrapSecretInput().trim();
     if (isSetup) {
+      if (!bootstrapSecret) {
+        this.errorMessage.set(
+          this.langService.isArabic()
+            ? 'يرجى إدخال رمز التهيئة الأولي (Bootstrap Secret).'
+            : 'Please enter the initial Bootstrap Secret.'
+        );
+        return;
+      }
       const confirm = this.confirmCodeInput().trim();
       if (code !== confirm) {
         this.errorMessage.set(
@@ -233,6 +245,7 @@ export class AdminAccessModalComponent implements OnDestroy {
     const payload: Record<string, any> = isSetup
       ? {
           accessCode: code,
+          bootstrapSecret,
           ...(deviceUuid && deviceUuid !== 'SM-PENDING-FINGERPRINT' ? { deviceUuid } : {})
         }
       : {
@@ -320,10 +333,14 @@ export class AdminAccessModalComponent implements OnDestroy {
     this.isGoogleAuthenticating.set(true);
     this.errorMessage.set(null);
 
+    const bootstrapSecret = this.bootstrapSecretInput().trim();
     this.http
       .post<{ success: boolean; data: { token: string; user: any } }>(
         '/api/v1/auth/teacher-google-login',
-        { idToken: accessToken }
+        {
+          idToken: accessToken,
+          ...(this.isTeacherFirstTimeSetup() && bootstrapSecret ? { bootstrapSecret } : {})
+        }
       )
       .subscribe({
         next: (res) => {

@@ -129,12 +129,9 @@ describe('Requirement: In-Place Question Editing & a:, b:, c:, d: MCQ Lettering'
       expect(labelEl.classList.contains('lowercase')).toBeTrue();
     });
 
-    // Top banner informs user that editing is taking place in-place below and shows question number
+    // Redundant top in-place banner is intentionally omitted; editing happens cleanly inside the question card
     const topBanner = hostEl.querySelector('[data-testid="editing-in-place-top-banner"]');
-    expect(topBanner).toBeTruthy();
-    expect(topBanner?.textContent).toContain('تعديل السؤال الحالي بالامتحان يتم في مكانه');
-    const topBannerNum = topBanner?.querySelector('[data-testid="top-banner-editing-question-number"]');
-    expect(topBannerNum?.textContent?.trim()).toBe('2');
+    expect(topBanner).toBeNull();
   });
 
   it('REQ-2B: should enlarge question image in lightbox when clicking image in question card or inline editor', () => {
@@ -294,9 +291,9 @@ describe('Requirement: In-Place Question Editing & a:, b:, c:, d: MCQ Lettering'
     const inlineEditor = q2Card?.querySelector('[data-testid="curriculum-inline-question-editor"]');
     expect(inlineEditor).toBeTruthy();
 
-    // Banner indicates in-place editing
+    // Redundant top in-place banner is intentionally omitted
     const composerBanner = hostEl.querySelector('[data-testid="curriculum-editing-in-place-banner"]');
-    expect(composerBanner).toBeTruthy();
+    expect(composerBanner).toBeNull();
 
     // Modifying in place
     currComponent.newQuestionTextAr.set('السؤال الثاني المعدل في مكانه تماماً');
@@ -334,6 +331,6 @@ describe('Requirement: In-Place Question Editing & a:, b:, c:, d: MCQ Lettering'
     const topBadge = hostEl.querySelector('[data-testid="top-banner-editing-question-number"]');
 
     expect(inlineBadge?.textContent?.trim()).toBe('3');
-    expect(topBadge?.textContent?.trim()).toBe('3');
+    expect(topBadge).toBeNull();
   });
 });

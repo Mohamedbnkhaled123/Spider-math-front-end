@@ -343,6 +343,7 @@
     [isRefSheetActive]="isRefSheetActiveInCreate()"
     [isSaving]="isSaving()"
     [errorMessage]="createErrorMessage()"
+    [placementConflictTitle]="createPlacementConflictTitle()"
     (formValueChange)="createForm.set($event)"
     (assessmentTypeSelected)="setCreateAssessmentType($event)"
     (curriculumChanged)="onCurriculumChangeInCreate($event)"
@@ -360,7 +361,10 @@
   />
 
   <!-- 4. Unified Assessment Editor Modal (Settings + Questions + AI + Slicer + Keyboard) -->
-  <app-assessment-editor-modal testIdVariant="assessment" />
+  <app-assessment-editor-modal
+    testIdVariant="assessment"
+    [placementConflictTitle]="editorPlacementConflictTitle()"
+  />
 
   <!-- 5. In-App Confirmation Dialog -->
   <app-admin-confirm-dialog

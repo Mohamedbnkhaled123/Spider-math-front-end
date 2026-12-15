@@ -5,12 +5,14 @@ export interface IPendingPlacementResult {
   academicTerm: string;
   countryCode?: string;
   divisionCode?: string;
-  score: number;
-  maxScore: number;
-  percentage: number;
-  passed: boolean;
+  score?: number;
+  maxScore?: number;
+  percentage?: number;
+  passed?: boolean;
   totalQuestions: number;
-  correctAnswersCount: number;
+  correctAnswersCount?: number;
+  isLocked?: boolean;
+  unlockToken?: string;
   submittedAt: number;
 }
 
@@ -45,16 +47,17 @@ export function savePendingPlacementResult(
     ...result,
     submittedAt: Date.now()
   };
-  const serialized = JSON.stringify(payload);
 
   if (typeof sessionStorage !== 'undefined') {
     try {
-      sessionStorage.setItem(PENDING_PLACEMENT_STORAGE_KEY, serialized);
+      sessionStorage.setItem(PENDING_PLACEMENT_STORAGE_KEY, JSON.stringify(payload));
     } catch {}
   }
   if (typeof localStorage !== 'undefined') {
     try {
-      localStorage.setItem(PENDING_PLACEMENT_STORAGE_KEY, serialized);
+      // Keep unlockToken scoped strictly to sessionStorage (never persisted in localStorage)
+      const { unlockToken: _omit, ...localSafePayload } = payload;
+      localStorage.setItem(PENDING_PLACEMENT_STORAGE_KEY, JSON.stringify(localSafePayload));
     } catch {}
   }
 }

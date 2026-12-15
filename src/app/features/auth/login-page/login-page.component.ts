@@ -17,21 +17,13 @@ import { CurriculumCode, AcademicTermCode, curriculumHasTerms } from '../../../c
 import { PublicDiscoveryService } from '../../../core/services/public-discovery.service';
 import { ensureGoogleGsiScriptLoaded } from '../../../core/auth/google-gsi.util';
 import {
-  getPendingPlacementResult, buildPlacementResultReturnUrl, isValidMongoObjectId
+  getPendingPlacementResult, isValidMongoObjectId
 } from '../../../core/utils/pending-placement.util';
+import { LoginTab, StudentAuthMode, IntlDivisionCode } from './login-page.models';
 import {
-  LoginTab,
-  StudentAuthMode,
-  IntlDivisionCode
-} from './login-page.models';
-import {
-  resolvePlacementLoginInitState,
-  isDevicePendingApprovalError,
-  syncLocalStudentAvatar,
-  extractAuthErrorMessage,
-  requestGoogleOAuthAccessToken,
-  buildCompleteProfileQueryParams,
-  resolveRoleMismatchAction
+  resolvePlacementLoginInitState, isDevicePendingApprovalError, syncLocalStudentAvatar,
+  extractAuthErrorMessage, requestGoogleOAuthAccessToken, buildCompleteProfileQueryParams,
+  resolveRoleMismatchAction, validatePinSetupFields, resolveStudentPostAuthUrl
 } from './login-page.util';
 import {
   LoginStudentSignupTabComponent, IDirectRegistrationSuccess
@@ -71,6 +63,7 @@ export class LoginPageComponent implements OnInit, OnDestroy {
   readonly pendingDeviceUuid = signal<string>('');
   readonly pendingStudentId = signal<string>('');
   readonly pendingStudentCode = signal<string>('');
+  readonly pendingPollToken = signal<string>('');
   readonly isCheckingApproval = signal<boolean>(false);
   private approvalPollHandle: IDeviceApprovalPollHandle | null = null;
 
@@ -79,8 +72,19 @@ export class LoginPageComponent implements OnInit, OnDestroy {
   readonly unregisteredGoogleEmail = signal<string | null>(null);
 
   readonly studentHaCode = signal<string>('');
+  readonly studentPin = signal<string>('');
+  readonly studentPinConfirm = signal<string>('');
+  readonly studentPhoneForUpgrade = signal<string>('');
+  readonly studentRequiresPinSetup = signal<boolean>(false);
+  readonly studentRequiresPhoneVerification = signal<boolean>(false);
+  readonly showStudentPin = signal<boolean>(false);
+
   readonly parentPhone = signal<string>('');
   readonly parentStudentCode = signal<string>('');
+  readonly parentPin = signal<string>('');
+  readonly parentPinConfirm = signal<string>('');
+  readonly parentRequiresPinSetup = signal<boolean>(false);
+  readonly showParentPin = signal<boolean>(false);
 
   // Shared Academic Track State (pre-filled from placement test & synced with Signup Tab)
   readonly regCountry = signal<string>('EG');
@@ -131,6 +135,7 @@ export class LoginPageComponent implements OnInit, OnDestroy {
       this.pendingDeviceUuid.set(pendingCtx?.deviceUuid || this.fingerprintService.getExistingDeviceUuidSync());
       this.pendingStudentId.set(pendingCtx?.studentId || '');
       this.pendingStudentCode.set(pendingCtx?.studentCode || '');
+      this.pendingPollToken.set(pendingCtx?.pollToken || this.authService.getPendingPollToken() || '');
       this.isPendingApprovalModalOpen.set(true);
       this.startApprovalPolling();
     }
@@ -161,7 +166,7 @@ export class LoginPageComponent implements OnInit, OnDestroy {
   startApprovalPolling(): void {
     this.stopApprovalPolling();
     this.approvalPollHandle = this.devicePoller.startPolling({
-      intervalMs: 4000,
+      intervalMs: 10000,
       context: this.getPendingDeviceContext(),
       onApproved: (result) => this.handleDeviceApproved(result)
     });
@@ -187,7 +192,25 @@ export class LoginPageComponent implements OnInit, OnDestroy {
     this.isPendingApprovalModalOpen.set(false);
     this.pendingStudentId.set('');
     this.pendingStudentCode.set('');
+    this.pendingPollToken.set('');
     this.authService.setPendingDeviceApproval(false);
+  }
+
+  onStudentCodeInputChange(value: string): void {
+    this.studentHaCode.set(value);
+    if (this.studentRequiresPinSetup()) {
+      this.studentRequiresPinSetup.set(false);
+      this.studentRequiresPhoneVerification.set(false);
+      this.studentPinConfirm.set('');
+      this.studentPhoneForUpgrade.set('');
+    }
+  }
+
+  onParentIdentifierInputChange(): void {
+    if (this.parentRequiresPinSetup()) {
+      this.parentRequiresPinSetup.set(false);
+      this.parentPinConfirm.set('');
+    }
   }
 
   setTab(tab: LoginTab): void {
@@ -278,7 +301,8 @@ export class LoginPageComponent implements OnInit, OnDestroy {
           this.openPendingApprovalModal({
             deviceUuid: deviceIdentity.deviceUuid,
             studentId: (data as any).studentId,
-            studentCode: (data as any).studentCode
+            studentCode: (data as any).studentCode,
+            pollToken: (data as any).pollToken
           });
           return;
         }
@@ -299,7 +323,7 @@ export class LoginPageComponent implements OnInit, OnDestroy {
                 curriculum: this.regCurriculum(),
                 gradeLevel: this.regGradeLevel(),
                 academicTerm: this.regAcademicTerm(),
-                targetReturnUrl: this.resolveStudentPostAuthUrl()
+                targetReturnUrl: this.getPostAuthUrl()
               })
             });
           } else {
@@ -314,7 +338,8 @@ export class LoginPageComponent implements OnInit, OnDestroy {
           this.openPendingApprovalModal({
             deviceUuid: deviceIdentity.deviceUuid,
             studentId: details?.studentId,
-            studentCode: details?.studentCode
+            studentCode: details?.studentCode,
+            pollToken: details?.pollToken
           });
           return;
         }
@@ -337,9 +362,24 @@ export class LoginPageComponent implements OnInit, OnDestroy {
 
   async submitStudentLogin(): Promise<void> {
     const code = this.studentHaCode().trim().toUpperCase();
+    const pin = this.studentPin().trim();
     if (!code) {
       this.errorMessage.set('أدخل كود الطالب (HAxxxx)');
       return;
+    }
+
+    if (this.studentRequiresPinSetup()) {
+      const validationErr = validatePinSetupFields({
+        pin,
+        confirmPin: this.studentPinConfirm().trim(),
+        labelAr: 'كلمة مرور الطالب',
+        requirePhone: this.studentRequiresPhoneVerification(),
+        phone: this.studentPhoneForUpgrade()
+      });
+      if (validationErr) {
+        this.errorMessage.set(validationErr);
+        return;
+      }
     }
 
     this.isSubmitting.set(true);
@@ -348,16 +388,40 @@ export class LoginPageComponent implements OnInit, OnDestroy {
     const deviceIdentity = await this.fingerprintService.getOrCreateDeviceIdentity();
     const attemptId = this.placementAttemptId() || getPendingPlacementResult()?.attemptId || null;
 
-    this.http.post<{ success: boolean; data: { token: string; user: any } }>(
+    this.http.post<{
+      success: boolean;
+      data: {
+        token?: string;
+        user?: any;
+        requiresPinSetup?: boolean;
+        requiresPhoneVerification?: boolean;
+      };
+    }>(
       '/api/v1/auth/student-code-login',
       {
         student_ha_code: code,
+        ...(pin ? { studentPin: pin } : {}),
+        ...(this.studentRequiresPhoneVerification() && this.studentPhoneForUpgrade().trim()
+          ? { studentPhone: this.studentPhoneForUpgrade().trim() }
+          : {}),
         ...(isValidMongoObjectId(attemptId) ? { placementAttemptId: attemptId! } : {}),
         deviceUuid: deviceIdentity.deviceUuid
       }
     ).subscribe({
       next: (res) => {
         this.isSubmitting.set(false);
+        if (res?.data?.requiresPinSetup) {
+          this.studentRequiresPinSetup.set(true);
+          this.studentRequiresPhoneVerification.set(Boolean(res.data.requiresPhoneVerification));
+          this.studentPin.set('');
+          this.studentPinConfirm.set('');
+          this.successMessage.set(
+            res.data.requiresPhoneVerification
+              ? 'حسابك يحتاج لتعيين كلمة مرور جديدة وتأكيد رقم هاتف الطالب المسجل.'
+              : 'حسابك يحتاج لتعيين كلمة مرور جديدة (6 أحرف أو أرقام على الأقل) لحمايته.'
+          );
+          return;
+        }
         if (res?.data?.token && res?.data?.user) {
           const u = res.data.user;
           const resolvedAvatar = syncLocalStudentAvatar(
@@ -373,7 +437,7 @@ export class LoginPageComponent implements OnInit, OnDestroy {
           this.authService.setSession(res.data.token, userPayload);
           this.navigateStudentAfterAuth();
         } else {
-          this.errorMessage.set('كود الطالب غير صحيح.');
+          this.errorMessage.set('كود الطالب أو كلمة المرور غير صحيحة.');
         }
       },
       error: (err) => {
@@ -383,11 +447,12 @@ export class LoginPageComponent implements OnInit, OnDestroy {
           this.openPendingApprovalModal({
             deviceUuid: deviceIdentity.deviceUuid,
             studentId: details?.studentId,
-            studentCode: details?.studentCode || code
+            studentCode: details?.studentCode || code,
+            pollToken: details?.pollToken
           });
           return;
         }
-        this.errorMessage.set(extractAuthErrorMessage(err, 'كود الطالب غير صحيح.'));
+        this.errorMessage.set(extractAuthErrorMessage(err, 'كود الطالب أو كلمة المرور غير صحيحة.'));
       }
     });
   }
@@ -395,9 +460,22 @@ export class LoginPageComponent implements OnInit, OnDestroy {
   async submitParentLogin(): Promise<void> {
     const phone = this.parentPhone().trim();
     const code = this.parentStudentCode().trim().toUpperCase();
+    const pin = this.parentPin().trim();
     if (!phone || !code) {
       this.errorMessage.set('أدخل الهاتف وكود الطالب.');
       return;
+    }
+
+    if (this.parentRequiresPinSetup()) {
+      const validationErr = validatePinSetupFields({
+        pin,
+        confirmPin: this.parentPinConfirm().trim(),
+        labelAr: 'رمز دخول ولي الأمر'
+      });
+      if (validationErr) {
+        this.errorMessage.set(validationErr);
+        return;
+      }
     }
 
     this.isSubmitting.set(true);
@@ -407,10 +485,18 @@ export class LoginPageComponent implements OnInit, OnDestroy {
     this.http.post<{ success: boolean; data: any }>('/api/v1/auth/parent-activate-login', {
       parentPhone: phone,
       studentCode: code,
+      ...(pin ? { parentPin: pin } : {}),
       deviceUuid: deviceIdentity.deviceUuid
     }).subscribe({
       next: (res) => {
         this.isSubmitting.set(false);
+        if (res?.data?.requiresPinSetup) {
+          this.parentRequiresPinSetup.set(true);
+          this.parentPin.set('');
+          this.parentPinConfirm.set('');
+          this.successMessage.set('تفعيل لأول مرة: يرجى تعيين رمز دخول سري لولي الأمر (6 أحرف أو أرقام على الأقل).');
+          return;
+        }
         if (res?.data?.token) {
           this.authService.setSession(res.data.token, {
             _id: res.data.parent?.id || 'parent_user',
@@ -434,17 +520,25 @@ export class LoginPageComponent implements OnInit, OnDestroy {
     this.authService.clearSession('/');
   }
 
-  private openPendingApprovalModal(params: { deviceUuid: string; studentId?: string | null; studentCode?: string | null }): void {
+  private openPendingApprovalModal(params: {
+    deviceUuid: string;
+    studentId?: string | null;
+    studentCode?: string | null;
+    pollToken?: string | null;
+  }): void {
     const studentId = params.studentId?.trim() || '';
     const studentCode = params.studentCode?.trim().toUpperCase() || '';
+    const pollToken = params.pollToken?.trim() || '';
     this.pendingDeviceUuid.set(params.deviceUuid);
     this.pendingStudentId.set(studentId);
     this.pendingStudentCode.set(studentCode);
+    this.pendingPollToken.set(pollToken);
     this.isPendingApprovalModalOpen.set(true);
     this.authService.setPendingDeviceApproval(true, {
       deviceUuid: params.deviceUuid,
-      studentId: studentId || undefined,
-      studentCode: studentCode || undefined
+      ...(studentId ? { studentId } : {}),
+      ...(studentCode ? { studentCode } : {}),
+      ...(pollToken ? { pollToken } : {})
     });
     this.startApprovalPolling();
   }
@@ -455,6 +549,7 @@ export class LoginPageComponent implements OnInit, OnDestroy {
     this.isPendingApprovalModalOpen.set(false);
     this.pendingStudentId.set('');
     this.pendingStudentCode.set('');
+    this.pendingPollToken.set('');
     this.authService.setPendingDeviceApproval(false);
     this.authService.setSession(result.token, result.user);
     this.navigateStudentAfterAuth();
@@ -469,7 +564,8 @@ export class LoginPageComponent implements OnInit, OnDestroy {
     return {
       deviceUuid: this.pendingDeviceUuid() || this.fingerprintService.getExistingDeviceUuidSync(),
       studentId: this.pendingStudentId() || undefined,
-      studentCode: this.pendingStudentCode() || undefined
+      studentCode: this.pendingStudentCode() || undefined,
+      pollToken: this.pendingPollToken() || this.authService.getPendingPollToken() || undefined
     };
   }
 
@@ -478,19 +574,21 @@ export class LoginPageComponent implements OnInit, OnDestroy {
     this.successMessage.set(null);
     this.googleAuthErrorMessage.set(null);
     this.unregisteredGoogleEmail.set(null);
+    this.studentRequiresPinSetup.set(false);
+    this.studentRequiresPhoneVerification.set(false);
+    this.parentRequiresPinSetup.set(false);
   }
 
-  private resolveStudentPostAuthUrl(): string {
-    const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
-    if (returnUrl && returnUrl.startsWith('/')) return returnUrl;
-    const pending = getPendingPlacementResult();
-    if (this.isFromPlacementTest() || pending) {
-      return buildPlacementResultReturnUrl(this.placementAttemptId() || pending?.attemptId || null);
-    }
-    return '/student';
+  private getPostAuthUrl(): string {
+    return resolveStudentPostAuthUrl({
+      returnUrl: this.route.snapshot.queryParamMap.get('returnUrl'),
+      isFromPlacementTest: this.isFromPlacementTest(),
+      placementAttemptId: this.placementAttemptId(),
+      pendingAttemptId: getPendingPlacementResult()?.attemptId
+    });
   }
 
   private navigateStudentAfterAuth(): void {
-    this.router.navigateByUrl(this.resolveStudentPostAuthUrl());
+    this.router.navigateByUrl(this.getPostAuthUrl());
   }
 }

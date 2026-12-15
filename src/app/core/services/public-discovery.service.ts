@@ -33,6 +33,7 @@ import {
   resolveAvailableGradesForCurriculum,
   resolveGradeTitle
 } from './curriculum-track-grades.util';
+import { getPendingPlacementResult } from '../utils/pending-placement.util';
 
 @Injectable({
   providedIn: 'root'
@@ -367,11 +368,12 @@ export class PublicDiscoveryService {
       );
   }
 
-  claimPlacementAttempt(attemptId: string): Observable<ISubmitPlacementResult | null> {
+  claimPlacementAttempt(attemptId: string, unlockToken?: string): Observable<ISubmitPlacementResult | null> {
+    const resolvedToken = (unlockToken || getPendingPlacementResult()?.unlockToken || '').trim();
     return this.http
       .post<{ success: boolean; data: ISubmitPlacementResult }>(
         `${this.apiBase}/public/placement-test/${attemptId}/claim`,
-        {}
+        resolvedToken ? { unlockToken: resolvedToken } : {}
       )
       .pipe(
         map((res) => res?.data || null),
@@ -392,10 +394,14 @@ export class PublicDiscoveryService {
     attemptId: string,
     payload: IUnlockPlacementPayload
   ): Observable<IUnlockPlacementResult> {
+    const resolvedToken = (payload.unlockToken || getPendingPlacementResult()?.unlockToken || '').trim();
     return this.http
       .post<{ success: boolean; data: IUnlockPlacementResult }>(
         `${this.apiBase}/public/placement-test/${attemptId}/unlock`,
-        payload
+        {
+          ...payload,
+          ...(resolvedToken ? { unlockToken: resolvedToken } : {})
+        }
       )
       .pipe(map((res) => res.data));
   }

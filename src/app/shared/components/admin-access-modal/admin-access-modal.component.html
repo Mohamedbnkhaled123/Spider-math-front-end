@@ -111,7 +111,23 @@
           @if (isDevFirstTimeSetup()) {
             <div>
               <label class="block text-xs font-bold text-text-secondary mb-1.5">
-                {{ langService.isArabic() ? 'تأكيد كلمة السر:' : 'Confirm Secret Password:' }}
+                {{ langService.isArabic() ? 'رمز التهيئة الأولي (Bootstrap Secret):' : 'Initial Bootstrap Secret:' }}
+              </label>
+              <input
+                type="password"
+                [ngModel]="bootstrapSecretInput()"
+                (ngModelChange)="bootstrapSecretInput.set($event)"
+                name="devBootstrapSecret"
+                autocomplete="off"
+                dir="ltr"
+                [placeholder]="langService.isArabic() ? 'أدخل ADMIN_BOOTSTRAP_SECRET' : 'Enter ADMIN_BOOTSTRAP_SECRET'"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-surface-border bg-surface-bg text-text-primary text-xs font-mono font-bold outline-none focus:border-brand-primary"
+              />
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-text-secondary mb-1.5">
+                {{ langService.isArabic() ? 'تأكيد كلمة السر (12 حرفاً على الأقل):' : 'Confirm Secret Password (min 12 chars):' }}
               </label>
               <input
                 [type]="showPassword() ? 'text' : 'password'"
@@ -120,7 +136,7 @@
                 name="devConfirmCode"
                 autocomplete="off"
                 dir="ltr"
-                [placeholder]="langService.isArabic() ? '••••••••' : 'Re-enter secret code...'"
+                [placeholder]="langService.isArabic() ? '12 حرفاً على الأقل' : 'At least 12 characters...'"
                 class="w-full px-3.5 py-2.5 rounded-xl border border-surface-border bg-surface-bg text-text-primary text-xs font-mono font-bold outline-none focus:border-brand-primary"
               />
             </div>
@@ -221,7 +237,23 @@
               @if (isTeacherFirstTimeSetup()) {
                 <div>
                   <label class="block text-xs font-bold text-text-secondary mb-1.5">
-                    {{ langService.isArabic() ? 'تأكيد الكود السري:' : 'Confirm Access Code:' }}
+                    {{ langService.isArabic() ? 'رمز التهيئة الأولي (Bootstrap Secret):' : 'Initial Bootstrap Secret:' }}
+                  </label>
+                  <input
+                    type="password"
+                    [ngModel]="bootstrapSecretInput()"
+                    (ngModelChange)="bootstrapSecretInput.set($event)"
+                    name="teacherBootstrapSecret"
+                    autocomplete="off"
+                    dir="ltr"
+                    [placeholder]="langService.isArabic() ? 'أدخل ADMIN_BOOTSTRAP_SECRET' : 'Enter ADMIN_BOOTSTRAP_SECRET'"
+                    class="w-full px-3.5 py-2.5 rounded-xl border border-surface-border bg-surface-bg text-text-primary text-xs font-mono font-bold outline-none focus:border-brand-primary"
+                  />
+                </div>
+
+                <div>
+                  <label class="block text-xs font-bold text-text-secondary mb-1.5">
+                    {{ langService.isArabic() ? 'تأكيد الكود السري (12 حرفاً على الأقل):' : 'Confirm Access Code (min 12 chars):' }}
                   </label>
                   <input
                     [type]="showPassword() ? 'text' : 'password'"
@@ -230,7 +262,7 @@
                     name="teacherConfirmCode"
                     autocomplete="off"
                     dir="ltr"
-                    [placeholder]="langService.isArabic() ? '••••••••' : 'Re-enter access code...'"
+                    [placeholder]="langService.isArabic() ? '12 حرفاً على الأقل' : 'At least 12 characters...'"
                     class="w-full px-3.5 py-2.5 rounded-xl border border-surface-border bg-surface-bg text-text-primary text-xs font-mono font-bold outline-none focus:border-brand-primary"
                   />
                 </div>
@@ -271,6 +303,24 @@
                   : 'Please sign in with your Secret Code first, then bind your Google email inside Admin Settings.' }}
               }
             </div>
+
+            @if (isTeacherFirstTimeSetup()) {
+              <div>
+                <label class="block text-xs font-bold text-text-secondary mb-1.5">
+                  {{ langService.isArabic() ? 'رمز التهيئة الأولي (Bootstrap Secret):' : 'Initial Bootstrap Secret:' }}
+                </label>
+                <input
+                  type="password"
+                  [ngModel]="bootstrapSecretInput()"
+                  (ngModelChange)="bootstrapSecretInput.set($event)"
+                  name="teacherGoogleBootstrapSecret"
+                  autocomplete="off"
+                  dir="ltr"
+                  [placeholder]="langService.isArabic() ? 'أدخل ADMIN_BOOTSTRAP_SECRET' : 'Enter ADMIN_BOOTSTRAP_SECRET'"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-surface-border bg-surface-bg text-text-primary text-xs font-mono font-bold outline-none focus:border-brand-primary"
+                />
+              </div>
+            }
 
             <button
               type="button"

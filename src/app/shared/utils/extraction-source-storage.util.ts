@@ -121,6 +121,10 @@ export async function uploadExtractionPdfToCloudinary(
   formData.append('timestamp', sigData.timestamp.toString());
   formData.append('signature', sigData.signature);
   formData.append('folder', sigData.folder);
+  const allowedFormats = sigData.allowedFormats || sigData.allowed_formats;
+  if (allowedFormats) {
+    formData.append('allowed_formats', allowedFormats);
+  }
 
   const result = await postFormDataToCloudinary(sigData.uploadUrl, formData, http);
   if (!result?.secure_url) {
@@ -195,6 +199,10 @@ export async function uploadExtractionImageToCloudinary(
   formData.append('timestamp', sigData.timestamp.toString());
   formData.append('signature', sigData.signature);
   formData.append('folder', sigData.folder);
+  const allowedFormats = sigData.allowedFormats || sigData.allowed_formats;
+  if (allowedFormats) {
+    formData.append('allowed_formats', allowedFormats);
+  }
 
   const result = await postFormDataToCloudinary(sigData.uploadUrl, formData, http);
   if (!result?.secure_url) {

@@ -1,5 +1,6 @@
 import { Injectable, PLATFORM_ID, computed, inject, signal } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
+import { Subscription } from 'rxjs';
 import { AcademicTermCode, CurriculumCode, IGradeOption } from '@core/models';
 import { curriculumHasTerms } from '../../../../core/constants/curriculum-tree.constant';
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
@@ -45,6 +46,9 @@ export class AssessmentStudioCatalogStore {
   readonly catalog = inject(AdminCurriculumCatalogService);
   private readonly studioService = inject(AssessmentStudioService);
   private cb: AssessmentCatalogCallbacks | null = null;
+  private assessmentsFetchSub: Subscription | null = null;
+  private assessmentsLoadGeneration = 0;
+  private hasUserSelectedGrade = false;
 
   // Draft State
   readonly pendingDraft = signal<AssessmentDraft | null>(null);
@@ -128,6 +132,7 @@ export class AssessmentStudioCatalogStore {
 
     this.catalog.loadTracksMetadata().subscribe({
       next: () => {
+        if (this.hasUserSelectedGrade) return;
         const currentOptions = this.gradeOptions();
         const currentSelected = this.selectedGrade();
         if (!currentSelected || !currentOptions.some((g) => g.code === currentSelected)) {
@@ -183,6 +188,7 @@ export class AssessmentStudioCatalogStore {
 
   selectCurriculum(curr: CurriculumCode | 'ALL'): void {
     if (curr === 'ALL') return;
+    this.hasUserSelectedGrade = true;
     this.selectedCurriculum.set(curr);
     this.saveLocalPref('spider_admin_selected_curriculum', curr);
     const firstGrade = this.pickDefaultGrade(this.gradeOptions());
@@ -218,6 +224,7 @@ export class AssessmentStudioCatalogStore {
   }
 
   selectGrade(grade: string): void {
+    this.hasUserSelectedGrade = true;
     this.selectedGrade.set(grade);
     this.saveLocalPref('spider_admin_selected_grade', grade);
     this.visibleCount.set(this.visibleStep);
@@ -241,6 +248,9 @@ export class AssessmentStudioCatalogStore {
     const tm = this.selectedTerm();
     if (!gr) return;
 
+    this.assessmentsFetchSub?.unsubscribe();
+    const generation = ++this.assessmentsLoadGeneration;
+
     if (!forceRefresh) {
       const freshCached = this.studioService.getCachedAssessments(curr, gr, tm, 60_000);
       if (freshCached) {
@@ -259,8 +269,9 @@ export class AssessmentStudioCatalogStore {
       this.isLoading.set(true);
     }
 
-    this.studioService.fetchAssessments(curr, gr, tm).subscribe({
+    this.assessmentsFetchSub = this.studioService.fetchAssessments(curr, gr, tm).subscribe({
       next: (res) => {
+        if (generation !== this.assessmentsLoadGeneration) return;
         this.isLoading.set(false);
         const raw = Array.isArray(res?.data) ? res.data : [];
         const items: AssessmentItem[] = raw
@@ -276,6 +287,7 @@ export class AssessmentStudioCatalogStore {
         this.checkForPendingDrafts();
       },
       error: () => {
+        if (generation !== this.assessmentsLoadGeneration) return;
         this.isLoading.set(false);
         if (!this.studioService.getCachedAssessments(curr, gr, tm, 24 * 60 * 60 * 1000)) {
           this.assessmentsList.set([]);

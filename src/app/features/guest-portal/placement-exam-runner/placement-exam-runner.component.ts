@@ -76,6 +76,13 @@ export class PlacementExamRunnerComponent implements OnInit, OnDestroy {
   readonly gradeLevel = signal<string>('SEC_3');
   readonly term = signal<AcademicTermCode>('TERM_1');
 
+  readonly curriculumTitleDisplay = computed(() => {
+    const code = this.curriculum();
+    const matched = this.curriculumTree.find((c) => c.code === code);
+    if (matched) return this.langService.isArabic() ? matched.titleAr : matched.titleEn;
+    return code;
+  });
+
   readonly gradeTitleDisplay = computed(() => {
     const code = this.gradeLevel();
     return this.discoveryService.getGradeTitle(this.curriculum(), code, this.langService.isArabic()) || (code || '').replace(/_/g, ' ');
@@ -118,6 +125,9 @@ export class PlacementExamRunnerComponent implements OnInit, OnDestroy {
 
   private timerInterval: ReturnType<typeof setInterval> | null = null;
   private queryParamsSub: Subscription | null = null;
+  private examLoadSub: Subscription | null = null;
+  private examLoadGeneration = 0;
+  private hasExplicitOrUserGrade = false;
 
   readonly hasValidTest = computed<boolean>(() => {
     const data = this.examData();
@@ -184,9 +194,13 @@ export class PlacementExamRunnerComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    let hasExplicitGradeParam = false;
+    const initialGradeParam = this.route.snapshot.queryParams['gradeLevel'] || this.route.snapshot.queryParams['grade'];
+    if (initialGradeParam) {
+      this.hasExplicitOrUserGrade = true;
+    }
+
     this.discoveryService.loadActiveGradesAndTracks().subscribe(() => {
-      if (!this.authService.isAuthenticated() && !hasExplicitGradeParam) {
+      if (!this.authService.isAuthenticated() && !this.hasExplicitOrUserGrade) {
         const prevGrade = this.gradeLevel();
         this.syncAvailableGradeSelection();
         if (this.gradeLevel() !== prevGrade) this.loadExam();
@@ -196,7 +210,10 @@ export class PlacementExamRunnerComponent implements OnInit, OnDestroy {
     const student = this.authService.currentUser();
     if (this.authService.isAuthenticated() && student) {
       if (student.curriculum) this.curriculum.set(student.curriculum as CurriculumCode);
-      if (student.grade_level) this.gradeLevel.set(student.grade_level);
+      if (student.grade_level) {
+        this.hasExplicitOrUserGrade = true;
+        this.gradeLevel.set(student.grade_level);
+      }
       if (student.academic_term) this.term.set(student.academic_term as AcademicTermCode);
 
       const qp = this.route.snapshot.queryParams;
@@ -213,9 +230,12 @@ export class PlacementExamRunnerComponent implements OnInit, OnDestroy {
         if (parsed.curriculum) this.curriculum.set(parsed.curriculum);
         if (parsed.gulfCountry) this.selectedGulfCountry.set(parsed.gulfCountry);
         if (parsed.intlDivision) this.selectedIntlDivision.set(parsed.intlDivision);
-        hasExplicitGradeParam = Boolean(parsed.gradeLevel);
-        if (parsed.gradeLevel) this.gradeLevel.set(parsed.gradeLevel);
-        else this.syncAvailableGradeSelection();
+        if (parsed.gradeLevel) {
+          this.hasExplicitOrUserGrade = true;
+          this.gradeLevel.set(parsed.gradeLevel);
+        } else {
+          this.syncAvailableGradeSelection();
+        }
         if (parsed.term) this.term.set(parsed.term);
         this.loadExam();
         this.scrollToTop(false);
@@ -246,6 +266,7 @@ export class PlacementExamRunnerComponent implements OnInit, OnDestroy {
   }
 
   onGradeSelected(newGrade: string): void {
+    this.hasExplicitOrUserGrade = true;
     this.gradeLevel.set(newGrade);
     this.loadExam();
   }
@@ -254,10 +275,17 @@ export class PlacementExamRunnerComponent implements OnInit, OnDestroy {
     this.clearTimer();
     this.queryParamsSub?.unsubscribe();
     this.queryParamsSub = null;
+    this.examLoadSub?.unsubscribe();
+    this.examLoadSub = null;
   }
 
   loadExam(): void {
-    const cacheKey = `pub_placement_${this.curriculum()}_${this.gradeLevel()}_${this.term()}`;
+    this.examLoadSub?.unsubscribe();
+    const generation = ++this.examLoadGeneration;
+    const reqCurriculum = this.curriculum();
+    const reqGrade = this.gradeLevel();
+    const reqTerm = this.term();
+    const cacheKey = `pub_placement_${reqCurriculum}_${reqGrade}_${reqTerm}`;
     const cached = this.swrCache.get<IPlacementTestResponse>(cacheKey);
 
     this.selectedAnswers.set({});
@@ -277,8 +305,9 @@ export class PlacementExamRunnerComponent implements OnInit, OnDestroy {
       this.isLoading.set(true);
     }
 
-    this.discoveryService.getPlacementTest(this.curriculum(), this.gradeLevel(), this.term()).subscribe({
+    this.examLoadSub = this.discoveryService.getPlacementTest(reqCurriculum, reqGrade, reqTerm).subscribe({
       next: (data) => {
+        if (generation !== this.examLoadGeneration) return;
         this.examData.set(data);
         this.isLoading.set(false);
         this.swrCache.set(cacheKey, data);
@@ -288,8 +317,9 @@ export class PlacementExamRunnerComponent implements OnInit, OnDestroy {
         }
       },
       error: () => {
+        if (generation !== this.examLoadGeneration) return;
         if (!this.swrCache.has(cacheKey)) {
-          this.examData.set(createEmptyPlacementTestFallback(this.curriculum(), this.gradeLevel(), this.term()));
+          this.examData.set(createEmptyPlacementTestFallback(reqCurriculum, reqGrade, reqTerm));
         }
         this.isLoading.set(false);
       }
@@ -382,17 +412,23 @@ export class PlacementExamRunnerComponent implements OnInit, OnDestroy {
     if (res.gradeLevel) this.gradeLevel.set(res.gradeLevel);
     if (res.academicTerm) this.term.set(res.academicTerm as AcademicTermCode);
 
+    const score = res.score ?? 0;
+    const maxScore = res.maxScore ?? 0;
+    const percentage = res.percentage ?? 0;
+    const passed = Boolean(res.passed);
+    const correctAnswersCount = res.correctAnswersCount ?? 0;
+
     this.studentFinalResult.set({
-      score: res.score,
-      maxScore: res.maxScore,
-      percentage: res.percentage,
-      passed: res.passed,
-      correctAnswersCount: res.correctAnswersCount,
+      score,
+      maxScore,
+      percentage,
+      passed,
+      correctAnswersCount,
       totalQuestions: res.totalQuestions
     });
     this.studentExamFinished.set(true);
     this.isLoading.set(false);
-    const shouldCelebrate = res.percentage >= 70;
+    const shouldCelebrate = percentage >= 70;
     this.isCelebrationOpen.set(shouldCelebrate);
     this.isEncouragementOpen.set(!shouldCelebrate);
     clearPendingPlacementResult();
@@ -420,17 +456,44 @@ export class PlacementExamRunnerComponent implements OnInit, OnDestroy {
     this.clearTimer();
 
     if (pending && (!queryAttemptId || pending.attemptId === queryAttemptId)) {
+      const needsServerScore = pending.isLocked || pending.score == null || pending.percentage == null;
+      if (needsServerScore && isValidMongoObjectId(pending.attemptId)) {
+        this.isLoading.set(true);
+        this.discoveryService
+          .claimPlacementAttempt(pending.attemptId, pending.unlockToken)
+          .subscribe((claimed) => {
+            if (claimed) {
+              this.applyPlacementResult(claimed, true);
+            } else {
+              this.loadExam();
+              this.scrollToTop(false);
+            }
+          });
+        return;
+      }
+
       this.applyPlacementResult(pending, true);
       if (isValidMongoObjectId(pending.attemptId)) {
-        this.discoveryService.claimPlacementAttempt(pending.attemptId).subscribe((claimed) => {
-          if (claimed) this.studentFinalResult.set(claimed);
-        });
+        this.discoveryService
+          .claimPlacementAttempt(pending.attemptId, pending.unlockToken)
+          .subscribe((claimed) => {
+            if (claimed && claimed.score != null && claimed.percentage != null) {
+              this.studentFinalResult.set({
+                score: claimed.score,
+                maxScore: claimed.maxScore ?? 0,
+                percentage: claimed.percentage,
+                passed: Boolean(claimed.passed),
+                correctAnswersCount: claimed.correctAnswersCount ?? 0,
+                totalQuestions: claimed.totalQuestions
+              });
+            }
+          });
       }
       return;
     }
 
     const request$ = isValidMongoObjectId(queryAttemptId)
-      ? this.discoveryService.claimPlacementAttempt(queryAttemptId!)
+      ? this.discoveryService.claimPlacementAttempt(queryAttemptId!, pending?.unlockToken)
       : this.discoveryService.getMyPlacementAttempt();
 
     this.isLoading.set(true);

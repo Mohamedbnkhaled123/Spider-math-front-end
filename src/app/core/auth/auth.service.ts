@@ -30,6 +30,7 @@ export interface IPendingDeviceApprovalContext {
   readonly studentId?: string;
   readonly studentCode?: string;
   readonly deviceUuid?: string;
+  readonly pollToken?: string;
 }
 
 @Injectable({
@@ -128,9 +129,10 @@ export class AuthService {
       const normalized: IPendingDeviceApprovalContext = {
         ...(context.studentId?.trim() ? { studentId: context.studentId.trim() } : {}),
         ...(context.studentCode?.trim() ? { studentCode: context.studentCode.trim().toUpperCase() } : {}),
-        ...(context.deviceUuid?.trim() ? { deviceUuid: context.deviceUuid.trim() } : {})
+        ...(context.deviceUuid?.trim() ? { deviceUuid: context.deviceUuid.trim() } : {}),
+        ...(context.pollToken?.trim() ? { pollToken: context.pollToken.trim() } : {})
       };
-      if (normalized.studentId || normalized.studentCode || normalized.deviceUuid) {
+      if (normalized.studentId || normalized.studentCode || normalized.deviceUuid || normalized.pollToken) {
         nextContext = normalized;
         this.pendingDeviceContext.set(normalized);
       }
@@ -149,6 +151,28 @@ export class AuthService {
         }
       } catch {}
     }
+  }
+
+  /**
+   * Returns the one-time device approval poll token stored in memory / sessionStorage (C-01).
+   */
+  getPendingPollToken(): string | null {
+    const inMemory = this.pendingDeviceContext()?.pollToken?.trim();
+    if (inMemory) {
+      return inMemory;
+    }
+    if (isPlatformBrowser(this.platformId)) {
+      try {
+        const contextJson = sessionStorage.getItem(this.PENDING_DEVICE_CONTEXT_KEY);
+        if (contextJson) {
+          const parsed = JSON.parse(contextJson) as IPendingDeviceApprovalContext;
+          if (parsed?.pollToken?.trim()) {
+            return parsed.pollToken.trim();
+          }
+        }
+      } catch {}
+    }
+    return null;
   }
 
   /**

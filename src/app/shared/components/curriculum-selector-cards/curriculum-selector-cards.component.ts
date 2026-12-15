@@ -421,13 +421,13 @@ export class CurriculumSelectorCardsComponent implements OnInit, AfterViewInit, 
     this.silkEngine.stop();
     this.ensureCurriculumTreeLoaded();
     this.ensureActiveGradesLoaded();
+    this.selectedCurriculumCode.set(code);
+    const curr = this.curriculumCards().find((c) => c.code === code);
+    if (curr && curr.availableGrades.length > 0) {
+      const activeGrades = curr.availableGrades.filter((g) => g.isActive ?? this.discoveryService.isGradeActive(g.code));
+      this.selectedGradeCode.set(activeGrades.length > 0 ? activeGrades[0].code : curr.availableGrades[0].code);
+    }
     this.viewTransition.run(() => {
-      this.selectedCurriculumCode.set(code);
-      const curr = this.curriculumCards().find((c) => c.code === code);
-      if (curr && curr.availableGrades.length > 0) {
-        const activeGrades = curr.availableGrades.filter((g) => g.isActive ?? this.discoveryService.isGradeActive(g.code));
-        this.selectedGradeCode.set(activeGrades.length > 0 ? activeGrades[0].code : curr.availableGrades[0].code);
-      }
       this.modalStep.set('GRADES');
       this.activeStageFilter.set('ALL');
       this.isTrackModalOpen.set(true);
@@ -457,8 +457,9 @@ export class CurriculumSelectorCardsComponent implements OnInit, AfterViewInit, 
   selectGrade(gradeCode: string): void { this.selectedGradeCode.set(gradeCode); this.emitSelection(); this.loadUnitsForSelection(); }
   selectTerm(term: AcademicTermCode): void { this.selectedTermCode.set(term); this.emitSelection(); this.loadUnitsForSelection(); }
   openGradeUnits(gradeCode: string): void {
+    // Update selected grade synchronously BEFORE emit/fetch because document.startViewTransition runs asynchronously.
+    this.selectedGradeCode.set(gradeCode);
     this.viewTransition.run(() => {
-      this.selectedGradeCode.set(gradeCode);
       this.modalStep.set('UNITS');
     });
     this.emitSelection();

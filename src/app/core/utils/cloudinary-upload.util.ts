@@ -11,6 +11,9 @@ export interface ICloudinarySignatureData {
   readonly apiKey: string;
   readonly cloudName: string;
   readonly uploadUrl: string;
+  readonly resourceType?: 'image' | 'raw';
+  readonly allowedFormats?: string;
+  readonly allowed_formats?: string;
 }
 
 export interface ICloudinarySignatureResponse {
@@ -56,6 +59,10 @@ export async function uploadBlobWithCloudinarySignature(
   formData.append('timestamp', signatureData.timestamp.toString());
   formData.append('signature', signatureData.signature);
   formData.append('folder', signatureData.folder);
+  const allowedFormats = signatureData.allowedFormats || signatureData.allowed_formats;
+  if (allowedFormats) {
+    formData.append('allowed_formats', allowedFormats);
+  }
 
   try {
     const res = await fetch(signatureData.uploadUrl, {

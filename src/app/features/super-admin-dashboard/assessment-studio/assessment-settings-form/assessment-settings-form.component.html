@@ -516,8 +516,10 @@
 
         <button
           type="button"
+          [disabled]="!!placementConflictTitle() && !formValue().isPlacementTest"
           (click)="patchField('isPlacementTest', true)"
-          class="p-2.5 rounded-xl border text-center transition-all cursor-pointer text-xs font-bold"
+          class="p-2.5 rounded-xl border text-center transition-all text-xs font-bold disabled:opacity-45 disabled:cursor-not-allowed"
+          [class.cursor-pointer]="!(placementConflictTitle() && !formValue().isPlacementTest)"
           [class.border-purple-500]="formValue().isPlacementTest"
           [class.bg-purple-500/10]="formValue().isPlacementTest"
           [class.text-purple-600]="formValue().isPlacementTest"
@@ -526,7 +528,15 @@
           {{ langService.isArabic() ? 'امتحان تحديد مستوى' : 'Placement Diagnostic Test' }}
         </button>
       </div>
-      @if (formValue().isPlacementTest) {
+      @if (placementConflictTitle(); as conflictTitle) {
+        <p class="text-[11px] text-amber-600 dark:text-amber-400 mt-1.5 font-bold">
+          {{
+            langService.isArabic()
+              ? ('يوجد بالفعل اختبار تحديد مستوى لهذا الصف في نفس المنهج ("' + conflictTitle + '") — لا يمكن تعيين أكثر من اختبار تحديد مستوى لنفس الصف داخل نفس المنهج.')
+              : ('A placement test already exists for this grade in this curriculum ("' + conflictTitle + '") — only one placement test is allowed per curriculum and grade.')
+          }}
+        </p>
+      } @else if (formValue().isPlacementTest) {
         <p class="text-[11px] text-purple-600 dark:text-purple-400 mt-1.5 font-bold">
           {{ langService.isArabic() ? '* يُربط بالرئيسية كاختبار تحديد مستوى.' : '* Linked to landing as placement test.' }}
         </p>

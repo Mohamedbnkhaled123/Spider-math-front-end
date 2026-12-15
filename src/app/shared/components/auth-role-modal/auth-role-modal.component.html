@@ -74,11 +74,17 @@
         </button>
       </div>
 
-      <!-- Error Alert -->
+      <!-- Error & Info Alerts -->
       @if (errorMessage()) {
         <div class="p-3 mb-5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-xs font-bold text-rose-500 flex items-center gap-2">
           <app-icon name="alert-circle" [size]="16" />
           <span>{{ errorMessage() }}</span>
+        </div>
+      }
+      @if (infoMessage()) {
+        <div class="p-3 mb-5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-2">
+          <app-icon name="check-circle" [size]="16" />
+          <span>{{ infoMessage() }}</span>
         </div>
       }
 
@@ -157,6 +163,52 @@
             </p>
           </div>
 
+          <div>
+            <label for="modalStudentPinInput" class="block text-xs font-bold text-text-secondary mb-1.5">
+              {{ studentRequiresPinSetup()
+                ? (langService.isArabic() ? 'تعيين كلمة مرور جديدة (6+ أحرف/أرقام)' : 'Set New Student PIN (6+ chars)')
+                : (langService.isArabic() ? 'كلمة مرور الطالب (PIN)' : 'Student PIN') }}
+            </label>
+            <input
+              id="modalStudentPinInput"
+              type="password"
+              [placeholder]="langService.isArabic() ? 'أدخل كلمة مرور الطالب' : 'Enter student PIN'"
+              [value]="studentPin()"
+              (input)="studentPin.set($any($event.target).value)"
+              class="w-full px-4 py-3 rounded-xl border border-surface-border bg-surface-bg text-text-primary font-mono font-bold placeholder:text-text-muted/60 focus:outline-none focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/20 text-sm"
+            />
+          </div>
+
+          @if (studentRequiresPinSetup()) {
+            <div>
+              <label for="modalStudentPinConfirm" class="block text-xs font-bold text-text-secondary mb-1.5">
+                {{ langService.isArabic() ? 'تأكيد كلمة مرور الطالب' : 'Confirm Student PIN' }}
+              </label>
+              <input
+                id="modalStudentPinConfirm"
+                type="password"
+                [value]="studentPinConfirm()"
+                (input)="studentPinConfirm.set($any($event.target).value)"
+                class="w-full px-4 py-3 rounded-xl border border-surface-border bg-surface-bg text-text-primary font-mono font-bold placeholder:text-text-muted/60 focus:outline-none focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/20 text-sm"
+              />
+            </div>
+
+            @if (studentRequiresPhoneVerification()) {
+              <div>
+                <label for="modalStudentPhoneUpgrade" class="block text-xs font-bold text-text-secondary mb-1.5">
+                  {{ langService.isArabic() ? 'رقم هاتف الطالب المسجل' : 'Registered Student Phone' }}
+                </label>
+                <input
+                  id="modalStudentPhoneUpgrade"
+                  type="tel"
+                  [value]="studentPhone()"
+                  (input)="studentPhone.set($any($event.target).value)"
+                  class="w-full px-4 py-3 rounded-xl border border-surface-border bg-surface-bg text-text-primary font-mono font-bold placeholder:text-text-muted/60 focus:outline-none focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/20 text-sm"
+                />
+              </div>
+            }
+          }
+
           <div class="pt-2">
             <button
               type="button"
@@ -209,6 +261,37 @@
               class="w-full px-4 py-3 rounded-xl border border-surface-border bg-surface-bg text-text-primary font-mono font-bold tracking-widest uppercase placeholder:text-text-muted/60 focus:outline-none focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/20 text-sm"
             />
           </div>
+
+          <div>
+            <label for="modalParentPinInput" class="block text-xs font-bold text-text-secondary mb-1.5">
+              {{ parentRequiresPinSetup()
+                ? (langService.isArabic() ? 'تعيين رمز دخول ولي الأمر (6+ أحرف/أرقام)' : 'Set Parent PIN (6+ chars)')
+                : (langService.isArabic() ? 'رمز دخول ولي الأمر السري (PIN)' : 'Parent Secret PIN') }}
+            </label>
+            <input
+              id="modalParentPinInput"
+              type="password"
+              [placeholder]="langService.isArabic() ? 'أدخل رمز الدخول السري' : 'Enter parent PIN'"
+              [value]="parentPin()"
+              (input)="parentPin.set($any($event.target).value)"
+              class="w-full px-4 py-3 rounded-xl border border-surface-border bg-surface-bg text-text-primary font-mono font-bold placeholder:text-text-muted/60 focus:outline-none focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/20 text-sm"
+            />
+          </div>
+
+          @if (parentRequiresPinSetup()) {
+            <div>
+              <label for="modalParentPinConfirm" class="block text-xs font-bold text-text-secondary mb-1.5">
+                {{ langService.isArabic() ? 'تأكيد رمز دخول ولي الأمر' : 'Confirm Parent PIN' }}
+              </label>
+              <input
+                id="modalParentPinConfirm"
+                type="password"
+                [value]="parentPinConfirm()"
+                (input)="parentPinConfirm.set($any($event.target).value)"
+                class="w-full px-4 py-3 rounded-xl border border-surface-border bg-surface-bg text-text-primary font-mono font-bold placeholder:text-text-muted/60 focus:outline-none focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/20 text-sm"
+              />
+            </div>
+          }
 
           <div class="pt-2">
             <button

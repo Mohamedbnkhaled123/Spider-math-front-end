@@ -252,4 +252,18 @@ export class StudentsAdminApiService {
       `/api/v1/admin/users/students/${studentId}`
     );
   }
+
+  resetStudentPin(studentId: string): Observable<{ success: boolean; data: any }> {
+    return this.http.post<{ success: boolean; data: any }>(
+      `/api/v1/admin/users/${studentId}/reset-student-pin`,
+      {}
+    );
+  }
+
+  resetParentPin(studentId: string): Observable<{ success: boolean; data: any }> {
+    return this.http.post<{ success: boolean; data: any }>(
+      `/api/v1/admin/users/${studentId}/reset-parent-pin`,
+      {}
+    );
+  }
 }

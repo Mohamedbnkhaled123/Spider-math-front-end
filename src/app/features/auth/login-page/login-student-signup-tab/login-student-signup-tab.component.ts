@@ -85,6 +85,9 @@ export class LoginStudentSignupTabComponent {
   readonly regEmail = signal<string>('');
   readonly regPhone = signal<string>('');
   readonly regParentPhone = signal<string>('');
+  readonly regStudentPin = signal<string>('');
+  readonly regConfirmStudentPin = signal<string>('');
+  readonly showStudentPin = signal<boolean>(false);
   readonly regGovernorate = signal<string>('CAIRO');
 
   // Static Reference Data
@@ -121,6 +124,8 @@ export class LoginStudentSignupTabComponent {
     const name = this.regFullName().trim();
     const stPhone = this.regPhone().trim();
     const prPhone = this.regParentPhone().trim();
+    const studentPin = this.regStudentPin().trim();
+    const confirmPin = this.regConfirmStudentPin().trim();
     const country = this.regCountry();
 
     if (!name || name.length < 3) {
@@ -142,6 +147,16 @@ export class LoginStudentSignupTabComponent {
 
     if (arePhoneNumbersIdentical(stPhone, prPhone, country)) {
       this.errorOccurred.emit('يجب اختلاف رقم ولي الأمر عن الطالب.');
+      return;
+    }
+
+    if (studentPin.length < 6) {
+      this.errorOccurred.emit('كلمة مرور الطالب يجب أن لا تقل عن 6 أحرف أو أرقام.');
+      return;
+    }
+
+    if (studentPin !== confirmPin) {
+      this.errorOccurred.emit('تأكيد كلمة مرور الطالب غير متطابق.');
       return;
     }
 
@@ -169,6 +184,7 @@ export class LoginStudentSignupTabComponent {
         email: this.regEmail().trim() || undefined,
         phone: stPhone,
         parentPhone: prPhone,
+        studentPin,
         curriculum: this.regCurriculum(),
         gradeLevel: this.regGradeLevel(),
         academicTerm: this.regAcademicTerm(),

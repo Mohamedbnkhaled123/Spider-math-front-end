@@ -144,6 +144,7 @@
               [showTypeSelector]="false"
               [showScopeSelectors]="showScopeSelectors()"
               [showPlacementToggle]="showPlacementToggle()"
+              [placementConflictTitle]="placementConflictTitle()"
               [showXpReward]="showXpReward()"
               [availableLectures]="availableLectures()"
               (formValueChange)="store.applySettingsFormChange($event)"
@@ -265,49 +266,8 @@
               </div>
             </div>
 
-            <!-- Top Composer OR In-Place Editing Banner -->
-            @if (store.editingQuestionId()) {
-              <div
-                id="questionComposerSection"
-                class="p-3 sm:p-4 rounded-2xl border-2 border-amber-500/50 bg-amber-500/10 dark:bg-[#3d2c1d] dark:border-amber-400 space-y-2.5 shadow-md relative overflow-hidden"
-                [attr.data-testid]="topEditingBannerTestId"
-              >
-                <div class="absolute top-0 inset-x-0 h-1 bg-amber-500 dark:bg-amber-400"></div>
-                <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 pt-0.5">
-                  <div class="flex items-center gap-2">
-                    <div class="w-7 h-7 rounded-xl bg-amber-500/20 text-amber-500 flex items-center justify-center shrink-0">
-                      <app-icon name="edit" [size]="15" />
-                    </div>
-                    <div>
-                      <div class="flex flex-wrap items-center gap-2">
-                        @if (editingQuestionOrder(); as editOrder) {
-                          <span
-                            class="min-w-6 h-6 px-1.5 rounded-lg bg-amber-500 text-white font-mono font-black text-xs flex items-center justify-center shrink-0 shadow-xs"
-                            data-testid="top-banner-editing-question-number"
-                          >
-                            {{ editOrder }}
-                          </span>
-                        }
-                        <h4 class="font-black text-xs sm:text-sm text-amber-600 dark:text-amber-400">
-                          {{ langService.isArabic() ? 'تعديل السؤال الحالي بالامتحان يتم في مكانه' : 'Edit Question in Assessment (In-Place)' }}
-                        </h4>
-                      </div>
-                      <p class="text-[11px] text-text-muted">
-                        {{ langService.isArabic() ? 'يتم تعديل السؤال في مكانه بالأسفل مباشرة داخل بطاقة السؤال دون الانتقال لأعلى.' : 'The question is being edited in-place inside its card below.' }}
-                      </p>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    (click)="cancelQuestionEdit()"
-                    class="px-3 py-1 rounded-xl text-xs font-bold text-rose-500 bg-rose-500/10 hover:bg-rose-500/20 transition-all cursor-pointer flex items-center gap-1"
-                  >
-                    <app-icon name="x" [size]="12" />
-                    <span>{{ langService.isArabic() ? 'إلغاء التعديل' : 'Cancel' }}</span>
-                  </button>
-                </div>
-              </div>
-            } @else {
+            <!-- Top Composer (hidden while editing a question in-place below) -->
+            @if (!store.editingQuestionId()) {
               <div [id]="testIdVariant() === 'curriculum' ? 'curriculumQuestionComposer' : 'questionComposerSection'">
                 <app-admin-question-composer
                   mode="create"

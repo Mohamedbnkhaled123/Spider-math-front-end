@@ -61,10 +61,12 @@ describe('AdminAccessModalComponent', () => {
     expect(component.isDevFirstTimeSetup()).toBeTrue();
     component.accessCodeInput.set('MySecureDev#1');
     component.confirmCodeInput.set('MySecureDev#1');
+    component.bootstrapSecretInput.set('bootstrap_secret_token_for_dev_setup_2026');
     component.submitCode();
 
     const setupReq = httpMock.expectOne('/api/v1/auth/dev-setup-code');
     expect(setupReq.request.body.accessCode).toBe('MySecureDev#1');
+    expect(setupReq.request.body.bootstrapSecret).toBe('bootstrap_secret_token_for_dev_setup_2026');
     setupReq.flush({
       success: true,
       data: {

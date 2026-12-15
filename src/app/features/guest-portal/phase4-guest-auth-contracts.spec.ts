@@ -71,6 +71,8 @@ describe('Phase 4 Guest Portal & Auth Extracted Component Contracts', () => {
       component.regCountry.set('EG');
       component.regPhone.set('01011112222');
       component.regParentPhone.set('01033334444');
+      component.regStudentPin.set('Secret123');
+      component.regConfirmStudentPin.set('Secret123');
       component.regCurriculum.set('EGYPTIAN');
       component.regGradeLevel.set('SEC_3');
       component.regAcademicTerm.set('TERM_1');
@@ -81,6 +83,7 @@ describe('Phase 4 Guest Portal & Auth Extracted Component Contracts', () => {
       const req = httpMock.expectOne('/api/v1/auth/register-student-direct');
       expect(req.request.body.placementAttemptId).toBe('673000000000000000000777');
       expect(req.request.body.governorate).toBe('CAIRO');
+      expect(req.request.body.studentPin).toBe('Secret123');
 
       req.flush({
         success: true,

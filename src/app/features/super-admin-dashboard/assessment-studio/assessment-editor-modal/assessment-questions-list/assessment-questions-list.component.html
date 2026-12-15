@@ -56,14 +56,19 @@
     <div
       [id]="cardIdPrefix() + q.id"
       (copy)="savedCardCopied.emit($event)"
-      class="p-4 rounded-2xl border-[2.5px] bg-surface-card space-y-3 transition-all shadow-xs"
+      class="rounded-2xl transition-all duration-300 ease-out"
+      [class.p-4]="store.editingQuestionId() !== q.id"
+      [class.border-[2.5px]]="store.editingQuestionId() !== q.id"
       [class.border-surface-border]="store.editingQuestionId() !== q.id"
-      [class.border-amber-500]="store.editingQuestionId() === q.id"
-      [class.ring-1]="store.editingQuestionId() === q.id"
-      [class.ring-amber-500/30]="store.editingQuestionId() === q.id"
+      [class.bg-surface-card]="store.editingQuestionId() !== q.id"
+      [class.space-y-3]="store.editingQuestionId() !== q.id"
+      [class.shadow-xs]="store.editingQuestionId() !== q.id"
     >
       @if (store.editingQuestionId() === q.id) {
-        <div [attr.data-testid]="inlineEditorTestId()">
+        <div
+          [attr.data-testid]="inlineEditorTestId()"
+          class="animate-fade-in transition-all duration-300 ease-out"
+        >
           <app-admin-question-composer
             mode="inline-edit"
             [draft]="store.composerDraft()"

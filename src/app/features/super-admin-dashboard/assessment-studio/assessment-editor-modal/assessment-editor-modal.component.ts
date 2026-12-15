@@ -13,6 +13,7 @@ import { CommonModule } from '@angular/common';
 import { AcademicTermCode, CurriculumCode, IAdminAssessmentQuestion } from '@core/models';
 import { curriculumHasTerms } from '../../../../core/constants/curriculum-tree.constant';
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
+import { ViewTransitionService } from '../../../../core/services/view-transition.service';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
 import { MathVirtualKeyboardComponent } from '../../../../shared/components/math-virtual-keyboard/math-virtual-keyboard.component';
 import { IVisualMathEditorTarget } from '../../../../shared/components/math-virtual-keyboard/math-virtual-keyboard.models';
@@ -64,10 +65,12 @@ export class AssessmentEditorModalComponent {
   readonly langService = inject(LangService);
   readonly store = inject(AssessmentEditorStore);
   private readonly catalog = inject(AdminCurriculumCatalogService);
+  private readonly viewTransition = inject(ViewTransitionService);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly showScopeSelectors = input<boolean>(true);
   readonly showPlacementToggle = input<boolean>(true);
+  readonly placementConflictTitle = input<string | null>(null);
   readonly showXpReward = input<boolean>(false);
   readonly availableLectures = input<AssessmentLectureOption[]>([]);
   readonly testIdVariant = input<'assessment' | 'curriculum'>('assessment');
@@ -250,11 +253,11 @@ export class AssessmentEditorModalComponent {
   }
 
   editQuestion(q: IAdminAssessmentQuestion): void {
-    this.store.editQuestion(q, this.cardIdPrefix);
+    this.viewTransition.run(() => this.store.editQuestion(q, this.cardIdPrefix));
   }
 
   cancelQuestionEdit(): void {
-    this.store.cancelQuestionEdit(this.cardIdPrefix);
+    this.viewTransition.run(() => this.store.cancelQuestionEdit(this.cardIdPrefix));
   }
 
   promptUndoComposerToOriginal(): void {

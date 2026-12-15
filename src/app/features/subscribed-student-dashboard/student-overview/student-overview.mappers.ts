@@ -245,9 +245,10 @@ function mapDueQuizItem(
     categoryType,
     categoryLabelAr,
     categoryLabelEn,
-    questionsCount: asm.questions?.length || 0,
+    questionsCount: asm.questionsCount ?? asm.questions_count ?? asm.questions?.length ?? 0,
     totalPoints:
       asm.total_points ||
+      asm.totalPoints ||
       (asm.questions?.length
         ? asm.questions.reduce((sum: number, q: any) => sum + (Number(q.points) || 1), 0)
         : 20),

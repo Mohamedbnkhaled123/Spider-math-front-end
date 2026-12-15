@@ -263,21 +263,24 @@ export interface ISubmitPlacementPayload {
 
 export interface ISubmitPlacementResult {
   attemptId: string;
+  status?: 'UNLOCKED' | 'LOCKED_BEHIND_GATE';
   curriculum?: CurriculumCode;
   gradeLevel?: string;
   academicTerm?: AcademicTermCode;
-  score: number;
-  maxScore: number;
-  percentage: number;
-  passed: boolean;
+  score?: number;
+  maxScore?: number;
+  percentage?: number;
+  passed?: boolean;
   totalQuestions: number;
-  correctAnswersCount: number;
+  correctAnswersCount?: number;
   isUnlocked: boolean;
+  unlockToken?: string;
 }
 
 export interface IUnlockPlacementPayload {
   fullName: string;
   phone: string;
+  unlockToken?: string;
   email?: string;
   googleId?: string;
 }

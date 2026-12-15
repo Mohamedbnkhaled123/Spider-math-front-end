@@ -49,6 +49,7 @@ export class AssessmentSettingsFormComponent {
   readonly showTypeSelector = input<boolean>(true);
   readonly showScopeSelectors = input<boolean>(true);
   readonly showPlacementToggle = input<boolean>(true);
+  readonly placementConflictTitle = input<string | null>(null);
   readonly showXpReward = input<boolean>(false);
   readonly availableLectures = input<AssessmentLectureOption[]>([]);
 

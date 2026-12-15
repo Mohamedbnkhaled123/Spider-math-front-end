@@ -48,6 +48,8 @@ export class StudentAccountModalsComponent {
   readonly isSubmittingXp = signal<boolean>(false);
   readonly isRevokingDeviceUuid = signal<string | null>(null);
   readonly isRevokingAllDevices = signal<boolean>(false);
+  readonly isResettingStudentPin = signal<boolean>(false);
+  readonly isResettingParentPin = signal<boolean>(false);
 
   constructor() {
     effect(() => {
@@ -97,8 +99,69 @@ export class StudentAccountModalsComponent {
   }
 
   closeDevicesModal(): void {
-    if (this.isRevokingDeviceUuid() || this.isRevokingAllDevices()) return;
+    if (
+      this.isRevokingDeviceUuid() ||
+      this.isRevokingAllDevices() ||
+      this.isResettingStudentPin() ||
+      this.isResettingParentPin()
+    ) {
+      return;
+    }
     this.devicesClosed.emit();
+  }
+
+  resetStudentPin(student: StudentAdminSummary): void {
+    if (this.isResettingStudentPin() || this.isResettingParentPin()) return;
+    this.isResettingStudentPin.set(true);
+
+    this.api.resetStudentPin(student.id).subscribe({
+      next: () => {
+        this.isResettingStudentPin.set(false);
+        this.toastTriggered.emit({
+          text: this.langService.isArabic()
+            ? `تم إعادة تعيين رمز دخول الطالب (${student.name}). سيُطلب منه تعيين رمز جديد عند الدخول القادم.`
+            : `Reset student PIN for ${student.name}. They will set a new PIN on next login.`,
+          type: 'success'
+        });
+      },
+      error: (err) => {
+        this.isResettingStudentPin.set(false);
+        const msg =
+          err?.error?.error?.message ||
+          err?.error?.message ||
+          (this.langService.isArabic()
+            ? 'تعذر إعادة تعيين رمز دخول الطالب حالياً.'
+            : 'Failed to reset student PIN.');
+        this.toastTriggered.emit({ text: msg, type: 'error' });
+      }
+    });
+  }
+
+  resetParentPin(student: StudentAdminSummary): void {
+    if (this.isResettingParentPin() || this.isResettingStudentPin()) return;
+    this.isResettingParentPin.set(true);
+
+    this.api.resetParentPin(student.id).subscribe({
+      next: () => {
+        this.isResettingParentPin.set(false);
+        this.toastTriggered.emit({
+          text: this.langService.isArabic()
+            ? `تم إعادة تعيين رمز دخول ولي أمر الطالب (${student.name}). سيتمكن من تعيين رمز جديد عند الدخول القادم.`
+            : `Reset parent PIN for ${student.name}. Parent can set a new PIN on next login.`,
+          type: 'success'
+        });
+      },
+      error: (err) => {
+        this.isResettingParentPin.set(false);
+        const msg =
+          err?.error?.error?.message ||
+          err?.error?.message ||
+          (this.langService.isArabic()
+            ? 'تعذر إعادة تعيين رمز دخول ولي الأمر حالياً.'
+            : 'Failed to reset parent PIN.');
+        this.toastTriggered.emit({ text: msg, type: 'error' });
+      }
+    });
   }
 
   revokeSingleDevice(student: StudentAdminSummary, device: ApprovedDeviceEntry): void {

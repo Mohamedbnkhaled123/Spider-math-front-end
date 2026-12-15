@@ -47,6 +47,7 @@ export class AdminSecuritySettingsModalComponent {
   });
 
   readonly teacherGoogleEmail = signal<string>('');
+  readonly currentCode = signal<string>('');
   readonly newTeacherCode = signal<string>('');
   readonly currentDevCode = signal<string>('');
   readonly newDevCode = signal<string>('');
@@ -63,6 +64,7 @@ export class AdminSecuritySettingsModalComponent {
   }
 
   private loadSecuritySettings(): void {
+    this.currentCode.set('');
     this.newTeacherCode.set('');
     this.currentDevCode.set('');
     this.newDevCode.set('');
@@ -89,15 +91,52 @@ export class AdminSecuritySettingsModalComponent {
   saveSettings(): void {
     const payload: Record<string, any> = {};
     const emailTrimmed = this.teacherGoogleEmail().trim();
-    if (emailTrimmed !== (this.securitySettings().teacherGoogleEmail || '')) {
+    const isUpdatingEmail = emailTrimmed !== (this.securitySettings().teacherGoogleEmail || '');
+    if (isUpdatingEmail) {
       payload['teacherGoogleEmail'] = emailTrimmed;
     }
     const nextTeacherCode = this.newTeacherCode().trim();
     if (nextTeacherCode) {
+      if (nextTeacherCode.length < 12) {
+        this.toastTriggered.emit({
+          text: this.langService.isArabic()
+            ? 'كود المعلمة الجديد يجب أن لا يقل عن 12 حرفاً.'
+            : 'New teacher code must be at least 12 characters.',
+          type: 'error'
+        });
+        return;
+      }
       payload['newTeacherCode'] = nextTeacherCode;
+    }
+    if (isUpdatingEmail || nextTeacherCode) {
+      const currentAdminCode = this.currentCode().trim() || this.currentDevCode().trim();
+      if (
+        (this.securitySettings().teacherCodeSet || this.securitySettings().devCodeSet) &&
+        !currentAdminCode
+      ) {
+        this.toastTriggered.emit({
+          text: this.langService.isArabic()
+            ? 'يرجى إدخال الكود السري الحالي لتأكيد التعديل.'
+            : 'Please enter your current access code to confirm this change.',
+          type: 'error'
+        });
+        return;
+      }
+      if (currentAdminCode) {
+        payload['currentCode'] = currentAdminCode;
+      }
     }
     const nextDevCode = this.newDevCode().trim();
     if (nextDevCode) {
+      if (nextDevCode.length < 12) {
+        this.toastTriggered.emit({
+          text: this.langService.isArabic()
+            ? 'كود المطور الجديد يجب أن لا يقل عن 12 حرفاً.'
+            : 'New developer code must be at least 12 characters.',
+          type: 'error'
+        });
+        return;
+      }
       payload['newDevCode'] = nextDevCode;
       if (this.currentDevCode().trim()) {
         payload['currentDevCode'] = this.currentDevCode().trim();
@@ -127,6 +166,7 @@ export class AdminSecuritySettingsModalComponent {
               localStorage.removeItem('spider_math_dev_trust_token');
             } catch {}
           }
+          this.currentCode.set('');
           this.newTeacherCode.set('');
           this.currentDevCode.set('');
           this.newDevCode.set('');

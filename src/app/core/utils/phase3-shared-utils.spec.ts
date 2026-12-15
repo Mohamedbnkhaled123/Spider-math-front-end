@@ -23,6 +23,10 @@ import {
   uploadSignedBlobToCloudinary
 } from './cloudinary-upload.util';
 import {
+  uploadExtractionImageToCloudinary,
+  uploadExtractionPdfToCloudinary
+} from '../../shared/utils/extraction-source-storage.util';
+import {
   normalizeCachedQuestion,
   normalizePlacementQuestion,
   resolveCanonicalQuestionType
@@ -220,11 +224,107 @@ describe('Phase 3 Core Shared Utilities (Requirement & Contract Verification)', 
           folder: 'f',
           apiKey: 'k',
           cloudName: 'c',
-          uploadUrl: 'https://upload.test'
+          uploadUrl: 'https://upload.test',
+          allowedFormats: 'jpg,jpeg,png,webp'
         }
       });
       const data = await sigPromise;
       expect(data.signature).toBe('s');
+      expect(data.allowedFormats).toBe('jpg,jpeg,png,webp');
+    });
+
+    it('appends allowed_formats to FormData for signed image uploads (M-05 signature sync)', async () => {
+      let capturedFormData: FormData | null = null;
+      spyOn(window, 'fetch').and.callFake(async (_url, init) => {
+        capturedFormData = init?.body as FormData;
+        return new Response(
+          JSON.stringify({
+            secure_url: 'https://res.cloudinary.com/demo/image/upload/v1/spider-math-questions/q.webp'
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      });
+
+      const blob = new Blob(['fake-webp'], { type: 'image/webp' });
+      const uploadPromise = uploadSignedBlobToCloudinary(blob, 'question', http);
+      const sigReq = httpMock.expectOne('/api/v1/assessments/upload-signature?target=question');
+      sigReq.flush({
+        success: true,
+        data: {
+          signature: 'sig_sync',
+          timestamp: 1700000100,
+          folder: 'spider-math-questions',
+          apiKey: 'key_sync',
+          cloudName: 'demo',
+          uploadUrl: 'https://api.cloudinary.com/v1_1/demo/image/upload',
+          allowedFormats: 'jpg,jpeg,png,webp'
+        }
+      });
+
+      await uploadPromise;
+      expect(capturedFormData).not.toBeNull();
+      expect(capturedFormData!.get('allowed_formats')).toBe('jpg,jpeg,png,webp');
+      expect(capturedFormData!.get('folder')).toBe('spider-math-questions');
+    });
+
+    it('appends allowed_formats to FormData in extraction PDF and image uploaders (M-05)', async () => {
+      const capturedBodies: FormData[] = [];
+      spyOn(window, 'fetch').and.callFake(async (_url, init) => {
+        capturedBodies.push(init?.body as FormData);
+        return new Response(
+          JSON.stringify({
+            secure_url: 'https://res.cloudinary.com/demo/raw/upload/v1/spider-math-extraction-sources/s.bin',
+            public_id: 'spider-math-extraction-sources/s.bin'
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      });
+
+      // 1. Extraction PDF
+      const pdfBlob = new Blob(['%PDF-1.4\n%test'], { type: 'application/pdf' });
+      const pdfPromise = uploadExtractionPdfToCloudinary(pdfBlob, http);
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      const pdfSigReq = httpMock.expectOne('/api/v1/assessments/upload-signature?target=extraction_pdf');
+      pdfSigReq.flush({
+        success: true,
+        data: {
+          signature: 'sig_pdf',
+          timestamp: 1700000200,
+          folder: 'spider-math-extraction-sources',
+          apiKey: 'key_pdf',
+          cloudName: 'demo',
+          uploadUrl: 'https://api.cloudinary.com/v1_1/demo/raw/upload',
+          resourceType: 'raw',
+          allowedFormats: 'pdf,bin'
+        }
+      });
+      await pdfPromise;
+
+      // 2. Extraction Image
+      const canvas = document.createElement('canvas');
+      canvas.width = 4;
+      canvas.height = 4;
+      const imgPromise = uploadExtractionImageToCloudinary(canvas, http);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      const imgSigReq = httpMock.expectOne('/api/v1/assessments/upload-signature?target=extraction_image');
+      imgSigReq.flush({
+        success: true,
+        data: {
+          signature: 'sig_img',
+          timestamp: 1700000201,
+          folder: 'spider-math-extraction-sources',
+          apiKey: 'key_img',
+          cloudName: 'demo',
+          uploadUrl: 'https://api.cloudinary.com/v1_1/demo/image/upload',
+          resourceType: 'image',
+          allowedFormats: 'jpg,jpeg,png,webp'
+        }
+      });
+      await imgPromise;
+
+      expect(capturedBodies.length).toBe(2);
+      expect(capturedBodies[0].get('allowed_formats')).toBe('pdf,bin');
+      expect(capturedBodies[1].get('allowed_formats')).toBe('jpg,jpeg,png,webp');
     });
   });
 

@@ -9,6 +9,7 @@ import {
   PLATFORM_ID
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription } from 'rxjs';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AppIconComponent } from '../../shared/components/app-icon/app-icon.component';
@@ -107,6 +108,10 @@ export class SuperAdminDashboardComponent implements OnInit {
 
   // Maintenance & Flyout States
   private toastTimeoutId: ReturnType<typeof setTimeout> | null = null;
+  private unitsFetchSub: Subscription | null = null;
+  private unitContentSubs: Subscription[] = [];
+  private unitsLoadGeneration = 0;
+  private hasUserSelectedGrade = false;
   readonly isExportingBackup = signal<boolean>(false);
   readonly isPurgingHomework = signal<boolean>(false);
   readonly showPurgeConfirmModal = signal<boolean>(false);
@@ -146,10 +151,10 @@ export class SuperAdminDashboardComponent implements OnInit {
 
   ngOnInit(): void {
     this.destroyRef.onDestroy(() => {
-      if (this.toastTimeoutId !== null) {
-        clearTimeout(this.toastTimeoutId);
-        this.toastTimeoutId = null;
-      }
+      if (this.toastTimeoutId !== null) { clearTimeout(this.toastTimeoutId); this.toastTimeoutId = null; }
+      this.unitsFetchSub?.unsubscribe();
+      this.unitContentSubs.forEach((s) => s.unsubscribe());
+      this.unitContentSubs = [];
     });
 
     if (!isPlatformBrowser(this.platformId)) {
@@ -212,7 +217,7 @@ export class SuperAdminDashboardComponent implements OnInit {
       if (active.length === 0) return;
       this.activeGrades.set(active);
       this.swrCache.set('admin_active_grades', active);
-      if (!savedGrade) {
+      if (!savedGrade && !this.hasUserSelectedGrade) {
         const curr = this.selectedCurriculum();
         const track = CANONICAL_CURRICULUM_TREE.find((c) => c.code === curr);
         const matchedActive = track?.grades.find((g) => active.includes(g.code))?.code || active[0];
@@ -254,37 +259,32 @@ export class SuperAdminDashboardComponent implements OnInit {
 
   fetchCurriculumUnits(): void {
     if (!this.selectedGrade()) return;
-
+    this.unitsFetchSub?.unsubscribe();
+    this.unitContentSubs.forEach((s) => s.unsubscribe());
+    this.unitContentSubs = [];
+    const generation = ++this.unitsLoadGeneration;
     const unitsKey = this.currentUnitsCacheKey();
     const cached = this.swrCache.get<UnitPackageAdminItem[]>(unitsKey);
-    if (cached && cached.length > 0) {
-      this.unitsList.set(cached);
-    }
+    if (cached && cached.length > 0) this.unitsList.set(cached);
 
-    this.dataService
-      .fetchUnits(
-        this.selectedCurriculum(),
-        this.selectedGrade(),
-        this.selectedTerm(),
-        this.unitsList(),
-        cached
-      )
+    this.unitsFetchSub = this.dataService
+      .fetchUnits(this.selectedCurriculum(), this.selectedGrade(), this.selectedTerm(), this.unitsList(), cached)
       .subscribe((mapped) => {
+        if (generation !== this.unitsLoadGeneration) return;
         this.unitsList.set(mapped);
         if (mapped.length > 0) {
           this.swrCache.set(unitsKey, mapped);
           mapped.forEach((unit) => {
-            this.dataService.fetchUnitCurriculumContents(unit.id).subscribe((hydrated) => {
-              if (!hydrated) return;
+            const sub = this.dataService.fetchUnitCurriculumContents(unit.id).subscribe((hydrated) => {
+              if (generation !== this.unitsLoadGeneration || !hydrated) return;
               this.unitsList.update((curr) =>
                 curr.map((item) =>
-                  item.id === unit.id
-                    ? { ...item, lectures: hydrated.lectures, assessments: hydrated.assessments }
-                    : item
+                  item.id === unit.id ? { ...item, lectures: hydrated.lectures, assessments: hydrated.assessments } : item
                 )
               );
               this.swrCache.set(unitsKey, this.unitsList());
             });
+            this.unitContentSubs.push(sub);
           });
         }
       });
@@ -425,6 +425,7 @@ export class SuperAdminDashboardComponent implements OnInit {
 
   // Child Studio Event Handlers
   onCurriculumChanged(curr: CurriculumCode): void {
+    this.hasUserSelectedGrade = true;
     this.selectedCurriculum.set(curr);
     if (isPlatformBrowser(this.platformId)) {
       persistAdminStorageKey('spider_admin_selected_curriculum', curr);
@@ -443,6 +444,7 @@ export class SuperAdminDashboardComponent implements OnInit {
   }
 
   onGradeChanged(grade: string): void {
+    this.hasUserSelectedGrade = true;
     this.selectedGrade.set(grade);
     if (isPlatformBrowser(this.platformId)) {
       persistAdminStorageKey('spider_admin_selected_grade', grade);
