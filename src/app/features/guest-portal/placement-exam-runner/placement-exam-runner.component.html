@@ -78,12 +78,13 @@
             <select
               [value]="gradeLevel()"
               (change)="onGradeSelected($any($event.target).value)"
+              data-testid="placement-runner-grade-select"
               class="bg-transparent border-0 text-text-primary font-bold text-xs focus:ring-0 cursor-pointer"
             >
               @for (grp of groupedAvailableGrades(); track grp.stageLabel) {
                 <optgroup [label]="grp.stageLabel">
                   @for (g of grp.grades; track g.code) {
-                    <option [value]="g.code" class="bg-surface-card text-text-primary">
+                    <option [value]="g.code" [selected]="g.code === gradeLevel()" class="bg-surface-card text-text-primary">
                       {{ langService.isArabic() ? (g.shortLabelAr || g.titleAr) : (g.shortLabelEn || g.titleEn || g.titleAr) }}
                     </option>
                   }

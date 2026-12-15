@@ -296,6 +296,33 @@ describe('PlacementExamRunnerComponent', () => {
       const navBtn = hostEl.querySelector('[data-testid="placement-coming-soon-nav-btn"]');
       expect(navBtn).toBeTruthy();
     });
+
+    it('should keep header grade <select> synced to the chosen grade instead of snapping to the first option when test is unavailable', () => {
+      const discoveryService = TestBed.inject(PublicDiscoveryService);
+      discoveryService.syncActiveGradesAndTracks(['BACC_11', 'PREP_3', 'SEC_1'], []);
+
+      component.curriculum.set('EGYPTIAN');
+      component.gradeLevel.set('PREP_3');
+      component.isLoading.set(false);
+      component.studentExamFinished.set(false);
+      component.examData.set({
+        assessment_id: '',
+        hasTest: false,
+        title: 'امتحان تحديد المستوى',
+        curriculum: 'EGYPTIAN',
+        grade_level: 'PREP_3',
+        academic_term: 'TERM_1',
+        total_questions: 0,
+        time_limit_minutes: 15,
+        questions: []
+      });
+      fixture.detectChanges();
+
+      const gradeSelect = fixture.nativeElement.querySelector('[data-testid="placement-runner-grade-select"]') as HTMLSelectElement | null;
+      expect(gradeSelect).toBeTruthy();
+      expect(gradeSelect?.value).toBe('PREP_3');
+      expect(gradeSelect?.value).not.toBe('BACC_11');
+    });
   });
 
   describe('Guest Post-Submission Direct Login & Immediate Result Display', () => {

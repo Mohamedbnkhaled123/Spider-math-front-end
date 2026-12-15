@@ -104,7 +104,14 @@ export class PlacementExamRunnerComponent implements OnInit, OnDestroy {
     const subFilter = curr === 'GULF'
       ? this.selectedGulfCountry()
       : (curr === 'INTERNATIONAL' ? this.selectedIntlDivision() : undefined);
-    return this.discoveryService.getAvailableGradesForCurriculum(curr, true, subFilter);
+    const activeGrades = this.discoveryService.getAvailableGradesForCurriculum(curr, true, subFilter);
+    const selectedCode = this.gradeLevel();
+    if (!selectedCode || activeGrades.some((g) => g.code === selectedCode)) {
+      return activeGrades;
+    }
+    const allGrades = this.discoveryService.getAvailableGradesForCurriculum(curr, false, subFilter);
+    const matchedSelected = allGrades.find((g) => g.code === selectedCode);
+    return matchedSelected ? [...activeGrades, matchedSelected] : activeGrades;
   });
 
   readonly groupedAvailableGrades = computed<readonly IStageGroupedGrades<IGradeItemData>[]>(() =>

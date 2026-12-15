@@ -33,7 +33,7 @@
           {{ langService.isArabic() ? 'لا توجد محاضرات بعد.' : 'No lectures yet.' }}
         </div>
       } @else {
-        <div class="space-y-2 max-h-[400px] overflow-y-auto pr-1">
+        <div class="space-y-2 max-h-[400px] overflow-y-auto pe-2.5 sm:pe-3">
           @for (lec of unitLectures(); track lec._id || lec.id) {
             <div
               (click)="lectureClicked.emit(lec)"
@@ -50,12 +50,12 @@
 
               <div class="shrink-0 flex items-center gap-2">
                 @if (lec.is_free || lec.is_free_trial || lec.isFree || lec.isFreeTrial) {
-                  <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 flex items-center gap-1">
+                  <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 flex items-center gap-1">
                     <app-icon name="unlock" [size]="10" />
                     <span>{{ langService.isArabic() ? 'مجاني' : 'Free' }}</span>
                   </span>
                 } @else {
-                  <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-800/60 text-slate-300 border border-slate-700/60 flex items-center gap-1">
+                  <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-surface-card text-text-secondary border border-surface-border dark:bg-slate-800/60 dark:text-slate-300 dark:border-slate-700/60 flex items-center gap-1">
                     <app-icon name="lock" [size]="10" />
                     <span>{{ langService.isArabic() ? 'خاص' : 'Private' }}</span>
                   </span>

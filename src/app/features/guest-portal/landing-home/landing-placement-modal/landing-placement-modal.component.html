@@ -46,7 +46,7 @@
               class="w-full ps-4 pe-10 py-3 rounded-xl border border-surface-border bg-surface-bg text-text-primary text-xs sm:text-sm font-bold focus:border-brand-primary focus:ring-1 focus:ring-brand-primary transition-all cursor-pointer appearance-none"
             >
               @for (curr of canonicalCurricula; track curr.code) {
-                <option [value]="curr.code">
+                <option [value]="curr.code" [selected]="curr.code === curriculum()">
                   {{ langService.isArabic() ? curr.titleAr : curr.titleEn }}
                 </option>
               }
@@ -121,7 +121,7 @@
               @for (grp of gradeGroups(); track grp.stageLabel) {
                 <optgroup [label]="grp.stageLabel">
                   @for (g of grp.grades; track g.code) {
-                    <option [value]="g.code">
+                    <option [value]="g.code" [selected]="g.code === grade()">
                       {{ langService.isArabic() ? g.titleAr : g.titleEn }}
                     </option>
                   }
