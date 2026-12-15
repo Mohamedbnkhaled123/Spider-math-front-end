@@ -83,13 +83,11 @@ describe('BrandHeaderComponent', () => {
       expect(notifDropdown?.classList.contains('z-layer-header-dropdown')).toBeTrue();
     });
 
-    it('should keep header visible when auth modal or simulation modal is opened', () => {
+    it('should not render the removed dormant auth role simulator modal and keep header visible', () => {
       const fixture = TestBed.createComponent(BrandHeaderComponent);
-      const component = fixture.componentInstance;
-      component.openAuthModal();
       fixture.detectChanges();
 
-      expect(component.isAuthModalOpen()).toBeTrue();
+      expect(fixture.nativeElement.querySelector('app-auth-role-modal')).toBeNull();
       const headerEl: HTMLElement | null = fixture.nativeElement.querySelector('header');
       expect(headerEl).toBeTruthy();
       expect(headerEl?.classList.contains('z-layer-header')).toBeTrue();

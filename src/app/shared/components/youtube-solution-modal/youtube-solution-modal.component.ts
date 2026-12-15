@@ -13,8 +13,8 @@ import { AppIconComponent } from '../app-icon/app-icon.component';
 import { MathFormulaComponent } from '../math-formula/math-formula.component';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
 import {
-  buildYoutubeEmbedUrl,
-  extractYoutubeVideoId
+  extractYoutubeVideoId,
+  safeYoutubeEmbedUrl
 } from '../../../core/utils/youtube-url.util';
 
 export type YoutubeSolutionType = 'VIDEO' | 'POST';
@@ -55,35 +55,21 @@ export class YoutubeSolutionModalComponent {
     const isAr = this.langService.isArabic();
 
     if (videoId) {
-      const embedStr = buildYoutubeEmbedUrl(videoId, { autoplay: this.autoplay() });
       return {
         rawUrl: raw,
-        embedUrl: embedStr ? this.sanitizer.bypassSecurityTrustResourceUrl(embedStr) : null,
+        embedUrl: safeYoutubeEmbedUrl(videoId, this.sanitizer, { autoplay: this.autoplay() }),
         type: 'VIDEO',
         title: customTitle || (isAr ? 'فيديو الحل النموذجي' : 'Video Solution')
       };
     }
 
-    const safePostEmbedUrl = this.isSafeHttpUrl(raw)
-      ? this.sanitizer.bypassSecurityTrustResourceUrl(raw)
-      : null;
-
     return {
       rawUrl: raw,
-      embedUrl: safePostEmbedUrl,
+      embedUrl: null,
       type: 'POST',
       title: customTitle || (isAr ? 'منشور الحل النموذجي' : 'Solution Post')
     };
   });
-
-  private isSafeHttpUrl(candidate: string): boolean {
-    try {
-      const parsed = new URL(candidate);
-      return parsed.protocol === 'https:' || parsed.protocol === 'http:';
-    } catch {
-      return false;
-    }
-  }
 
   @HostListener('document:keydown.escape')
   onEscapeKey(): void {

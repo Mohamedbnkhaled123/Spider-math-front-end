@@ -12,7 +12,6 @@ import { isPlatformBrowser } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 
 import { AppIconComponent } from '../app-icon/app-icon.component';
-import { AuthRoleModalComponent } from '../auth-role-modal/auth-role-modal.component';
 import { HeaderNotificationsComponent } from './header-notifications/header-notifications.component';
 import { HeaderAuthNavComponent } from './header-auth-nav/header-auth-nav.component';
 import { HeaderAuthControlsComponent } from './header-auth-controls/header-auth-controls.component';
@@ -32,7 +31,6 @@ import { ViewTransitionService } from '../../../core/services/view-transition.se
   imports: [
     RouterLink,
     AppIconComponent,
-    AuthRoleModalComponent,
     HeaderNotificationsComponent,
     HeaderAuthNavComponent,
     HeaderAuthControlsComponent,
@@ -56,7 +54,6 @@ export class BrandHeaderComponent implements OnDestroy {
 
   private readonly navLogoTracker = new RapidClickTracker(12);
 
-  readonly isAuthModalOpen = signal<boolean>(false);
   readonly isMobileMenuOpen = signal<boolean>(false);
   readonly isCopiedToastVisible = signal<boolean>(false);
   readonly headerUnreadCount = signal<number>(0);
@@ -145,13 +142,6 @@ export class BrandHeaderComponent implements OnDestroy {
   closeMobileMenu(): void {
     if (!this.isMobileMenuOpen()) return;
     this.viewTransition.run(() => this.isMobileMenuOpen.set(false));
-  }
-
-  openAuthModal(): void {
-    this.viewTransition.run(() => {
-      this.isAuthModalOpen.set(true);
-      this.isMobileMenuOpen.set(false);
-    });
   }
 
   toggleNotifications(): void {

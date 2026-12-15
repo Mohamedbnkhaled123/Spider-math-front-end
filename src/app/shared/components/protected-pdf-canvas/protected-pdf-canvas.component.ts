@@ -370,7 +370,7 @@ export class ProtectedPdfCanvasComponent implements OnDestroy {
           return;
         }
         try {
-          const doc = await lib.getDocument({ data: buffer }).promise;
+          const doc = await lib.getDocument({ data: buffer, isEvalSupported: false }).promise;
           if (this.isDestroyed || docGen !== this.documentGeneration) {
             try { doc?.destroy?.(); } catch {}
             return;

@@ -400,66 +400,51 @@ describe('Phase 3 Core Shared Utilities (Requirement & Contract Verification)', 
 
       const loaded = await loadPdfJsLib();
       expect(loaded).toBe(mockLib);
-      expect(mockLib.GlobalWorkerOptions.workerSrc).toBe('/assets/libs/pdfjs/pdf.worker.min.js');
+      expect(mockLib.GlobalWorkerOptions.workerSrc).toBe('/assets/libs/pdfjs/pdf.worker.min.mjs');
     });
 
-    it('deduplicates concurrent loads, falls back from local to CDN script on failure, and sets matching workerSrc', async () => {
+    it('deduplicates concurrent loads using self-hosted module without injecting external CDN scripts', async () => {
       delete (window as any).pdfjsLib;
       resetPdfJsLoaderCache();
 
-      const injectedScripts: HTMLScriptElement[] = [];
-      const origAppendChild = document.head.appendChild.bind(document.head);
-      spyOn(document.head, 'appendChild').and.callFake((node: any) => {
-        if (node instanceof HTMLScriptElement && node.src.includes('pdf.min.js')) {
-          injectedScripts.push(node);
-          setTimeout(() => {
-            if (node.src.includes('/assets/libs/pdfjs/')) {
-              node.onerror?.(new Event('error') as any);
-            } else {
-              (window as any).pdfjsLib = { GlobalWorkerOptions: { workerSrc: '' }, getDocument: () => ({}) };
-              node.onload?.(new Event('load') as any);
-            }
-          }, 0);
-          return node;
-        }
-        return origAppendChild(node);
-      });
+      const appendSpy = spyOn(document.head, 'appendChild').and.callThrough();
+      let importCount = 0;
+      const mockLib = { GlobalWorkerOptions: { workerSrc: '' }, getDocument: () => ({}) };
+      const importer = async () => {
+        importCount += 1;
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        return mockLib;
+      };
 
-      const [first, second] = await Promise.all([loadPdfJsLib(), loadPdfJsLib()]);
+      const [first, second] = await Promise.all([
+        loadPdfJsLib({ moduleImporter: importer }),
+        loadPdfJsLib({ moduleImporter: importer })
+      ]);
+
       expect(first).toBe(second);
-      expect(injectedScripts.length).toBe(2);
-      expect(injectedScripts[0].src).toContain('/assets/libs/pdfjs/pdf.min.js');
-      expect(injectedScripts[1].src).toContain('cdnjs.cloudflare.com');
-      expect(first.GlobalWorkerOptions.workerSrc).toContain('cdnjs.cloudflare.com');
+      expect(importCount).toBe(1);
+      expect(first.GlobalWorkerOptions.workerSrc).toBe('/assets/libs/pdfjs/pdf.worker.min.mjs');
+      expect(appendSpy).not.toHaveBeenCalled();
     });
 
-    it('resets memoized promise after all sources fail so a subsequent retry can succeed', async () => {
+    it('resets memoized promise after failure so a subsequent retry can succeed', async () => {
       delete (window as any).pdfjsLib;
       resetPdfJsLoaderCache();
 
-      let shouldFailAll = true;
-      const origAppendChild = document.head.appendChild.bind(document.head);
-      spyOn(document.head, 'appendChild').and.callFake((node: any) => {
-        if (node instanceof HTMLScriptElement && node.src.includes('pdf.min.js')) {
-          setTimeout(() => {
-            if (shouldFailAll) {
-              node.onerror?.(new Event('error') as any);
-            } else {
-              (window as any).pdfjsLib = { GlobalWorkerOptions: { workerSrc: '' }, getDocument: () => ({}) };
-              node.onload?.(new Event('load') as any);
-            }
-          }, 0);
-          return node;
+      let shouldFail = true;
+      const importer = async () => {
+        if (shouldFail) {
+          throw new Error('Simulated load failure');
         }
-        return origAppendChild(node);
-      });
+        return { GlobalWorkerOptions: { workerSrc: '' }, getDocument: () => ({}) };
+      };
 
-      await expectAsync(loadPdfJsLib()).toBeRejected();
+      await expectAsync(loadPdfJsLib({ moduleImporter: importer })).toBeRejected();
 
-      shouldFailAll = false;
-      const recovered = await loadPdfJsLib();
+      shouldFail = false;
+      const recovered = await loadPdfJsLib({ moduleImporter: importer });
       expect(recovered).toBeTruthy();
-      expect(recovered.GlobalWorkerOptions.workerSrc).toBe('/assets/libs/pdfjs/pdf.worker.min.js');
+      expect(recovered.GlobalWorkerOptions.workerSrc).toBe('/assets/libs/pdfjs/pdf.worker.min.mjs');
     });
   });
 

@@ -11,6 +11,7 @@ import {
   IPendingPlacementResult,
   buildPlacementResultReturnUrl
 } from '../../../core/utils/pending-placement.util';
+import { isSafeInternalPath, sanitizeInternalPath } from '../../../core/utils/safe-redirect.util';
 import { IPlacementLoginInitState, IntlDivisionCode } from './login-page.models';
 
 const GULF_COUNTRY_CODES = ['SA', 'QA', 'AE', 'KW'];
@@ -22,7 +23,7 @@ export function resolvePlacementLoginInitState(
 ): IPlacementLoginInitState {
   const fromPlacement =
     qp['from'] === 'placement-test' ||
-    (typeof qp['returnUrl'] === 'string' && qp['returnUrl'].includes('/placement-test')) ||
+    (isSafeInternalPath(qp['returnUrl']) && qp['returnUrl'].includes('/placement-test')) ||
     Boolean(pending);
 
   if (!fromPlacement) {
@@ -242,11 +243,9 @@ export function resolveStudentPostAuthUrl(params: {
   placementAttemptId?: string | null;
   pendingAttemptId?: string | null;
 }): string {
-  if (params.returnUrl && params.returnUrl.startsWith('/')) {
-    return params.returnUrl;
-  }
-  if (params.isFromPlacementTest || params.pendingAttemptId) {
-    return buildPlacementResultReturnUrl(params.placementAttemptId || params.pendingAttemptId || null);
-  }
-  return '/student';
+  const defaultUrl =
+    params.isFromPlacementTest || params.pendingAttemptId
+      ? buildPlacementResultReturnUrl(params.placementAttemptId || params.pendingAttemptId || null)
+      : '/student';
+  return sanitizeInternalPath(params.returnUrl, defaultUrl);
 }

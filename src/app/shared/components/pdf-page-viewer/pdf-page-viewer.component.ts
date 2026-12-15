@@ -184,7 +184,7 @@ export class PdfPageViewerComponent implements OnInit, OnDestroy {
       const pdfjsLib = await this.getPdfJsLib();
       const safeBytes = await readPdfSourceBytes(src);
 
-      const loadingTask = pdfjsLib.getDocument({ data: safeBytes });
+      const loadingTask = pdfjsLib.getDocument({ data: safeBytes, isEvalSupported: false });
       const loadedDoc = await loadingTask.promise;
       if (this.isDestroyed || genId !== this.currentThumbnailGenId) {
         try {

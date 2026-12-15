@@ -90,7 +90,7 @@ describe('GraphCalculatorModalComponent & CalculatorModalFactory', () => {
       expect(emojiRegex.test(fixture.nativeElement.innerHTML)).toBeFalse();
     });
 
-    it('should mount Desmos inside CSP-isolated sandbox iframe and forward expressions over postMessage', () => {
+    it('should mount Desmos inside isolated sandbox="allow-scripts" iframe and forward expressions over MessageChannel with nonce', async () => {
       fixture.componentRef.setInput('initialExpression', 'y=x^2');
       component.isOpen.set(true);
       fixture.detectChanges();
@@ -98,24 +98,58 @@ describe('GraphCalculatorModalComponent & CalculatorModalFactory', () => {
       const iframe = fixture.nativeElement.querySelector('iframe.desmos-host') as HTMLIFrameElement | null;
       expect(iframe).toBeTruthy();
       expect(iframe?.getAttribute('src')).toBe('/assets/desmos-sandbox.html');
-      expect(iframe?.getAttribute('sandbox')).toBe('allow-scripts allow-same-origin');
+      expect(iframe?.getAttribute('sandbox')).toBe('allow-scripts');
 
-      const postMessageSpy = jasmine.createSpy('postMessage');
+      let capturedInitPayload: any = null;
+      let transferredPort: MessagePort | null = null;
+      const postMessageSpy = jasmine.createSpy('postMessage').and.callFake(
+        (payload: any, _targetOrigin: string, transfer?: Transferable[]) => {
+          capturedInitPayload = payload;
+          transferredPort = (transfer?.[0] as MessagePort) ?? null;
+        }
+      );
       Object.defineProperty(iframe, 'contentWindow', {
         value: { postMessage: postMessageSpy },
         configurable: true
       });
 
+      component.onDesmosFrameLoad();
+
+      expect(postMessageSpy).toHaveBeenCalledTimes(1);
+      expect(capturedInitPayload?.type).toBe('desmos:init');
+      expect(typeof capturedInitPayload?.nonce).toBe('string');
+      expect(capturedInitPayload.nonce.length).toBeGreaterThanOrEqual(16);
+      expect(transferredPort).toBeTruthy();
+
+      // Spoofed window message without MessageChannel must be ignored
       window.dispatchEvent(new MessageEvent('message', {
         origin: window.location.origin,
         data: { type: 'desmos:ready' }
       }));
+      expect(component.isEngineLoading()).toBeTrue();
+
+      const receivedOnIframePort = new Promise<any>((resolve) => {
+        transferredPort!.onmessage = (evt: MessageEvent) => resolve(evt.data);
+      });
+
+      // Wrong nonce on port must be ignored
+      transferredPort!.postMessage({ type: 'desmos:ready', nonce: 'wrong_nonce_value' });
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(component.isEngineLoading()).toBeTrue();
+
+      // Valid nonce on transferred port marks engine ready and forwards initialExpression
+      transferredPort!.postMessage({ type: 'desmos:ready', nonce: capturedInitPayload.nonce });
+      const forwardedMsg = await receivedOnIframePort;
 
       expect(component.isEngineLoading()).toBeFalse();
-      expect(postMessageSpy).toHaveBeenCalledWith(
-        { type: 'desmos:setExpression', id: 'initial_expr', latex: 'y=x^2' },
-        window.location.origin
-      );
+      expect(forwardedMsg).toEqual({
+        type: 'desmos:setExpression',
+        id: 'initial_expr',
+        latex: 'y=x^2',
+        nonce: capturedInitPayload.nonce
+      });
+
+      transferredPort!.close();
     });
   });
 });

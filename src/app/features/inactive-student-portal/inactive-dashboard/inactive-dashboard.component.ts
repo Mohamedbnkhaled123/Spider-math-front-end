@@ -37,8 +37,8 @@ import {
 } from '../../../core/utils/unit-pricing.util';
 import { buildWhatsAppLink } from '../../../core/utils/whatsapp-link.util';
 import {
-  buildYoutubeEmbedUrl,
-  extractYoutubeVideoId
+  extractYoutubeVideoId,
+  safeYoutubeEmbedUrl
 } from '../../../core/utils/youtube-url.util';
 import { SwrCacheService } from '../../../core/services/swr-cache.service';
 
@@ -87,7 +87,7 @@ export class InactiveDashboardComponent implements OnInit, OnDestroy {
     const scoreText = rep ? `بنسبة (${rep.percentage}%)` : '';
     const msg = `مرحباً م/ هبة عبدالوهاب، أنا الطالب (${this.studentName()}) كود: (${this.haCode()})، سلمت امتحان تحديد المستوى ${scoreText} وأرغب في معرفة تقييمك لمستواي وتحديد ما أحتاجه والوحدة المناسبة لي.`;
     if (isPlatformBrowser(this.platformId)) {
-      window.open(buildWhatsAppLink(this.teacherWhatsAppNumber(), msg), '_blank');
+      window.open(buildWhatsAppLink(this.teacherWhatsAppNumber(), msg), '_blank', 'noopener,noreferrer');
     }
   }
 
@@ -350,15 +350,12 @@ export class InactiveDashboardComponent implements OnInit, OnDestroy {
     this.activeTrialLecture.set(null);
   }
 
-  getSafeVideoUrl(videoEmbedId: string): SafeResourceUrl {
-    const embedUrl = buildYoutubeEmbedUrl(videoEmbedId, { autoplay: true });
-    const fallbackUrl = `https://www.youtube-nocookie.com/embed/${this.extractYoutubeId(videoEmbedId)}?autoplay=1&rel=0&modestbranding=1`;
-    return this.sanitizer.bypassSecurityTrustResourceUrl(embedUrl || fallbackUrl);
+  getSafeVideoUrl(videoEmbedId: string): SafeResourceUrl | null {
+    return safeYoutubeEmbedUrl(videoEmbedId, this.sanitizer, { autoplay: true });
   }
 
   extractYoutubeId(input: string): string {
-    if (!input) return '';
-    return extractYoutubeVideoId(input) ?? input.trim();
+    return extractYoutubeVideoId(input) ?? '';
   }
 
   subscribeViaWhatsApp(unit: IUnitPackageItem): void {
@@ -368,14 +365,14 @@ export class InactiveDashboardComponent implements OnInit, OnDestroy {
       next: result => {
         this.subscribingUnitId.set(null);
         if (isPlatformBrowser(this.platformId) && result.whatsappUrl) {
-          window.open(result.whatsappUrl, '_blank');
+          window.open(result.whatsappUrl, '_blank', 'noopener,noreferrer');
         }
       },
       error: () => {
         this.subscribingUnitId.set(null);
         const msg = `مرحباً م/ هبة عبدالوهاب، أرغب في تفعيل اشتراكي في ${unit.title_ar}.\nكود الطالب: ${this.haCode()}\nالاسم: ${this.studentName()}`;
         if (isPlatformBrowser(this.platformId)) {
-          window.open(buildWhatsAppLink(null, msg), '_blank');
+          window.open(buildWhatsAppLink(null, msg), '_blank', 'noopener,noreferrer');
         }
       }
     });
@@ -384,7 +381,7 @@ export class InactiveDashboardComponent implements OnInit, OnDestroy {
   openGeneralWhatsAppSupport(): void {
     const msg = `مرحباً م/ هبة عبدالوهاب، أرغب بالاستفسار عن تفعيل باقات منصة سبايدر ماث.\nكود الطالب: ${this.haCode()}\nالاسم: ${this.studentName()}`;
     if (isPlatformBrowser(this.platformId)) {
-      window.open(buildWhatsAppLink(null, msg), '_blank');
+      window.open(buildWhatsAppLink(null, msg), '_blank', 'noopener,noreferrer');
     }
   }
 

@@ -7,22 +7,48 @@ export interface IDeviceIdentity {
   readonly browserInfo: string;
 }
 
+export interface ICryptoRandomProvider {
+  randomUUID?: () => string;
+  getRandomValues?: <T extends ArrayBufferView>(array: T) => T;
+}
+
+const LEGACY_PENDING_PLACEHOLDER = 'SM-PENDING-FINGERPRINT';
+
+/**
+ * Generates a cryptographically strong RFC 4122 v4 UUID using `crypto.randomUUID()`
+ * with an automatic `crypto.getRandomValues()` fallback (zero `Math.random()`).
+ */
+export function generateSecureRandomUuid(
+  cryptoProvider: ICryptoRandomProvider | undefined =
+    typeof globalThis !== 'undefined' ? (globalThis.crypto as ICryptoRandomProvider | undefined) : undefined
+): string {
+  if (cryptoProvider && typeof cryptoProvider.randomUUID === 'function') {
+    return cryptoProvider.randomUUID().toUpperCase();
+  }
+  if (cryptoProvider && typeof cryptoProvider.getRandomValues === 'function') {
+    const bytes = new Uint8Array(16);
+    cryptoProvider.getRandomValues(bytes);
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`.toUpperCase();
+  }
+  throw new Error('Cryptographically secure random number generator is unavailable.');
+}
+
 @Injectable({
   providedIn: 'root'
 })
 export class DeviceFingerprintService {
   private readonly platformId = inject(PLATFORM_ID);
   private readonly STORAGE_KEY = 'spider_math_device_uuid';
-  
+
   private cachedDeviceIdentity: IDeviceIdentity | null = null;
+  private ephemeralSessionUuid: string | null = null;
 
   constructor() {
     if (isPlatformBrowser(this.platformId)) {
-      if (!localStorage.getItem(this.STORAGE_KEY)) {
-        const entropySeed = Math.random().toString(36).substring(2, 10);
-        const initialUuid = `SM-INIT-${Date.now()}-${entropySeed}`.toUpperCase();
-        localStorage.setItem(this.STORAGE_KEY, initialUuid);
-      }
+      this.ensureBrowserDeviceUuid();
     }
   }
 
@@ -46,22 +72,21 @@ export class DeviceFingerprintService {
     }
 
     // 1. Check LocalStorage for existing verified UUID
-    let storedUuid = localStorage.getItem(this.STORAGE_KEY);
+    let storedUuid = this.readStoredUuid();
 
     if (!storedUuid || storedUuid.startsWith('SM-INIT-')) {
       try {
         const FingerprintJS = (await import('@fingerprintjs/fingerprintjs')).default;
         const fp = await FingerprintJS.load();
         const result = await fp.get();
-        // Create composite UUID combining visitorId and high-entropy seed
-        const entropySeed = Math.random().toString(36).substring(2, 10);
+        // Create composite UUID combining visitorId and CSPRNG entropy
+        const entropySeed = generateSecureRandomUuid().replace(/-/g, '').slice(0, 16);
         storedUuid = `SM-${result.visitorId}-${entropySeed}`.toUpperCase();
-        localStorage.setItem(this.STORAGE_KEY, storedUuid);
+        this.persistUuid(storedUuid);
       } catch (err) {
         console.warn('[DeviceFingerprintService] Fingerprint generation fallback:', err);
-        // Resilient fallback UUID
-        storedUuid = storedUuid || `SM-FALLBACK-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`.toUpperCase();
-        localStorage.setItem(this.STORAGE_KEY, storedUuid);
+        storedUuid = storedUuid || `SM-FALLBACK-${generateSecureRandomUuid()}`;
+        this.persistUuid(storedUuid);
       }
     }
 
@@ -78,13 +103,59 @@ export class DeviceFingerprintService {
   }
 
   /**
-   * Synchronously reads the existing device UUID if available in localStorage.
+   * Synchronously reads or lazily mints a CSPRNG device UUID for browser sessions.
+   * Never returns the static legacy placeholder `'SM-PENDING-FINGERPRINT'`.
    */
   getExistingDeviceUuidSync(): string {
     if (!isPlatformBrowser(this.platformId)) {
       return 'SSR_STATIC_DEVICE_NODE';
     }
-    return localStorage.getItem(this.STORAGE_KEY) || 'SM-PENDING-FINGERPRINT';
+    return this.ensureBrowserDeviceUuid();
+  }
+
+  private ensureBrowserDeviceUuid(): string {
+    try {
+      const existing = localStorage.getItem(this.STORAGE_KEY)?.trim() || '';
+      if (existing && existing !== LEGACY_PENDING_PLACEHOLDER) {
+        this.ephemeralSessionUuid = existing;
+        return existing;
+      }
+      const minted =
+        this.ephemeralSessionUuid && this.ephemeralSessionUuid !== LEGACY_PENDING_PLACEHOLDER
+          ? this.ephemeralSessionUuid
+          : `SM-INIT-${generateSecureRandomUuid()}`;
+      this.ephemeralSessionUuid = minted;
+      try {
+        localStorage.setItem(this.STORAGE_KEY, minted);
+      } catch {
+        // Storage quota/privacy restriction; keep stable ephemeral CSPRNG UUID in memory
+      }
+      return minted;
+    } catch {
+      if (!this.ephemeralSessionUuid) {
+        this.ephemeralSessionUuid = `SM-INIT-${generateSecureRandomUuid()}`;
+      }
+      return this.ephemeralSessionUuid;
+    }
+  }
+
+  private readStoredUuid(): string | null {
+    try {
+      const raw = localStorage.getItem(this.STORAGE_KEY)?.trim() || '';
+      if (!raw || raw === LEGACY_PENDING_PLACEHOLDER) return null;
+      return raw;
+    } catch {
+      return this.ephemeralSessionUuid;
+    }
+  }
+
+  private persistUuid(uuid: string): void {
+    this.ephemeralSessionUuid = uuid;
+    try {
+      localStorage.setItem(this.STORAGE_KEY, uuid);
+    } catch {
+      // Ignore storage write errors in restricted privacy contexts
+    }
   }
 
   private resolveDeviceType(): string {

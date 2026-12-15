@@ -1,4 +1,44 @@
 // Spider Math Platform — Real-Time Web Push & PWA Service Worker
+const CONTROL_CHARS_RE = /[\x00-\x1f\x7f]/;
+
+function isSafeInternalPath(rawUrl) {
+  if (typeof rawUrl !== 'string') return false;
+  const trimmed = rawUrl.trim();
+  if (!trimmed || CONTROL_CHARS_RE.test(trimmed) || trimmed.includes('\\')) {
+    return false;
+  }
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//')) {
+    return false;
+  }
+  try {
+    const parsed = new URL(trimmed, self.location.origin);
+    if (parsed.origin !== self.location.origin) return false;
+    if (parsed.username || parsed.password) return false;
+    if (!parsed.pathname.startsWith('/') || parsed.pathname.startsWith('//')) {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function sanitizeInternalPath(rawUrl, fallback = '/') {
+  const safeFallback = isSafeInternalPath(fallback) ? fallback.trim() : '/';
+  if (!isSafeInternalPath(rawUrl)) return safeFallback;
+  const parsed = new URL(rawUrl.trim(), self.location.origin);
+  return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+}
+
+function isSameOriginClient(clientUrl) {
+  if (typeof clientUrl !== 'string') return false;
+  try {
+    return new URL(clientUrl).origin === self.location.origin;
+  } catch {
+    return false;
+  }
+}
+
 self.addEventListener('install', () => {
   self.skipWaiting();
 });
@@ -9,16 +49,20 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const rawUrl = event.notification.data?.url || '/';
-  const resolvedHref = new URL(rawUrl, self.location.origin).href;
+  const safePath = sanitizeInternalPath(event.notification.data?.url, '/');
+  const resolvedUrl = new URL(safePath, self.location.origin);
+  if (resolvedUrl.origin !== self.location.origin) {
+    return;
+  }
+  const resolvedHref = resolvedUrl.href;
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
       for (const client of clientList) {
-        if (client.url.startsWith(self.location.origin) && 'focus' in client) {
+        if (isSameOriginClient(client.url) && 'focus' in client) {
           client.postMessage({
             type: 'NOTIFICATION_CLICK_NAVIGATE',
-            url: rawUrl
+            url: safePath
           });
           return client.focus();
         }
@@ -55,31 +99,37 @@ self.addEventListener('push', (event) => {
     }
   }
 
+  const safeNotificationUrl = sanitizeInternalPath(data.url, '/');
+  const sanitizedPayload = {
+    ...data,
+    url: safeNotificationUrl
+  };
+
   const options = {
-    body: data.body || '',
-    icon: data.icon || '/assets/branding/spider-math-logo-v3.png?v=4',
-    badge: data.badge || '/assets/branding/favicon-32x32-v3.png?v=3',
+    body: sanitizedPayload.body || '',
+    icon: sanitizedPayload.icon || '/assets/branding/spider-math-logo-v3.png?v=4',
+    badge: sanitizedPayload.badge || '/assets/branding/favicon-32x32-v3.png?v=3',
     dir: 'rtl',
     lang: 'ar',
     vibrate: [200, 100, 200],
-    tag: data.tag || `spider-math-${Date.now()}`,
+    tag: sanitizedPayload.tag || `spider-math-${Date.now()}`,
     renotify: true,
     data: {
-      url: data.url || '/',
-      notificationId: data.notificationId || null,
-      category: data.category || 'GENERAL'
+      url: safeNotificationUrl,
+      notificationId: sanitizedPayload.notificationId || null,
+      category: sanitizedPayload.category || 'GENERAL'
     }
   };
 
   event.waitUntil(
     Promise.all([
-      self.registration.showNotification(data.title || 'منصة سبايدر ماث', options),
+      self.registration.showNotification(sanitizedPayload.title || 'منصة سبايدر ماث', options),
       self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
         for (const client of clientList) {
-          if (client.url.startsWith(self.location.origin)) {
+          if (isSameOriginClient(client.url)) {
             client.postMessage({
               type: 'PUSH_NOTIFICATION_RECEIVED',
-              payload: data
+              payload: sanitizedPayload
             });
           }
         }

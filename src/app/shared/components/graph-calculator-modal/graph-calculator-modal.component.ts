@@ -67,8 +67,11 @@ export class GraphCalculatorModalComponent implements OnInit, OnDestroy {
   private initialPosX = 0;
   private initialPosY = 0;
 
-  // Desmos Sandbox Frame Bridge
+  // Desmos Sandbox Frame Bridge (isolated opaque-origin MessageChannel + per-session nonce)
   private desmosFrameElement: HTMLIFrameElement | null = null;
+  private desmosPort: MessagePort | null = null;
+  private sessionNonce: string | null = null;
+  private handshakeInitiatedForFrame: HTMLIFrameElement | null = null;
   private isDesmosReady = false;
   private frameReadyFallbackTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -76,10 +79,14 @@ export class GraphCalculatorModalComponent implements OnInit, OnDestroy {
     elementRef: ElementRef<HTMLIFrameElement> | undefined
   ) {
     if (elementRef && isPlatformBrowser(this.platformId)) {
-      this.desmosFrameElement = elementRef.nativeElement;
-      this.isDesmosReady = false;
-      this.isEngineLoading.set(true);
+      if (this.desmosFrameElement !== elementRef.nativeElement) {
+        this.teardownDesmosChannel();
+        this.desmosFrameElement = elementRef.nativeElement;
+        this.isDesmosReady = false;
+        this.isEngineLoading.set(true);
+      }
     } else if (!elementRef) {
+      this.teardownDesmosChannel();
       this.desmosFrameElement = null;
       this.isDesmosReady = false;
     }
@@ -121,6 +128,7 @@ export class GraphCalculatorModalComponent implements OnInit, OnDestroy {
       clearTimeout(this.frameReadyFallbackTimer);
       this.frameReadyFallbackTimer = null;
     }
+    this.teardownDesmosChannel();
     this.desmosFrameElement = null;
     this.isDesmosReady = false;
   }
@@ -130,6 +138,7 @@ export class GraphCalculatorModalComponent implements OnInit, OnDestroy {
     if (this.frameReadyFallbackTimer !== null) {
       clearTimeout(this.frameReadyFallbackTimer);
     }
+    this.initiateDesmosHandshake();
     this.frameReadyFallbackTimer = setTimeout(() => {
       this.frameReadyFallbackTimer = null;
       this.isEngineLoading.set(false);
@@ -139,9 +148,66 @@ export class GraphCalculatorModalComponent implements OnInit, OnDestroy {
   @HostListener('window:message', ['$event'])
   onDesmosFrameMessage(event: MessageEvent): void {
     if (!isPlatformBrowser(this.platformId)) return;
-    if (event.origin !== window.location.origin) return;
+    if (!this.desmosFrameElement?.contentWindow) return;
+    // Opaque sandboxed iframe ("null" origin): verify exact iframe Window reference
+    if (event.source !== this.desmosFrameElement.contentWindow) return;
     const data = event.data;
     if (!data || typeof data !== 'object') return;
+
+    // Only accept the boot signal on window; all ready/error/command traffic flows over MessageChannel
+    if (data.type === 'desmos:boot') {
+      this.initiateDesmosHandshake();
+    }
+  }
+
+  private generateSessionNonce(): string {
+    if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+      const bytes = new Uint8Array(16);
+      crypto.getRandomValues(bytes);
+      return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+    }
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return crypto.randomUUID().replace(/-/g, '');
+    }
+    return `desmos_${Date.now().toString(16)}_${Math.random().toString(16).slice(2)}`.padEnd(24, '0');
+  }
+
+  private initiateDesmosHandshake(): void {
+    if (!isPlatformBrowser(this.platformId)) return;
+    const frame = this.desmosFrameElement;
+    if (!frame?.contentWindow || typeof MessageChannel === 'undefined') return;
+    if (this.handshakeInitiatedForFrame === frame && this.desmosPort) return;
+
+    this.teardownDesmosChannel();
+
+    const channel = new MessageChannel();
+    const nonce = this.generateSessionNonce();
+    this.desmosPort = channel.port1;
+    this.sessionNonce = nonce;
+    this.handshakeInitiatedForFrame = frame;
+
+    this.desmosPort.onmessage = (event: MessageEvent) => {
+      this.handleDesmosPortMessage(event);
+    };
+    this.desmosPort.start?.();
+
+    try {
+      // Target origin '*' is required for opaque ("null") sandboxed iframes;
+      // confidentiality & authenticity are enforced by transferring port2 directly to frame.contentWindow + nonce.
+      frame.contentWindow.postMessage(
+        { type: 'desmos:init', nonce },
+        '*',
+        [channel.port2]
+      );
+    } catch {
+      this.teardownDesmosChannel();
+    }
+  }
+
+  private handleDesmosPortMessage(event: MessageEvent): void {
+    const data = event.data;
+    if (!data || typeof data !== 'object') return;
+    if (!this.sessionNonce || data.nonce !== this.sessionNonce) return;
 
     if (data.type === 'desmos:ready') {
       this.isDesmosReady = true;
@@ -162,12 +228,26 @@ export class GraphCalculatorModalComponent implements OnInit, OnDestroy {
     }
   }
 
+  private teardownDesmosChannel(): void {
+    if (this.desmosPort) {
+      try {
+        this.desmosPort.onmessage = null;
+        this.desmosPort.close();
+      } catch {
+        // Ignore close errors
+      }
+      this.desmosPort = null;
+    }
+    this.sessionNonce = null;
+    this.handshakeInitiatedForFrame = null;
+  }
+
   private postToDesmosFrame(payload: Record<string, unknown>): boolean {
-    if (!isPlatformBrowser(this.platformId) || !this.desmosFrameElement?.contentWindow) {
+    if (!isPlatformBrowser(this.platformId) || !this.desmosPort || !this.sessionNonce) {
       return false;
     }
     try {
-      this.desmosFrameElement.contentWindow.postMessage(payload, window.location.origin);
+      this.desmosPort.postMessage({ ...payload, nonce: this.sessionNonce });
       return true;
     } catch {
       return false;

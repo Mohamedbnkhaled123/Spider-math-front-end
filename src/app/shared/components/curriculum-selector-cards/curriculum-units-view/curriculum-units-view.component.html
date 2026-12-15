@@ -37,7 +37,7 @@
             @let isEmpty = isUnitEmpty(unit);
             <div
               (click)="unitCardClicked.emit(unit)"
-              class="spider-rim-glass-card rounded-2xl p-3.5 sm:p-5 border border-white/15 dark:border-white/10 bg-surface-card/90 dark:bg-surface-card/85 backdrop-blur-xl flex flex-col justify-between shadow-lg relative overflow-hidden group cursor-pointer hover:border-gold-accent/50 transition-all duration-300 hover:-translate-y-1 min-w-0"
+              class="spider-rim-glass-card rounded-2xl p-3.5 sm:p-5 !border-2 !border-amber-600/30 dark:!border-brand-gold/25 hover:!border-amber-600/50 dark:hover:!border-brand-gold/45 bg-surface-card/90 dark:bg-surface-card/85 backdrop-blur-xl flex flex-col justify-between shadow-lg relative overflow-hidden group cursor-pointer transition-all duration-300 hover:-translate-y-1 min-w-0"
             >
               <div class="absolute -bottom-4 -left-4 rtl:-left-auto rtl:-right-4 pointer-events-none select-none opacity-[0.06] group-hover:opacity-[0.14] transition-opacity duration-300 font-serif text-7xl font-black text-brand-gold flex items-center gap-2" aria-hidden="true">
                 <svg viewBox="0 0 48 48" class="w-16 h-16 stroke-current fill-none shrink-0" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -189,7 +189,7 @@
             @for (unitGroup of gradeQuizzesData().units; track unitGroup.unitId) {
               <div
                 data-testid="curriculum-quiz-unit-group"
-                class="rounded-2xl border-2 border-brand-gold/45 bg-surface-bg/80 overflow-hidden shadow-md transition-colors"
+                class="rounded-2xl border-2 border-amber-600/35 dark:border-brand-gold/30 bg-surface-bg/80 overflow-hidden shadow-md transition-colors"
               >
                 <button
                   type="button"
@@ -227,7 +227,7 @@
             @if (gradeQuizzesData().generalQuizzes.length > 0) {
               <div
                 data-testid="curriculum-quiz-general-group"
-                class="rounded-2xl border-2 border-brand-gold/45 bg-surface-bg/80 overflow-hidden shadow-md transition-colors"
+                class="rounded-2xl border-2 border-amber-600/35 dark:border-brand-gold/30 bg-surface-bg/80 overflow-hidden shadow-md transition-colors"
               >
                 <button
                   type="button"
@@ -265,7 +265,7 @@
   <div
     (click)="quizClicked.emit(quiz)"
     data-testid="curriculum-quiz-row"
-    class="p-2.5 sm:p-3 rounded-xl border border-surface-border/50 bg-surface-card hover:border-brand-gold/40 hover:bg-surface-secondary/80 transition-all flex items-center justify-between gap-2.5 min-w-0 group cursor-pointer shadow-xs"
+    class="p-2.5 sm:p-3 rounded-xl border border-teal-500/35 dark:border-teal-400/24 bg-surface-card hover:border-teal-600/60 dark:hover:border-teal-300/42 hover:bg-surface-secondary/80 transition-all flex items-center justify-between gap-2.5 min-w-0 group cursor-pointer shadow-xs"
   >
     <div class="min-w-0 flex-1 space-y-1">
       <h6 class="text-xs font-bold text-text-primary group-hover:text-brand-gold transition-colors line-clamp-2 break-words leading-snug">

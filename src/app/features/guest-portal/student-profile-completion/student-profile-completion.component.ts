@@ -38,6 +38,10 @@ import {
   buildPlacementResultReturnUrl,
   isValidMongoObjectId
 } from '../../../core/utils/pending-placement.util';
+import {
+  isSafeInternalPath,
+  sanitizeInternalPath
+} from '../../../core/utils/safe-redirect.util';
 
 @Component({
   selector: 'app-student-profile-completion',
@@ -76,7 +80,7 @@ export class StudentProfileCompletionComponent implements OnInit {
     const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
     const from = this.route.snapshot.queryParamMap.get('from');
     return Boolean(
-      (returnUrl && returnUrl.includes('/placement-test')) ||
+      (isSafeInternalPath(returnUrl) && returnUrl!.includes('/placement-test')) ||
       from === 'placement-test' ||
       this.attemptId() ||
       getPendingPlacementResult()
@@ -294,6 +298,18 @@ export class StudentProfileCompletionComponent implements OnInit {
     }).subscribe({
       next: res => {
         this.isSubmitting.set(false);
+
+        const finalToken = res.token || this.authService.currentToken();
+        if (!finalToken) {
+          this.errorMessage.set(
+            this.langService.isArabic()
+              ? 'تعذر توثيق الجلسة. يرجى تسجيل الدخول مجدداً.'
+              : 'Unable to authenticate session. Please sign in again.'
+          );
+          this.router.navigate(['/login']);
+          return;
+        }
+
         this.issuedHaCode.set(res.studentHaCode);
 
         // Update or establish active student auth session
@@ -312,7 +328,6 @@ export class StudentProfileCompletionComponent implements OnInit {
           total_xp: 50
         };
 
-        const finalToken = res.token || this.authService.currentToken() || ('jwt_student_' + res.studentHaCode);
         this.authService.setSession(finalToken, studentUser);
 
         // Auto-navigate to inactive student portal after 2.5s celebratory badge display
@@ -332,9 +347,9 @@ export class StudentProfileCompletionComponent implements OnInit {
   }
 
   goToInactivePortal(): void {
-    const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
-    if (returnUrl && returnUrl.startsWith('/')) {
-      this.router.navigateByUrl(returnUrl);
+    const rawReturnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
+    if (isSafeInternalPath(rawReturnUrl)) {
+      this.router.navigateByUrl(sanitizeInternalPath(rawReturnUrl, '/inactive-student-portal'));
       return;
     }
     const pending = getPendingPlacementResult();
@@ -356,7 +371,7 @@ export class StudentProfileCompletionComponent implements OnInit {
       `مرحباً م/ هبة عبدالوهاب، قمت بالتسجيل في منصة Spider Math وأرغب في تفعيل اشتراكي.\nكود الطالب: ${haCode}\nالاسم: ${name}\nالمسار: ${curr} (${grade})`
     );
     if (isPlatformBrowser(this.platformId)) {
-      window.open(`https://wa.me/201000000000?text=${msg}`, '_blank');
+      window.open(`https://wa.me/201000000000?text=${msg}`, '_blank', 'noopener,noreferrer');
     }
   }
 }

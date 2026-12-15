@@ -377,7 +377,7 @@ export class CurriculumSelectorCardsComponent implements OnInit, AfterViewInit, 
   onQuizClick(quiz: IGradeQuizItem): void {
     if (!quiz.isFree) { this.openLockedContentModal(quiz.titleAr || quiz.titleEn || (this.langService.isArabic() ? 'كويز خاص' : 'Private Quiz')); return; }
     if (this.authService.isAuthenticated()) {
-      this.closeTrackModal();
+      this.closeTrackModalImmediate();
       if (quiz.isPlacementTest) {
         this.router.navigate(['/placement-test'], {
           queryParams: { curriculum: this.selectedCurriculumCode(), gradeLevel: this.selectedGradeCode(), term: this.selectedTermCode(), testId: quiz.id }
@@ -397,7 +397,7 @@ export class CurriculumSelectorCardsComponent implements OnInit, AfterViewInit, 
     if (!isFreeLectureItem(lec)) { this.openLockedContentModal(resolveLockedLectureTitle(lec, this.langService.isArabic())); return; }
     const unitId = this.selectedUnitForPreview()?._id || this.selectedGradeCode();
     if (this.authService.isAuthenticated()) {
-      this.closeTrackModal();
+      this.closeTrackModalImmediate();
       this.router.navigate(['/student/units', unitId], { queryParams: { lectureId: lec._id || lec.id } });
     } else {
       this.pendingTargetUrl.set(`/student/units/${unitId}?lectureId=${lec._id || lec.id}&returnToHome=true`);
@@ -408,10 +408,10 @@ export class CurriculumSelectorCardsComponent implements OnInit, AfterViewInit, 
 
   openLockedContentModal(title: string): void { this.viewTransition.run(() => { this.lockedContentTitle.set(title); this.showLockedContentModal.set(true); }); }
   closeLockedContentModal(): void { this.viewTransition.run(() => this.showLockedContentModal.set(false)); }
-  openWhatsAppSubscription(): void { if (isPlatformBrowser(this.platformId)) window.open(this.whatsappSubscriptionUrl(), '_blank'); }
+  openWhatsAppSubscription(): void { if (isPlatformBrowser(this.platformId)) window.open(this.whatsappSubscriptionUrl(), '_blank', 'noopener,noreferrer'); }
   startPlacementExamForGrade(grade: IGradeLevelAvailability): void { this.selectedGradeCode.set(grade.code); this.startPlacementExamForCurrentGrade(); }
   startPlacementExamForCurrentGrade(): void {
-    this.closeTrackModal();
+    this.closeTrackModalImmediate();
     this.router.navigate(['/placement-test'], {
       queryParams: buildPlacementQueryParams(this.selectedCurriculumCode(), this.selectedGradeCode(), this.currentCurriculumHasTerms(), this.selectedTermCode(), this.selectedGulfCountry(), this.selectedIntlDivision())
     });
@@ -439,6 +439,11 @@ export class CurriculumSelectorCardsComponent implements OnInit, AfterViewInit, 
   handleGradeCardClick(grade: IGradeLevelAvailability): void {
     if (grade.hasPublishedUnits && grade.publishedUnitsCount > 0) this.openGradeUnits(grade.code);
     else this.triggerComingSoon(this.getGradeDisplayTitle(grade));
+  }
+
+  private closeTrackModalImmediate(): void {
+    this.isTrackModalOpen.set(false);
+    this.modalStep.set('GRADES');
   }
 
   closeTrackModal(): void {
@@ -501,7 +506,7 @@ export class CurriculumSelectorCardsComponent implements OnInit, AfterViewInit, 
 
   attemptWatchLecture(unit: any): void {
     if (this.isUnitEmpty(unit)) { this.triggerComingSoon(unit?.title_ar || unit?.title_en); return; }
-    if (unit?.isSubscribed) { this.closeTrackModal(); this.router.navigate(['/student/units', unit._id]); }
+    if (unit?.isSubscribed) { this.closeTrackModalImmediate(); this.router.navigate(['/student/units', unit._id]); }
     else this.openLockedContentModal(unit?.title_ar || unit?.title_en || (this.langService.isArabic() ? 'الوحدة الدراسية' : 'Study Unit'));
   }
   goToLogin(): void {

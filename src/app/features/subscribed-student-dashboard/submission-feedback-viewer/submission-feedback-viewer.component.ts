@@ -24,9 +24,9 @@ import { LangService } from '../../../core/seo-theme-i18n/lang.service';
 import { SwrCacheService } from '../../../core/services/swr-cache.service';
 import { hasArabicChars, pickLocalizedLabel } from '../../../core/utils/bilingual-display.util';
 import {
-  buildYoutubeEmbedUrl,
   extractYoutubeVideoId,
-  isYoutubeCommunityPost
+  isYoutubeCommunityPost,
+  safeYoutubeEmbedUrl
 } from '../../../core/utils/youtube-url.util';
 import { AuthService } from '../../../core/auth/auth.service';
 import { SubmissionFeedbackData } from './submission-feedback-viewer.models';
@@ -434,17 +434,16 @@ export class SubmissionFeedbackViewerComponent implements OnInit, OnDestroy {
     const videoId = extractYoutubeVideoId(trimmed);
 
     if (videoId) {
-      const embedStr = buildYoutubeEmbedUrl(videoId, { autoplay: true });
       this.activeInPlatformSolution.set({
         rawUrl: trimmed,
-        embedUrl: embedStr ? this.sanitizer.bypassSecurityTrustResourceUrl(embedStr) : null,
+        embedUrl: safeYoutubeEmbedUrl(videoId, this.sanitizer, { autoplay: true }),
         type: 'VIDEO',
         title: title || (this.langService.isArabic() ? 'فيديو الحل النموذجي' : 'Video Solution')
       });
     } else {
       this.activeInPlatformSolution.set({
         rawUrl: trimmed,
-        embedUrl: this.sanitizer.bypassSecurityTrustResourceUrl(trimmed),
+        embedUrl: null,
         type: 'POST',
         title: title || (this.langService.isArabic() ? 'منشور الحل النموذجي' : 'Post Solution')
       });

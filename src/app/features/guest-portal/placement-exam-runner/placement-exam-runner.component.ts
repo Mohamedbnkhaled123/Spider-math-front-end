@@ -194,13 +194,14 @@ export class PlacementExamRunnerComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    const initialGradeParam = this.route.snapshot.queryParams['gradeLevel'] || this.route.snapshot.queryParams['grade'];
+    const initialQp = this.route.snapshot.queryParams;
+    const initialGradeParam = initialQp['gradeLevel'] || initialQp['grade'];
     if (initialGradeParam) {
       this.hasExplicitOrUserGrade = true;
     }
 
     this.discoveryService.loadActiveGradesAndTracks().subscribe(() => {
-      if (!this.authService.isAuthenticated() && !this.hasExplicitOrUserGrade) {
+      if (!this.hasExplicitOrUserGrade && !this.studentExamFinished()) {
         const prevGrade = this.gradeLevel();
         this.syncAvailableGradeSelection();
         if (this.gradeLevel() !== prevGrade) this.loadExam();
@@ -208,39 +209,65 @@ export class PlacementExamRunnerComponent implements OnInit, OnDestroy {
     });
 
     const student = this.authService.currentUser();
-    if (this.authService.isAuthenticated() && student) {
-      if (student.curriculum) this.curriculum.set(student.curriculum as CurriculumCode);
-      if (student.grade_level) {
+    const isAuthenticatedUser = this.authService.isAuthenticated() && Boolean(student);
+
+    if (isAuthenticatedUser && student) {
+      const pending = getPendingPlacementResult();
+      const hasExplicitSelectionParams = Boolean(initialGradeParam || initialQp['curriculum']);
+      const shouldRestoreResult =
+        initialQp['showResult'] === 'true' ||
+        Boolean(initialQp['attemptId']) ||
+        (Boolean(pending) && !hasExplicitSelectionParams);
+
+      if (shouldRestoreResult) {
+        if (student.curriculum) this.curriculum.set(student.curriculum as CurriculumCode);
+        if (student.grade_level) {
+          this.hasExplicitOrUserGrade = true;
+          this.gradeLevel.set(student.grade_level);
+        }
+        if (student.academic_term) this.term.set(student.academic_term as AcademicTermCode);
+        this.restoreAuthenticatedPlacementResult(initialQp['attemptId'], pending);
+        return;
+      }
+    }
+
+    this.queryParamsSub = this.route.queryParams.subscribe((params) => {
+      const defaultCurriculum = (
+        isAuthenticatedUser && student?.curriculum ? student.curriculum : this.curriculum()
+      ) as CurriculumCode;
+      const parsed = parsePlacementGuestQueryParams(params, defaultCurriculum);
+
+      // Explicit URL query params ALWAYS take precedence over logged-in profile defaults
+      // so admins, teachers, and students previewing/taking a chosen grade see that exact exam.
+      if (parsed.curriculum) {
+        this.curriculum.set(parsed.curriculum);
+      } else if (isAuthenticatedUser && student?.curriculum) {
+        this.curriculum.set(student.curriculum as CurriculumCode);
+      }
+
+      if (parsed.gulfCountry) this.selectedGulfCountry.set(parsed.gulfCountry);
+      if (parsed.intlDivision) this.selectedIntlDivision.set(parsed.intlDivision);
+
+      if (parsed.gradeLevel) {
+        this.hasExplicitOrUserGrade = true;
+        this.gradeLevel.set(parsed.gradeLevel);
+      } else if (isAuthenticatedUser && student?.grade_level && !parsed.curriculum) {
         this.hasExplicitOrUserGrade = true;
         this.gradeLevel.set(student.grade_level);
-      }
-      if (student.academic_term) this.term.set(student.academic_term as AcademicTermCode);
-
-      const qp = this.route.snapshot.queryParams;
-      const pending = getPendingPlacementResult();
-      if (qp['showResult'] === 'true' || Boolean(qp['attemptId']) || Boolean(pending)) {
-        this.restoreAuthenticatedPlacementResult(qp['attemptId'], pending);
       } else {
-        this.loadExam();
-        this.scrollToTop(false);
+        this.hasExplicitOrUserGrade = false;
+        this.syncAvailableGradeSelection();
       }
-    } else {
-      this.queryParamsSub = this.route.queryParams.subscribe((params) => {
-        const parsed = parsePlacementGuestQueryParams(params, this.curriculum());
-        if (parsed.curriculum) this.curriculum.set(parsed.curriculum);
-        if (parsed.gulfCountry) this.selectedGulfCountry.set(parsed.gulfCountry);
-        if (parsed.intlDivision) this.selectedIntlDivision.set(parsed.intlDivision);
-        if (parsed.gradeLevel) {
-          this.hasExplicitOrUserGrade = true;
-          this.gradeLevel.set(parsed.gradeLevel);
-        } else {
-          this.syncAvailableGradeSelection();
-        }
-        if (parsed.term) this.term.set(parsed.term);
-        this.loadExam();
-        this.scrollToTop(false);
-      });
-    }
+
+      if (parsed.term) {
+        this.term.set(parsed.term);
+      } else if (isAuthenticatedUser && student?.academic_term) {
+        this.term.set(student.academic_term as AcademicTermCode);
+      }
+
+      this.loadExam();
+      this.scrollToTop(false);
+    });
   }
 
   onCurriculumSelected(newCurr: CurriculumCode): void {

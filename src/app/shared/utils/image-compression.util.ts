@@ -10,13 +10,66 @@ export interface IImageCompressionOptions {
 }
 
 /**
- * Downscales and rotates an image `File` on an offscreen Canvas and encodes to WebP
- * (falling back to JPEG or the original file if canvas/WebP is unavailable).
+ * Explicit allowlist of safe raster image MIME types permitted for upload/compression.
+ * Excludes vector/active formats such as `image/svg+xml` and non-image MIME types.
+ */
+export const ALLOWED_RASTER_IMAGE_MIME_TYPES: ReadonlySet<string> = new Set([
+  'image/jpeg',
+  'image/jpg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+  'image/bmp',
+  'image/avif',
+  'image/heic',
+  'image/heif'
+]);
+
+const DISALLOWED_IMAGE_EXTENSION_RE = /\.(?:svgz?|html?|xhtml|xml|js|mjs|cjs|pdf)$/i;
+const HEIC_FAMILY_MIME_TYPES: ReadonlySet<string> = new Set(['image/heic', 'image/heif']);
+const ACTIVE_MARKUP_SIGNATURE_RE = /^\s*(?:<\?xml\b|<!doctype\b|<svg\b|<html\b|<script\b)/i;
+
+function normalizeMimeType(rawType: string | null | undefined): string {
+  return (rawType || '').split(';', 1)[0].trim().toLowerCase();
+}
+
+/**
+ * Validates that a candidate image `File` has an allowlisted raster image MIME type
+ * and does not carry an SVG or active-document filename extension.
+ */
+export function isAllowedRasterImageFile(
+  file: Pick<File, 'type' | 'name'> | null | undefined
+): boolean {
+  if (!file) return false;
+  const normalizedType = normalizeMimeType(file.type);
+  const normalizedName = (file.name || '').trim().toLowerCase();
+
+  if (
+    !normalizedType ||
+    normalizedType === 'image/svg+xml' ||
+    DISALLOWED_IMAGE_EXTENSION_RE.test(normalizedName)
+  ) {
+    return false;
+  }
+
+  return ALLOWED_RASTER_IMAGE_MIME_TYPES.has(normalizedType);
+}
+
+/**
+ * Downscales and rotates a raster image `File` on an offscreen Canvas and encodes to WebP
+ * (falling back to JPEG or the original raster file if canvas/WebP is unavailable).
+ * Rejects `image/svg+xml` and all non-raster MIME types up front.
  */
 export function compressImageFileToWebP(
   file: File,
   options: IImageCompressionOptions
 ): Promise<Blob> {
+  if (!isAllowedRasterImageFile(file)) {
+    return Promise.reject(
+      new Error(`Unsupported or non-raster image type: ${file?.type || 'unknown'}`)
+    );
+  }
+
   const {
     maxDimensionPx,
     rotationDeg = 0,
@@ -24,7 +77,7 @@ export function compressImageFileToWebP(
     jpegFallbackQuality = 0.82
   } = options;
 
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     if (typeof window === 'undefined' || typeof document === 'undefined') {
       resolve(file);
       return;
@@ -95,7 +148,22 @@ export function compressImageFileToWebP(
 
     img.onerror = () => {
       URL.revokeObjectURL(url);
-      resolve(file);
+      const normalizedType = normalizeMimeType(file.type);
+      if (HEIC_FAMILY_MIME_TYPES.has(normalizedType) && typeof file.slice === 'function') {
+        file
+          .slice(0, 256)
+          .text()
+          .then((headText) => {
+            if (ACTIVE_MARKUP_SIGNATURE_RE.test(headText)) {
+              reject(new Error('Disguised SVG or active markup payload rejected.'));
+              return;
+            }
+            resolve(file);
+          })
+          .catch(() => reject(new Error('Failed to verify HEIC/HEIF image payload.')));
+        return;
+      }
+      reject(new Error(`Invalid or undecodable raster image file: ${normalizedType || 'unknown'}`));
     };
 
     img.src = url;

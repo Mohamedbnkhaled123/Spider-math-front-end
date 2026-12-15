@@ -453,6 +453,15 @@ export function parseVisualEditorNodes(rawValue: string | null | undefined): Vis
   return nodes;
 }
 
+function escapeHtmlText(raw: string): string {
+  return raw
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 /**
  * Renders a LaTeX expression to crisp HTML for `.vme-math-atom` using `output: 'html'`
  * so hidden MathML `<annotation>` tags never pollute visible DOM textContent.
@@ -466,10 +475,11 @@ export function renderAtomKatexHtml(latex: string): string {
         displayMode: false,
         throwOnError: false,
         strict: 'ignore',
-        output: 'html'
+        output: 'html',
+        trust: false
       })
     );
   } catch {
-    return toVisualMath(latex);
+    return escapeHtmlText(toVisualMath(latex));
   }
 }

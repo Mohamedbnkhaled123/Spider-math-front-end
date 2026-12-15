@@ -59,9 +59,12 @@ export class ViewTransitionService {
             this.isInsideCallback = false;
           }
         });
-        transition?.finished?.catch(() => {
-          // Swallow AbortError on rapid consecutive user clicks
-        });
+        const swallowAbort = () => {
+          // Swallow AbortError when a rapid interaction or route navigation supersedes this transition
+        };
+        transition?.ready?.catch(swallowAbort);
+        transition?.updateCallbackDone?.catch(swallowAbort);
+        transition?.finished?.catch(swallowAbort);
         return;
       } catch {
         this.isInsideCallback = false;

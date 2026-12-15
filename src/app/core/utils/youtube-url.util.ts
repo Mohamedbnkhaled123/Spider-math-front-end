@@ -1,17 +1,24 @@
+import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
+
 /**
- * Pure YouTube URL parsing and embed URL builder utilities.
+ * Pure YouTube URL parsing and safe embed URL builder utilities.
  * Handles bare 11-char IDs, standard watch URLs, youtu.be short links,
  * embed/v/shorts/live paths, youtube-nocookie.com, and YouTube community posts.
  */
 
-const YOUTUBE_ID_PATTERN =
-  /(?:youtu\.be\/|(?:youtube|youtube-nocookie)\.com\/(?:embed\/|v\/|shorts\/|live\/|watch\?v=|watch\?.+&v=))([\w-]{11})/;
-
-const RAW_VIDEO_ID_PATTERN = /^[\w-]{11}$/;
+const YOUTUBE_VIDEO_ID_RE = /^[A-Za-z0-9_-]{11}$/;
+const ALLOWED_YOUTUBE_HOSTS = new Set([
+  'youtu.be',
+  'youtube.com',
+  'www.youtube.com',
+  'm.youtube.com',
+  'youtube-nocookie.com',
+  'www.youtube-nocookie.com'
+]);
 
 /**
- * Extracts a canonical 11-character YouTube video ID from a URL or bare token.
- * Returns `null` when the input is empty or not a valid YouTube video URL/ID.
+ * Extracts a canonical 11-character YouTube video ID from a verified YouTube URL or bare ID.
+ * Rejects non-YouTube hosts, javascript:/data: URIs, and malformed tokens.
  */
 export function extractYoutubeVideoId(input?: string | null): string | null {
   if (!input || typeof input !== 'string') return null;
@@ -19,17 +26,49 @@ export function extractYoutubeVideoId(input?: string | null): string | null {
   if (!clean) return null;
 
   if (
-    RAW_VIDEO_ID_PATTERN.test(clean) &&
+    YOUTUBE_VIDEO_ID_RE.test(clean) &&
     !clean.includes('/') &&
     !clean.includes('?') &&
     !clean.includes('.') &&
-    !clean.includes(':')
+    !clean.includes(':') &&
+    !clean.includes('\\')
   ) {
     return clean;
   }
 
-  const match = clean.match(YOUTUBE_ID_PATTERN);
-  return match?.[1] ?? null;
+  let parsed: URL;
+  try {
+    parsed = new URL(clean);
+  } catch {
+    return null;
+  }
+
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    return null;
+  }
+
+  const host = parsed.hostname.toLowerCase();
+  if (!ALLOWED_YOUTUBE_HOSTS.has(host)) {
+    return null;
+  }
+
+  let candidate: string | null = null;
+  const segments = parsed.pathname.split('/').filter(Boolean);
+
+  if (host === 'youtu.be') {
+    candidate = segments[0] ?? null;
+  } else if (segments[0] === 'watch') {
+    candidate = parsed.searchParams.get('v');
+  } else if (
+    segments[0] === 'embed' ||
+    segments[0] === 'v' ||
+    segments[0] === 'shorts' ||
+    segments[0] === 'live'
+  ) {
+    candidate = segments[1] ?? null;
+  }
+
+  return candidate && YOUTUBE_VIDEO_ID_RE.test(candidate) ? candidate : null;
 }
 
 /**
@@ -59,7 +98,7 @@ export function buildYoutubeEmbedUrl(
   options: IYoutubeEmbedOptions = {}
 ): string | null {
   const videoId = extractYoutubeVideoId(urlOrId);
-  if (!videoId) return null;
+  if (!videoId || !YOUTUBE_VIDEO_ID_RE.test(videoId)) return null;
 
   const params = new URLSearchParams();
   params.set('autoplay', options.autoplay === false ? '0' : '1');
@@ -70,4 +109,21 @@ export function buildYoutubeEmbedUrl(
   }
 
   return `https://www.youtube-nocookie.com/embed/${videoId}?${params.toString()}`;
+}
+
+/**
+ * Strictly validates an 11-character YouTube video ID and returns a sanitized
+ * `https://www.youtube-nocookie.com/embed/<videoId>` `SafeResourceUrl`, or `null`
+ * for any invalid, non-YouTube, `javascript:`, or `data:` input.
+ */
+export function safeYoutubeEmbedUrl(
+  rawUrl: string | null | undefined,
+  sanitizer: DomSanitizer,
+  options: IYoutubeEmbedOptions = {}
+): SafeResourceUrl | null {
+  const embedUrl = buildYoutubeEmbedUrl(rawUrl, options);
+  if (!embedUrl || !embedUrl.startsWith('https://www.youtube-nocookie.com/embed/')) {
+    return null;
+  }
+  return sanitizer.bypassSecurityTrustResourceUrl(embedUrl);
 }

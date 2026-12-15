@@ -387,7 +387,7 @@ export class LandingHomeComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   startPlacementExam(): void {
-    this.closePlacementModal();
+    this.isPlacementModalOpen.set(false);
     const curr = this.placementCurriculum();
     const queryParams: Record<string, string> = { curriculum: curr, gradeLevel: this.placementGrade() };
     if (curriculumHasTerms(curr)) queryParams['term'] = this.activeAcademicTerm();
@@ -471,7 +471,7 @@ export class LandingHomeComponent implements OnInit, AfterViewInit, OnDestroy {
       ? 'مرحباً، أرغب بالاستفسار عن اشتراكات منصة Spider Math والدروس المتاحة.'
       : 'Hello, I would like to inquire about Spider Math platform subscriptions and courses.';
     const url = buildWhatsAppLink(this.landingData()?.whatsappSupportNumber, message, '+201000000000');
-    window.open(url, '_blank');
+    window.open(url, '_blank', 'noopener,noreferrer');
   }
 
   loadTestimonials(): void {

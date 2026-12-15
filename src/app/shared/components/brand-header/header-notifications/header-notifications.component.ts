@@ -17,6 +17,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
 import { NotificationsService } from '../../../../core/services/notifications.service';
 import { INotificationItem } from '../../../../core/services/notifications.models';
+import { sanitizeInternalPath } from '../../../../core/utils/safe-redirect.util';
 
 @Component({
   selector: 'app-header-notifications',
@@ -86,27 +87,28 @@ export class HeaderNotificationsComponent implements OnInit {
     this.notificationsService.markAsRead(notif._id).subscribe();
     this.notificationsService.closeDropdown();
     if (notif.action_url) {
-      if (notif.action_url === '/dashboard') {
-        this.router.navigateByUrl(this.activePortalRoute() || '/student');
+      const safeActionUrl = sanitizeInternalPath(notif.action_url, '/');
+      if (safeActionUrl === '/dashboard') {
+        this.router.navigateByUrl(sanitizeInternalPath(this.activePortalRoute(), '/student'));
         return;
       }
-      if (this.authService.isParent() && notif.action_url.startsWith('/student')) {
+      if (this.authService.isParent() && safeActionUrl.startsWith('/student')) {
         this.router.navigateByUrl('/parent');
         return;
       }
-      if (this.authService.isSuperAdmin() && notif.action_url.startsWith('/admin/')) {
+      if (this.authService.isSuperAdmin() && safeActionUrl.startsWith('/admin/')) {
         let tab: string | null = null;
-        if (notif.action_url.includes('grading')) {
+        if (safeActionUrl.includes('grading')) {
           tab = 'grading';
-        } else if (notif.action_url.includes('device') || notif.action_url.includes('student')) {
+        } else if (safeActionUrl.includes('device') || safeActionUrl.includes('student')) {
           tab = 'students';
-        } else if (notif.action_url.includes('lead')) {
+        } else if (safeActionUrl.includes('lead')) {
           tab = 'leads_cms';
         }
         this.router.navigate(['/admin'], tab ? { queryParams: { tab } } : undefined);
         return;
       }
-      this.router.navigateByUrl(notif.action_url);
+      this.router.navigateByUrl(safeActionUrl);
     }
   }
 

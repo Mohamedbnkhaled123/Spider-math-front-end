@@ -13,7 +13,15 @@ export const appConfig: ApplicationConfig = {
     provideRouter(
       routes,
       withComponentInputBinding(),
-      withViewTransitions({ skipInitialTransition: true }),
+      withViewTransitions({
+        skipInitialTransition: true,
+        onViewTransitionCreated: ({ transition }) => {
+          const swallowAbort = () => {};
+          transition.ready.catch(swallowAbort);
+          transition.updateCallbackDone.catch(swallowAbort);
+          transition.finished.catch(swallowAbort);
+        }
+      }),
       withInMemoryScrolling({
         scrollPositionRestoration: 'top',
         anchorScrolling: 'enabled'

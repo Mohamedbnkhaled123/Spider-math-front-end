@@ -26,6 +26,7 @@ import {
 import {
   captureVideoFrameToFile,
   compressImageFileToWebP,
+  isAllowedRasterImageFile,
   revokeBlobPreviewUrls
 } from '../../utils/image-compression.util';
 
@@ -249,6 +250,11 @@ export class ImageCompressorUploaderComponent implements OnDestroy {
       return;
     }
 
+    if (files.some((file) => !isAllowedRasterImageFile(file))) {
+      this.errorMessage.set('صيغة الملف غير مدعومة. يرجى اختيار صورة صالحة (JPG / PNG / WebP).');
+      return;
+    }
+
     this.isProcessing.set(true);
     if (isPlatformBrowser(this.platformId)) {
       revokeBlobPreviewUrls(this.items());
@@ -416,6 +422,11 @@ export class ImageCompressorUploaderComponent implements OnDestroy {
     const list = this.items();
     if (list.length === 0) return;
 
+    if (list.some((item) => !isAllowedRasterImageFile(item.originalFile))) {
+      this.errorMessage.set('صيغة الملف غير مدعومة. يرجى اختيار صورة صالحة (JPG / PNG / WebP).');
+      return;
+    }
+
     this.isProcessing.set(true);
     const maxDim = this.uploadTarget() === 'question' ? 960 : 1280;
     try {
@@ -430,7 +441,9 @@ export class ImageCompressorUploaderComponent implements OnDestroy {
       }
       this.items.set([...list]);
     } catch (err) {
-      console.warn('Compression error, using original files:', err);
+      console.warn('Compression error:', err);
+      this.errorMessage.set('تعذر معالجة الصورة. يرجى اختيار صورة صالحة.');
+      return;
     } finally {
       this.isProcessing.set(false);
     }

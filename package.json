@@ -10,6 +10,7 @@
     "vercel-build": "node scripts/generate-seo-data.mjs && ng build --configuration production && node scripts/prepare-browser-index.mjs",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
+    "security:audit": "npm audit --omit=dev --audit-level=high",
     "compress:images": "python scripts/compress-images.py",
     "serve:prod": "node dist/spider-math-frontend/server/server.mjs",
     "serve:ssr:spider-math-frontend": "node dist/spider-math-frontend/server/server.mjs"
@@ -37,7 +38,7 @@
     "express": "^4.21.2",
     "katex": "^0.19.1",
     "lottie-web": "^5.13.0",
-    "pdfjs-dist": "^3.11.174",
+    "pdfjs-dist": "^4.10.38",
     "rxjs": "~7.8.1",
     "tslib": "^2.8.1",
     "zone.js": "~0.15.0"

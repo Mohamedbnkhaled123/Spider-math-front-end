@@ -4,6 +4,7 @@ import { Router } from '@angular/router';
 import { INotificationItem } from './notifications.models';
 import { AuthService } from '../auth/auth.service';
 import { playNotificationChimeSfx } from '../utils/web-audio-sfx.util';
+import { sanitizeInternalPath } from '../utils/safe-redirect.util';
 
 export interface IBrowserNotificationOptions {
   readonly title: string;
@@ -48,18 +49,18 @@ export class NotificationAlertService implements OnDestroy {
   }
 
   resolveActionUrl(url?: string | null): string {
-    if (!url) return '/';
-    if (url === '/dashboard') {
+    const safeUrl = sanitizeInternalPath(url, '/');
+    if (safeUrl === '/dashboard') {
       return this.authService.isSuperAdmin()
         ? '/admin'
         : this.authService.isParent()
           ? '/parent'
           : '/student';
     }
-    if (this.authService.isParent() && url.startsWith('/student')) {
+    if (this.authService.isParent() && safeUrl.startsWith('/student')) {
       return '/parent';
     }
-    return url;
+    return safeUrl;
   }
 
   toggleNotificationsEnabled(): void {

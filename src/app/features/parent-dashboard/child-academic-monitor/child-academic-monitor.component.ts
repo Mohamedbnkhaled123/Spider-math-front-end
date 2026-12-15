@@ -21,9 +21,9 @@ import {
   formatLocalizedDuration
 } from '../../../core/utils/bilingual-display.util';
 import {
-  buildYoutubeEmbedUrl,
   extractYoutubeVideoId,
-  isYoutubeCommunityPost
+  isYoutubeCommunityPost,
+  safeYoutubeEmbedUrl
 } from '../../../core/utils/youtube-url.util';
 
 /**
@@ -331,17 +331,16 @@ export class ChildAcademicMonitorComponent implements OnDestroy {
     const videoId = extractYoutubeVideoId(trimmed);
 
     if (videoId) {
-      const embedStr = buildYoutubeEmbedUrl(videoId, { autoplay: true });
       this.activeInPlatformSolution.set({
         rawUrl: trimmed,
-        embedUrl: embedStr ? this.sanitizer.bypassSecurityTrustResourceUrl(embedStr) : null,
+        embedUrl: safeYoutubeEmbedUrl(videoId, this.sanitizer, { autoplay: true }),
         type: 'VIDEO',
         title: this.langService.isArabic() ? 'فيديو الحل' : 'Video Solution'
       });
     } else {
       this.activeInPlatformSolution.set({
         rawUrl: trimmed,
-        embedUrl: this.sanitizer.bypassSecurityTrustResourceUrl(trimmed),
+        embedUrl: null,
         type: 'POST',
         title: this.langService.isArabic() ? 'منشور الحل' : 'Solution Post'
       });

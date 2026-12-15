@@ -137,18 +137,20 @@ export function parsePlacementGuestQueryParams(
     ? (params['countryCode'] as PlacementGulfCountry)
     : undefined;
 
+  const rawGrade = params['gradeLevel'] || params['grade'] || undefined;
+
   let intlDivision: PlacementIntlDivision | undefined;
   if (VALID_INTL_DIVISIONS.includes(params['divisionCode'])) {
     intlDivision = params['divisionCode'] as PlacementIntlDivision;
-  } else if (resolvedCurr === 'INTERNATIONAL' && params['gradeLevel']) {
-    intlDivision = detectInternationalDivisionForGrade(params['gradeLevel']);
+  } else if (resolvedCurr === 'INTERNATIONAL' && rawGrade) {
+    intlDivision = detectInternationalDivisionForGrade(rawGrade);
   }
 
   return {
     curriculum,
     gulfCountry,
     intlDivision,
-    gradeLevel: params['gradeLevel'] || undefined,
+    gradeLevel: rawGrade,
     term: params['term'] ? (params['term'] as AcademicTermCode) : undefined
   };
 }

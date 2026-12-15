@@ -402,5 +402,78 @@ describe('PlacementExamRunnerComponent', () => {
       returnFixture.detectChanges();
       expect(returnFixture.nativeElement.textContent).toContain('80%');
     });
+
+    it('should honor explicit URL curriculum and gradeLevel query params even when logged in as SUPER_ADMIN or STUDENT with another grade', () => {
+      const authService = TestBed.inject(AuthService);
+      const discoveryService = TestBed.inject(PublicDiscoveryService);
+      const route = TestBed.inject(ActivatedRoute);
+      const getPlacementSpy = spyOn(discoveryService, 'getPlacementTest').and.returnValue(of({
+        assessment_id: 'asm_prep3',
+        hasTest: true,
+        title: 'Prep 3 Placement',
+        curriculum: 'EGYPTIAN',
+        grade_level: 'PREP_3',
+        academic_term: 'TERM_1',
+        total_questions: 1,
+        time_limit_minutes: 15,
+        questions: [{
+          question_id: 'q1',
+          question_type: 'MCQ',
+          question_text: '2 + 2 = ?',
+          options: [{ option_text: '4' }],
+          points: 1
+        }]
+      }));
+
+      // 1. Logged-in student whose profile grade is BACC_11 explicitly selects PREP_3
+      authService.setSession('jwt_student_bacc11', {
+        _id: 'std_bacc11',
+        full_name: 'Student Bacc11',
+        email: 'bacc11@spidermath.edu',
+        role: 'STUDENT',
+        curriculum: 'EGYPTIAN',
+        grade_level: 'BACC_11',
+        academic_term: 'TERM_1'
+      });
+
+      const explicitParams = { curriculum: 'EGYPTIAN', gradeLevel: 'PREP_3', term: 'TERM_1' };
+      (route as any).snapshot = {
+        ...route.snapshot,
+        queryParams: explicitParams,
+        queryParamMap: convertToParamMap(explicitParams)
+      };
+      (route as any).queryParams = of(explicitParams);
+
+      const studentFixture = TestBed.createComponent(PlacementExamRunnerComponent);
+      studentFixture.detectChanges();
+
+      expect(studentFixture.componentInstance.curriculum()).toBe('EGYPTIAN');
+      expect(studentFixture.componentInstance.gradeLevel()).toBe('PREP_3');
+      expect(getPlacementSpy).toHaveBeenCalledWith('EGYPTIAN', 'PREP_3', 'TERM_1');
+      studentFixture.destroy();
+
+      // 2. Logged-in SUPER_ADMIN (no grade_level) explicitly selects PREP_1 (must NOT default to SEC_3)
+      getPlacementSpy.calls.reset();
+      authService.setSession('jwt_admin', {
+        _id: 'admin_1',
+        full_name: 'Eng. Heba',
+        email: 'admin@spidermath.edu',
+        role: 'SUPER_ADMIN'
+      });
+      const adminParams = { curriculum: 'EGYPTIAN', gradeLevel: 'PREP_1', term: 'TERM_1' };
+      (route as any).snapshot = {
+        ...route.snapshot,
+        queryParams: adminParams,
+        queryParamMap: convertToParamMap(adminParams)
+      };
+      (route as any).queryParams = of(adminParams);
+
+      const adminFixture = TestBed.createComponent(PlacementExamRunnerComponent);
+      adminFixture.detectChanges();
+
+      expect(adminFixture.componentInstance.gradeLevel()).toBe('PREP_1');
+      expect(getPlacementSpy).toHaveBeenCalledWith('EGYPTIAN', 'PREP_1', 'TERM_1');
+      adminFixture.destroy();
+    });
   });
 });
