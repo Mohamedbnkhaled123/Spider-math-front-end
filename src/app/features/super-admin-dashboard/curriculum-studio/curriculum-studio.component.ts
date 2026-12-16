@@ -32,6 +32,8 @@ import {
 } from '../../../core/constants/curriculum-tree.constant';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
 import { ViewTransitionService } from '../../../core/services/view-transition.service';
+import { UiReloadStateService } from '../../../core/services/ui-reload-state.service';
+import { ScrollRestorationService } from '../../../core/services/scroll-restoration.service';
 import { AssessmentDraftService } from '../../../core/offline-db/assessment-draft.service';
 import { AssessmentDraft } from '../../../core/offline-db/assessment-draft.models';
 import { AppIconComponent, AppIconName } from '../../../shared/components/app-icon/app-icon.component';
@@ -71,6 +73,7 @@ import { CurriculumAssessmentCreatorStore } from './services/curriculum-assessme
 import { ActiveGradesManagerComponent } from './active-grades-manager/active-grades-manager.component';
 import { UnitAndLectureModalsComponent } from './unit-and-lecture-modals/unit-and-lecture-modals.component';
 import { GradeStudentPreviewModalComponent } from './grade-student-preview-modal/grade-student-preview-modal.component';
+import { bindCurriculumStudioReloadState } from './curriculum-studio-reload.helper';
 
 export { sortGradesDescending };
 
@@ -111,6 +114,8 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
   readonly creatorStore = inject(CurriculumAssessmentCreatorStore);
   readonly editorStore = inject(AssessmentEditorStore);
   private readonly viewTransition = inject(ViewTransitionService);
+  private readonly reloadState = inject(UiReloadStateService);
+  private readonly scrollRestoration = inject(ScrollRestorationService);
 
   readonly editorModalRef = viewChild(AssessmentEditorModalComponent);
 
@@ -310,6 +315,14 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
         onConfirm('حذف السؤال', `حذف السؤال #${order}؟`, confirmFn, true, 'نعم، احذف السؤال', 'إلغاء'),
       onTriggerDraftAutoSave: (immediate) => this.triggerDraftAutoSave(immediate)
     });
+
+    bindCurriculumStudioReloadState(
+      this,
+      this.editorStore.editorActiveTab,
+      (asm) => toAssessmentItem(asm, getScope()),
+      this.reloadState,
+      this.scrollRestoration
+    );
   }
 
   ngOnInit(): void {

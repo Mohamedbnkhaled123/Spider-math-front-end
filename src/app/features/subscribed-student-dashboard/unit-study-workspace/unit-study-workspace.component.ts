@@ -2,6 +2,7 @@ import {
   Component,
   ChangeDetectionStrategy,
   ElementRef,
+  effect,
   signal,
   computed,
   inject,
@@ -31,6 +32,8 @@ import {
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
 import { ConfirmDialogService } from '../../../core/services/confirm-dialog.service';
 import { ViewTransitionService } from '../../../core/services/view-transition.service';
+import { UiReloadStateService } from '../../../core/services/ui-reload-state.service';
+import { ScrollRestorationService } from '../../../core/services/scroll-restoration.service';
 import { LessonLectureItem, UnitWorkspaceData, UnitAssessmentItem } from './unit-study-workspace.models';
 import { IPlaybackProgress } from '../../../shared/components/protected-youtube-player/protected-youtube-player.models';
 import { getUnitMathTheme } from '../../../core/utils/unit-math-art.util';
@@ -74,6 +77,11 @@ export class UnitStudyWorkspaceComponent implements OnInit, OnDestroy {
   readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly swrCache = inject(SwrCacheService);
   private readonly viewTransition = inject(ViewTransitionService);
+  private readonly reloadState = inject(UiReloadStateService);
+  private readonly scrollRestoration = inject(ScrollRestorationService);
+  private pendingReloadLectureId: string | null = null;
+  private pendingReloadTab: 'video' | 'pdf' | null = null;
+  private hasInitializedReloadSync = false;
   private querySub?: Subscription;
   private curriculumSub?: Subscription;
   private playbackTokenSub?: Subscription;
@@ -159,6 +167,21 @@ export class UnitStudyWorkspaceComponent implements OnInit, OnDestroy {
     this.activeLecture()?.blockingAssessments || []
   );
 
+  constructor() {
+    effect(() => {
+      const unitId = this.workspaceData().unitId;
+      const lectureId = this.selectedLectureId();
+      const tab = this.activeTab();
+      const filter = this.playlistFilter();
+      if (!this.hasInitializedReloadSync || !unitId) return;
+      this.reloadState.saveViewState(`student_unit_workspace:${unitId}`, {
+        selectedLectureId: lectureId || null,
+        activeTab: tab,
+        playlistFilter: filter
+      });
+    });
+  }
+
   sanitizeUnitIdAndExtractFallback(rawId: string | null): { unitId: string; fallbackLectureId: string | null } {
     if (!rawId) {
       return { unitId: '', fallbackLectureId: null };
@@ -215,6 +238,17 @@ export class UnitStudyWorkspaceComponent implements OnInit, OnDestroy {
     });
 
     if (unitId) {
+      const saved = this.reloadState.readReloadViewState<{
+        selectedLectureId?: string | null;
+        activeTab?: 'video' | 'pdf';
+        playlistFilter?: 'ALL' | 'VIDEOS' | 'FILES';
+      }>(`student_unit_workspace:${unitId}`);
+      if (saved) {
+        if (saved.playlistFilter) this.playlistFilter.set(saved.playlistFilter);
+        if (saved.selectedLectureId) this.pendingReloadLectureId = saved.selectedLectureId;
+        if (saved.activeTab) this.pendingReloadTab = saved.activeTab;
+      }
+      this.hasInitializedReloadSync = true;
       this.loadUnitCurriculum(unitId);
     }
   }
@@ -247,16 +281,27 @@ export class UnitStudyWorkspaceComponent implements OnInit, OnDestroy {
         this.isLoading.set(false);
         if (workspace.lectures?.length > 0) {
           const queryLecId = this.route.snapshot.queryParams['lectureId'] || this.fallbackLectureId;
+          const reloadLecId = !queryLecId ? this.pendingReloadLectureId : null;
           const currentId = fromCache ? '' : previousSelectedId;
           const target =
             (queryLecId ? workspace.lectures.find(l => l._id === queryLecId) : null) ||
+            (reloadLecId ? workspace.lectures.find(l => l._id === reloadLecId) : null) ||
             (currentId ? workspace.lectures.find(l => l._id === currentId) : null) ||
             null;
           if (target) {
             const sameLectureOnRevalidate = !fromCache && previousSelectedId === target._id;
             const lockStatusChanged = previousLocked !== (target.isAccessible === false);
             if (!sameLectureOnRevalidate || lockStatusChanged) {
+              const restoringFromReload = Boolean(reloadLecId && target._id === reloadLecId);
               this.selectLecture(target._id, !!queryLecId);
+              if (restoringFromReload) {
+                this.pendingReloadLectureId = null;
+                if (this.pendingReloadTab) {
+                  this.activeTab.set(this.pendingReloadTab);
+                  this.pendingReloadTab = null;
+                }
+                this.scrollRestoration.notifyDynamicViewRestored();
+              }
             }
           }
         }

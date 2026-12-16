@@ -1,5 +1,5 @@
 import {
-  Component, ChangeDetectionStrategy, inject, signal, computed, OnInit, OnDestroy, PLATFORM_ID, NgZone
+  Component, ChangeDetectionStrategy, effect, inject, signal, computed, OnInit, OnDestroy, PLATFORM_ID, NgZone
 } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -15,6 +15,7 @@ import { LangService } from '../../../core/seo-theme-i18n/lang.service';
 import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.component';
 import { CurriculumCode, AcademicTermCode, curriculumHasTerms } from '../../../core/constants/curriculum-tree.constant';
 import { PublicDiscoveryService } from '../../../core/services/public-discovery.service';
+import { UiReloadStateService } from '../../../core/services/ui-reload-state.service';
 import { ensureGoogleGsiScriptLoaded } from '../../../core/auth/google-gsi.util';
 import {
   getPendingPlacementResult, isValidMongoObjectId
@@ -46,8 +47,10 @@ export class LoginPageComponent implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly http = inject(HttpClient);
   private readonly discoveryService = inject(PublicDiscoveryService);
+  private readonly reloadState = inject(UiReloadStateService);
   private readonly ngZone = inject(NgZone);
   readonly langService = inject(LangService);
+  private hasInitLoginReload = false;
 
   readonly activeTab = signal<LoginTab>('student');
   readonly studentAuthMode = signal<StudentAuthMode>('login');
@@ -96,15 +99,25 @@ export class LoginPageComponent implements OnInit, OnDestroy {
 
   readonly regAvailableGrades = computed(() => {
     const curr = this.regCurriculum();
-    const subFilter = curr === 'GULF'
-      ? this.regCountry()
-      : (curr === 'INTERNATIONAL' ? this.regSelectedIntlDivision() : undefined);
+    const subFilter = curr === 'GULF' ? this.regCountry() : (curr === 'INTERNATIONAL' ? this.regSelectedIntlDivision() : undefined);
     return this.discoveryService.getAvailableGradesForCurriculum(curr, true, subFilter);
   });
+
+  constructor() {
+    effect(() => {
+      const tab = this.activeTab();
+      const mode = this.studentAuthMode();
+      if (this.hasInitLoginReload) this.reloadState.saveViewState('login_page_tab', { activeTab: tab, studentAuthMode: mode });
+    });
+  }
 
   ngOnInit(): void {
     const qp = this.route.snapshot.queryParams;
     const initState = resolvePlacementLoginInitState(qp, getPendingPlacementResult());
+    const savedTab = this.reloadState.readReloadViewState<{ activeTab?: LoginTab; studentAuthMode?: StudentAuthMode }>('login_page_tab');
+    if (savedTab?.activeTab) this.activeTab.set(savedTab.activeTab);
+    if (savedTab?.studentAuthMode) this.studentAuthMode.set(savedTab.studentAuthMode);
+    this.hasInitLoginReload = true;
 
     if (initState.isFromPlacementTest) {
       this.isFromPlacementTest.set(true);
@@ -535,10 +548,8 @@ export class LoginPageComponent implements OnInit, OnDestroy {
     this.pendingPollToken.set(pollToken);
     this.isPendingApprovalModalOpen.set(true);
     this.authService.setPendingDeviceApproval(true, {
-      deviceUuid: params.deviceUuid,
-      ...(studentId ? { studentId } : {}),
-      ...(studentCode ? { studentCode } : {}),
-      ...(pollToken ? { pollToken } : {})
+      deviceUuid: params.deviceUuid, ...(studentId ? { studentId } : {}),
+      ...(studentCode ? { studentCode } : {}), ...(pollToken ? { pollToken } : {})
     });
     this.startApprovalPolling();
   }
@@ -547,48 +558,35 @@ export class LoginPageComponent implements OnInit, OnDestroy {
     if (!result.token || !result.user) return;
     this.stopApprovalPolling();
     this.isPendingApprovalModalOpen.set(false);
-    this.pendingStudentId.set('');
-    this.pendingStudentCode.set('');
-    this.pendingPollToken.set('');
+    this.pendingStudentId.set(''); this.pendingStudentCode.set(''); this.pendingPollToken.set('');
     this.authService.setPendingDeviceApproval(false);
     this.authService.setSession(result.token, result.user);
     this.navigateStudentAfterAuth();
   }
 
-  private stopApprovalPolling(): void {
-    this.approvalPollHandle?.stop();
-    this.approvalPollHandle = null;
-  }
+  private stopApprovalPolling(): void { this.approvalPollHandle?.stop(); this.approvalPollHandle = null; }
 
   private getPendingDeviceContext() {
     return {
       deviceUuid: this.pendingDeviceUuid() || this.fingerprintService.getExistingDeviceUuidSync(),
-      studentId: this.pendingStudentId() || undefined,
-      studentCode: this.pendingStudentCode() || undefined,
+      studentId: this.pendingStudentId() || undefined, studentCode: this.pendingStudentCode() || undefined,
       pollToken: this.pendingPollToken() || this.authService.getPendingPollToken() || undefined
     };
   }
 
   private clearAuthFeedback(): void {
-    this.errorMessage.set(null);
-    this.successMessage.set(null);
-    this.googleAuthErrorMessage.set(null);
-    this.unregisteredGoogleEmail.set(null);
-    this.studentRequiresPinSetup.set(false);
-    this.studentRequiresPhoneVerification.set(false);
+    this.errorMessage.set(null); this.successMessage.set(null);
+    this.googleAuthErrorMessage.set(null); this.unregisteredGoogleEmail.set(null);
+    this.studentRequiresPinSetup.set(false); this.studentRequiresPhoneVerification.set(false);
     this.parentRequiresPinSetup.set(false);
   }
 
   private getPostAuthUrl(): string {
     return resolveStudentPostAuthUrl({
-      returnUrl: this.route.snapshot.queryParamMap.get('returnUrl'),
-      isFromPlacementTest: this.isFromPlacementTest(),
-      placementAttemptId: this.placementAttemptId(),
-      pendingAttemptId: getPendingPlacementResult()?.attemptId
+      returnUrl: this.route.snapshot.queryParamMap.get('returnUrl'), isFromPlacementTest: this.isFromPlacementTest(),
+      placementAttemptId: this.placementAttemptId(), pendingAttemptId: getPendingPlacementResult()?.attemptId
     });
   }
 
-  private navigateStudentAfterAuth(): void {
-    this.router.navigateByUrl(this.getPostAuthUrl());
-  }
+  private navigateStudentAfterAuth(): void { this.router.navigateByUrl(this.getPostAuthUrl()); }
 }

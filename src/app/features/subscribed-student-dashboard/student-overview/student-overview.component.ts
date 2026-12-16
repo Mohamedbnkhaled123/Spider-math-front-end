@@ -1,6 +1,7 @@
 import {
   Component,
   ChangeDetectionStrategy,
+  effect,
   signal,
   computed,
   inject,
@@ -17,6 +18,8 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
 import { SwrCacheService } from '../../../core/services/swr-cache.service';
 import { ViewTransitionService } from '../../../core/services/view-transition.service';
+import { UiReloadStateService } from '../../../core/services/ui-reload-state.service';
+import { ScrollRestorationService } from '../../../core/services/scroll-restoration.service';
 import { pickLocalizedLabel } from '../../../core/utils/bilingual-display.util';
 import {
   AcademicTermCode,
@@ -63,6 +66,9 @@ export class StudentOverviewComponent implements OnInit {
   readonly langService = inject(LangService);
   readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly viewTransition = inject(ViewTransitionService);
+  private readonly reloadState = inject(UiReloadStateService);
+  private readonly scrollRestoration = inject(ScrollRestorationService);
+  private hasInitializedReloadSync = false;
 
   readonly profileModal = viewChild(StudentProfileEditorModalComponent);
 
@@ -132,7 +138,31 @@ export class StudentOverviewComponent implements OnInit {
     if (!isPlatformBrowser(this.platformId)) {
       return;
     }
+    const saved = this.reloadState.readReloadViewState<{
+      expandedUnitId?: string | null;
+      isProfileModalOpen?: boolean;
+    }>('student_overview_ui');
+    if (saved) {
+      if (saved.expandedUnitId) this.expandedUnitId.set(saved.expandedUnitId);
+      if (saved.isProfileModalOpen) {
+        this.isProfileModalOpen.set(true);
+        this.scrollRestoration.notifyDynamicViewRestored();
+      }
+    }
+    this.hasInitializedReloadSync = true;
     this.facade.initialize();
+  }
+
+  constructor() {
+    effect(() => {
+      const expanded = this.expandedUnitId();
+      const profileOpen = this.isProfileModalOpen();
+      if (!this.hasInitializedReloadSync) return;
+      this.reloadState.saveViewState('student_overview_ui', {
+        expandedUnitId: expanded,
+        isProfileModalOpen: profileOpen
+      });
+    });
   }
 
   getStudentTrackBadgeLabel(): string {

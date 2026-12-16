@@ -6,6 +6,7 @@
     (click)="closeUnitPreview.emit()"
   >
     <div
+      data-restore-scroll="curriculum-syllabus-modal-body"
       class="relative w-full max-w-lg max-h-[calc(100dvh-5.5rem)] overflow-y-auto p-6 sm:p-7 rounded-3xl bg-surface-card border border-surface-border shadow-2xl space-y-5 cursor-default"
       (click)="$event.stopPropagation()"
     >
@@ -33,7 +34,7 @@
           {{ langService.isArabic() ? 'لا توجد محاضرات بعد.' : 'No lectures yet.' }}
         </div>
       } @else {
-        <div class="space-y-2 max-h-[400px] overflow-y-auto pe-2.5 sm:pe-3">
+        <div data-restore-scroll="curriculum-syllabus-lectures-list" class="space-y-2 max-h-[400px] overflow-y-auto pe-2.5 sm:pe-3">
           @for (lec of unitLectures(); track lec._id || lec.id) {
             <div
               (click)="lectureClicked.emit(lec)"

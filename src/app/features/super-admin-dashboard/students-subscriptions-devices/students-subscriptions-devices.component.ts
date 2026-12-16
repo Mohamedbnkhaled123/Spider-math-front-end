@@ -5,7 +5,6 @@ import {
   output,
   signal,
   computed,
-  effect,
   inject,
   OnInit
 } from '@angular/core';
@@ -30,7 +29,9 @@ import { StudentsDirectoryListComponent } from './students-directory-list/studen
 import { StudentSubscriptionsModalComponent } from './student-subscriptions-modal/student-subscriptions-modal.component';
 import { StudentPromotionModalComponent } from './student-promotion-modal/student-promotion-modal.component';
 import { StudentAccountModalsComponent } from './student-account-modals/student-account-modals.component';
-import { readSessionUiState, writeSessionUiState } from '../../../core/utils/session-ui-state.util';
+import { UiReloadStateService } from '../../../core/services/ui-reload-state.service';
+import { ScrollRestorationService } from '../../../core/services/scroll-restoration.service';
+import { bindStudentsDirectoryReloadState } from './students-reload-state.helper';
 
 /**
  * Spider Math Educational Platform (v2.2)
@@ -57,6 +58,8 @@ import { readSessionUiState, writeSessionUiState } from '../../../core/utils/ses
 export class StudentsSubscriptionsDevicesComponent implements OnInit {
   readonly langService = inject(LangService);
   private readonly api = inject(StudentsAdminApiService);
+  private readonly reloadState = inject(UiReloadStateService);
+  private readonly scrollRestoration = inject(ScrollRestorationService);
 
   // Inputs
   readonly studentsList = input.required<StudentAdminSummary[]>();
@@ -74,10 +77,7 @@ export class StudentsSubscriptionsDevicesComponent implements OnInit {
 
   // Search & Category State
   readonly searchQuery = signal<string>('');
-  readonly activeCategory = signal<
-    'ALL' | 'ACTIVE_STUDENTS' | 'INACTIVE_STUDENTS' | 'ARCHIVED' | 'PARENTS'
-  >(readSessionUiState<'ALL' | 'ACTIVE_STUDENTS' | 'INACTIVE_STUDENTS' | 'ARCHIVED' | 'PARENTS'>('spider_admin_students_cat_v1') || 'ALL');
-  private readonly _persistCategory = effect(() => writeSessionUiState('spider_admin_students_cat_v1', this.activeCategory()));
+  readonly activeCategory = signal<'ALL' | 'ACTIVE_STUDENTS' | 'INACTIVE_STUDENTS' | 'ARCHIVED' | 'PARENTS'>('ALL');
 
   // Exclude Admin / Teacher accounts
   readonly sanitizedStudents = computed(() =>
@@ -171,11 +171,10 @@ export class StudentsSubscriptionsDevicesComponent implements OnInit {
   readonly promotionSelectedIds = signal<Set<string>>(new Set());
   readonly promotionExcludedIds = signal<Set<string>>(new Set());
 
-  readonly activeSubscriptionsCount = computed(
-    () =>
-      this.studentActiveSubscriptions().filter(
-        (s) => (s.subscriptionStatus === 'ACTIVE' || s.subscriptionStatus === 'FROZEN') && !s.isExpired
-      ).length
+  readonly activeSubscriptionsCount = computed(() =>
+    this.studentActiveSubscriptions().filter(
+      (s) => (s.subscriptionStatus === 'ACTIVE' || s.subscriptionStatus === 'FROZEN') && !s.isExpired
+    ).length
   );
 
   readonly allAvailableUnits = computed(() => {
@@ -195,6 +194,10 @@ export class StudentsSubscriptionsDevicesComponent implements OnInit {
   readonly studentMatchingUnits = computed(() =>
     filterMatchingUnitsForStudent(this.studentForSubscriptions(), this.allAvailableUnits())
   );
+
+  constructor() {
+    bindStudentsDirectoryReloadState(this, this.reloadState, this.scrollRestoration);
+  }
 
   ngOnInit(): void {
     this.fetchDatabaseUnits();
@@ -220,9 +223,7 @@ export class StudentsSubscriptionsDevicesComponent implements OnInit {
     this.currentPage.set(1);
   }
 
-  setCategory(
-    cat: 'ALL' | 'ACTIVE_STUDENTS' | 'INACTIVE_STUDENTS' | 'ARCHIVED' | 'PARENTS'
-  ): void {
+  setCategory(cat: 'ALL' | 'ACTIVE_STUDENTS' | 'INACTIVE_STUDENTS' | 'ARCHIVED' | 'PARENTS'): void {
     this.activeCategory.set(cat);
     this.currentPage.set(1);
   }

@@ -1,5 +1,5 @@
 import {
-  Component, ChangeDetectionStrategy, signal, computed, inject,
+  Component, ChangeDetectionStrategy, effect, signal, computed, inject,
   OnInit, AfterViewInit, OnDestroy, NgZone, PLATFORM_ID
 } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
@@ -25,6 +25,8 @@ import { buildWhatsAppLink } from '../../../core/utils/whatsapp-link.util';
 import { TestimonialsService, TestimonialItem } from '../../../core/services/testimonials.service';
 import { SwrCacheService } from '../../../core/services/swr-cache.service';
 import { ViewTransitionService } from '../../../core/services/view-transition.service';
+import { UiReloadStateService } from '../../../core/services/ui-reload-state.service';
+import { ScrollRestorationService } from '../../../core/services/scroll-restoration.service';
 import { DEFAULT_TOP_THREE, DEFAULT_HONOR_LIST } from './landing-honor-board.defaults';
 import {
   splitHeadlineLines, resolveAnnouncementCopy, resolveTeacherProfileCopy,
@@ -69,6 +71,9 @@ export class LandingHomeComponent implements OnInit, AfterViewInit, OnDestroy {
   private readonly testimonialsService = inject(TestimonialsService);
   private readonly swrCache = inject(SwrCacheService);
   private readonly viewTransition = inject(ViewTransitionService);
+  private readonly reloadState = inject(UiReloadStateService);
+  private readonly scrollRestoration = inject(ScrollRestorationService);
+  private hasInitializedReloadSync = false;
 
   private testimonialsObserver?: IntersectionObserver;
   private hasRequestedTestimonials = false;
@@ -223,6 +228,26 @@ export class LandingHomeComponent implements OnInit, AfterViewInit, OnDestroy {
     this.langService.isArabic() ? 'واتساب' : 'WhatsApp'
   );
 
+  constructor() {
+    effect(() => {
+      const open = this.isPlacementModalOpen();
+      const curr = this.placementCurriculum();
+      const gulf = this.placementGulfCountry();
+      const intl = this.placementIntlDivision();
+      const grade = this.placementGrade();
+      const explorer = this.showFullCurriculumExplorer();
+      if (!this.hasInitializedReloadSync) return;
+      this.reloadState.saveViewState('landing_home_ui', {
+        isPlacementModalOpen: open,
+        placementCurriculum: curr,
+        placementGulfCountry: gulf,
+        placementIntlDivision: intl,
+        placementGrade: grade,
+        showFullCurriculumExplorer: explorer
+      });
+    });
+  }
+
   ngOnInit(): void {
     const hasPublicViewParam =
       this.route.snapshot.queryParamMap.get('view') === 'public' ||
@@ -251,6 +276,27 @@ export class LandingHomeComponent implements OnInit, AfterViewInit, OnDestroy {
       if (student.academic_term) this.selectedTerm.set(student.academic_term as AcademicTermCode);
       this.loadStudentUnits();
     }
+
+    const savedLanding = this.reloadState.readReloadViewState<{
+      isPlacementModalOpen?: boolean;
+      placementCurriculum?: CurriculumCode;
+      placementGulfCountry?: PlacementGulfCode;
+      placementIntlDivision?: PlacementIntlDivisionCode;
+      placementGrade?: string;
+      showFullCurriculumExplorer?: boolean;
+    }>('landing_home_ui');
+    if (savedLanding) {
+      if (savedLanding.showFullCurriculumExplorer) this.showFullCurriculumExplorer.set(true);
+      if (savedLanding.placementCurriculum) this.placementCurriculum.set(savedLanding.placementCurriculum);
+      if (savedLanding.placementGulfCountry) this.placementGulfCountry.set(savedLanding.placementGulfCountry);
+      if (savedLanding.placementIntlDivision) this.placementIntlDivision.set(savedLanding.placementIntlDivision);
+      if (savedLanding.placementGrade) this.placementGrade.set(savedLanding.placementGrade);
+      if (savedLanding.isPlacementModalOpen) {
+        this.isPlacementModalOpen.set(true);
+        this.scrollRestoration.notifyDynamicViewRestored();
+      }
+    }
+    this.hasInitializedReloadSync = true;
 
     if (!isPlatformBrowser(this.platformId)) {
       this.isLoading.set(false);

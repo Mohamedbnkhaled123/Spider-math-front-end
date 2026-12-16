@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, signal, computed, inject, OnInit, OnDestroy, PLATFORM_ID } from '@angular/core';
+import { Component, ChangeDetectionStrategy, effect, signal, computed, inject, OnInit, OnDestroy, PLATFORM_ID } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
@@ -7,6 +7,8 @@ import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.c
 import { AuthService } from '../../../core/auth/auth.service';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
 import { SwrCacheService } from '../../../core/services/swr-cache.service';
+import { UiReloadStateService } from '../../../core/services/ui-reload-state.service';
+import { ScrollRestorationService } from '../../../core/services/scroll-restoration.service';
 import { ChildAcademicMonitorComponent } from '../child-academic-monitor/child-academic-monitor.component';
 import { LinkedChildSummary, LinkChildRequestPayload } from './parent-shell.models';
 import { formatLastSeen } from '../../../core/utils/last-seen.util';
@@ -28,9 +30,13 @@ export class ParentShellComponent implements OnInit, OnDestroy {
   private readonly platformId = inject(PLATFORM_ID);
   private readonly http = inject(HttpClient);
   private readonly swrCache = inject(SwrCacheService);
+  private readonly reloadState = inject(UiReloadStateService);
+  private readonly scrollRestoration = inject(ScrollRestorationService);
   readonly authService = inject(AuthService);
   readonly langService = inject(LangService);
   private childrenSub?: Subscription;
+  private pendingReloadChildId: string | null = null;
+  private hasInitializedReloadSync = false;
 
   readonly linkedChildren = signal<LinkedChildSummary[]>([]);
   readonly selectedChildId = signal<string>('');
@@ -48,10 +54,47 @@ export class ParentShellComponent implements OnInit, OnDestroy {
     return this.linkedChildren().find((c) => c.studentId === id) ?? null;
   });
 
+  constructor() {
+    effect(() => {
+      const childId = this.selectedChildId();
+      const linkOpen = this.isLinkModalOpen();
+      if (!this.hasInitializedReloadSync) return;
+      this.reloadState.saveViewState('parent_shell_ui', {
+        selectedChildId: childId || null,
+        isLinkModalOpen: linkOpen
+      });
+    });
+
+    effect(() => {
+      const linkOpen = this.isLinkModalOpen();
+      const haCode = this.linkHaCode();
+      if (!this.hasInitializedReloadSync) return;
+      if (linkOpen) {
+        this.reloadState.scheduleDraftSave('parent_link_child_draft', { haCode });
+      } else {
+        this.reloadState.clearDraft('parent_link_child_draft');
+      }
+    });
+  }
+
   ngOnInit(): void {
     if (!isPlatformBrowser(this.platformId)) {
       return;
     }
+    const saved = this.reloadState.readReloadViewState<{
+      selectedChildId?: string | null;
+      isLinkModalOpen?: boolean;
+    }>('parent_shell_ui');
+    if (saved) {
+      if (saved.selectedChildId) this.pendingReloadChildId = saved.selectedChildId;
+      if (saved.isLinkModalOpen) {
+        this.isLinkModalOpen.set(true);
+        const draft = this.reloadState.readReloadDraft<{ haCode?: string }>('parent_link_child_draft');
+        if (draft?.haCode) this.linkHaCode.set(draft.haCode);
+        this.scrollRestoration.notifyDynamicViewRestored();
+      }
+    }
+    this.hasInitializedReloadSync = true;
     this.fetchLinkedChildren();
   }
 
@@ -92,7 +135,14 @@ export class ParentShellComponent implements OnInit, OnDestroy {
           return;
         }
         this.linkedChildren.set(children);
-        if (fromCache) {
+        const preferredId =
+          this.pendingReloadChildId && children.some((c) => c.studentId === this.pendingReloadChildId)
+            ? this.pendingReloadChildId
+            : null;
+        if (preferredId) {
+          this.pendingReloadChildId = null;
+          this.selectedChildId.set(preferredId);
+        } else if (fromCache) {
           if (children.length > 0 && !this.selectedChildId()) {
             this.selectedChildId.set(children[0].studentId);
           }

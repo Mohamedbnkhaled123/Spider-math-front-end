@@ -2,6 +2,7 @@ import {
   Component,
   ChangeDetectionStrategy,
   computed,
+  effect,
   signal,
   inject,
   OnInit,
@@ -23,6 +24,8 @@ import { LangService } from '../../../core/seo-theme-i18n/lang.service';
 import { AssessmentDraftService } from '../../../core/offline-db/assessment-draft.service';
 import { AssessmentDraft } from '../../../core/offline-db/assessment-draft.models';
 import { UiLayoutService } from '../../../core/services/ui-layout.service';
+import { UiReloadStateService } from '../../../core/services/ui-reload-state.service';
+import { ScrollRestorationService } from '../../../core/services/scroll-restoration.service';
 import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.component';
 import { ISliceResult } from '../../../shared/components/manual-image-slicer-modal/manual-image-slicer-modal.models';
 import {
@@ -33,7 +36,7 @@ import {
 import { AdminCurriculumFilterBarComponent } from '../shared/admin-curriculum-filter-bar/admin-curriculum-filter-bar.component';
 import { AdminDraftBannerComponent } from '../shared/admin-draft-banner/admin-draft-banner.component';
 import { AdminConfirmDialogComponent } from '../shared/admin-confirm-dialog/admin-confirm-dialog.component';
-import { AssessmentItem } from './assessment-studio.models';
+import { AssessmentItem, AssessmentSettingsFormValue } from './assessment-studio.models';
 import {
   formatAssessmentScheduleIso,
   formatDraftTimestamp
@@ -65,10 +68,21 @@ export class AssessmentStudioComponent implements OnInit, OnDestroy {
   readonly langService = inject(LangService);
   readonly draftService = inject(AssessmentDraftService);
   private readonly uiLayoutService = inject(UiLayoutService);
+  private readonly reloadState = inject(UiReloadStateService);
+  private readonly scrollRestoration = inject(ScrollRestorationService);
   readonly catalog = inject(AdminCurriculumCatalogService);
   private readonly studioService = inject(AssessmentStudioService);
   readonly editorStore = inject(AssessmentEditorStore);
   readonly catalogStore = inject(AssessmentStudioCatalogStore);
+
+  private pendingReloadEditor: {
+    assessmentId: string;
+    tab: 'SETTINGS' | 'QUESTIONS';
+    moduleFilterTab: 'ALL' | 1 | 2;
+    editingQuestionId: string | null;
+    isQuestionDrawerOpen: boolean;
+  } | null = null;
+  private hasAppliedInitialReloadState = false;
 
   readonly toastTriggered = output<{ text: string; type: 'success' | 'warning' | 'error' }>();
 
@@ -226,11 +240,97 @@ export class AssessmentStudioComponent implements OnInit, OnDestroy {
         ),
       onTriggerDraftAutoSave: (immediate) => this.triggerDraftAutoSave(immediate)
     });
+
+    // Persist active modal, tab, editing question, and "See More" count for exact reload recovery
+    effect(() => {
+      const editorOpen = this.isEditorOpen();
+      const active = this.activeAssessment();
+      const createOpen = this.isCreateModalOpen();
+      const visible = this.visibleCount();
+      if (!this.hasAppliedInitialReloadState) return;
+      this.reloadState.saveViewState('admin_assessment_studio', {
+        visibleCount: visible,
+        createModalOpen: createOpen,
+        editor:
+          editorOpen && active?.id
+            ? {
+                assessmentId: active.id,
+                tab: this.editorActiveTab(),
+                moduleFilterTab: this.moduleFilterTab(),
+                editingQuestionId: this.editingQuestionId(),
+                isQuestionDrawerOpen: this.editorStore.isQuestionDrawerOpen()
+              }
+            : null
+      });
+    });
+
+    effect(() => {
+      const createOpen = this.isCreateModalOpen();
+      const form = this.createForm();
+      if (!this.hasAppliedInitialReloadState) return;
+      if (createOpen) {
+        this.reloadState.scheduleDraftSave('admin_assessment_create_draft', form);
+      } else {
+        this.reloadState.clearDraft('admin_assessment_create_draft');
+      }
+    });
+
+    effect(() => {
+      const target = this.pendingReloadEditor;
+      const list = this.assessmentsList();
+      if (!target || !list.length) return;
+      const match = list.find((a) => a.id === target.assessmentId);
+      if (!match) return;
+      this.pendingReloadEditor = null;
+      this.openEditor(match, target.tab);
+      this.editorStore.moduleFilterTab.set(target.moduleFilterTab);
+      if (target.editingQuestionId && !this.editingQuestionId()) {
+        const q = (this.activeAssessment()?.questions || []).find(
+          (item) => item.id === target.editingQuestionId
+        );
+        if (q) this.editQuestion(q);
+      }
+      if (target.isQuestionDrawerOpen) {
+        this.editorStore.isQuestionDrawerOpen.set(true);
+      }
+      this.scrollRestoration.notifyDynamicViewRestored();
+    });
   }
 
   ngOnInit(): void {
     this.uiLayoutService.suppressFooter(true);
+    const saved = this.reloadState.readReloadViewState<{
+      visibleCount?: number;
+      createModalOpen?: boolean;
+      editor?: {
+        assessmentId: string;
+        tab: 'SETTINGS' | 'QUESTIONS';
+        moduleFilterTab: 'ALL' | 1 | 2;
+        editingQuestionId: string | null;
+        isQuestionDrawerOpen: boolean;
+      } | null;
+    }>('admin_assessment_studio');
+
     this.catalogStore.initCatalog();
+
+    if (saved) {
+      if (typeof saved.visibleCount === 'number' && saved.visibleCount > this.visibleStep) {
+        this.visibleCount.set(saved.visibleCount);
+      }
+      if (saved.createModalOpen) {
+        this.openCreateModal();
+        const draft = this.reloadState.readReloadDraft<Partial<AssessmentSettingsFormValue>>(
+          'admin_assessment_create_draft'
+        );
+        if (draft) {
+          this.createForm.update((curr) => ({ ...curr, ...draft }));
+        }
+        this.scrollRestoration.notifyDynamicViewRestored();
+      } else if (saved.editor?.assessmentId) {
+        this.pendingReloadEditor = saved.editor;
+      }
+    }
+    this.hasAppliedInitialReloadState = true;
   }
 
   ngOnDestroy(): void {

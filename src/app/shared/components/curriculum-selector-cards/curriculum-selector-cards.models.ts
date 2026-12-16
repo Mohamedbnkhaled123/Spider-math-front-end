@@ -189,6 +189,7 @@ export interface IPersistedCurriculumPanelState {
   readonly stageFilter: StageFilterType;
   readonly gulfCountry: 'SA' | 'QA' | 'AE' | 'KW';
   readonly intlDivision: 'AMERICAN_CURRICULUM' | 'BRITISH_CURRICULUM';
+  readonly previewUnitId?: string | null;
 }
 
 export const CURRICULUM_PANEL_STORAGE_KEY = 'spider_math_curriculum_panel_v1';

@@ -40,6 +40,8 @@ import { SubmissionsDeleteModalComponent } from './submissions-delete-modal/subm
 import { GradingSubmissionsStore } from './services/grading-submissions.store';
 import { GradingCanvasInspectorStore } from './services/grading-canvas-inspector.store';
 import { readSessionUiState, writeSessionUiState } from '../../../core/utils/session-ui-state.util';
+import { UiReloadStateService } from '../../../core/services/ui-reload-state.service';
+import { ScrollRestorationService } from '../../../core/services/scroll-restoration.service';
 
 // Re-export shared pure utilities for backwards compatibility with existing imports and specs
 export {
@@ -85,6 +87,12 @@ export class InteractiveGradingStudioComponent implements OnInit {
   readonly catalog = inject(AdminCurriculumCatalogService);
   readonly submissionsStore = inject(GradingSubmissionsStore);
   readonly inspectorStore = inject(GradingCanvasInspectorStore);
+  private readonly reloadState = inject(UiReloadStateService);
+  private readonly scrollRestoration = inject(ScrollRestorationService);
+
+  private pendingReloadAnswersId: string | null = null;
+  private pendingReloadCanvasId: string | null = null;
+  private hasAppliedReloadState = false;
 
   // Inputs & Outputs
   readonly pendingSubmissions = input.required<PendingEssayGrading[]>();
@@ -173,12 +181,123 @@ export class InteractiveGradingStudioComponent implements OnInit {
       onGradingSubmitted: (item) => this.gradingSubmitted.emit(item)
     });
     effect(() => {
-      writeSessionUiState(this.GRADING_TAB_STORAGE_KEY, this.activeStudioTab());
+      const tab = this.activeStudioTab();
+      writeSessionUiState(this.GRADING_TAB_STORAGE_KEY, tab);
+      if (!this.hasAppliedReloadState) return;
+      this.reloadState.saveViewState('admin_grading_studio', {
+        tab,
+        statusFilter: this.activeStatusFilter(),
+        searchQuery: this.searchQuery(),
+        viewGroupingMode: this.viewGroupingMode(),
+        currentPage: this.currentPage(),
+        showHidden: this.showHiddenSubmissions(),
+        expandedStudentKeys: Array.from(this.expandedStudentKeys()),
+        curriculum: this.selectedCurriculum(),
+        gulfCountry: this.selectedGulfCountry(),
+        intlDivision: this.selectedIntlDivision(),
+        grade: this.selectedGrade(),
+        term: this.selectedTerm(),
+        answersModalSubmissionId: this.isAnswersModalOpen()
+          ? this.selectedSubmissionForReview()?.id || null
+          : null,
+        canvasGradingItemId: this.isGradingModalOpen()
+          ? this.currentGradingItem()?.id || null
+          : null
+      });
+    });
+
+    effect(() => {
+      const targetId = this.pendingReloadAnswersId;
+      const list = this.allSubmissions();
+      if (!targetId || !list.length) return;
+      const match = list.find((s) => s.id === targetId);
+      if (!match) return;
+      this.pendingReloadAnswersId = null;
+      this.openAnswersInspector(match);
+      const noteDraft = this.reloadState.readReloadDraft<{ submissionId?: string; note?: string }>(
+        'admin_grading_note_draft'
+      );
+      if (noteDraft?.submissionId === match.id && typeof noteDraft.note === 'string') {
+        this.inspectorStore.updateSelectedTeacherNote(noteDraft.note);
+        this.selectedSubmissionForReview.set({ ...match, teacherFeedbackNotes: noteDraft.note });
+      }
+      this.scrollRestoration.notifyDynamicViewRestored();
+    });
+
+    effect(() => {
+      const targetId = this.pendingReloadCanvasId;
+      const pending = this.pendingSubmissions();
+      if (!targetId || !pending.length) return;
+      const match = pending.find((p) => p.id === targetId);
+      if (!match) return;
+      this.pendingReloadCanvasId = null;
+      this.openGrading(match);
+      const canvasDraft = this.reloadState.readReloadDraft<{
+        itemId?: string;
+        awardedScore?: number;
+        generalTeacherNote?: string;
+        mistakes?: PendingEssayGrading['mistakes'];
+      }>('admin_grading_canvas_draft');
+      const current = this.currentGradingItem();
+      if (current && canvasDraft?.itemId === match.id) {
+        this.currentGradingItem.set({
+          ...current,
+          awardedScore:
+            typeof canvasDraft.awardedScore === 'number'
+              ? canvasDraft.awardedScore
+              : current.awardedScore,
+          generalTeacherNote:
+            typeof canvasDraft.generalTeacherNote === 'string'
+              ? canvasDraft.generalTeacherNote
+              : current.generalTeacherNote,
+          mistakes: Array.isArray(canvasDraft.mistakes) ? canvasDraft.mistakes : current.mistakes
+        });
+      }
+      this.scrollRestoration.notifyDynamicViewRestored();
     });
   }
 
   ngOnInit(): void {
+    const saved = this.reloadState.readReloadViewState<{
+      tab?: 'SUBMISSIONS' | 'CANVAS';
+      statusFilter?: 'ALL' | 'PENDING' | 'PUBLISHED' | 'IN_PROGRESS';
+      searchQuery?: string;
+      viewGroupingMode?: 'BY_STUDENT' | 'BY_SUBMISSION';
+      currentPage?: number;
+      showHidden?: boolean;
+      expandedStudentKeys?: string[];
+      curriculum?: 'ALL' | CurriculumCode;
+      gulfCountry?: 'ALL' | AdminGulfCountryCode;
+      intlDivision?: 'ALL' | AdminIntlDivisionCode;
+      grade?: string;
+      term?: 'ALL' | AcademicTermCode;
+      answersModalSubmissionId?: string | null;
+      canvasGradingItemId?: string | null;
+    }>('admin_grading_studio');
+
     this.submissionsStore.init();
+
+    if (saved) {
+      if (saved.tab === 'SUBMISSIONS' || saved.tab === 'CANVAS') this.activeStudioTab.set(saved.tab);
+      if (saved.statusFilter) this.submissionsStore.activeStatusFilter.set(saved.statusFilter);
+      if (typeof saved.searchQuery === 'string') this.submissionsStore.searchQuery.set(saved.searchQuery);
+      if (saved.viewGroupingMode) this.submissionsStore.viewGroupingMode.set(saved.viewGroupingMode);
+      if (typeof saved.showHidden === 'boolean') this.submissionsStore.showHiddenSubmissions.set(saved.showHidden);
+      if (Array.isArray(saved.expandedStudentKeys)) {
+        this.submissionsStore.expandedStudentKeys.set(new Set(saved.expandedStudentKeys));
+      }
+      if (saved.curriculum) this.submissionsStore.selectedCurriculum.set(saved.curriculum);
+      if (saved.gulfCountry) this.submissionsStore.selectedGulfCountry.set(saved.gulfCountry);
+      if (saved.intlDivision) this.submissionsStore.selectedIntlDivision.set(saved.intlDivision);
+      if (saved.grade) this.submissionsStore.selectedGrade.set(saved.grade);
+      if (saved.term) this.submissionsStore.selectedTerm.set(saved.term);
+      if (typeof saved.currentPage === 'number' && saved.currentPage >= 1) {
+        this.submissionsStore.currentPage.set(saved.currentPage);
+      }
+      if (saved.answersModalSubmissionId) this.pendingReloadAnswersId = saved.answersModalSubmissionId;
+      if (saved.canvasGradingItemId) this.pendingReloadCanvasId = saved.canvasGradingItemId;
+    }
+    this.hasAppliedReloadState = true;
   }
 
   @HostListener('document:keydown.escape')
@@ -288,6 +407,7 @@ export class InteractiveGradingStudioComponent implements OnInit {
     this.inspectorStore.openAnswersInspector(sub);
   }
   closeAnswersInspector(): void {
+    this.reloadState.clearDraft('admin_grading_note_draft');
     this.inspectorStore.closeAnswersInspector();
   }
   onEssayGradeRequested(req: EssayGradeRequest): void {
@@ -345,12 +465,34 @@ export class InteractiveGradingStudioComponent implements OnInit {
   }
   updateSelectedTeacherNote(note: string): void {
     this.inspectorStore.updateSelectedTeacherNote(note);
+    const sub = this.selectedSubmissionForReview();
+    if (sub?.id) {
+      this.reloadState.scheduleDraftSave('admin_grading_note_draft', {
+        submissionId: sub.id,
+        note
+      });
+    }
   }
   saveTeacherNoteInModal(sub: AllQuizSubmissionItem): void {
+    this.reloadState.clearDraft('admin_grading_note_draft');
     this.inspectorStore.saveTeacherNoteInModal(sub);
   }
   openGrading(item: PendingEssayGrading): void {
     this.inspectorStore.openGrading(item);
+  }
+  closeGradingModal(): void {
+    this.reloadState.clearDraft('admin_grading_canvas_draft');
+    this.isGradingModalOpen.set(false);
+  }
+  saveCanvasGradingDraft(): void {
+    const item = this.currentGradingItem();
+    if (!item || !this.isGradingModalOpen()) return;
+    this.reloadState.scheduleDraftSave('admin_grading_canvas_draft', {
+      itemId: item.id,
+      awardedScore: item.awardedScore,
+      generalTeacherNote: item.generalTeacherNote,
+      mistakes: item.mistakes
+    });
   }
   zoomIn(): void {
     this.inspectorStore.zoomIn();
@@ -375,11 +517,14 @@ export class InteractiveGradingStudioComponent implements OnInit {
   }
   addMistakeCase(): void {
     this.inspectorStore.addMistakeCase();
+    this.saveCanvasGradingDraft();
   }
   removeMistakeCase(index: number): void {
     this.inspectorStore.removeMistakeCase(index);
+    this.saveCanvasGradingDraft();
   }
   publishFinalGrade(): void {
+    this.reloadState.clearDraft('admin_grading_canvas_draft');
     this.inspectorStore.publishFinalGrade();
   }
 }

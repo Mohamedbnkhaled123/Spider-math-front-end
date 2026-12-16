@@ -37,7 +37,7 @@
       </div>
 
       <!-- Modal Scrollable Body -->
-      <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3.5 sm:p-6 space-y-4 custom-scrollbar">
+      <div data-restore-scroll="student-profile-modal-body" class="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3.5 sm:p-6 space-y-4 custom-scrollbar">
         @if (profileErrorMessage()) {
           <div class="p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/25 text-xs font-bold text-rose-500 flex items-center gap-2 animate-shake">
             <app-icon name="alert-circle" [size]="16" className="shrink-0" />

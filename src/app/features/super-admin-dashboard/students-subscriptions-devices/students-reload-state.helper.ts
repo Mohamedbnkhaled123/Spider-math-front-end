@@ -1,0 +1,147 @@
+import { effect } from '@angular/core';
+import { UiReloadStateService } from '../../../core/services/ui-reload-state.service';
+import { ScrollRestorationService } from '../../../core/services/scroll-restoration.service';
+import { PromotionMode, StudentAdminSummary } from './students-subscriptions-devices.models';
+
+export type StudentsCategoryTab =
+  | 'ALL'
+  | 'ACTIVE_STUDENTS'
+  | 'INACTIVE_STUDENTS'
+  | 'ARCHIVED'
+  | 'PARENTS';
+
+export interface IStudentsReloadSnapshot {
+  readonly category: StudentsCategoryTab;
+  readonly searchQuery: string;
+  readonly currentPage: number;
+  readonly subscriptionsModalStudentId: string | null;
+  readonly activationUnitId: string;
+  readonly activationScope: 'FULL' | 'ASSESSMENTS_ONLY';
+  readonly devicesModalStudentId: string | null;
+  readonly xpModalStudentId: string | null;
+  readonly xpDefaultAmount: number;
+  readonly isPromotionModalOpen: boolean;
+  readonly promotionMode: PromotionMode;
+}
+
+export interface IStudentsReloadHost {
+  readonly sanitizedStudents: () => StudentAdminSummary[];
+  readonly activeCategory: { (): StudentsCategoryTab; set: (v: StudentsCategoryTab) => void };
+  readonly searchQuery: { (): string; set: (v: string) => void };
+  readonly currentPage: { (): number; set: (v: number) => void };
+  readonly isSubscriptionsModalOpen: () => boolean;
+  readonly studentForSubscriptions: () => StudentAdminSummary | null;
+  readonly activationUnitId: { (): string; set: (v: string) => void };
+  readonly activationScope: { (): 'FULL' | 'ASSESSMENTS_ONLY'; set: (v: 'FULL' | 'ASSESSMENTS_ONLY') => void };
+  readonly selectedStudentForDevices: { (): StudentAdminSummary | null; set: (v: StudentAdminSummary | null) => void };
+  readonly studentForXp: { (): StudentAdminSummary | null; set: (v: StudentAdminSummary | null) => void };
+  readonly xpDefaultAmount: { (): number; set: (v: number) => void };
+  readonly isPromotionModalOpen: () => boolean;
+  readonly promotionMode: () => PromotionMode;
+  openSubscriptionsModal: (student: StudentAdminSummary) => void;
+  openPromotionModal: (mode?: PromotionMode) => void;
+}
+
+const VIEW_KEY = 'admin_students_directory';
+
+/**
+ * Connects StudentsSubscriptionsDevicesComponent to UiReloadStateService so active filters,
+ * pagination, and open non-destructive modals (subscriptions, devices, XP, promotion)
+ * restore seamlessly across browser reloads. Never restores destructive delete dialogs.
+ */
+export function bindStudentsDirectoryReloadState(
+  host: IStudentsReloadHost,
+  reloadState: UiReloadStateService,
+  scrollRestoration: ScrollRestorationService
+): void {
+  const saved = reloadState.readReloadViewState<IStudentsReloadSnapshot>(VIEW_KEY);
+  let pendingSubsId = saved?.subscriptionsModalStudentId ?? null;
+  let pendingDevicesId = saved?.devicesModalStudentId ?? null;
+  let pendingXpId = saved?.xpModalStudentId ?? null;
+  let initialized = false;
+
+  if (saved) {
+    if (saved.category) host.activeCategory.set(saved.category);
+    if (typeof saved.searchQuery === 'string') host.searchQuery.set(saved.searchQuery);
+    if (typeof saved.currentPage === 'number' && saved.currentPage >= 1) {
+      host.currentPage.set(saved.currentPage);
+    }
+    if (saved.activationScope === 'FULL' || saved.activationScope === 'ASSESSMENTS_ONLY') {
+      host.activationScope.set(saved.activationScope);
+    }
+    if (typeof saved.xpDefaultAmount === 'number') {
+      host.xpDefaultAmount.set(saved.xpDefaultAmount);
+    }
+    if (saved.isPromotionModalOpen) {
+      host.openPromotionModal(saved.promotionMode || 'GRADE');
+      scrollRestoration.notifyDynamicViewRestored();
+    }
+  }
+  initialized = true;
+
+  effect(() => {
+    const category = host.activeCategory();
+    const searchQuery = host.searchQuery();
+    const currentPage = host.currentPage();
+    const subsOpen = host.isSubscriptionsModalOpen();
+    const subsStudentId = subsOpen ? (host.studentForSubscriptions()?.id ?? null) : null;
+    const activationUnitId = host.activationUnitId();
+    const activationScope = host.activationScope();
+    const devicesStudentId = host.selectedStudentForDevices()?.id ?? null;
+    const xpStudentId = host.studentForXp()?.id ?? null;
+    const xpDefaultAmount = host.xpDefaultAmount();
+    const promoOpen = host.isPromotionModalOpen();
+    const promoMode = host.promotionMode();
+
+    if (!initialized) return;
+
+    reloadState.saveViewState<IStudentsReloadSnapshot>(VIEW_KEY, {
+      category,
+      searchQuery,
+      currentPage,
+      subscriptionsModalStudentId: subsStudentId,
+      activationUnitId,
+      activationScope,
+      devicesModalStudentId: devicesStudentId,
+      xpModalStudentId: xpStudentId,
+      xpDefaultAmount,
+      isPromotionModalOpen: promoOpen,
+      promotionMode: promoMode
+    });
+  });
+
+  effect(() => {
+    const list = host.sanitizedStudents();
+    if (!list.length) return;
+
+    if (pendingSubsId) {
+      const target = list.find((s) => s.id === pendingSubsId);
+      if (target) {
+        pendingSubsId = null;
+        host.openSubscriptionsModal(target);
+        if (saved?.activationUnitId) {
+          host.activationUnitId.set(saved.activationUnitId);
+        }
+        scrollRestoration.notifyDynamicViewRestored();
+      }
+    }
+
+    if (pendingDevicesId) {
+      const target = list.find((s) => s.id === pendingDevicesId);
+      if (target) {
+        pendingDevicesId = null;
+        host.selectedStudentForDevices.set(target);
+        scrollRestoration.notifyDynamicViewRestored();
+      }
+    }
+
+    if (pendingXpId) {
+      const target = list.find((s) => s.id === pendingXpId);
+      if (target) {
+        pendingXpId = null;
+        host.studentForXp.set(target);
+        scrollRestoration.notifyDynamicViewRestored();
+      }
+    }
+  });
+}

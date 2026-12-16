@@ -11,6 +11,7 @@ import {
 import { YoutubeSolutionModalComponent } from '../../../shared/components/youtube-solution-modal/youtube-solution-modal.component';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
 import { SwrCacheService } from '../../../core/services/swr-cache.service';
+import { UiReloadStateService } from '../../../core/services/ui-reload-state.service';
 import { ChildAcademicReport, ChildSubmissionSummary, ChildUnitWatchMetric } from './child-academic-monitor.models';
 import { ChildSubmissionsReportComponent } from './child-submissions-report/child-submissions-report.component';
 import { formatLastSeen } from '../../../core/utils/last-seen.util';
@@ -51,6 +52,7 @@ export class ChildAcademicMonitorComponent implements OnDestroy {
   private readonly platformId = inject(PLATFORM_ID);
   private readonly http = inject(HttpClient);
   private readonly swrCache = inject(SwrCacheService);
+  private readonly reloadState = inject(UiReloadStateService);
   private readonly sanitizer = inject(DomSanitizer);
   readonly langService = inject(LangService);
 
@@ -96,7 +98,10 @@ export class ChildAcademicMonitorComponent implements OnDestroy {
         return;
       }
       const id = this.childId();
-      this.expandedUnitId.set(null);
+      const saved = id
+        ? this.reloadState.readReloadViewState<{ expandedUnitId?: string | null }>(`parent_child_monitor:${id}`)
+        : null;
+      this.expandedUnitId.set(saved?.expandedUnitId ?? null);
       this.activeInPlatformSolution.set(null);
       if (id) {
         this.fetchAcademicReport(id);
@@ -105,6 +110,13 @@ export class ChildAcademicMonitorComponent implements OnDestroy {
         this.activeChildRequestId = '';
         this.report.set(null);
       }
+    });
+
+    effect(() => {
+      const id = this.childId();
+      const expanded = this.expandedUnitId();
+      if (!id || !isPlatformBrowser(this.platformId)) return;
+      this.reloadState.saveViewState(`parent_child_monitor:${id}`, { expandedUnitId: expanded });
     });
   }
 

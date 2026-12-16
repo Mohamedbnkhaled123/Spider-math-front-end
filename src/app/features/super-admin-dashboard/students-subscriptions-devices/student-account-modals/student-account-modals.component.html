@@ -1,7 +1,7 @@
 <!-- MODAL 1: XP Bonus & Penalty Adjustment -->
 @if (xpStudent(); as student) {
   <div class="fixed inset-0 z-layer-modal bg-black/35 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 pt-16 sm:pt-20 overflow-y-auto">
-    <div class="w-full max-w-md max-h-[calc(100dvh-5.5rem)] min-h-0 overflow-y-auto rounded-3xl border border-surface-border bg-surface-card p-4 sm:p-6 shadow-2xl space-y-4 animate-scale-up text-xs">
+    <div data-restore-scroll="student-xp-modal-body" class="w-full max-w-md max-h-[calc(100dvh-5.5rem)] min-h-0 overflow-y-auto rounded-3xl border border-surface-border bg-surface-card p-4 sm:p-6 shadow-2xl space-y-4 animate-scale-up text-xs">
       <div class="flex items-center justify-between pb-3 border-b border-surface-border">
         <h3 class="text-sm font-black text-text-primary">
           {{
@@ -91,7 +91,7 @@
         </button>
       </div>
 
-      <div class="p-4 space-y-2.5 overflow-y-auto flex-1 min-h-0 overscroll-contain">
+      <div data-restore-scroll="student-devices-modal-body" class="p-4 space-y-2.5 overflow-y-auto flex-1 min-h-0 overscroll-contain">
         @if ((devStudent.approvedDevicesList || []).length === 0) {
           <div class="py-8 text-center text-text-muted">
             <app-icon name="lock" [size]="24" className="mx-auto mb-2 opacity-40" />

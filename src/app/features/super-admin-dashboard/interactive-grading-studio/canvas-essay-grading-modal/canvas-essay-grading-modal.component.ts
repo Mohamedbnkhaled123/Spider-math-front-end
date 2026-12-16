@@ -34,4 +34,5 @@ export class CanvasEssayGradingModalComponent {
   readonly addMistakeRequested = output<void>();
   readonly removeMistakeRequested = output<number>();
   readonly publishRequested = output<void>();
+  readonly draftChanged = output<void>();
 }

@@ -115,6 +115,7 @@ export class CurriculumSelectorCardsComponent implements OnInit, AfterViewInit, 
   private isCurriculumTreeRequested = false;
   private isActiveGradesRequested = false;
   private hasInitializedPanelState = false;
+  private pendingReloadPreviewUnitId: string | null = null;
   private readonly timers = new Map<string, ReturnType<typeof setTimeout>>();
 
   readonly supportWhatsappNumber = computed<string>(() => {
@@ -201,8 +202,17 @@ export class CurriculumSelectorCardsComponent implements OnInit, AfterViewInit, 
       writeSessionUiState<IPersistedCurriculumPanelState>(CURRICULUM_PANEL_STORAGE_KEY, this.isTrackModalOpen() ? {
         curriculumCode: this.selectedCurriculumCode(), gradeCode: this.selectedGradeCode(),
         modalStep: this.modalStep(), stageFilter: this.activeStageFilter(),
-        gulfCountry: this.selectedGulfCountry(), intlDivision: this.selectedIntlDivision()
+        gulfCountry: this.selectedGulfCountry(), intlDivision: this.selectedIntlDivision(),
+        previewUnitId: this.selectedUnitForPreview()?._id || null
       } : null);
+    });
+
+    effect(() => {
+      const targetId = this.pendingReloadPreviewUnitId;
+      const units = this.publishedUnits();
+      if (!targetId || !units.length) return;
+      const match = units.find((u) => (u._id || u.id) === targetId);
+      if (match) { this.pendingReloadPreviewUnitId = null; this.openUnitPreview(match); }
     });
   }
 
@@ -221,6 +231,7 @@ export class CurriculumSelectorCardsComponent implements OnInit, AfterViewInit, 
       if (saved.stageFilter) this.activeStageFilter.set(saved.stageFilter);
       if (saved.gradeCode) this.selectedGradeCode.set(saved.gradeCode);
       this.modalStep.set(saved.modalStep === 'UNITS' ? 'UNITS' : 'GRADES');
+      if (saved.previewUnitId) this.pendingReloadPreviewUnitId = saved.previewUnitId;
       this.isTrackModalOpen.set(true);
       this.emitSelection();
       if (saved.modalStep === 'UNITS') this.loadUnitsForSelection();
@@ -548,30 +559,17 @@ export class CurriculumSelectorCardsComponent implements OnInit, AfterViewInit, 
     this.router.navigate(['/login'], { queryParams: { mode: 'signup', ...(returnUrl ? { returnUrl } : {}) } });
   }
 
-  private scrollTrackPanelIntoView(selectors: string | readonly string[], retryCount: number = 0): void {
+  private scrollTrackPanelIntoView(selectors: string | readonly string[], retryCount = 0): void {
     if (!isPlatformBrowser(this.platformId)) return;
     const ordered = Array.isArray(selectors) ? selectors : [selectors];
     this.scheduleTimer('scroll', () => {
-      // Iterate selectors in explicit priority order because querySelectorAll('A, B') returns
-      // matches in document tree order (putting ancestor #curriculum-section before .track-panel-glass).
       const primary = ordered[0];
-      const primaryMatch = this.findVisibleElement(primary);
-      if (primaryMatch) {
-        primaryMatch.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        return;
-      }
-
-      if (retryCount === 0 && primary) {
-        this.scrollTrackPanelIntoView(ordered, 1);
-        return;
-      }
-
+      const primaryMatch = primary ? this.findVisibleElement(primary) : null;
+      if (primaryMatch) { primaryMatch.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+      if (retryCount === 0 && primary) { this.scrollTrackPanelIntoView(ordered, 1); return; }
       for (let i = 1; i < ordered.length; i++) {
-        const fallback = this.findVisibleElement(ordered[i]) || document.querySelector(ordered[i]);
-        if (fallback) {
-          fallback.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          return;
-        }
+        const fb = this.findVisibleElement(ordered[i]) || document.querySelector(ordered[i]);
+        if (fb) { fb.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
       }
     }, 60);
   }
