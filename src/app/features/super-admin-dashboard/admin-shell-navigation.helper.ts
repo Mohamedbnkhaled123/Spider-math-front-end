@@ -66,7 +66,9 @@ export function mapAdminBatchedNotifications(
 ): BatchedNotificationItem[] {
   return list.map((n) => {
     let curriculum = isAr ? 'إشعار النظام' : 'System Alert';
-    if (n.alert_category === 'ADMIN_DEVICE_APPROVAL_REQ') {
+    if (n.alert_category === 'ADMIN_NEW_STUDENT_REGISTERED') {
+      curriculum = isAr ? 'طالب جديد' : 'New Student';
+    } else if (n.alert_category === 'ADMIN_DEVICE_APPROVAL_REQ') {
       curriculum = isAr ? 'اعتماد الأجهزة' : 'Device Approval';
     } else if (n.alert_category === 'ADMIN_BATCHED_SUBMISSIONS') {
       curriculum = isAr ? 'تصحيح الواجبات' : 'Submissions';
@@ -102,7 +104,12 @@ export function resolveAdminNotificationTarget(
   if (cat === 'ADMIN_BATCHED_SUBMISSIONS' || url.includes('grading')) {
     return { type: 'tab', tab: 'grading' };
   }
-  if (cat === 'ADMIN_DEVICE_APPROVAL_REQ' || url.includes('device') || url.includes('student')) {
+  if (
+    cat === 'ADMIN_NEW_STUDENT_REGISTERED' ||
+    cat === 'ADMIN_DEVICE_APPROVAL_REQ' ||
+    url.includes('device') ||
+    url.includes('student')
+  ) {
     return { type: 'tab', tab: 'students' };
   }
   if (cat === 'ADMIN_NEW_LEAD_INSTANT' || url.includes('lead')) {
