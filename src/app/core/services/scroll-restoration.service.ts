@@ -275,7 +275,7 @@ export class ScrollRestorationService implements OnDestroy {
     if (!saved) return;
 
     const isReload = isBrowserReloadNavigation();
-    if (!isReload && Date.now() - saved.ts > 5_000) return;
+    if (!isReload && Date.now() - saved.ts > 30_000) return;
 
     this.targetX = saved.x;
     this.targetY = saved.y;

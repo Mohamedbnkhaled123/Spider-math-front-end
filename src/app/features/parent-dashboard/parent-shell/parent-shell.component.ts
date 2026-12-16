@@ -60,7 +60,7 @@ export class ParentShellComponent implements OnInit, OnDestroy {
       const linkOpen = this.isLinkModalOpen();
       if (!this.hasInitializedReloadSync) return;
       this.reloadState.saveViewState('parent_shell_ui', {
-        selectedChildId: childId || null,
+        selectedChildId: childId || this.pendingReloadChildId || null,
         isLinkModalOpen: linkOpen
       });
     });

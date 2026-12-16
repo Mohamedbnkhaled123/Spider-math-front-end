@@ -82,6 +82,12 @@ export class AssessmentStudioComponent implements OnInit, OnDestroy {
     editingQuestionId: string | null;
     isQuestionDrawerOpen: boolean;
   } | null = null;
+  private pendingEditorPostOpen: {
+    assessmentId: string;
+    moduleFilterTab: 'ALL' | 1 | 2;
+    editingQuestionId: string | null;
+    isQuestionDrawerOpen: boolean;
+  } | null = null;
   private hasAppliedInitialReloadState = false;
 
   readonly toastTriggered = output<{ text: string; type: 'success' | 'warning' | 'error' }>();
@@ -248,19 +254,20 @@ export class AssessmentStudioComponent implements OnInit, OnDestroy {
       const createOpen = this.isCreateModalOpen();
       const visible = this.visibleCount();
       if (!this.hasAppliedInitialReloadState) return;
+      const editorPayload =
+        editorOpen && active?.id
+          ? {
+              assessmentId: active.id,
+              tab: this.editorActiveTab(),
+              moduleFilterTab: this.moduleFilterTab(),
+              editingQuestionId: this.editingQuestionId(),
+              isQuestionDrawerOpen: this.editorStore.isQuestionDrawerOpen()
+            }
+          : this.pendingReloadEditor;
       this.reloadState.saveViewState('admin_assessment_studio', {
         visibleCount: visible,
         createModalOpen: createOpen,
-        editor:
-          editorOpen && active?.id
-            ? {
-                assessmentId: active.id,
-                tab: this.editorActiveTab(),
-                moduleFilterTab: this.moduleFilterTab(),
-                editingQuestionId: this.editingQuestionId(),
-                isQuestionDrawerOpen: this.editorStore.isQuestionDrawerOpen()
-              }
-            : null
+        editor: editorPayload
       });
     });
 
@@ -282,15 +289,28 @@ export class AssessmentStudioComponent implements OnInit, OnDestroy {
       const match = list.find((a) => a.id === target.assessmentId);
       if (!match) return;
       this.pendingReloadEditor = null;
+      this.pendingEditorPostOpen = {
+        assessmentId: match.id,
+        moduleFilterTab: target.moduleFilterTab,
+        editingQuestionId: target.editingQuestionId,
+        isQuestionDrawerOpen: target.isQuestionDrawerOpen
+      };
       this.openEditor(match, target.tab);
-      this.editorStore.moduleFilterTab.set(target.moduleFilterTab);
-      if (target.editingQuestionId && !this.editingQuestionId()) {
-        const q = (this.activeAssessment()?.questions || []).find(
-          (item) => item.id === target.editingQuestionId
-        );
+    });
+
+    // Apply post-open editor state AFTER ViewTransition finishes updating activeAssessment/isEditorOpen
+    effect(() => {
+      const post = this.pendingEditorPostOpen;
+      const open = this.isEditorOpen();
+      const active = this.activeAssessment();
+      if (!post || !open || !active || active.id !== post.assessmentId) return;
+      this.pendingEditorPostOpen = null;
+      this.editorStore.moduleFilterTab.set(post.moduleFilterTab);
+      if (post.editingQuestionId && !this.editingQuestionId()) {
+        const q = (active.questions || []).find((item) => item.id === post.editingQuestionId);
         if (q) this.editQuestion(q);
       }
-      if (target.isQuestionDrawerOpen) {
+      if (post.isQuestionDrawerOpen) {
         this.editorStore.isQuestionDrawerOpen.set(true);
       }
       this.scrollRestoration.notifyDynamicViewRestored();
@@ -417,7 +437,11 @@ export class AssessmentStudioComponent implements OnInit, OnDestroy {
       this.selectedIntlDivision()
     );
   }
-  closeEditor = () => this.editorStore.closeEditor();
+  closeEditor = () => {
+    this.pendingReloadEditor = null;
+    this.pendingEditorPostOpen = null;
+    this.editorStore.closeEditor();
+  };
   saveAssessmentEditor = () => this.editorStore.saveAssessmentEditor();
   saveQuestion = (autoPersist = true) => this.editorStore.saveQuestion(autoPersist);
   addQuestion = (autoPersist = true) => this.editorStore.saveQuestion(autoPersist);

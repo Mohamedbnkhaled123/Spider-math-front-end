@@ -42,7 +42,8 @@ import {
 import { CurriculumTrackPanelComponent } from './curriculum-track-panel/curriculum-track-panel.component';
 import { CurriculumModalsComponent } from './curriculum-modals/curriculum-modals.component';
 import { ProgressiveBlurImgDirective } from '../../directives/progressive-blur-img.directive';
-import { isBrowserReloadNavigation, readSessionUiState, writeSessionUiState } from '../../../core/utils/session-ui-state.util';
+import { UiReloadStateService } from '../../../core/services/ui-reload-state.service';
+import { readSessionUiState, writeSessionUiState } from '../../../core/utils/session-ui-state.util';
 
 export type { StageFilterType } from './curriculum-grade-resolver.util';
 
@@ -59,6 +60,7 @@ export class CurriculumSelectorCardsComponent implements OnInit, AfterViewInit, 
   private readonly router = inject(Router);
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly viewTransition = inject(ViewTransitionService);
+  private readonly reloadState = inject(UiReloadStateService);
   private readonly platformId = inject(PLATFORM_ID);
   private readonly ngZone = inject(NgZone);
   readonly langService = inject(LangService);
@@ -203,7 +205,7 @@ export class CurriculumSelectorCardsComponent implements OnInit, AfterViewInit, 
         curriculumCode: this.selectedCurriculumCode(), gradeCode: this.selectedGradeCode(),
         modalStep: this.modalStep(), stageFilter: this.activeStageFilter(),
         gulfCountry: this.selectedGulfCountry(), intlDivision: this.selectedIntlDivision(),
-        previewUnitId: this.selectedUnitForPreview()?._id || null
+        previewUnitId: this.selectedUnitForPreview()?._id || this.pendingReloadPreviewUnitId || null
       } : null);
     });
 
@@ -220,7 +222,7 @@ export class CurriculumSelectorCardsComponent implements OnInit, AfterViewInit, 
     this.selectedCurriculumCode.set(this.initialCurriculum());
     this.selectedGradeCode.set(this.initialGrade());
     this.selectedTermCode.set(this.initialTerm());
-    const saved = isPlatformBrowser(this.platformId) && isBrowserReloadNavigation()
+    const saved = isPlatformBrowser(this.platformId) && this.reloadState.isReloadSession()
       ? readSessionUiState<IPersistedCurriculumPanelState>(CURRICULUM_PANEL_STORAGE_KEY) : null;
     if (saved?.curriculumCode) {
       this.ensureCurriculumTreeLoaded();

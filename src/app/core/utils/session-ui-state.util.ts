@@ -21,6 +21,11 @@ export function isBrowserReloadNavigation(): boolean {
       cachedReloadDecision = entries[0].type === 'reload';
       return cachedReloadDecision;
     }
+    const legacyNav = (performance as unknown as { navigation?: { type?: number } }).navigation;
+    if (legacyNav && typeof legacyNav.type === 'number') {
+      cachedReloadDecision = legacyNav.type === 1;
+      return cachedReloadDecision;
+    }
   } catch {
     // Ignore Performance API quirks
   }

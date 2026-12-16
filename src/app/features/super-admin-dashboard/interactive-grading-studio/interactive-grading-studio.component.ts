@@ -199,10 +199,10 @@ export class InteractiveGradingStudioComponent implements OnInit {
         term: this.selectedTerm(),
         answersModalSubmissionId: this.isAnswersModalOpen()
           ? this.selectedSubmissionForReview()?.id || null
-          : null,
+          : this.pendingReloadAnswersId,
         canvasGradingItemId: this.isGradingModalOpen()
           ? this.currentGradingItem()?.id || null
-          : null
+          : this.pendingReloadCanvasId
       });
     });
 
@@ -407,6 +407,7 @@ export class InteractiveGradingStudioComponent implements OnInit {
     this.inspectorStore.openAnswersInspector(sub);
   }
   closeAnswersInspector(): void {
+    this.pendingReloadAnswersId = null;
     this.reloadState.clearDraft('admin_grading_note_draft');
     this.inspectorStore.closeAnswersInspector();
   }
@@ -481,6 +482,7 @@ export class InteractiveGradingStudioComponent implements OnInit {
     this.inspectorStore.openGrading(item);
   }
   closeGradingModal(): void {
+    this.pendingReloadCanvasId = null;
     this.reloadState.clearDraft('admin_grading_canvas_draft');
     this.isGradingModalOpen.set(false);
   }

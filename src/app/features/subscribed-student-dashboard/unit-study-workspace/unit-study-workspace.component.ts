@@ -175,8 +175,8 @@ export class UnitStudyWorkspaceComponent implements OnInit, OnDestroy {
       const filter = this.playlistFilter();
       if (!this.hasInitializedReloadSync || !unitId) return;
       this.reloadState.saveViewState(`student_unit_workspace:${unitId}`, {
-        selectedLectureId: lectureId || null,
-        activeTab: tab,
+        selectedLectureId: lectureId || this.pendingReloadLectureId || null,
+        activeTab: lectureId ? tab : (this.pendingReloadTab ?? tab),
         playlistFilter: filter
       });
     });

@@ -22,6 +22,7 @@ import { AdminAccessPortalService } from './core/auth/admin-access-portal.servic
 import { AuthService } from './core/auth/auth.service';
 import { UiLayoutService } from './core/services/ui-layout.service';
 import { ScrollRestorationService } from './core/services/scroll-restoration.service';
+import { UiReloadStateService } from './core/services/ui-reload-state.service';
 import { LangService } from './core/seo-theme-i18n/lang.service';
 import { ThemeService } from './core/seo-theme-i18n/theme.service';
 import { SeoMetaService } from './core/seo-theme-i18n/seo-meta.service';
@@ -50,6 +51,7 @@ export class AppComponent implements OnInit, OnDestroy {
   readonly uiLayoutService = inject(UiLayoutService);
   private readonly seoMetaService = inject(SeoMetaService);
   private readonly scrollRestoration = inject(ScrollRestorationService);
+  private readonly uiReloadState = inject(UiReloadStateService);
   private readonly router = inject(Router);
   private readonly platformId = inject(PLATFORM_ID);
   private readonly ngZone = inject(NgZone);
@@ -61,6 +63,7 @@ export class AppComponent implements OnInit, OnDestroy {
   private ambientMathTimer: ReturnType<typeof setTimeout> | null = null;
   private windowLoadListener: (() => void) | null = null;
   private hasCompletedInitialNav = false;
+  private lastSettledPathname = '';
   private lastNavigationTrigger: 'imperative' | 'popstate' | 'hashchange' = 'imperative';
 
   readonly isExamOrQuizPage = signal<boolean>(false);
@@ -127,6 +130,10 @@ export class AppComponent implements OnInit, OnDestroy {
       if (event instanceof NavigationStart) {
         this.lastNavigationTrigger = event.navigationTrigger ?? 'imperative';
         if (this.hasCompletedInitialNav) {
+          const nextPathname = (event.url || '/').split('?')[0].split('#')[0] || '/';
+          if (this.lastSettledPathname && nextPathname !== this.lastSettledPathname) {
+            this.uiReloadState.markSpaNavigation();
+          }
           this.scrollRestoration.cancelPendingRestore();
           this.navigatingUrl.set(event.url);
           this.scheduleRouteSkeleton();
@@ -145,6 +152,7 @@ export class AppComponent implements OnInit, OnDestroy {
         this.clearRouteSkeletonTimer();
         if (event instanceof NavigationEnd) {
           const activeUrl = event.urlAfterRedirects || event.url;
+          this.lastSettledPathname = (activeUrl || '/').split('?')[0].split('#')[0] || '/';
           this.checkIsExamPage(activeUrl);
           this.speedInsightsHandler?.setRoute(activeUrl);
           if (

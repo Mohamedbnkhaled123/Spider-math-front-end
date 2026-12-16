@@ -19,7 +19,7 @@ const VIEW_STORAGE_PREFIX = 'spider_ui_reload_view_v2:';
 const DRAFT_STORAGE_PREFIX = 'spider_ui_reload_draft_v2:';
 const RELOAD_HEARTBEAT_KEY = 'spider_ui_reload_heartbeat_v2';
 const RELOAD_STATE_MAX_AGE_MS = 10 * 60 * 1000;
-const RELOAD_FALLBACK_WINDOW_MS = 4_500;
+const RELOAD_FALLBACK_WINDOW_MS = 30_000;
 const DEFAULT_DRAFT_DEBOUNCE_MS = 350;
 
 /**
@@ -42,6 +42,7 @@ export class UiReloadStateService implements OnDestroy {
   private hasInitializedUserEffect = false;
   private isUnloadBound = false;
   private reloadFallbackMatched: boolean | null = null;
+  private hasNavigatedWithinSpa = false;
 
   private readonly handlePageUnload = (): void => {
     this.flushPendingDrafts();
@@ -73,11 +74,22 @@ export class UiReloadStateService implements OnDestroy {
   }
 
   /**
-   * Returns true if the current page load is a browser refresh (or an immediate same-URL reload).
+   * Returns true if the current page load is a browser refresh (F5, Ctrl+R, top-left Refresh button,
+   * Hard Reload, or same-tab reload of the same route) and not an in-app SPA route transition.
    */
   isReloadSession(): boolean {
-    if (!isPlatformBrowser(this.platformId)) return false;
+    if (!isPlatformBrowser(this.platformId) || this.hasNavigatedWithinSpa) return false;
     return isBrowserReloadNavigation() || this.reloadFallbackMatched === true;
+  }
+
+  /**
+   * Called by AppComponent when the user navigates to a different route inside the SPA so
+   * newly mounted views start fresh instead of replaying a prior browser reload flag.
+   */
+  markSpaNavigation(): void {
+    this.hasNavigatedWithinSpa = true;
+    this.reloadFallbackMatched = false;
+    writeSessionUiState(RELOAD_HEARTBEAT_KEY, null);
   }
 
   /**

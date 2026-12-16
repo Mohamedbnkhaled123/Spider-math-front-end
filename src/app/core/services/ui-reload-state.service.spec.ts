@@ -83,6 +83,10 @@ describe('Precision Reload State & Scroll Restoration Suite', () => {
     mockCurrentUser.set({ _id: 'user_student_2' });
     expect(svc.readReloadViewState('test_modal')).toBeNull();
     expect(svc.readReloadDraft('test_draft')).toBeNull();
+
+    // SPA navigation to another route disables reload session for subsequent views
+    svc.markSpaNavigation();
+    expect(svc.isReloadSession()).toBeFalse();
   });
 
   it('captures and restores nested [data-restore-scroll] div pixel position on reload', () => {
