@@ -21,6 +21,7 @@ import { ConfirmDialogService } from './core/services/confirm-dialog.service';
 import { AdminAccessPortalService } from './core/auth/admin-access-portal.service';
 import { AuthService } from './core/auth/auth.service';
 import { UiLayoutService } from './core/services/ui-layout.service';
+import { ScrollRestorationService } from './core/services/scroll-restoration.service';
 import { LangService } from './core/seo-theme-i18n/lang.service';
 import { ThemeService } from './core/seo-theme-i18n/theme.service';
 import { SeoMetaService } from './core/seo-theme-i18n/seo-meta.service';
@@ -48,6 +49,7 @@ export class AppComponent implements OnInit, OnDestroy {
   readonly authService = inject(AuthService);
   readonly uiLayoutService = inject(UiLayoutService);
   private readonly seoMetaService = inject(SeoMetaService);
+  private readonly scrollRestoration = inject(ScrollRestorationService);
   private readonly router = inject(Router);
   private readonly platformId = inject(PLATFORM_ID);
   private readonly ngZone = inject(NgZone);
@@ -59,6 +61,7 @@ export class AppComponent implements OnInit, OnDestroy {
   private ambientMathTimer: ReturnType<typeof setTimeout> | null = null;
   private windowLoadListener: (() => void) | null = null;
   private hasCompletedInitialNav = false;
+  private lastNavigationTrigger: 'imperative' | 'popstate' | 'hashchange' = 'imperative';
 
   readonly isExamOrQuizPage = signal<boolean>(false);
   readonly isRouteNavigating = signal<boolean>(false);
@@ -71,6 +74,7 @@ export class AppComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     if (isPlatformBrowser(this.platformId)) {
+      this.scrollRestoration.init();
       const initSpeedInsights = () => {
         if (this.speedInsightsHandler || this.speedInsightsLoading || this.isDestroyed) return;
         this.speedInsightsLoading = true;
@@ -121,7 +125,9 @@ export class AppComponent implements OnInit, OnDestroy {
 
     this.router.events.subscribe((event) => {
       if (event instanceof NavigationStart) {
+        this.lastNavigationTrigger = event.navigationTrigger ?? 'imperative';
         if (this.hasCompletedInitialNav) {
+          this.scrollRestoration.cancelPendingRestore();
           this.navigatingUrl.set(event.url);
           this.scheduleRouteSkeleton();
         }
@@ -134,13 +140,19 @@ export class AppComponent implements OnInit, OnDestroy {
         event instanceof NavigationCancel ||
         event instanceof NavigationError
       ) {
+        const wasInitialNav = !this.hasCompletedInitialNav;
         this.hasCompletedInitialNav = true;
         this.clearRouteSkeletonTimer();
         if (event instanceof NavigationEnd) {
           const activeUrl = event.urlAfterRedirects || event.url;
           this.checkIsExamPage(activeUrl);
           this.speedInsightsHandler?.setRoute(activeUrl);
-          if (isPlatformBrowser(this.platformId) && !activeUrl.includes('#')) {
+          if (
+            isPlatformBrowser(this.platformId) &&
+            !wasInitialNav &&
+            this.lastNavigationTrigger !== 'popstate' &&
+            !activeUrl.includes('#')
+          ) {
             window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
             requestAnimationFrame(() => {
               window.scrollTo({ top: 0, left: 0, behavior: 'auto' });

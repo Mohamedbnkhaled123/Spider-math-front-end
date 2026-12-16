@@ -23,7 +23,7 @@ export const appConfig: ApplicationConfig = {
         }
       }),
       withInMemoryScrolling({
-        scrollPositionRestoration: 'top',
+        scrollPositionRestoration: 'disabled',
         anchorScrolling: 'enabled'
       })
     ),
