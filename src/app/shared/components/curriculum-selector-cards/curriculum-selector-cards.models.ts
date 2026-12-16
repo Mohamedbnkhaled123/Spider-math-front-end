@@ -182,3 +182,14 @@ export function resolveLockedLectureTitle(lec: any, isAr: boolean): string {
   return lec?.lecture_title_ar || lec?.titleAr || lec?.title || (isAr ? 'محاضرة خاصة' : 'Private Lecture');
 }
 
+export interface IPersistedCurriculumPanelState {
+  readonly curriculumCode: CurriculumCode;
+  readonly gradeCode: string;
+  readonly modalStep: 'GRADES' | 'UNITS';
+  readonly stageFilter: StageFilterType;
+  readonly gulfCountry: 'SA' | 'QA' | 'AE' | 'KW';
+  readonly intlDivision: 'AMERICAN_CURRICULUM' | 'BRITISH_CURRICULUM';
+}
+
+export const CURRICULUM_PANEL_STORAGE_KEY = 'spider_math_curriculum_panel_v1';
+

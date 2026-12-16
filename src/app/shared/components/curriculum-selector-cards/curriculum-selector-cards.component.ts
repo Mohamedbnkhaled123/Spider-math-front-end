@@ -18,6 +18,7 @@ import {
 } from '../../../core/services/public-discovery.models';
 import {
   ICurriculumSelection, ICurriculumUiCard, IGradeLevelAvailability, IStageGradesGroup,
+  IPersistedCurriculumPanelState, CURRICULUM_PANEL_STORAGE_KEY,
   buildInitialExpandedAccordions, buildPlacementQueryParams, buildQuizStartConfirmConfig,
   getCustomEgyptianGrades, buildStagedGradeGroups, resolveOtherEgyptianStageLabelFromCard,
   buildGuestQuizReturnUrl, isFreeLectureItem, resolveLockedLectureTitle
@@ -41,6 +42,7 @@ import {
 import { CurriculumTrackPanelComponent } from './curriculum-track-panel/curriculum-track-panel.component';
 import { CurriculumModalsComponent } from './curriculum-modals/curriculum-modals.component';
 import { ProgressiveBlurImgDirective } from '../../directives/progressive-blur-img.directive';
+import { isBrowserReloadNavigation, readSessionUiState, writeSessionUiState } from '../../../core/utils/session-ui-state.util';
 
 export type { StageFilterType } from './curriculum-grade-resolver.util';
 
@@ -112,6 +114,7 @@ export class CurriculumSelectorCardsComponent implements OnInit, AfterViewInit, 
   private readonly silkEngine = new CurriculumSilkCanvasEngine();
   private isCurriculumTreeRequested = false;
   private isActiveGradesRequested = false;
+  private hasInitializedPanelState = false;
   private readonly timers = new Map<string, ReturnType<typeof setTimeout>>();
 
   readonly supportWhatsappNumber = computed<string>(() => {
@@ -192,12 +195,37 @@ export class CurriculumSelectorCardsComponent implements OnInit, AfterViewInit, 
       this.langService.currentLang();
       if (isPlatformBrowser(this.platformId)) this.silkEngine.scheduleRender();
     });
+
+    effect(() => {
+      if (!this.hasInitializedPanelState || !isPlatformBrowser(this.platformId)) return;
+      writeSessionUiState<IPersistedCurriculumPanelState>(CURRICULUM_PANEL_STORAGE_KEY, this.isTrackModalOpen() ? {
+        curriculumCode: this.selectedCurriculumCode(), gradeCode: this.selectedGradeCode(),
+        modalStep: this.modalStep(), stageFilter: this.activeStageFilter(),
+        gulfCountry: this.selectedGulfCountry(), intlDivision: this.selectedIntlDivision()
+      } : null);
+    });
   }
 
   ngOnInit(): void {
     this.selectedCurriculumCode.set(this.initialCurriculum());
     this.selectedGradeCode.set(this.initialGrade());
     this.selectedTermCode.set(this.initialTerm());
+    const saved = isPlatformBrowser(this.platformId) && isBrowserReloadNavigation()
+      ? readSessionUiState<IPersistedCurriculumPanelState>(CURRICULUM_PANEL_STORAGE_KEY) : null;
+    if (saved?.curriculumCode) {
+      this.ensureCurriculumTreeLoaded();
+      this.ensureActiveGradesLoaded();
+      this.selectedCurriculumCode.set(saved.curriculumCode);
+      if (saved.gulfCountry) this.selectedGulfCountry.set(saved.gulfCountry);
+      if (saved.intlDivision) this.selectedIntlDivision.set(saved.intlDivision);
+      if (saved.stageFilter) this.activeStageFilter.set(saved.stageFilter);
+      if (saved.gradeCode) this.selectedGradeCode.set(saved.gradeCode);
+      this.modalStep.set(saved.modalStep === 'UNITS' ? 'UNITS' : 'GRADES');
+      this.isTrackModalOpen.set(true);
+      this.emitSelection();
+      if (saved.modalStep === 'UNITS') this.loadUnitsForSelection();
+    }
+    this.hasInitializedPanelState = true;
 
     this.discoveryService.getLandingData().subscribe({
       next: (data) => {

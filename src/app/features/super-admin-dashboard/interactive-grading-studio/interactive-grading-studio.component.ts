@@ -5,6 +5,7 @@ import {
   output,
   signal,
   computed,
+  effect,
   inject,
   OnInit,
   HostListener
@@ -38,6 +39,7 @@ import { CanvasEssayGradingModalComponent } from './canvas-essay-grading-modal/c
 import { SubmissionsDeleteModalComponent } from './submissions-delete-modal/submissions-delete-modal.component';
 import { GradingSubmissionsStore } from './services/grading-submissions.store';
 import { GradingCanvasInspectorStore } from './services/grading-canvas-inspector.store';
+import { readSessionUiState, writeSessionUiState } from '../../../core/utils/session-ui-state.util';
 
 // Re-export shared pure utilities for backwards compatibility with existing imports and specs
 export {
@@ -91,7 +93,12 @@ export class InteractiveGradingStudioComponent implements OnInit {
   readonly pendingQueueRefreshRequested = output<void>();
   readonly toastTriggered = output<{ text: string; type: 'success' | 'warning' | 'error' }>();
 
-  readonly activeStudioTab = signal<'SUBMISSIONS' | 'CANVAS'>('SUBMISSIONS');
+  private readonly GRADING_TAB_STORAGE_KEY = 'spider_admin_grading_tab_v1';
+  readonly activeStudioTab = signal<'SUBMISSIONS' | 'CANVAS'>(
+    readSessionUiState<'SUBMISSIONS' | 'CANVAS'>('spider_admin_grading_tab_v1') === 'CANVAS'
+      ? 'CANVAS'
+      : 'SUBMISSIONS'
+  );
 
   // Direct signal references from GradingSubmissionsStore
   readonly allCurriculaTracks = this.submissionsStore.allCurriculaTracks;
@@ -164,6 +171,9 @@ export class InteractiveGradingStudioComponent implements OnInit {
       onToast: (toast) => this.toastTriggered.emit(toast),
       onPendingQueueRefresh: () => this.pendingQueueRefreshRequested.emit(),
       onGradingSubmitted: (item) => this.gradingSubmitted.emit(item)
+    });
+    effect(() => {
+      writeSessionUiState(this.GRADING_TAB_STORAGE_KEY, this.activeStudioTab());
     });
   }
 

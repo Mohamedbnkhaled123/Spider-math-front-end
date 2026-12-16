@@ -29,6 +29,7 @@ import { CmsLocaleCopyTabComponent } from './cms-locale-copy-tab/cms-locale-copy
 import { CmsShowcasedUnitsTabComponent } from './cms-showcased-units-tab/cms-showcased-units-tab.component';
 import { CmsTestimonialsTabComponent } from './cms-testimonials-tab/cms-testimonials-tab.component';
 import { CmsHonorBoardTabComponent } from './cms-honor-board-tab/cms-honor-board-tab.component';
+import { readSessionUiState, writeSessionUiState } from '../../../core/utils/session-ui-state.util';
 
 /**
  * Spider Math Educational Platform (v2.2)
@@ -70,7 +71,10 @@ export class LeadsAndLandingCmsComponent implements OnInit {
   readonly toastTriggered = output<{ text: string; type: 'success' | 'warning' | 'error' }>();
 
   // Active CMS Tab
-  readonly activeCmsTab = signal<'AR' | 'EN' | 'GENERAL' | 'UNITS' | 'TESTIMONIALS' | 'HONOR_BOARD'>('AR');
+  readonly activeCmsTab = signal<'AR' | 'EN' | 'GENERAL' | 'UNITS' | 'TESTIMONIALS' | 'HONOR_BOARD'>(
+    readSessionUiState<'AR' | 'EN' | 'GENERAL' | 'UNITS' | 'TESTIMONIALS' | 'HONOR_BOARD'>('spider_admin_cms_tab_v1') || 'AR'
+  );
+  private readonly _persistCmsTab = effect(() => writeSessionUiState('spider_admin_cms_tab_v1', this.activeCmsTab()));
 
   // Local Editable Copy of CMS Config
   readonly editableCms = signal<CmsConfigAdminItem>(createDefaultEditableCms());

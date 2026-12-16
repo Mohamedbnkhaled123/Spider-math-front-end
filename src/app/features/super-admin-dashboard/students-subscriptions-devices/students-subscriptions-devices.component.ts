@@ -5,6 +5,7 @@ import {
   output,
   signal,
   computed,
+  effect,
   inject,
   OnInit
 } from '@angular/core';
@@ -29,6 +30,7 @@ import { StudentsDirectoryListComponent } from './students-directory-list/studen
 import { StudentSubscriptionsModalComponent } from './student-subscriptions-modal/student-subscriptions-modal.component';
 import { StudentPromotionModalComponent } from './student-promotion-modal/student-promotion-modal.component';
 import { StudentAccountModalsComponent } from './student-account-modals/student-account-modals.component';
+import { readSessionUiState, writeSessionUiState } from '../../../core/utils/session-ui-state.util';
 
 /**
  * Spider Math Educational Platform (v2.2)
@@ -74,7 +76,8 @@ export class StudentsSubscriptionsDevicesComponent implements OnInit {
   readonly searchQuery = signal<string>('');
   readonly activeCategory = signal<
     'ALL' | 'ACTIVE_STUDENTS' | 'INACTIVE_STUDENTS' | 'ARCHIVED' | 'PARENTS'
-  >('ALL');
+  >(readSessionUiState<'ALL' | 'ACTIVE_STUDENTS' | 'INACTIVE_STUDENTS' | 'ARCHIVED' | 'PARENTS'>('spider_admin_students_cat_v1') || 'ALL');
+  private readonly _persistCategory = effect(() => writeSessionUiState('spider_admin_students_cat_v1', this.activeCategory()));
 
   // Exclude Admin / Teacher accounts
   readonly sanitizedStudents = computed(() =>
