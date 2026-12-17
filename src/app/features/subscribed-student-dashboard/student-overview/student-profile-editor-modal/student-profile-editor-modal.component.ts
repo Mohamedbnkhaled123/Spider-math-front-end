@@ -18,6 +18,7 @@ import { STUDENT_PRESET_AVATARS } from '../../../../core/constants/student-avata
 import {
   arePhoneNumbersIdentical,
   getAvailableCountryGroups,
+  getDialCodeByCountry,
   getPhonePlaceholderByCountry,
   validatePhoneNumber
 } from '../../../../core/utils/phone-validator.util';
@@ -56,6 +57,9 @@ export class StudentProfileEditorModalComponent {
   readonly isEditEgypt = computed<boolean>(() => this.editCountry() === 'EG');
   readonly editPhonePlaceholder = computed<string>(() =>
     getPhonePlaceholderByCountry(this.editCountry())
+  );
+  readonly editDialCode = computed<string>(() =>
+    getDialCodeByCountry(this.editCountry())
   );
 
   initializeFromCurrentUser(): void {

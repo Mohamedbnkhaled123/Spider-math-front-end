@@ -33,6 +33,7 @@ import {
   arePhoneNumbersIdentical,
   getPhonePlaceholderByCountry,
   getAvailableCountryGroups,
+  getDialCodeByCountry,
   CountryGroup
 } from '../../../core/utils/phone-validator.util';
 import {
@@ -106,6 +107,9 @@ export class StudentProfileCompletionComponent implements OnInit {
 
   readonly phonePlaceholder = computed<string>(() =>
     getPhonePlaceholderByCountry(this.country())
+  );
+  readonly activeDialCode = computed<string>(() =>
+    getDialCodeByCountry(this.country())
   );
 
   readonly availableGrades = computed(() => {
