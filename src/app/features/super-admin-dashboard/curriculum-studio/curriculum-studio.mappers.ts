@@ -53,6 +53,7 @@ export function emptyLectureForm(): LectureFormValue {
     titleAr: '',
     youtubeUrl: '',
     googleDrivePdfFileId: '',
+    pdfMaterials: [{ title: '', fileId: '' }],
     isPrintAllowed: true,
     durationMinutes: 0,
     isFreeTrial: false,
@@ -138,28 +139,79 @@ export function mapSettingsToNewAssessmentForm(
   };
 }
 
+function sanitizeDrivePdfId(raw: string): { ok: true; value: string } | { ok: false } {
+  let driveId = (raw || '').trim();
+  if (!driveId) return { ok: true, value: '' };
+  if (driveId.includes('drive.google.com')) {
+    const match = driveId.match(/[-\w]{25,}/);
+    if (match) driveId = match[0];
+  }
+  if (driveId.match(/\.(exe|zip|rar|mp4|avi|docx|xlsx|pptx|png|jpg|jpeg)$/i)) {
+    return { ok: false };
+  }
+  return { ok: true, value: driveId };
+}
+
 export function validateAndSanitizeLectureForm(
   form: LectureFormValue
 ):
-  | { ok: true; driveId: string; hasVideo: boolean }
+  | {
+      ok: true;
+      driveId: string;
+      pdfMaterials: { title: string; fileId: string; isPrintAllowed: boolean }[];
+      hasVideo: boolean;
+    }
   | { ok: false; text: string; type: 'warning' | 'error' } {
   if (form.xpReward === null || form.xpReward === undefined || form.xpReward < 0) {
     return { ok: false, text: 'أدخل نقاط XP للمحاضرة', type: 'warning' };
   }
-  let driveId = (form.googleDrivePdfFileId || '').trim();
-  if (driveId) {
-    if (driveId.includes('drive.google.com')) {
-      const match = driveId.match(/[-\w]{25,}/);
-      if (match) driveId = match[0];
-    }
-    if (driveId.match(/\.(exe|zip|rar|mp4|avi|docx|xlsx|pptx|png|jpg|jpeg)$/i)) {
+
+  const rawItems =
+    Array.isArray(form.pdfMaterials) && form.pdfMaterials.length > 0
+      ? form.pdfMaterials
+      : form.googleDrivePdfFileId?.trim()
+        ? [{ title: '', fileId: form.googleDrivePdfFileId }]
+        : [];
+
+  const sanitizedMaterials: { title: string; fileId: string; isPrintAllowed: boolean }[] = [];
+  for (const item of rawItems) {
+    const res = sanitizeDrivePdfId(item.fileId || '');
+    if (!res.ok) {
       return { ok: false, text: 'مسموح بملفات PDF فقط', type: 'error' };
     }
+    if (res.value) {
+      sanitizedMaterials.push({
+        title: (item.title || '').trim(),
+        fileId: res.value,
+        isPrintAllowed: !!form.isPrintAllowed
+      });
+    }
   }
+
+  if (sanitizedMaterials.length === 0 && form.googleDrivePdfFileId?.trim()) {
+    const fallback = sanitizeDrivePdfId(form.googleDrivePdfFileId);
+    if (!fallback.ok) {
+      return { ok: false, text: 'مسموح بملفات PDF فقط', type: 'error' };
+    }
+    if (fallback.value) {
+      sanitizedMaterials.push({
+        title: '',
+        fileId: fallback.value,
+        isPrintAllowed: !!form.isPrintAllowed
+      });
+    }
+  }
+
+  const driveId = sanitizedMaterials[0]?.fileId || '';
   if (!form.youtubeUrl?.trim() && !driveId) {
     return { ok: false, text: 'أدخل رابط فيديو أو ملف PDF على الأقل', type: 'warning' };
   }
-  return { ok: true, driveId, hasVideo: !!(form.youtubeUrl && form.youtubeUrl.trim()) };
+  return {
+    ok: true,
+    driveId,
+    pdfMaterials: sanitizedMaterials,
+    hasVideo: !!(form.youtubeUrl && form.youtubeUrl.trim())
+  };
 }
 
 export function computeUnitDiscount(form: UnitFormValue): {

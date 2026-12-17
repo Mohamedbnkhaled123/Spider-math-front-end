@@ -61,10 +61,15 @@ export class CurriculumLecturesStore {
   openEditLectureModal(unit: UnitPackageAdminItem, lec: LectureAdminItem): void {
     this.activeUnitForLecture.set(unit);
     this.editingLectureId.set(lec.id);
+    const existingPdfs =
+      Array.isArray(lec.pdfMaterials) && lec.pdfMaterials.length > 0
+        ? lec.pdfMaterials.map((p) => ({ title: p.title || '', fileId: p.fileId || '' }))
+        : [{ title: '', fileId: lec.googleDrivePdfFileId || '' }];
     this.editLectureForm.set({
       titleAr: lec.titleAr,
       youtubeUrl: lec.youtubeUrl || '',
-      googleDrivePdfFileId: lec.googleDrivePdfFileId || '',
+      googleDrivePdfFileId: lec.googleDrivePdfFileId || existingPdfs[0]?.fileId || '',
+      pdfMaterials: existingPdfs,
       isPrintAllowed: lec.isPrintAllowed ?? true,
       durationMinutes: lec.durationMinutes || 0,
       isFreeTrial: !!lec.isFreeTrial,
@@ -94,6 +99,11 @@ export class CurriculumLecturesStore {
       titleEn: form.titleAr.trim(),
       youtubeUrl: (form.youtubeUrl || '').trim(),
       googleDrivePdfFileId: validation.driveId,
+      pdfMaterials: validation.pdfMaterials.map((p) => ({
+        title: p.title,
+        storage_file_id: p.fileId,
+        is_print_allowed: p.isPrintAllowed
+      })),
       isPrintAllowed: form.isPrintAllowed,
       isFreeTrial: !!form.isFreeTrial,
       xpReward: form.xpReward
@@ -111,6 +121,15 @@ export class CurriculumLecturesStore {
           : 0;
         const newId = c?._id || c?.id;
         const existingIdx = unit.lectures.findIndex((l) => l.id === newId);
+        const savedMaterials =
+          Array.isArray(c?.pdf_materials) && c.pdf_materials.length > 0
+            ? c.pdf_materials.map((p: any) => ({
+                id: p._id?.toString(),
+                title: p.title || '',
+                fileId: p.storage_file_id || '',
+                isPrintAllowed: !!p.is_print_allowed
+              }))
+            : validation.pdfMaterials;
         const newLec: LectureAdminItem = {
           id: newId,
           order: unit.lectures.length + 1,
@@ -119,6 +138,7 @@ export class CurriculumLecturesStore {
           youtubeUrl: (form.youtubeUrl || '').trim(),
           encryptedVideoId: c?.youtube_encrypted_id || '',
           googleDrivePdfFileId: validation.driveId,
+          pdfMaterials: savedMaterials,
           isPrintAllowed: form.isPrintAllowed,
           durationMinutes: resolvedDurationMinutes,
           isFreeTrial: !!form.isFreeTrial,
@@ -162,6 +182,11 @@ export class CurriculumLecturesStore {
       titleEn: form.titleAr.trim(),
       youtubeUrl: (form.youtubeUrl || '').trim(),
       googleDrivePdfFileId: validation.driveId,
+      pdfMaterials: validation.pdfMaterials.map((p) => ({
+        title: p.title,
+        storage_file_id: p.fileId,
+        is_print_allowed: p.isPrintAllowed
+      })),
       isPrintAllowed: form.isPrintAllowed,
       isFreeTrial: !!form.isFreeTrial,
       xpReward: form.xpReward
@@ -172,6 +197,15 @@ export class CurriculumLecturesStore {
       next: (res) => {
         this.isSavingLecture.set(false);
         const d = res?.data;
+        const savedMaterials =
+          Array.isArray(d?.pdf_materials)
+            ? d.pdf_materials.map((p: any) => ({
+                id: p._id?.toString(),
+                title: p.title || '',
+                fileId: p.storage_file_id || '',
+                isPrintAllowed: !!p.is_print_allowed
+              }))
+            : validation.pdfMaterials;
         const updatedLectures = unit.lectures.map((l) =>
           l.id === lectureId
             ? {
@@ -180,6 +214,7 @@ export class CurriculumLecturesStore {
                 titleEn: d?.lecture_title_en || form.titleAr.trim(),
                 youtubeUrl: (form.youtubeUrl || '').trim(),
                 googleDrivePdfFileId: validation.driveId,
+                pdfMaterials: savedMaterials,
                 isPrintAllowed: form.isPrintAllowed,
                 durationMinutes: validation.hasVideo
                   ? d?.video_duration_sec

@@ -319,12 +319,39 @@
             }
           } @else {
             <!-- Protected PDF Canvas Stream Integration -->
-            @if (lec.googleDrivePdfFileId) {
+            @let activePdf = activePdfAttachment();
+            @if (activePdf) {
+              @if (lec.pdfMaterials && lec.pdfMaterials.length > 1) {
+                <div class="px-3 sm:px-6 pt-3 sm:pt-4 flex flex-wrap items-center gap-2 border-b border-surface-border/60 pb-3 bg-surface-card/40">
+                  <span class="text-[11px] font-bold text-text-muted flex items-center gap-1.5 me-1">
+                    <app-icon name="book-open" [size]="13" className="text-brand-gold" />
+                    <span>{{ langService.isArabic() ? ('الملفات (' + lec.pdfMaterials.length + '):') : ('Files (' + lec.pdfMaterials.length + '):') }}</span>
+                  </span>
+                  @for (pdfItem of lec.pdfMaterials; track pdfItem.id) {
+                    <button
+                      type="button"
+                      (click)="selectPdfFile(pdfItem.fileId)"
+                      class="px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer border"
+                      [class.bg-brand-primary]="activePdf.fileId === pdfItem.fileId"
+                      [class.text-white]="activePdf.fileId === pdfItem.fileId"
+                      [class.border-brand-primary]="activePdf.fileId === pdfItem.fileId"
+                      [class.shadow-sm]="activePdf.fileId === pdfItem.fileId"
+                      [class.bg-surface-bg]="activePdf.fileId !== pdfItem.fileId"
+                      [class.text-text-secondary]="activePdf.fileId !== pdfItem.fileId"
+                      [class.border-surface-border]="activePdf.fileId !== pdfItem.fileId"
+                    >
+                      <app-icon name="book-open" [size]="12" />
+                      <span class="max-w-[180px] truncate">{{ pdfItem.title || ((langService.isArabic() ? 'ملف ' : 'File ') + ($index + 1)) }}</span>
+                    </button>
+                  }
+                </div>
+              }
               <div class="p-1.5 sm:p-4 md:p-6">
                 <app-protected-pdf-canvas
                   [lectureId]="lec._id"
-                  [fileId]="lec.googleDrivePdfFileId || ''"
-                  [isPrintAllowed]="lec.isPrintAllowed"
+                  [fileId]="activePdf.fileId"
+                  [documentTitle]="activePdf.title"
+                  [isPrintAllowed]="activePdf.isPrintAllowed"
                   [watermarkText]="authService.currentUser()?.student_ha_code || ''"
                 />
               </div>

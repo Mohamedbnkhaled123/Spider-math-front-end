@@ -17,6 +17,13 @@ export interface BlockingAssessmentInfo {
   readonly assessmentType: string;
 }
 
+export interface LecturePdfAttachment {
+  readonly id: string;
+  readonly title: string;
+  readonly fileId: string;
+  readonly isPrintAllowed: boolean;
+}
+
 export interface LessonLectureItem {
   _id: string;
   order: number;
@@ -26,6 +33,7 @@ export interface LessonLectureItem {
   videoDurationSec?: number;
   encryptedVideoId: string;
   googleDrivePdfFileId?: string;
+  pdfMaterials?: LecturePdfAttachment[];
   isPrintAllowed: boolean;
   watchPercentage: number;
   isCompleted: boolean;

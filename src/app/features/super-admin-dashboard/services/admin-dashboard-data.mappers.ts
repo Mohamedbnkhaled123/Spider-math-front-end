@@ -111,7 +111,17 @@ export function mapUnitCurriculumContents(data: any, unitId: string): HydratedUn
           'Lecture ' + (idx + 1),
         youtubeUrl: l.youtube_url || '',
         encryptedVideoId: l.encrypted_video_id || l.youtube_video_id || '',
-        googleDrivePdfFileId: l.google_drive_pdf_id || l.pdf_drive_file_id || '',
+        googleDrivePdfFileId: l.google_drive_pdf_id || l.pdf_drive_file_id || l.pdf_materials?.[0]?.storage_file_id || '',
+        pdfMaterials: Array.isArray(l.pdf_materials) && l.pdf_materials.length > 0
+          ? l.pdf_materials.map((p: any) => ({
+              id: p._id?.toString(),
+              title: p.title || '',
+              fileId: p.storage_file_id || p.google_drive_url || '',
+              isPrintAllowed: p.is_print_allowed !== undefined ? !!p.is_print_allowed : !!l.is_print_allowed
+            }))
+          : (l.google_drive_pdf_id || l.pdf_drive_file_id)
+            ? [{ title: '', fileId: l.google_drive_pdf_id || l.pdf_drive_file_id, isPrintAllowed: !!l.is_print_allowed }]
+            : [],
         isPrintAllowed: !!l.is_print_allowed,
         durationMinutes: hasVideo
           ? (l.video_duration_sec ? Math.round(l.video_duration_sec / 60) : l.duration_minutes || 0)

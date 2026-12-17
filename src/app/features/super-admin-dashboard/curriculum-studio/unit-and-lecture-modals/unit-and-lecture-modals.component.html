@@ -275,20 +275,68 @@
         </div>
       }
 
-      <div>
-        <label class="block font-bold text-text-secondary mb-1">
-          {{
-            contentType() === 'PDF'
-              ? (langService.isArabic() ? 'معرّف أو رابط ملف الـ PDF (Google Drive) *' : 'Google Drive PDF File ID or Link *')
-              : (langService.isArabic() ? 'معرّف أو رابط ملف الشرح (اختياري — PDF / Google Drive)' : 'Google Drive PDF File ID or Link (Optional)')
-          }}
-        </label>
-        <input
-          type="text"
-          [(ngModel)]="l.googleDrivePdfFileId"
-          placeholder="1abcDEF_gHIjklMNOP..."
-          class="w-full px-3.5 py-2 rounded-xl border border-surface-border bg-surface-bg text-xs font-mono text-text-primary focus:outline-none focus:border-brand-primary"
-        />
+      @let pdfItems = getPdfItems(l);
+      <div class="space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <label class="block font-bold text-text-secondary">
+            {{
+              contentType() === 'PDF'
+                ? (langService.isArabic() ? 'ملفات الـ PDF (Google Drive) *' : 'Google Drive PDF Files *')
+                : (langService.isArabic() ? 'ملفات الشرح المرفقة (اختياري — PDF / Google Drive)' : 'Attached PDF Files (Optional — Google Drive)')
+            }}
+          </label>
+          @if (pdfItems.length < 20) {
+            <button
+              type="button"
+              (click)="addPdfItem(l)"
+              data-testid="add-lecture-pdf-btn"
+              class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-brand-primary/10 text-brand-primary dark:text-brand-accent border border-brand-primary/25 hover:bg-brand-primary/20 transition-colors cursor-pointer shrink-0"
+            >
+              <app-icon name="plus" [size]="12" />
+              <span>{{ langService.isArabic() ? 'إضافة ملف آخر' : 'Add File' }}</span>
+            </button>
+          }
+        </div>
+
+        <div class="space-y-2">
+          @for (pdf of pdfItems; track $index) {
+            <div class="p-2.5 rounded-xl border border-surface-border bg-surface-bg/70 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[10px] font-black text-brand-primary dark:text-brand-accent flex items-center gap-1">
+                  <app-icon name="book-open" [size]="11" />
+                  <span>{{ langService.isArabic() ? ('ملف رقم ' + ($index + 1)) : ('File #' + ($index + 1)) }}</span>
+                </span>
+                @if (pdfItems.length > 1 || pdf.fileId || pdf.title) {
+                  <button
+                    type="button"
+                    (click)="removePdfItem(l, $index)"
+                    class="p-1 rounded-lg text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                    [title]="langService.isArabic() ? 'حذف الملف' : 'Remove File'"
+                  >
+                    <app-icon name="trash" [size]="12" />
+                  </button>
+                }
+              </div>
+
+              @if (pdfItems.length > 1) {
+                <input
+                  type="text"
+                  [(ngModel)]="pdf.title"
+                  [placeholder]="langService.isArabic() ? ('اسم الملف (مثال: ملخص الشرح - ملف ' + ($index + 1) + ')') : ('File title (e.g. Handout #' + ($index + 1) + ')')"
+                  class="w-full px-3 py-1.5 rounded-lg border border-surface-border bg-surface-card text-xs text-text-primary focus:outline-none focus:border-brand-primary"
+                />
+              }
+
+              <input
+                type="text"
+                [(ngModel)]="pdf.fileId"
+                (ngModelChange)="syncPrimaryPdf(l)"
+                placeholder="1abcDEF_gHIjklMNOP... / https://drive.google.com/file/d/..."
+                class="w-full px-3 py-2 rounded-lg border border-surface-border bg-surface-card text-xs font-mono text-text-primary focus:outline-none focus:border-brand-primary"
+              />
+            </div>
+          }
+        </div>
       </div>
 
       <div>

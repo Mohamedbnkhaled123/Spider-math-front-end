@@ -24,6 +24,13 @@ export interface AssessmentAdminItem extends IBaseAdminAssessment {
   isPlacementTest?: boolean;
 }
 
+export interface LecturePdfMaterialItem {
+  id?: string;
+  title: string;
+  fileId: string;
+  isPrintAllowed?: boolean;
+}
+
 export interface LectureAdminItem {
   id: string;
   order: number;
@@ -32,6 +39,7 @@ export interface LectureAdminItem {
   youtubeUrl: string;
   encryptedVideoId: string;
   googleDrivePdfFileId: string;
+  pdfMaterials?: LecturePdfMaterialItem[];
   isPrintAllowed: boolean;
   durationMinutes: number;
   isFree?: boolean;

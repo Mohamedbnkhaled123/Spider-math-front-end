@@ -22,7 +22,11 @@ import { AssessmentActionCtaComponent } from './assessment-action-cta/assessment
 import { UnitAssessmentsGridComponent } from './unit-assessments-grid/unit-assessments-grid.component';
 import { UnitLessonsDirectoryComponent } from './unit-lessons-directory/unit-lessons-directory.component';
 import { UnitPlaylistSidebarComponent } from './unit-playlist-sidebar/unit-playlist-sidebar.component';
-import { resolveAssessmentsForLecture } from './unit-study-workspace.utils';
+import {
+  extractLecturePdfAttachments,
+  resolveActivePdfAttachment,
+  resolveAssessmentsForLecture
+} from './unit-study-workspace.utils';
 import { AuthService } from '../../../core/auth/auth.service';
 import {
   sanitizeEnglishText,
@@ -149,8 +153,9 @@ export class UnitStudyWorkspaceComponent implements OnInit, OnDestroy {
     assessments: []
   });
 
-  // Selected lecture ID signal
+  // Selected lecture & PDF file signals
   readonly selectedLectureId = signal<string>('');
+  readonly selectedPdfFileId = signal<string>('');
 
   // Currently active lecture (explicitly chosen by student or via ?lectureId= query param)
   readonly activeLecture = computed<LessonLectureItem | null>(() => {
@@ -158,6 +163,10 @@ export class UnitStudyWorkspaceComponent implements OnInit, OnDestroy {
     const currentId = this.selectedLectureId();
     return currentId ? (list.find((l) => l._id === currentId) ?? null) : null;
   });
+
+  readonly activePdfAttachment = computed(() =>
+    resolveActivePdfAttachment(this.activeLecture(), this.selectedPdfFileId())
+  );
 
   readonly isActiveLectureLockedByQuiz = computed<boolean>(() =>
     Boolean(this.activeLecture()?.lockedByQuiz)
@@ -345,6 +354,7 @@ export class UnitStudyWorkspaceComponent implements OnInit, OnDestroy {
         videoDurationSec: durSec,
         encryptedVideoId: hasVideo ? (l.youtube_video_id || l.youtube_encrypted_id || l.encryptedVideoId || '') : '',
         googleDrivePdfFileId: l.google_drive_pdf_id || l.pdf_materials?.[0]?.storage_file_id || l.pdf_materials?.[0]?._id?.toString() || '',
+        pdfMaterials: extractLecturePdfAttachments(l, l.lecture_title_ar || l.title_ar || `Lecture ${idx + 1}`),
         isPrintAllowed: l.is_print_allowed !== undefined ? !!l.is_print_allowed : !!l.pdf_materials?.[0]?.is_print_allowed,
         watchPercentage: hasVideo ? (l.watchPercentage || 0) : 0,
         isCompleted: !!l.isCompleted,
@@ -408,6 +418,7 @@ export class UnitStudyWorkspaceComponent implements OnInit, OnDestroy {
 
     this.viewTransition.run(() => {
       this.selectedLectureId.set(lectureId);
+      this.selectedPdfFileId.set(targetLecture?.pdfMaterials?.[0]?.fileId || targetLecture?.googleDrivePdfFileId || '');
       if (targetLecture && targetLecture.isAccessible === false) {
         this.isLectureLocked.set(true);
         this.playbackToken.set('');
@@ -512,6 +523,10 @@ export class UnitStudyWorkspaceComponent implements OnInit, OnDestroy {
   setTab(tab: 'video' | 'pdf'): void {
     if (this.activeTab() === tab) return;
     this.viewTransition.run(() => this.activeTab.set(tab));
+  }
+
+  selectPdfFile(fileId: string): void {
+    this.selectedPdfFileId.set(fileId);
   }
 
   onChunkWatched(chunkIndex: number): void {

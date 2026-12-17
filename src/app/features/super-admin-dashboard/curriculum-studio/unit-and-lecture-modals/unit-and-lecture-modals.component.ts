@@ -16,10 +16,16 @@ export interface UnitFormValue {
   type: 'STUDY_UNIT';
 }
 
+export interface LecturePdfFormItem {
+  title: string;
+  fileId: string;
+}
+
 export interface LectureFormValue {
   titleAr: string;
   youtubeUrl: string;
   googleDrivePdfFileId: string;
+  pdfMaterials?: LecturePdfFormItem[];
   isPrintAllowed: boolean;
   durationMinutes?: number;
   isFreeTrial: boolean;
@@ -64,12 +70,47 @@ export class UnitAndLectureModalsComponent {
       if (!this.isLectureModalOpen()) return;
       const mode = this.lectureModalMode();
       const form = this.lectureForm();
-      if (mode === 'edit' && !form.youtubeUrl?.trim() && form.googleDrivePdfFileId?.trim()) {
+      if (!Array.isArray(form.pdfMaterials) || form.pdfMaterials.length === 0) {
+        form.pdfMaterials = [{ title: '', fileId: form.googleDrivePdfFileId || '' }];
+      }
+      const hasAnyPdf =
+        Boolean(form.googleDrivePdfFileId?.trim()) ||
+        form.pdfMaterials.some((p) => Boolean(p.fileId?.trim()));
+      if (mode === 'edit' && !form.youtubeUrl?.trim() && hasAnyPdf) {
         this.contentType.set('PDF');
       } else {
         this.contentType.set('VIDEO');
       }
     });
+  }
+
+  getPdfItems(form: LectureFormValue): LecturePdfFormItem[] {
+    if (!Array.isArray(form.pdfMaterials) || form.pdfMaterials.length === 0) {
+      form.pdfMaterials = [{ title: '', fileId: form.googleDrivePdfFileId || '' }];
+    }
+    return form.pdfMaterials;
+  }
+
+  addPdfItem(form: LectureFormValue): void {
+    const list = this.getPdfItems(form);
+    if (list.length >= 20) return;
+    list.push({ title: '', fileId: '' });
+  }
+
+  removePdfItem(form: LectureFormValue, index: number): void {
+    const list = this.getPdfItems(form);
+    if (list.length <= 1) {
+      list[0] = { title: '', fileId: '' };
+    } else {
+      list.splice(index, 1);
+    }
+    this.syncPrimaryPdf(form);
+  }
+
+  syncPrimaryPdf(form: LectureFormValue): void {
+    const list = this.getPdfItems(form);
+    const firstNonEmpty = list.find((p) => Boolean(p.fileId?.trim()));
+    form.googleDrivePdfFileId = firstNonEmpty ? firstNonEmpty.fileId.trim() : '';
   }
 
   selectContentType(next: LectureContentTypeMode): void {
