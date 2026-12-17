@@ -116,8 +116,8 @@
 
           <!-- Glowing Unread Badge -->
           @if (headerUnreadCount() > 0) {
-            <span class="absolute -top-1 -right-1 rtl:-right-auto rtl:-left-1 min-w-[16px] h-[16px] px-1 rounded-full bg-feedback-danger text-white text-[9px] font-black flex items-center justify-center shadow-sm font-numeric">
-              {{ headerUnreadCount() }}
+            <span class="absolute -top-1.5 -end-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-feedback-danger text-white text-[10px] leading-none font-black flex items-center justify-center shadow-sm ring-2 ring-surface-card font-numeric pointer-events-none">
+              {{ headerUnreadCount() > 99 ? '99+' : headerUnreadCount() }}
             </span>
           }
         </button>
