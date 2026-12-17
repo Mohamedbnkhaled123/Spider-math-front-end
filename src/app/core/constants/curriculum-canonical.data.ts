@@ -380,16 +380,16 @@ export const CANONICAL_CURRICULUM_TREE: readonly ICurriculumNode[] = [
     terms: [],
     grades: [
       {
-        code: 'SAT',
-        titleAr: 'اختبار SAT (Digital SAT Math)',
-        titleEn: 'Digital SAT Math Exam',
+        code: 'SAT_MATH',
+        titleAr: 'Digital SAT Math (Hard Modules)',
+        titleEn: 'SAT Digital Math',
         shortLabelAr: 'SAT',
         shortLabelEn: 'SAT',
         stageAr: 'امتحانات القبول بالدبلومة الأمريكية',
         stageEn: 'American Diploma (Entrance Exams)'
       },
       {
-        code: 'EST_1',
+        code: 'EST_MATH',
         titleAr: 'اختبار EST 1 (Egyptian Scholastic Test I)',
         titleEn: 'EST 1 Math (Literacy I Math)',
         shortLabelAr: 'EST 1',
@@ -407,20 +407,11 @@ export const CANONICAL_CURRICULUM_TREE: readonly ICurriculumNode[] = [
         stageEn: 'American Diploma (Entrance Exams)'
       },
       {
-        code: 'ACT_1',
-        titleAr: 'اختبار ACT 1 (American College Testing I)',
-        titleEn: 'ACT 1 Math (60 Questions Drills)',
-        shortLabelAr: 'ACT 1',
-        shortLabelEn: 'ACT 1',
-        stageAr: 'امتحانات القبول بالدبلومة الأمريكية',
-        stageEn: 'American Diploma (Entrance Exams)'
-      },
-      {
-        code: 'ACT_2',
-        titleAr: 'اختبار ACT 2 (American College Testing II)',
-        titleEn: 'ACT 2 Math (Advanced Trigonometry & Functions)',
-        shortLabelAr: 'ACT 2',
-        shortLabelEn: 'ACT 2',
+        code: 'ACT_MATH',
+        titleAr: 'اختبار ACT (American College Testing)',
+        titleEn: 'ACT Math',
+        shortLabelAr: 'ACT',
+        shortLabelEn: 'ACT',
         stageAr: 'امتحانات القبول بالدبلومة الأمريكية',
         stageEn: 'American Diploma (Entrance Exams)'
       }

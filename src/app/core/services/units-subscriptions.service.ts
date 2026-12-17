@@ -45,6 +45,8 @@ export class UnitsSubscriptionsService {
           price_egp: u.price_egp,
           original_price_egp: u.original_price_egp,
           total_lectures_count: u.total_lectures_count || 0,
+          video_lectures_count: u.video_lectures_count,
+          file_lectures_count: u.file_lectures_count,
           total_questions_count: u.total_questions_count || 0,
           is_popular: u.is_popular,
           is_subscribed: u.is_subscribed || false,

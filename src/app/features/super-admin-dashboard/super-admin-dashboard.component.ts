@@ -21,9 +21,9 @@ import { NotificationsService } from '../../core/services/notifications.service'
 import { ViewTransitionService } from '../../core/services/view-transition.service';
 import {
   CurriculumCode,
-  AcademicTermCode,
-  CANONICAL_CURRICULUM_TREE
+  AcademicTermCode
 } from '../../core/constants/curriculum-tree.constant';
+import { AdminCurriculumCatalogService } from './shared/admin-curriculum-catalog.service';
 
 import { AdminAnalyticsShellComponent } from './admin-analytics-shell/admin-analytics-shell.component';
 import { CurriculumStudioComponent } from './curriculum-studio/curriculum-studio.component';
@@ -46,7 +46,8 @@ import {
   mergeSavedAssessmentIntoUnits,
   persistAdminStorageKey,
   readPersistedAdminPrefs,
-  resolveAdminNotificationTarget
+  resolveAdminNotificationTarget,
+  resolveDefaultGradeForCurriculum
 } from './admin-shell-navigation.helper';
 
 import {
@@ -90,6 +91,7 @@ import {
 export class SuperAdminDashboardComponent implements OnInit {
   private readonly platformId = inject(PLATFORM_ID);
   private readonly dataService = inject(AdminDashboardDataService);
+  private readonly curriculumCatalog = inject(AdminCurriculumCatalogService);
   private readonly swrCache = inject(SwrCacheService);
   private readonly discoveryService = inject(PublicDiscoveryService);
   readonly authService = inject(AuthService);
@@ -177,6 +179,7 @@ export class SuperAdminDashboardComponent implements OnInit {
       });
 
     this.hydrateFromSwrCache();
+    this.curriculumCatalog.loadTracksMetadata().subscribe();
     this.fetchActiveGrades(prefs.grade);
     this.fetchRealAtlasData();
     this.fetchCurriculumUnits();
@@ -219,8 +222,7 @@ export class SuperAdminDashboardComponent implements OnInit {
       this.swrCache.set('admin_active_grades', active);
       if (!savedGrade && !this.hasUserSelectedGrade) {
         const curr = this.selectedCurriculum();
-        const track = CANONICAL_CURRICULUM_TREE.find((c) => c.code === curr);
-        const matchedActive = track?.grades.find((g) => active.includes(g.code))?.code || active[0];
+        const matchedActive = resolveDefaultGradeForCurriculum(curr, this.curriculumCatalog.curriculaTracks(), active);
         this.selectedGrade.set(matchedActive);
         this.fetchCurriculumUnits();
       }
@@ -430,10 +432,11 @@ export class SuperAdminDashboardComponent implements OnInit {
     if (isPlatformBrowser(this.platformId)) {
       persistAdminStorageKey('spider_admin_selected_curriculum', curr);
     }
-    const track = CANONICAL_CURRICULUM_TREE.find((c) => c.code === curr);
-    const active = this.activeGrades();
-    const matchedActive = track?.grades.find((g) => active.includes(g.code))?.code;
-    const newGrade = matchedActive || track?.grades[0]?.code || '';
+    const newGrade = resolveDefaultGradeForCurriculum(
+      curr,
+      this.curriculumCatalog.curriculaTracks(),
+      this.activeGrades()
+    );
     if (newGrade) {
       this.selectedGrade.set(newGrade);
       if (isPlatformBrowser(this.platformId)) {

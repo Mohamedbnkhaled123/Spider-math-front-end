@@ -4,7 +4,7 @@ import { AppIconComponent } from '../../app-icon/app-icon.component';
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
 import { AcademicTermCode } from '../../../../core/constants/curriculum-tree.constant';
 import { IGradeQuizzesResponse, IGradeQuizItem } from '../../../../core/services/public-discovery.models';
-import { getUnitMathTheme, isUnitContentEmpty } from '../../../../core/utils/unit-math-art.util';
+import { getUnitMathTheme, getUnitMediaCounts, isUnitContentEmpty } from '../../../../core/utils/unit-math-art.util';
 import {
   hasItemDiscount,
   getItemDiscountPercentage,
@@ -46,6 +46,10 @@ export class CurriculumUnitsViewComponent {
 
   isUnitEmpty(unit: any): boolean {
     return isUnitContentEmpty(unit);
+  }
+
+  getUnitMedia(unit: any) {
+    return getUnitMediaCounts(unit);
   }
 
   hasDiscount(unit: any): boolean {

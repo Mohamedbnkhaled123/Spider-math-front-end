@@ -87,12 +87,22 @@
                   </p>
                 }
 
+                @let media = getUnitMedia(unit);
                 <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-text-muted font-numeric mb-4">
-                  <span class="inline-flex items-center gap-1 whitespace-nowrap">
-                    <app-icon name="video" [size]="14" className="text-brand-gold shrink-0" />
-                    <span>{{ unit.lectures_count || unit.total_lectures_count || 0 }} {{ langService.isArabic() ? 'حصص' : 'Lectures' }}</span>
-                  </span>
-                  <span>•</span>
+                  @if (media.filesCount > 0 || media.videosCount === 0) {
+                    <span class="inline-flex items-center gap-1 whitespace-nowrap">
+                      <app-icon name="book-open" [size]="14" className="text-brand-gold shrink-0" />
+                      <span>{{ media.filesCount || media.totalLectures }} {{ langService.isArabic() ? 'ملفات' : 'Files' }}</span>
+                    </span>
+                    <span>•</span>
+                  }
+                  @if (media.videosCount > 0) {
+                    <span class="inline-flex items-center gap-1 whitespace-nowrap">
+                      <app-icon name="video" [size]="14" className="text-brand-gold shrink-0" />
+                      <span>{{ media.videosCount }} {{ langService.isArabic() ? 'فيديو' : (media.videosCount === 1 ? 'Video' : 'Videos') }}</span>
+                    </span>
+                    <span>•</span>
+                  }
                   <span class="inline-flex items-center gap-1 whitespace-nowrap">
                     <app-icon name="file-text" [size]="14" className="text-brand-gold shrink-0" />
                     <span>{{ unit.quizzes_count || unit.total_assessments_count || 0 }} {{ langService.isArabic() ? 'تمارين' : 'Quizzes' }}</span>

@@ -28,6 +28,7 @@ import { ITrialLecture, IPlacementReportSummary } from './inactive-dashboard.mod
 import { CurriculumCode, AcademicTermCode, curriculumHasTerms } from '../../../core/constants/curriculum-tree.constant';
 import {
   getUnitMathTheme,
+  getUnitMediaCounts,
   isUnitContentEmpty
 } from '../../../core/utils/unit-math-art.util';
 import {
@@ -118,6 +119,10 @@ export class InactiveDashboardComponent implements OnInit, OnDestroy {
 
   isUnitEmpty(unit: any): boolean {
     return isUnitContentEmpty(unit);
+  }
+
+  getUnitMedia(unit: any) {
+    return getUnitMediaCounts(unit);
   }
 
   hasDiscount(unit: any): boolean {

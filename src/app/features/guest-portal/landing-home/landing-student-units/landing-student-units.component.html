@@ -105,10 +105,20 @@
             </div>
 
             <div class="pt-3 border-t border-surface-border flex items-center justify-between gap-2 relative z-10">
-              <div class="flex items-center gap-2">
-                <span class="text-[11px] font-semibold text-slate-600 dark:text-slate-400 font-numeric">
-                  {{ unit.total_lectures_count || 0 }} {{ langService.isArabic() ? 'محاضرات' : 'Lectures' }}
-                </span>
+              @let media = getUnitMedia(unit);
+              <div class="flex flex-wrap items-center gap-2">
+                @if (media.filesCount > 0 || media.videosCount === 0) {
+                  <span class="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 dark:text-slate-400 font-numeric">
+                    <app-icon name="book-open" [size]="12" className="text-brand-gold shrink-0" />
+                    <span>{{ media.filesCount || media.totalLectures }} {{ langService.isArabic() ? 'ملفات' : 'Files' }}</span>
+                  </span>
+                }
+                @if (media.videosCount > 0) {
+                  <span class="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 dark:text-slate-400 font-numeric">
+                    <app-icon name="video" [size]="12" className="text-brand-gold shrink-0" />
+                    <span>{{ media.videosCount }} {{ langService.isArabic() ? 'فيديو' : (media.videosCount === 1 ? 'Video' : 'Videos') }}</span>
+                  </span>
+                }
                 @if (unit.price_egp) {
                   <div class="flex items-baseline gap-1 font-numeric text-xs">
                     @if (hasUnitDiscount(unit) && getUnitOriginalPrice(unit) > unit.price_egp) {

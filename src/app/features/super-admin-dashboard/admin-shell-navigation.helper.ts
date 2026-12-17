@@ -1,7 +1,9 @@
 import {
   AcademicTermCode,
+  CANONICAL_CURRICULUM_TREE,
   CurriculumCode
 } from '../../core/constants/curriculum-tree.constant';
+import { ICurriculumTrack } from '@core/models';
 import {
   AdminTab,
   AssessmentAdminItem,
@@ -129,6 +131,20 @@ export function downloadAdminBackupFile(data: unknown): void {
   a.download = `spider_math_complete_backup_${new Date().toISOString().slice(0, 10)}.json`;
   a.click();
   window.URL.revokeObjectURL(url);
+}
+
+export function resolveDefaultGradeForCurriculum(
+  curr: CurriculumCode,
+  tracks: readonly ICurriculumTrack[],
+  activeGrades: readonly string[]
+): string {
+  const dynamicTrack = tracks.find((t) => t.code === curr);
+  const grades =
+    dynamicTrack?.grades && dynamicTrack.grades.length > 0
+      ? dynamicTrack.grades
+      : CANONICAL_CURRICULUM_TREE.find((c) => c.code === curr)?.grades || [];
+  const matchedActive = grades.find((g) => activeGrades.includes(g.code))?.code;
+  return matchedActive || grades[0]?.code || activeGrades[0] || '';
 }
 
 export function mergeSavedAssessmentIntoUnits(

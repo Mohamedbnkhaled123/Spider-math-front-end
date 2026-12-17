@@ -13,6 +13,8 @@ export interface IUnitPackageItem {
   readonly discount_percentage?: number | null;
   readonly is_discounted?: boolean;
   readonly total_lectures_count: number;
+  readonly video_lectures_count?: number;
+  readonly file_lectures_count?: number;
   readonly total_questions_count: number;
   readonly is_popular?: boolean;
   readonly is_subscribed?: boolean;

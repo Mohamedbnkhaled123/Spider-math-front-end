@@ -359,11 +359,20 @@
               </div>
 
               <!-- Features Checklist -->
+              @let media = getUnitMedia(unit);
               <div class="space-y-2 mb-6 border-t border-surface-border/50 pt-4 text-xs font-medium text-text-secondary">
-                <div class="flex items-center gap-2">
-                  <app-icon name="video" [size]="13" className="text-brand-accent shrink-0" />
-                  <span>{{ unit.total_lectures_count }} {{ langService.isArabic() ? 'محاضرات' : 'Lectures' }}</span>
-                </div>
+                @if (media.filesCount > 0 || media.videosCount === 0) {
+                  <div class="flex items-center gap-2">
+                    <app-icon name="book-open" [size]="13" className="text-brand-gold shrink-0" />
+                    <span>{{ media.filesCount || media.totalLectures }} {{ langService.isArabic() ? 'ملفات' : 'Files' }}</span>
+                  </div>
+                }
+                @if (media.videosCount > 0) {
+                  <div class="flex items-center gap-2">
+                    <app-icon name="video" [size]="13" className="text-brand-accent shrink-0" />
+                    <span>{{ media.videosCount }} {{ langService.isArabic() ? 'فيديو' : (media.videosCount === 1 ? 'Video' : 'Videos') }}</span>
+                  </div>
+                }
                 <div class="flex items-center gap-2">
                   <app-icon name="file-text" [size]="13" className="text-emerald-500 shrink-0" />
                   <span>{{ unit.total_questions_count }} {{ langService.isArabic() ? 'سؤال تفاعلي' : 'Questions' }}</span>

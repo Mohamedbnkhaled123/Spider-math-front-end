@@ -167,6 +167,25 @@ export function isUnitContentEmpty(unit: any): boolean {
   return lecturesCount === 0 && assessmentsCount === 0;
 }
 
+export interface UnitMediaCounts {
+  readonly totalLectures: number;
+  readonly filesCount: number;
+  readonly videosCount: number;
+}
+
+/**
+ * Resolves separated PDF/file and video counts for a study unit card.
+ * Falls back to treating lectures as files when backend media breakdown fields are absent.
+ */
+export function getUnitMediaCounts(unit: any): UnitMediaCounts {
+  const totalLectures = Number(unit?.lectures_count ?? unit?.total_lectures_count ?? 0) || 0;
+  const hasExplicitMedia =
+    unit?.video_lectures_count !== undefined || unit?.file_lectures_count !== undefined;
+  const videosCount = hasExplicitMedia ? Number(unit?.video_lectures_count || 0) : 0;
+  const filesCount = hasExplicitMedia ? Number(unit?.file_lectures_count || 0) : totalLectures;
+  return { totalLectures, filesCount, videosCount };
+}
+
 export const COMING_SOON_DATA = {
   titleAr: 'قريباً — المحتوى قيد الإعداد',
   titleEn: 'Coming Soon — Content In Preparation',

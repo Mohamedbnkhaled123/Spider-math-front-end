@@ -4,7 +4,7 @@ import { RouterLink } from '@angular/router';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
 import { IUserDto } from '../../../../core/auth/auth.service';
-import { getUnitMathTheme, isUnitContentEmpty } from '../../../../core/utils/unit-math-art.util';
+import { getUnitMathTheme, getUnitMediaCounts, isUnitContentEmpty } from '../../../../core/utils/unit-math-art.util';
 import {
   hasItemDiscount,
   getItemDiscountPercentage,
@@ -34,6 +34,10 @@ export class LandingStudentUnitsComponent {
 
   isUnitEmpty(unit: any): boolean {
     return isUnitContentEmpty(unit);
+  }
+
+  getUnitMedia(unit: any) {
+    return getUnitMediaCounts(unit);
   }
 
   hasUnitDiscount(unit: any): boolean {
