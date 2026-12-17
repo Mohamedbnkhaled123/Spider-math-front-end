@@ -31,7 +31,9 @@ import { LangService } from '../../../core/seo-theme-i18n/lang.service';
 import {
   validatePhoneNumber,
   arePhoneNumbersIdentical,
-  getPhonePlaceholderByCountry
+  getPhonePlaceholderByCountry,
+  getAvailableCountryGroups,
+  CountryGroup
 } from '../../../core/utils/phone-validator.util';
 import {
   getPendingPlacementResult,
@@ -97,6 +99,10 @@ export class StudentProfileCompletionComponent implements OnInit {
   // Computed Properties
   readonly isEgypt = computed<boolean>(() => this.country() === 'EG');
   readonly hasTerms = computed<boolean>(() => curriculumHasTerms(this.curriculum()));
+
+  readonly countryGroups = computed<CountryGroup[]>(() =>
+    getAvailableCountryGroups(this.curriculum())
+  );
 
   readonly phonePlaceholder = computed<string>(() =>
     getPhonePlaceholderByCountry(this.country())

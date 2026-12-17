@@ -17,6 +17,7 @@ import { EGYPT_GOVERNORATES } from '../../../../core/constants/governorates.cons
 import { STUDENT_PRESET_AVATARS } from '../../../../core/constants/student-avatars.constant';
 import {
   arePhoneNumbersIdentical,
+  getAvailableCountryGroups,
   getPhonePlaceholderByCountry,
   validatePhoneNumber
 } from '../../../../core/utils/phone-validator.util';
@@ -38,6 +39,7 @@ export class StudentProfileEditorModalComponent {
 
   readonly egyptGovernorates = EGYPT_GOVERNORATES;
   readonly presetAvatars = STUDENT_PRESET_AVATARS;
+  readonly countryGroups = getAvailableCountryGroups();
 
   readonly editFullName = signal<string>('');
   readonly editPhone = signal<string>('');

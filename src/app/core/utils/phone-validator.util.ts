@@ -1,59 +1,172 @@
-export const SUPPORTED_COUNTRIES = ['EG', 'SA', 'AE', 'KW', 'QA', 'OTHER'] as const;
-export type SupportedCountry = (typeof SUPPORTED_COUNTRIES)[number];
+import {
+  CountryCode,
+  getCountries,
+  getCountryCallingCode,
+  parsePhoneNumberFromString
+} from 'libphonenumber-js';
+
+/**
+ * Pinned top-5 priority countries in exact product order:
+ * Egypt, Saudi Arabia, Qatar, UAE, Kuwait.
+ */
+export const PRIORITY_COUNTRY_CODES = ['EG', 'SA', 'QA', 'AE', 'KW'] as const;
+export type PriorityCountryCode = (typeof PRIORITY_COUNTRY_CODES)[number];
+export type SupportedCountry = CountryCode | 'OTHER';
 
 export interface CountryOption {
   readonly code: SupportedCountry;
+  readonly shortNameAr: string;
+  readonly shortNameEn: string;
   readonly nameAr: string;
   readonly nameEn: string;
   readonly dialCode: string;
 }
 
 export interface CountryGroup {
-  readonly id: 'EG' | 'GCC' | 'OTHER';
+  readonly id: 'PRIORITY' | 'ALL';
   readonly labelAr: string;
   readonly labelEn: string;
   readonly countries: readonly CountryOption[];
 }
 
-export const COUNTRY_GROUPS: readonly CountryGroup[] = [
-  {
-    id: 'EG',
-    labelAr: 'جمهورية مصر العربية',
-    labelEn: 'Arab Republic of Egypt',
-    countries: [
-      { code: 'EG', nameAr: 'جمهورية مصر العربية (+20)', nameEn: 'Egypt (+20)', dialCode: '+20' }
-    ]
-  },
-  {
-    id: 'GCC',
-    labelAr: 'دول الخليج العربي',
-    labelEn: 'Gulf Countries (GCC)',
-    countries: [
-      { code: 'SA', nameAr: 'المملكة العربية السعودية (+966)', nameEn: 'Saudi Arabia (+966)', dialCode: '+966' },
-      { code: 'AE', nameAr: 'الإمارات العربية المتحدة (+971)', nameEn: 'United Arab Emirates (+971)', dialCode: '+971' },
-      { code: 'KW', nameAr: 'دولة الكويت (+965)', nameEn: 'Kuwait (+965)', dialCode: '+965' },
-      { code: 'QA', nameAr: 'دولة قطر (+974)', nameEn: 'Qatar (+974)', dialCode: '+974' }
-    ]
-  },
-  {
-    id: 'OTHER',
-    labelAr: 'دول أخرى',
-    labelEn: 'Other Countries',
-    countries: [
-      { code: 'OTHER', nameAr: 'دولة أخرى', nameEn: 'Other Country', dialCode: '' }
-    ]
+const PRIORITY_FALLBACK_LABELS: Record<PriorityCountryCode, { ar: string; en: string }> = {
+  EG: { ar: 'مصر', en: 'Egypt' },
+  SA: { ar: 'السعودية', en: 'Saudi Arabia' },
+  QA: { ar: 'قطر', en: 'Qatar' },
+  AE: { ar: 'الإمارات', en: 'United Arab Emirates' },
+  KW: { ar: 'الكويت', en: 'Kuwait' }
+};
+
+const ALL_ISO_COUNTRIES: readonly CountryCode[] = getCountries();
+const ALL_ISO_COUNTRIES_SET = new Set<string>(ALL_ISO_COUNTRIES);
+
+function createDisplayNames(locale: 'ar' | 'en'): Intl.DisplayNames | null {
+  try {
+    if (typeof Intl !== 'undefined' && typeof Intl.DisplayNames === 'function') {
+      return new Intl.DisplayNames([locale], { type: 'region' });
+    }
+  } catch {
+    // Fallback below if Intl.DisplayNames is unavailable in runtime
   }
-] as const;
+  return null;
+}
+
+function resolveCountryLabel(
+  code: CountryCode,
+  locale: 'ar' | 'en',
+  displayNames: Intl.DisplayNames | null
+): string {
+  const priority = PRIORITY_FALLBACK_LABELS[code as PriorityCountryCode];
+  if (priority) {
+    return locale === 'ar' ? priority.ar : priority.en;
+  }
+  try {
+    const resolved = displayNames?.of(code);
+    if (resolved && resolved !== code) {
+      return resolved;
+    }
+  } catch {
+    // Fallback to ISO code
+  }
+  return code;
+}
+
+function buildCountryGroups(): readonly CountryGroup[] {
+  const arNames = createDisplayNames('ar');
+  const enNames = createDisplayNames('en');
+  const prioritySet = new Set<string>(PRIORITY_COUNTRY_CODES);
+
+  const toOption = (code: CountryCode): CountryOption => {
+    const dialCode = `+${getCountryCallingCode(code)}`;
+    const shortNameAr = resolveCountryLabel(code, 'ar', arNames);
+    const shortNameEn = resolveCountryLabel(code, 'en', enNames);
+    return {
+      code,
+      shortNameAr,
+      shortNameEn,
+      nameAr: `${shortNameAr} (${dialCode})`,
+      nameEn: `${shortNameEn} (${dialCode})`,
+      dialCode
+    };
+  };
+
+  const priorityCountries = PRIORITY_COUNTRY_CODES
+    .filter((code) => ALL_ISO_COUNTRIES_SET.has(code))
+    .map((code) => toOption(code));
+
+  const otherCountries = ALL_ISO_COUNTRIES
+    .filter((code) => !prioritySet.has(code))
+    .map((code) => toOption(code))
+    .sort((a, b) => a.shortNameEn.localeCompare(b.shortNameEn, 'en'));
+
+  return [
+    {
+      id: 'PRIORITY',
+      labelAr: 'الدول الأكثر استخداماً',
+      labelEn: 'Top Countries',
+      countries: priorityCountries
+    },
+    {
+      id: 'ALL',
+      labelAr: 'باقي دول العالم',
+      labelEn: 'All Countries',
+      countries: otherCountries
+    }
+  ];
+}
+
+export const COUNTRY_GROUPS: readonly CountryGroup[] = buildCountryGroups();
+export const ALL_COUNTRY_OPTIONS: readonly CountryOption[] = COUNTRY_GROUPS.flatMap((g) => [...g.countries]);
+
+export function isIsoCountryCode(code?: string | null): code is CountryCode {
+  return Boolean(code && ALL_ISO_COUNTRIES_SET.has(code.toUpperCase()));
+}
 
 /**
  * Returns available country groups based on the selected curriculum track.
- * When curriculum is 'GULF', Egypt ('EG') is strictly excluded so only GCC and OTHER countries are selectable.
+ * Priority order is always EG, SA, QA, AE, KW at the top, followed by all world countries.
+ * When curriculum is 'GULF', Egypt ('EG') is excluded from the priority list.
  */
 export function getAvailableCountryGroups(curriculum?: string | null): CountryGroup[] {
   if (curriculum === 'GULF') {
-    return COUNTRY_GROUPS.filter(g => g.id !== 'EG');
+    return COUNTRY_GROUPS.map((group) => ({
+      ...group,
+      countries: group.countries.filter((c) => c.code !== 'EG')
+    })).filter((group) => group.countries.length > 0);
   }
-  return [...COUNTRY_GROUPS];
+  return COUNTRY_GROUPS.map((group) => ({ ...group, countries: [...group.countries] }));
+}
+
+export function getDialCodeByCountry(country: string = 'EG'): string {
+  const upper = (country || 'EG').toUpperCase();
+  if (isIsoCountryCode(upper)) {
+    return `+${getCountryCallingCode(upper)}`;
+  }
+  return '';
+}
+
+/**
+ * Combines a local or international phone input with the selected country's dial code.
+ * Leaves numbers that already begin with '+' or '00' intact.
+ */
+export function combinePhoneWithDialCode(rawPhone: string, country: string = 'EG'): string {
+  const trimmed = (rawPhone || '').trim();
+  if (!trimmed) return '';
+  const clean = trimmed.replace(/[\s\-\(\)\.]/g, '');
+  if (clean.startsWith('+')) return clean;
+  if (clean.startsWith('00')) return `+${clean.slice(2)}`;
+
+  const upper = (country || 'EG').toUpperCase();
+  if (isIsoCountryCode(upper)) {
+    const parsed = parsePhoneNumberFromString(clean, upper);
+    if (parsed?.number) {
+      return parsed.number;
+    }
+    const dial = getCountryCallingCode(upper);
+    const stripped = clean.startsWith(dial) ? clean.slice(dial.length) : clean.replace(/^0+/, '');
+    return `+${dial}${stripped}`;
+  }
+  return clean;
 }
 
 export interface PhoneValidationResult {
@@ -63,7 +176,7 @@ export interface PhoneValidationResult {
 }
 
 /**
- * Validates a mobile phone number according to the selected country's telecom regulations.
+ * Validates a phone number according to the selected country's telecom rules.
  */
 export function validatePhoneNumber(phone: string, country: string = 'EG'): PhoneValidationResult {
   if (!phone || typeof phone !== 'string' || !phone.trim()) {
@@ -75,11 +188,10 @@ export function validatePhoneNumber(phone: string, country: string = 'EG'): Phon
   }
 
   const clean = phone.replace(/[\s\-\(\)\.]/g, '');
+  const upperCountry = (country || 'EG').toUpperCase();
 
-  switch (country.toUpperCase()) {
+  switch (upperCountry) {
     case 'EG': {
-      // Egypt: Vodafone (010), Etisalat (011), Orange (012), WE (015) - 11 digits
-      // Accepts: 010..., 011..., 012..., 015..., +201..., 00201..., 201...
       const egRegex = /^(\+20|0020|20)?0?1[0125]\d{8}$/;
       if (!egRegex.test(clean)) {
         return {
@@ -92,7 +204,6 @@ export function validatePhoneNumber(phone: string, country: string = 'EG'): Phon
     }
 
     case 'SA': {
-      // Saudi Arabia: starts with 05 (10 digits) or +9665 (9 digits after country code)
       const saRegex = /^(\+966|00966|966)?0?5\d{8}$/;
       if (!saRegex.test(clean)) {
         return {
@@ -105,7 +216,6 @@ export function validatePhoneNumber(phone: string, country: string = 'EG'): Phon
     }
 
     case 'AE': {
-      // UAE: starts with 050, 052, 054, 055, 056, 058 (10 digits) or +9715...
       const aeRegex = /^(\+971|00971|971)?0?5[024568]\d{7}$/;
       if (!aeRegex.test(clean)) {
         return {
@@ -118,7 +228,6 @@ export function validatePhoneNumber(phone: string, country: string = 'EG'): Phon
     }
 
     case 'KW': {
-      // Kuwait: 8 digits starting with 5, 6, or 9
       const kwRegex = /^(\+965|00965|965)?[569]\d{7}$/;
       if (!kwRegex.test(clean)) {
         return {
@@ -131,7 +240,6 @@ export function validatePhoneNumber(phone: string, country: string = 'EG'): Phon
     }
 
     case 'QA': {
-      // Qatar: 8 digits starting with 3, 5, 6, or 7
       const qaRegex = /^(\+974|00974|974)?[3567]\d{7}$/;
       if (!qaRegex.test(clean)) {
         return {
@@ -143,9 +251,21 @@ export function validatePhoneNumber(phone: string, country: string = 'EG'): Phon
       return { isValid: true, messageAr: '', messageEn: '' };
     }
 
-    case 'OTHER':
     default: {
-      // International E.164: + followed by 8 to 15 digits or 8-15 digits
+      if (isIsoCountryCode(upperCountry)) {
+        const normalizedInput = clean.startsWith('00') ? `+${clean.slice(2)}` : clean;
+        const parsed = parsePhoneNumberFromString(normalizedInput, upperCountry);
+        if (parsed && (parsed.isValid() || parsed.isPossible())) {
+          return { isValid: true, messageAr: '', messageEn: '' };
+        }
+        const dialCode = `+${getCountryCallingCode(upperCountry)}`;
+        return {
+          isValid: false,
+          messageAr: `يرجى إدخال رقم هاتف صحيح مطابق لمفتاح الدولة (${dialCode}).`,
+          messageEn: `Please enter a valid phone number for country code (${dialCode}).`
+        };
+      }
+
       const intlRegex = /^(\+)?\d{8,15}$/;
       if (!intlRegex.test(clean)) {
         return {
@@ -165,34 +285,21 @@ export function validatePhoneNumber(phone: string, country: string = 'EG'): Phon
 export function normalizePhoneForComparison(phone: string, country: string = 'EG'): string {
   if (!phone || typeof phone !== 'string') return '';
   let clean = phone.replace(/[\s\-\(\)\.]/g, '');
+  const upperCountry = (country || 'EG').toUpperCase();
 
-  switch (country.toUpperCase()) {
-    case 'EG':
-      clean = clean.replace(/^(\+20|0020|20)/, '');
-      clean = clean.replace(/^0+/, '');
-      break;
-    case 'SA':
-      clean = clean.replace(/^(\+966|00966|966)/, '');
-      clean = clean.replace(/^0+/, '');
-      break;
-    case 'AE':
-      clean = clean.replace(/^(\+971|00971|971)/, '');
-      clean = clean.replace(/^0+/, '');
-      break;
-    case 'KW':
-      clean = clean.replace(/^(\+965|00965|965)/, '');
-      clean = clean.replace(/^0+/, '');
-      break;
-    case 'QA':
-      clean = clean.replace(/^(\+974|00974|974)/, '');
-      clean = clean.replace(/^0+/, '');
-      break;
-    default:
-      clean = clean.replace(/^\+/, '');
-      clean = clean.replace(/^0+/, '');
-      break;
+  if (isIsoCountryCode(upperCountry)) {
+    const normalizedInput = clean.startsWith('00') ? `+${clean.slice(2)}` : clean;
+    const parsed = parsePhoneNumberFromString(normalizedInput, upperCountry);
+    if (parsed?.nationalNumber) {
+      return String(parsed.nationalNumber).replace(/^0+/, '');
+    }
+    const dial = getCountryCallingCode(upperCountry);
+    clean = clean.replace(new RegExp(`^(\\+${dial}|00${dial}|${dial})`), '');
+    return clean.replace(/^0+/, '');
   }
 
+  clean = clean.replace(/^\+/, '');
+  clean = clean.replace(/^0+/, '');
   return clean;
 }
 
@@ -209,18 +316,21 @@ export function arePhoneNumbersIdentical(studentPhone: string, parentPhone: stri
  * Provides an example placeholder based on country.
  */
 export function getPhonePlaceholderByCountry(country: string = 'EG'): string {
-  switch (country.toUpperCase()) {
+  const upper = (country || 'EG').toUpperCase();
+  switch (upper) {
     case 'EG':
-      return 'مثال: 01012345678 أو +2010...';
+      return '01012345678';
     case 'SA':
-      return 'مثال: 0501234567 أو +9665...';
-    case 'AE':
-      return 'مثال: 0501234567 أو +9715...';
-    case 'KW':
-      return 'مثال: 51234567 أو +965...';
+      return '0501234567';
     case 'QA':
-      return 'مثال: 31234567 أو +974...';
-    default:
-      return '+1 555 123 4567';
+      return '31234567';
+    case 'AE':
+      return '0501234567';
+    case 'KW':
+      return '51234567';
+    default: {
+      const dial = getDialCodeByCountry(upper);
+      return dial ? `${dial} 555 123 456` : '+1 555 123 4567';
+    }
   }
 }

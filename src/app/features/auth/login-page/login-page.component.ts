@@ -13,6 +13,8 @@ import {
 import { mapRawAuthUserToDto } from '../../../core/auth/auth-user-mapper.util';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
 import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.component';
+import { PhoneDialInputComponent } from '../../../shared/components/phone-dial-input/phone-dial-input.component';
+import { combinePhoneWithDialCode } from '../../../core/utils/phone-validator.util';
 import { CurriculumCode, AcademicTermCode, curriculumHasTerms } from '../../../core/constants/curriculum-tree.constant';
 import { PublicDiscoveryService } from '../../../core/services/public-discovery.service';
 import { UiReloadStateService } from '../../../core/services/ui-reload-state.service';
@@ -33,7 +35,7 @@ import {
 @Component({
   selector: 'app-login-page',
   standalone: true,
-  imports: [CommonModule, FormsModule, AppIconComponent, LoginStudentSignupTabComponent],
+  imports: [CommonModule, FormsModule, AppIconComponent, LoginStudentSignupTabComponent, PhoneDialInputComponent],
   templateUrl: './login-page.component.html',
   styleUrl: './login-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -78,11 +80,13 @@ export class LoginPageComponent implements OnInit, OnDestroy {
   readonly studentPin = signal<string>('');
   readonly studentPinConfirm = signal<string>('');
   readonly studentPhoneForUpgrade = signal<string>('');
+  readonly studentUpgradeCountryCode = signal<string>('EG');
   readonly studentRequiresPinSetup = signal<boolean>(false);
   readonly studentRequiresPhoneVerification = signal<boolean>(false);
   readonly showStudentPin = signal<boolean>(false);
 
   readonly parentPhone = signal<string>('');
+  readonly parentCountryCode = signal<string>('EG');
   readonly parentStudentCode = signal<string>('');
   readonly parentPin = signal<string>('');
   readonly parentPinConfirm = signal<string>('');
@@ -415,7 +419,7 @@ export class LoginPageComponent implements OnInit, OnDestroy {
         student_ha_code: code,
         ...(pin ? { studentPin: pin } : {}),
         ...(this.studentRequiresPhoneVerification() && this.studentPhoneForUpgrade().trim()
-          ? { studentPhone: this.studentPhoneForUpgrade().trim() }
+          ? { studentPhone: combinePhoneWithDialCode(this.studentPhoneForUpgrade(), this.studentUpgradeCountryCode()) }
           : {}),
         ...(isValidMongoObjectId(attemptId) ? { placementAttemptId: attemptId! } : {}),
         deviceUuid: deviceIdentity.deviceUuid
@@ -496,7 +500,7 @@ export class LoginPageComponent implements OnInit, OnDestroy {
     const deviceIdentity = await this.fingerprintService.getOrCreateDeviceIdentity();
 
     this.http.post<{ success: boolean; data: any }>('/api/v1/auth/parent-activate-login', {
-      parentPhone: phone,
+      parentPhone: combinePhoneWithDialCode(phone, this.parentCountryCode()),
       studentCode: code,
       ...(pin ? { parentPin: pin } : {}),
       deviceUuid: deviceIdentity.deviceUuid

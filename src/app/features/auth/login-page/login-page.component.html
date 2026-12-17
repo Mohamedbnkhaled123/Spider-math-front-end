@@ -230,15 +230,12 @@
                     <label for="studentPhoneUpgradeInput" class="block text-xs sm:text-sm font-extrabold text-text-primary mb-2">
                       {{ langService.isArabic() ? 'رقم هاتف الطالب المسجل (لتأكيد الهوية)' : 'Registered Student Phone (Verification)' }}
                     </label>
-                    <input
-                      id="studentPhoneUpgradeInput"
-                      type="tel"
-                      [ngModel]="studentPhoneForUpgrade()"
-                      (ngModelChange)="studentPhoneForUpgrade.set($event)"
-                      name="studentPhoneForUpgrade"
-                      [placeholder]="langService.isArabic() ? 'مثال: 01012345678' : 'e.g. 01012345678'"
-                      dir="ltr"
-                      class="w-full px-4 py-3 rounded-2xl border border-surface-border bg-surface-bg text-text-primary text-sm font-mono font-bold focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/20 outline-none transition-all placeholder:text-text-muted"
+                    <app-phone-dial-input
+                      inputId="studentPhoneUpgradeInput"
+                      inputName="studentPhoneForUpgrade"
+                      [(phone)]="studentPhoneForUpgrade"
+                      [(countryCode)]="studentUpgradeCountryCode"
+                      accentTone="primary"
                     />
                   </div>
                 }
@@ -339,21 +336,15 @@
               <label for="parentPhoneInput" class="block text-xs sm:text-sm font-extrabold text-text-primary mb-2">
                 {{ langService.isArabic() ? 'رقم ولي الأمر المسجل' : 'Registered Parent Phone' }}
               </label>
-              <div class="relative">
-                <div class="absolute inset-y-0 right-0 rtl:right-0 rtl:left-auto pr-3.5 flex items-center pointer-events-none text-brand-secondary">
-                  <app-icon name="phone" [size]="18" />
-                </div>
-                <input
-                  id="parentPhoneInput"
-                  type="tel"
-                  [ngModel]="parentPhone()"
-                  (ngModelChange)="parentPhone.set($event); onParentIdentifierInputChange()"
-                  name="parentPhone"
-                  [placeholder]="langService.isArabic() ? 'مثال: 01012345678' : 'e.g. 01012345678'"
-                  dir="ltr"
-                  class="w-full pl-4 pr-11 py-3 rounded-2xl border border-surface-border bg-surface-bg text-text-primary text-sm font-mono font-bold focus:border-brand-secondary focus:ring-2 focus:ring-brand-secondary/20 outline-none transition-all placeholder:text-text-muted"
-                />
-              </div>
+              <app-phone-dial-input
+                inputId="parentPhoneInput"
+                inputName="parentPhone"
+                [(phone)]="parentPhone"
+                [(countryCode)]="parentCountryCode"
+                accentTone="secondary"
+                (phoneChanged)="onParentIdentifierInputChange()"
+                (countryChanged)="onParentIdentifierInputChange()"
+              />
             </div>
 
             <div>

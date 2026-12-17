@@ -141,18 +141,13 @@
               (ngModelChange)="editCountry.set($event)"
               class="w-full ps-4 pe-11 py-3 rounded-2xl border border-surface-border bg-surface-bg text-text-primary text-sm font-bold focus:border-brand-primary outline-none transition-all appearance-none cursor-pointer"
             >
-              <optgroup [label]="langService.isArabic() ? 'جمهورية مصر العربية' : 'Egypt'">
-                <option value="EG">{{ langService.isArabic() ? 'جمهورية مصر العربية (+20)' : 'Egypt (+20)' }}</option>
-              </optgroup>
-              <optgroup [label]="langService.isArabic() ? 'دول الخليج العربي' : 'Gulf Countries'">
-                <option value="SA">{{ langService.isArabic() ? 'المملكة العربية السعودية (+966)' : 'Saudi Arabia (+966)' }}</option>
-                <option value="AE">{{ langService.isArabic() ? 'الإمارات العربية المتحدة (+971)' : 'United Arab Emirates (+971)' }}</option>
-                <option value="KW">{{ langService.isArabic() ? 'دولة الكويت (+965)' : 'Kuwait (+965)' }}</option>
-                <option value="QA">{{ langService.isArabic() ? 'دولة قطر (+974)' : 'Qatar (+974)' }}</option>
-              </optgroup>
-              <optgroup [label]="langService.isArabic() ? 'دول أخرى' : 'Other Countries'">
-                <option value="OTHER">{{ langService.isArabic() ? 'دولة أخرى' : 'Other Country' }}</option>
-              </optgroup>
+              @for (group of countryGroups; track group.id) {
+                <optgroup [label]="langService.isArabic() ? group.labelAr : group.labelEn">
+                  @for (c of group.countries; track c.code) {
+                    <option [value]="c.code">{{ langService.isArabic() ? c.nameAr : c.nameEn }}</option>
+                  }
+                </optgroup>
+              }
             </select>
             <div class="pointer-events-none absolute inset-y-0 end-0 flex items-center pe-4 text-text-muted">
               <app-icon name="chevron-down" [size]="16" />

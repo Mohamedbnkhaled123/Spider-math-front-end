@@ -1,0 +1,49 @@
+<div
+  dir="ltr"
+  class="flex items-stretch rounded-2xl border border-surface-border bg-surface-bg overflow-hidden transition-all"
+  [class.focus-within:border-brand-primary]="accentTone() === 'primary'"
+  [class.focus-within:ring-2]="true"
+  [class.focus-within:ring-brand-primary/20]="accentTone() === 'primary'"
+  [class.focus-within:border-brand-secondary]="accentTone() === 'secondary'"
+  [class.focus-within:ring-brand-secondary/20]="accentTone() === 'secondary'"
+>
+  <!-- Compact World Country Dial Code Selector (EG, SA, QA, AE, KW pinned first) -->
+  <div class="relative shrink-0 border-r border-surface-border bg-surface-card/70 flex items-center">
+    <span class="pointer-events-none px-2.5 sm:px-3 py-3 text-xs sm:text-sm font-mono font-extrabold text-text-primary flex items-center gap-1 select-none">
+      <span>{{ activeDialCode() }}</span>
+      <svg class="w-3.5 h-3.5 text-text-muted shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+        <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" />
+      </svg>
+    </span>
+    <select
+      [attr.aria-label]="langService.isArabic() ? 'مفتاح الدولة' : 'Country dial code'"
+      [ngModel]="countryCode()"
+      (ngModelChange)="onCountrySelect($event)"
+      [disabled]="disabled()"
+      class="absolute inset-0 w-full h-full opacity-0 cursor-pointer bg-surface-card text-text-primary text-xs font-bold"
+    >
+      @for (group of countryGroups(); track group.id) {
+        <optgroup [label]="langService.isArabic() ? group.labelAr : group.labelEn">
+          @for (c of group.countries; track c.code) {
+            <option [value]="c.code">
+              {{ langService.isArabic() ? c.nameAr : c.nameEn }}
+            </option>
+          }
+        </optgroup>
+      }
+    </select>
+  </div>
+
+  <!-- Local Phone Digits Input -->
+  <input
+    [id]="inputId()"
+    type="tel"
+    [ngModel]="phone()"
+    (ngModelChange)="onPhoneInput($event)"
+    [name]="inputName()"
+    [disabled]="disabled()"
+    [placeholder]="resolvedPlaceholder()"
+    dir="ltr"
+    class="w-full min-w-0 px-3.5 py-3 bg-transparent text-text-primary text-sm font-mono font-bold outline-none placeholder:text-text-muted"
+  />
+</div>

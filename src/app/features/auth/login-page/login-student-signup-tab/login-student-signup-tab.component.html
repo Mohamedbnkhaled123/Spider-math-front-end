@@ -131,10 +131,12 @@
         <label for="regPhone" class="block text-xs sm:text-sm font-extrabold text-text-primary mb-1.5">
           {{ langService.isArabic() ? 'هاتف الطالب (واتساب)' : 'Student Phone (WhatsApp)' }}
         </label>
-        <div class="relative">
-          <div class="absolute inset-y-0 right-0 rtl:right-0 rtl:left-auto pr-3.5 flex items-center pointer-events-none text-brand-primary dark:text-brand-accent">
-            <app-icon name="phone" [size]="18" />
-          </div>
+        <div dir="ltr" class="flex items-stretch rounded-2xl border border-surface-border bg-surface-bg overflow-hidden focus-within:border-brand-primary focus-within:ring-2 focus-within:ring-brand-primary/20 transition-all">
+          @if (regDialCode()) {
+            <span class="px-3 py-3 text-xs sm:text-sm font-mono font-extrabold text-brand-primary dark:text-brand-accent bg-surface-card/70 border-r border-surface-border flex items-center select-none shrink-0">
+              {{ regDialCode() }}
+            </span>
+          }
           <input
             id="regPhone"
             type="tel"
@@ -143,7 +145,7 @@
             name="regPhone"
             [placeholder]="regPhonePlaceholder()"
             dir="ltr"
-            class="w-full pl-4 pr-11 py-3 rounded-2xl border border-surface-border bg-surface-bg text-text-primary text-sm font-mono font-bold focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/20 outline-none transition-all placeholder:text-text-muted"
+            class="w-full min-w-0 px-3.5 py-3 bg-transparent text-text-primary text-sm font-mono font-bold outline-none placeholder:text-text-muted"
           />
         </div>
       </div>
@@ -152,10 +154,12 @@
         <label for="regParentPhone" class="block text-xs sm:text-sm font-extrabold text-text-primary mb-1.5">
           {{ langService.isArabic() ? 'هاتف ولي الأمر' : 'Parent Phone' }}
         </label>
-        <div class="relative">
-          <div class="absolute inset-y-0 right-0 rtl:right-0 rtl:left-auto pr-3.5 flex items-center pointer-events-none text-brand-secondary">
-            <app-icon name="shield" [size]="18" />
-          </div>
+        <div dir="ltr" class="flex items-stretch rounded-2xl border border-surface-border bg-surface-bg overflow-hidden focus-within:border-brand-secondary focus-within:ring-2 focus-within:ring-brand-secondary/20 transition-all">
+          @if (regDialCode()) {
+            <span class="px-3 py-3 text-xs sm:text-sm font-mono font-extrabold text-brand-secondary bg-surface-card/70 border-r border-surface-border flex items-center select-none shrink-0">
+              {{ regDialCode() }}
+            </span>
+          }
           <input
             id="regParentPhone"
             type="tel"
@@ -164,7 +168,7 @@
             name="regParentPhone"
             [placeholder]="regPhonePlaceholder()"
             dir="ltr"
-            class="w-full pl-4 pr-11 py-3 rounded-2xl border border-surface-border bg-surface-bg text-text-primary text-sm font-mono font-bold focus:border-brand-secondary focus:ring-2 focus:ring-brand-secondary/20 outline-none transition-all placeholder:text-text-muted"
+            class="w-full min-w-0 px-3.5 py-3 bg-transparent text-text-primary text-sm font-mono font-bold outline-none placeholder:text-text-muted"
           />
         </div>
       </div>
