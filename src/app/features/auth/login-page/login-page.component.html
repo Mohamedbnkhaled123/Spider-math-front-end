@@ -184,7 +184,7 @@
                     ? (langService.isArabic() ? 'تعيين كلمة مرور جديدة للطالب (6+ أحرف/أرقام)' : 'Set New Student PIN (6+ chars)')
                     : (langService.isArabic() ? 'كلمة مرور الطالب (PIN)' : 'Student PIN') }}
                 </label>
-                <div class="relative">
+                <div dir="ltr" class="relative">
                   <input
                     id="studentPinInput"
                     [type]="showStudentPin() ? 'text' : 'password'"
@@ -194,12 +194,12 @@
                     [autocomplete]="studentRequiresPinSetup() ? 'new-password' : 'current-password'"
                     [placeholder]="langService.isArabic() ? 'أدخل كلمة مرور الطالب' : 'Enter student PIN'"
                     dir="ltr"
-                    class="w-full px-4 pe-10 py-3 rounded-2xl border border-surface-border bg-surface-bg text-text-primary text-sm font-mono font-bold focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/20 outline-none transition-all placeholder:text-text-muted"
+                    class="w-full pl-4 pr-11 py-3 rounded-2xl border border-surface-border bg-surface-bg text-text-primary text-sm font-mono font-bold focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/20 outline-none transition-all placeholder:text-text-muted"
                   />
                   <button
                     type="button"
                     (click)="showStudentPin.update(v => !v)"
-                    class="absolute end-3 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-primary cursor-pointer"
+                    class="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-primary p-1 cursor-pointer"
                     tabindex="-1"
                   >
                     <app-icon [name]="showStudentPin() ? 'eye-off' : 'eye'" [size]="16" />
@@ -378,7 +378,7 @@
                   ? (langService.isArabic() ? 'تعيين رمز دخول ولي الأمر (6+ أحرف/أرقام)' : 'Set Parent PIN (6+ chars)')
                   : (langService.isArabic() ? 'رمز دخول ولي الأمر السري (PIN)' : 'Parent Secret PIN') }}
               </label>
-              <div class="relative">
+              <div dir="ltr" class="relative">
                 <input
                   id="parentPinInput"
                   [type]="showParentPin() ? 'text' : 'password'"
@@ -388,12 +388,12 @@
                   [autocomplete]="parentRequiresPinSetup() ? 'new-password' : 'current-password'"
                   [placeholder]="langService.isArabic() ? 'أدخل رمز الدخول السري' : 'Enter parent PIN'"
                   dir="ltr"
-                  class="w-full px-4 pe-10 py-3 rounded-2xl border border-surface-border bg-surface-bg text-text-primary text-sm font-mono font-bold focus:border-brand-secondary focus:ring-2 focus:ring-brand-secondary/20 outline-none transition-all placeholder:text-text-muted"
+                  class="w-full pl-4 pr-11 py-3 rounded-2xl border border-surface-border bg-surface-bg text-text-primary text-sm font-mono font-bold focus:border-brand-secondary focus:ring-2 focus:ring-brand-secondary/20 outline-none transition-all placeholder:text-text-muted"
                 />
                 <button
                   type="button"
                   (click)="showParentPin.update(v => !v)"
-                  class="absolute end-3 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-primary cursor-pointer"
+                  class="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-primary p-1 cursor-pointer"
                   tabindex="-1"
                 >
                   <app-icon [name]="showParentPin() ? 'eye-off' : 'eye'" [size]="16" />

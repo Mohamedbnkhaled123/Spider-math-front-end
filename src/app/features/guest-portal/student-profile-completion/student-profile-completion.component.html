@@ -38,7 +38,6 @@
               [ngModel]="fullName()"
               (ngModelChange)="fullName.set($event)"
               name="fullName"
-              [placeholder]="langService.isArabic() ? 'محمد أحمد' : 'Mohamed Ahmed'"
               required
               class="w-full px-4 py-2.5 rounded-xl border border-surface-border bg-surface-bg text-text-primary text-sm focus:border-brand-accent focus:ring-1 focus:ring-brand-accent transition-all placeholder:text-text-muted"
             />
