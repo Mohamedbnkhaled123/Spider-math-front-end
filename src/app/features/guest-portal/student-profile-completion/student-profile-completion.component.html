@@ -1,8 +1,10 @@
 <div class="min-h-[85vh] flex items-center justify-center px-4 py-12">
-  <div class="spider-rim-glass-card max-w-2xl w-full rounded-[2rem] p-6 sm:p-10 shadow-2xl backdrop-blur-2xl relative overflow-hidden">
+  <div class="spider-rim-glass-card max-w-2xl w-full rounded-[2rem] p-6 sm:p-10 shadow-2xl backdrop-blur-2xl relative">
     
     <!-- Ambient Corner Glow -->
-    <div class="absolute -top-16 -right-16 rtl:-right-auto rtl:-left-16 w-48 h-48 bg-brand-primary/15 rounded-full blur-2xl pointer-events-none"></div>
+    <div class="absolute inset-0 rounded-[2rem] overflow-hidden pointer-events-none">
+      <div class="absolute -top-16 -right-16 rtl:-right-auto rtl:-left-16 w-48 h-48 bg-brand-primary/15 rounded-full blur-2xl"></div>
+    </div>
 
     <!-- ======================================================================= -->
     <!-- Form State: Collect Profile & Enforce Conditional Governorate           -->
@@ -42,52 +44,32 @@
             />
           </div>
 
-          <!-- Student Phone & Parent Phone Grid -->
+          <!-- Student Phone & Parent Phone Grid (Independent World Country Flag + Dial Pickers) -->
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label class="block text-xs font-bold text-text-secondary mb-1.5">
+              <label for="profileStudentPhone" class="block text-xs font-bold text-text-secondary mb-1.5">
                 {{ langService.isArabic() ? 'واتساب الطالب:' : 'Student WhatsApp:' }}
               </label>
-              <div dir="ltr" class="flex items-stretch rounded-xl border border-surface-border bg-surface-bg overflow-hidden focus-within:border-brand-accent focus-within:ring-1 focus-within:ring-brand-accent transition-all">
-                @if (activeDialCode()) {
-                  <span class="px-3 py-2.5 text-xs sm:text-sm font-mono font-extrabold text-brand-primary dark:text-brand-accent bg-surface-card/70 border-r border-surface-border flex items-center select-none shrink-0">
-                    {{ activeDialCode() }}
-                  </span>
-                }
-                <input
-                  type="tel"
-                  [ngModel]="phone()"
-                  (ngModelChange)="phone.set($event)"
-                  name="phone"
-                  [placeholder]="phonePlaceholder()"
-                  dir="ltr"
-                  required
-                  class="w-full min-w-0 px-3.5 py-2.5 bg-transparent text-text-primary text-sm outline-none placeholder:text-text-muted"
-                />
-              </div>
+              <app-phone-dial-input
+                inputId="profileStudentPhone"
+                inputName="phone"
+                [(phone)]="phone"
+                [(countryCode)]="studentPhoneCountry"
+                accentTone="primary"
+              />
             </div>
 
             <div>
-              <label class="block text-xs font-bold text-text-secondary mb-1.5">
+              <label for="profileParentPhone" class="block text-xs font-bold text-text-secondary mb-1.5">
                 {{ langService.isArabic() ? 'هاتف ولي الأمر:' : 'Parent Phone:' }}
               </label>
-              <div dir="ltr" class="flex items-stretch rounded-xl border border-surface-border bg-surface-bg overflow-hidden focus-within:border-brand-accent focus-within:ring-1 focus-within:ring-brand-accent transition-all">
-                @if (activeDialCode()) {
-                  <span class="px-3 py-2.5 text-xs sm:text-sm font-mono font-extrabold text-brand-secondary bg-surface-card/70 border-r border-surface-border flex items-center select-none shrink-0">
-                    {{ activeDialCode() }}
-                  </span>
-                }
-                <input
-                  type="tel"
-                  [ngModel]="parentPhone()"
-                  (ngModelChange)="parentPhone.set($event)"
-                  name="parentPhone"
-                  [placeholder]="phonePlaceholder()"
-                  dir="ltr"
-                  required
-                  class="w-full min-w-0 px-3.5 py-2.5 bg-transparent text-text-primary text-sm outline-none placeholder:text-text-muted"
-                />
-              </div>
+              <app-phone-dial-input
+                inputId="profileParentPhone"
+                inputName="parentPhone"
+                [(phone)]="parentPhone"
+                [(countryCode)]="parentPhoneCountry"
+                accentTone="secondary"
+              />
               <p class="text-[10px] text-amber-500 font-semibold mt-1 flex items-center gap-1">
                 <app-icon name="alert-triangle" [size]="12" />
                 <span>{{ langService.isArabic() ? 'يجب اختلاف رقم ولي الأمر.' : 'Must differ from student phone.' }}</span>
@@ -198,50 +180,27 @@
             </select>
           </div>
 
-          <!-- Country Selection & Conditional Governorate -->
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
+          <!-- Conditional Egyptian Governorate Dropdown (Renders ONLY when effectiveCountry === 'EG') -->
+          @if (isEgypt()) {
+            <div class="animate-fade-in">
               <label class="block text-xs font-bold text-text-secondary mb-1.5">
-                {{ langService.isArabic() ? 'الدولة:' : 'Country:' }}
+                {{ langService.isArabic() ? 'المحافظة:' : 'Governorate:' }}
               </label>
               <select
-                [ngModel]="country()"
-                (ngModelChange)="country.set($event)"
-                name="country"
+                [ngModel]="governorate()"
+                (ngModelChange)="governorate.set($event)"
+                name="governorate"
+                required
                 class="w-full px-4 py-2.5 rounded-xl border border-surface-border bg-surface-bg text-text-primary text-sm focus:border-brand-accent focus:ring-1 focus:ring-brand-accent transition-all"
               >
-                @for (group of countryGroups(); track group.id) {
-                  <optgroup [label]="langService.isArabic() ? group.labelAr : group.labelEn">
-                    @for (c of group.countries; track c.code) {
-                      <option [value]="c.code">{{ langService.isArabic() ? c.nameAr : c.nameEn }}</option>
-                    }
-                  </optgroup>
+                @for (gov of egyptGovernorates; track gov.code) {
+                  <option [value]="gov.code">
+                    {{ langService.isArabic() ? gov.name_ar : gov.name_en }}
+                  </option>
                 }
               </select>
             </div>
-
-            <!-- Conditional Egyptian Governorate Dropdown (Renders ONLY when country === 'EG') -->
-            @if (isEgypt()) {
-              <div class="animate-fade-in">
-                <label class="block text-xs font-bold text-text-secondary mb-1.5">
-                  {{ langService.isArabic() ? 'المحافظة:' : 'Governorate:' }}
-                </label>
-                <select
-                  [ngModel]="governorate()"
-                  (ngModelChange)="governorate.set($event)"
-                  name="governorate"
-                  required
-                  class="w-full px-4 py-2.5 rounded-xl border border-surface-border bg-surface-bg text-text-primary text-sm focus:border-brand-accent focus:ring-1 focus:ring-brand-accent transition-all"
-                >
-                  @for (gov of egyptGovernorates; track gov.code) {
-                    <option [value]="gov.code">
-                      {{ langService.isArabic() ? gov.name_ar : gov.name_en }}
-                    </option>
-                  }
-                </select>
-              </div>
-            }
-          </div>
+          }
 
           <!-- Error Alert -->
           @if (errorMessage()) {

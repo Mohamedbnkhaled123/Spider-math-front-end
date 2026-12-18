@@ -129,54 +129,19 @@
           />
         </div>
 
-        <!-- 2. Country -->
-        <div>
-          <label for="editCountry" class="block text-xs sm:text-sm font-extrabold text-text-primary mb-1.5">
-            {{ langService.isArabic() ? 'دولة الإقامة' : 'Country of Residence' }}
-          </label>
-          <div class="relative">
-            <select
-              id="editCountry"
-              [ngModel]="editCountry()"
-              (ngModelChange)="editCountry.set($event)"
-              class="w-full ps-4 pe-11 py-3 rounded-2xl border border-surface-border bg-surface-bg text-text-primary text-sm font-bold focus:border-brand-primary outline-none transition-all appearance-none cursor-pointer"
-            >
-              @for (group of countryGroups; track group.id) {
-                <optgroup [label]="langService.isArabic() ? group.labelAr : group.labelEn">
-                  @for (c of group.countries; track c.code) {
-                    <option [value]="c.code">{{ langService.isArabic() ? c.nameAr : c.nameEn }}</option>
-                  }
-                </optgroup>
-              }
-            </select>
-            <div class="pointer-events-none absolute inset-y-0 end-0 flex items-center pe-4 text-text-muted">
-              <app-icon name="chevron-down" [size]="16" />
-            </div>
-          </div>
-        </div>
-
-        <!-- 3. Phone Numbers -->
+        <!-- 2. Phone Numbers (Independent World Flag + Dial Code Pickers) -->
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div>
             <label for="editPhone" class="block text-xs sm:text-sm font-extrabold text-text-primary mb-1.5">
               {{ langService.isArabic() ? 'رقم هاتف الطالب' : 'Student Phone' }}
             </label>
-            <div dir="ltr" class="flex items-stretch rounded-2xl border border-surface-border bg-surface-bg overflow-hidden focus-within:border-brand-primary transition-all">
-              @if (editDialCode()) {
-                <span class="px-3 py-3 text-xs sm:text-sm font-mono font-extrabold text-brand-primary dark:text-brand-accent bg-surface-card/70 border-r border-surface-border flex items-center select-none shrink-0">
-                  {{ editDialCode() }}
-                </span>
-              }
-              <input
-                id="editPhone"
-                type="tel"
-                [ngModel]="editPhone()"
-                (ngModelChange)="editPhone.set($event)"
-                [placeholder]="editPhonePlaceholder()"
-                dir="ltr"
-                class="w-full min-w-0 px-3.5 py-3 bg-transparent text-text-primary text-sm font-mono font-bold outline-none placeholder:text-text-muted"
-              />
-            </div>
+            <app-phone-dial-input
+              inputId="editPhone"
+              inputName="editPhone"
+              [(phone)]="editPhone"
+              [(countryCode)]="editStudentPhoneCountry"
+              accentTone="primary"
+            />
           </div>
 
           <div>
@@ -189,27 +154,17 @@
                 <span>{{ langService.isArabic() ? 'يتطلب موافقة' : 'Requires Approval' }}</span>
               </span>
             </div>
-            <div dir="ltr" class="relative flex items-stretch rounded-2xl border border-surface-border bg-surface-bg/60 overflow-hidden">
-              @if (editDialCode()) {
-                <span class="px-3 py-3 text-xs sm:text-sm font-mono font-extrabold text-text-muted bg-surface-card/50 border-r border-surface-border flex items-center select-none shrink-0">
-                  {{ editDialCode() }}
-                </span>
-              }
-              <input
-                id="editParentPhone"
-                type="tel"
-                [ngModel]="editParentPhone()"
-                readonly
-                (click)="onParentPhoneClick()"
-                [placeholder]="editPhonePlaceholder()"
-                dir="ltr"
-                class="w-full min-w-0 px-3.5 py-3 pe-10 bg-transparent text-text-muted text-sm font-mono font-bold outline-none cursor-not-allowed select-all"
-                [title]="langService.isArabic() ? 'يتطلب موافقة المعلمة' : 'Requires teacher approval'"
-              />
-              <div class="absolute inset-y-0 end-0 flex items-center pe-3 pointer-events-none text-amber-500">
-                <app-icon name="lock" [size]="14" />
-              </div>
-            </div>
+            <app-phone-dial-input
+              inputId="editParentPhone"
+              inputName="editParentPhone"
+              [(phone)]="editParentPhone"
+              [(countryCode)]="editParentPhoneCountry"
+              accentTone="secondary"
+              [readonly]="true"
+              [showLockIcon]="true"
+              [lockTitle]="langService.isArabic() ? 'يتطلب موافقة المعلمة' : 'Requires teacher approval'"
+              (inputClicked)="onParentPhoneClick()"
+            />
           </div>
         </div>
 

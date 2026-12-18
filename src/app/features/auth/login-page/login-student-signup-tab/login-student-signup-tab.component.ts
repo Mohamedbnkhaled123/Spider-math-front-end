@@ -16,6 +16,7 @@ import { DeviceFingerprintService } from '../../../../core/auth/device-fingerpri
 import { mapRawAuthUserToDto } from '../../../../core/auth/auth-user-mapper.util';
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
+import { PhoneDialInputComponent } from '../../../../shared/components/phone-dial-input/phone-dial-input.component';
 import {
   CANONICAL_CURRICULUM_TREE,
   CurriculumCode,
@@ -28,10 +29,7 @@ import { EGYPT_GOVERNORATES } from '../../../../core/constants/governorates.cons
 import {
   validatePhoneNumber,
   arePhoneNumbersIdentical,
-  getPhonePlaceholderByCountry,
-  getAvailableCountryGroups,
-  getDialCodeByCountry,
-  CountryGroup
+  combinePhoneWithDialCode
 } from '../../../../core/utils/phone-validator.util';
 import {
   getPendingPlacementResult,
@@ -48,7 +46,7 @@ export interface IDirectRegistrationSuccess {
 @Component({
   selector: 'app-login-student-signup-tab',
   standalone: true,
-  imports: [CommonModule, FormsModule, AppIconComponent],
+  imports: [CommonModule, FormsModule, AppIconComponent, PhoneDialInputComponent],
   templateUrl: './login-student-signup-tab.component.html',
   styleUrl: './login-student-signup-tab.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -85,7 +83,9 @@ export class LoginStudentSignupTabComponent {
   readonly regFullName = signal<string>('');
   readonly regEmail = signal<string>('');
   readonly regPhone = signal<string>('');
+  readonly regStudentPhoneCountry = signal<string>('EG');
   readonly regParentPhone = signal<string>('');
+  readonly regParentPhoneCountry = signal<string>('EG');
   readonly regStudentPin = signal<string>('');
   readonly regConfirmStudentPin = signal<string>('');
   readonly showStudentPin = signal<boolean>(false);
@@ -97,16 +97,10 @@ export class LoginStudentSignupTabComponent {
   readonly regGulfCountries = GULF_COUNTRIES_DATA;
   readonly regIntlDivisions = INTERNATIONAL_DIVISIONS_DATA;
 
-  readonly isRegEgypt = computed<boolean>(() => this.regCountry() === 'EG');
-  readonly regCountryGroups = computed<CountryGroup[]>(() =>
-    getAvailableCountryGroups(this.regCurriculum())
+  readonly effectiveRegCountry = computed<string>(() =>
+    this.regCurriculum() === 'GULF' ? this.regCountry() : this.regStudentPhoneCountry()
   );
-  readonly regPhonePlaceholder = computed<string>(() =>
-    getPhonePlaceholderByCountry(this.regCountry())
-  );
-  readonly regDialCode = computed<string>(() =>
-    getDialCodeByCountry(this.regCountry())
-  );
+  readonly isRegEgypt = computed<boolean>(() => this.effectiveRegCountry() === 'EG');
 
   onCurriculumSelect(code: CurriculumCode): void {
     this.curriculumChanged.emit(code);
@@ -120,36 +114,44 @@ export class LoginStudentSignupTabComponent {
     this.intlDivisionChanged.emit(divCode);
   }
 
-  onCountryChange(countryCode: string): void {
-    this.regCountry.set(countryCode);
+  onStudentPhoneCountryChange(countryCode: string): void {
+    this.regStudentPhoneCountry.set(countryCode);
+    if (this.regCurriculum() !== 'GULF') {
+      this.regCountry.set(countryCode);
+    }
   }
 
   async submitDirectRegistration(): Promise<void> {
     const name = this.regFullName().trim();
-    const stPhone = this.regPhone().trim();
-    const prPhone = this.regParentPhone().trim();
+    const stRawPhone = this.regPhone().trim();
+    const prRawPhone = this.regParentPhone().trim();
+    const stPhoneCountry = this.regStudentPhoneCountry();
+    const prPhoneCountry = this.regParentPhoneCountry();
     const studentPin = this.regStudentPin().trim();
     const confirmPin = this.regConfirmStudentPin().trim();
-    const country = this.regCountry();
+    const country = this.effectiveRegCountry();
 
     if (!name || name.length < 3) {
       this.errorOccurred.emit('اكتب الاسم ثلاثياً');
       return;
     }
 
-    const stVal = validatePhoneNumber(stPhone, country);
+    const stVal = validatePhoneNumber(stRawPhone, stPhoneCountry);
     if (!stVal.isValid) {
       this.errorOccurred.emit(`هاتف الطالب: ${stVal.messageAr}`);
       return;
     }
 
-    const prVal = validatePhoneNumber(prPhone, country);
+    const prVal = validatePhoneNumber(prRawPhone, prPhoneCountry);
     if (!prVal.isValid) {
       this.errorOccurred.emit(`هاتف ولي الأمر: ${prVal.messageAr}`);
       return;
     }
 
-    if (arePhoneNumbersIdentical(stPhone, prPhone, country)) {
+    const stPhone = combinePhoneWithDialCode(stRawPhone, stPhoneCountry);
+    const prPhone = combinePhoneWithDialCode(prRawPhone, prPhoneCountry);
+
+    if (arePhoneNumbersIdentical(stPhone, prPhone, stPhoneCountry, prPhoneCountry)) {
       this.errorOccurred.emit('يجب اختلاف رقم ولي الأمر عن الطالب.');
       return;
     }

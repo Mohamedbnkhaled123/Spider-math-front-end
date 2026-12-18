@@ -11,22 +11,23 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
+import { PhoneDialInputComponent } from '../../../../shared/components/phone-dial-input/phone-dial-input.component';
 import { AuthService, IUserDto } from '../../../../core/auth/auth.service';
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
 import { EGYPT_GOVERNORATES } from '../../../../core/constants/governorates.constant';
 import { STUDENT_PRESET_AVATARS } from '../../../../core/constants/student-avatars.constant';
 import {
   arePhoneNumbersIdentical,
-  getAvailableCountryGroups,
-  getDialCodeByCountry,
-  getPhonePlaceholderByCountry,
+  combinePhoneWithDialCode,
+  detectCountryFromPhone,
+  stripDialCodeForInput,
   validatePhoneNumber
 } from '../../../../core/utils/phone-validator.util';
 
 @Component({
   selector: 'app-student-profile-editor-modal',
   standalone: true,
-  imports: [CommonModule, FormsModule, AppIconComponent],
+  imports: [CommonModule, FormsModule, AppIconComponent, PhoneDialInputComponent],
   templateUrl: './student-profile-editor-modal.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
@@ -40,12 +41,12 @@ export class StudentProfileEditorModalComponent {
 
   readonly egyptGovernorates = EGYPT_GOVERNORATES;
   readonly presetAvatars = STUDENT_PRESET_AVATARS;
-  readonly countryGroups = getAvailableCountryGroups();
 
   readonly editFullName = signal<string>('');
   readonly editPhone = signal<string>('');
+  readonly editStudentPhoneCountry = signal<string>('EG');
   readonly editParentPhone = signal<string>('');
-  readonly editCountry = signal<string>('EG');
+  readonly editParentPhoneCountry = signal<string>('EG');
   readonly editGovernorate = signal<string>('CAIRO');
   readonly editAvatarUrl = signal<string>('');
   readonly isCustomUploadedAvatar = signal<boolean>(false);
@@ -54,20 +55,20 @@ export class StudentProfileEditorModalComponent {
   readonly profileErrorMessage = signal<string | null>(null);
   readonly profileSuccessMessage = signal<string | null>(null);
 
-  readonly isEditEgypt = computed<boolean>(() => this.editCountry() === 'EG');
-  readonly editPhonePlaceholder = computed<string>(() =>
-    getPhonePlaceholderByCountry(this.editCountry())
-  );
-  readonly editDialCode = computed<string>(() =>
-    getDialCodeByCountry(this.editCountry())
-  );
+  readonly isEditEgypt = computed<boolean>(() => this.editStudentPhoneCountry() === 'EG');
 
   initializeFromCurrentUser(): void {
     const user = this.authService.currentUser();
+    const rawStudentPhone = user?.phone || (user as any)?.phone || '';
+    const rawParentPhone = user?.parent_phone || (user as any)?.parentPhone || '';
+    const fallbackCountry = user?.country || 'EG';
+    const stCountry = detectCountryFromPhone(rawStudentPhone, fallbackCountry);
+    const prCountry = detectCountryFromPhone(rawParentPhone, fallbackCountry);
     this.editFullName.set(user?.full_name || '');
-    this.editPhone.set(user?.phone || (user as any)?.phone || '');
-    this.editParentPhone.set(user?.parent_phone || (user as any)?.parentPhone || '');
-    this.editCountry.set(user?.country || 'EG');
+    this.editStudentPhoneCountry.set(stCountry);
+    this.editPhone.set(stripDialCodeForInput(rawStudentPhone, stCountry));
+    this.editParentPhoneCountry.set(prCountry);
+    this.editParentPhone.set(stripDialCodeForInput(rawParentPhone, prCountry));
     this.editGovernorate.set(user?.governorate || 'CAIRO');
     const av = user?.avatar_url || (user as any)?.avatarUrl || this.presetAvatars[0].url;
     this.editAvatarUrl.set(av);
@@ -144,9 +145,10 @@ export class StudentProfileEditorModalComponent {
 
   saveProfile(): void {
     const name = this.editFullName().trim();
-    const phone = this.editPhone().trim();
-    const parentPhone = this.editParentPhone().trim();
-    const country = this.editCountry();
+    const rawPhone = this.editPhone().trim();
+    const rawParentPhone = this.editParentPhone().trim();
+    const stCountry = this.editStudentPhoneCountry();
+    const prCountry = this.editParentPhoneCountry();
 
     if (!name || name.length < 3) {
       this.profileErrorMessage.set(
@@ -155,8 +157,8 @@ export class StudentProfileEditorModalComponent {
       return;
     }
 
-    if (phone) {
-      const val = validatePhoneNumber(phone, country);
+    if (rawPhone) {
+      const val = validatePhoneNumber(rawPhone, stCountry);
       if (!val.isValid) {
         this.profileErrorMessage.set(
           this.langService.isArabic() ? `رقم هاتف الطالب: ${val.messageAr}` : `Student phone: ${val.messageEn}`
@@ -165,8 +167,8 @@ export class StudentProfileEditorModalComponent {
       }
     }
 
-    if (parentPhone) {
-      const val = validatePhoneNumber(parentPhone, country);
+    if (rawParentPhone) {
+      const val = validatePhoneNumber(rawParentPhone, prCountry);
       if (!val.isValid) {
         this.profileErrorMessage.set(
           this.langService.isArabic() ? `رقم هاتف ولي الأمر: ${val.messageAr}` : `Parent phone: ${val.messageEn}`
@@ -175,12 +177,17 @@ export class StudentProfileEditorModalComponent {
       }
     }
 
-    if (phone && parentPhone && arePhoneNumbersIdentical(phone, parentPhone, country)) {
+    const phone = rawPhone ? combinePhoneWithDialCode(rawPhone, stCountry) : '';
+    const parentPhone = rawParentPhone ? combinePhoneWithDialCode(rawParentPhone, prCountry) : '';
+
+    if (phone && parentPhone && arePhoneNumbersIdentical(phone, parentPhone, stCountry, prCountry)) {
       this.profileErrorMessage.set(
         this.langService.isArabic() ? 'يجب اختلاف رقم ولي الأمر عن الطالب.' : 'Parent phone must differ from student phone.'
       );
       return;
     }
+
+    const country = stCountry;
 
     this.isSavingProfile.set(true);
     this.profileErrorMessage.set(null);

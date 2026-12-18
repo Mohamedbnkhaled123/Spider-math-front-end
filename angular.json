@@ -59,6 +59,12 @@
                 "glob": "cropper.min.css",
                 "input": "node_modules/cropperjs/dist",
                 "output": "/"
+              },
+              {
+                "glob": "*.svg",
+                "input": "node_modules/flag-icons/flags/4x3",
+                "output": "assets/flags",
+                "ignore": ["il.svg"]
               }
             ],
             "styles": [
@@ -174,6 +180,12 @@
                 "glob": "cropper.min.css",
                 "input": "node_modules/cropperjs/dist",
                 "output": "/"
+              },
+              {
+                "glob": "*.svg",
+                "input": "node_modules/flag-icons/flags/4x3",
+                "output": "assets/flags",
+                "ignore": ["il.svg"]
               }
             ],
             "styles": [

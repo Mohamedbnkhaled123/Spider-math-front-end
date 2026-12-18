@@ -14,6 +14,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 
 import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.component';
+import { PhoneDialInputComponent } from '../../../shared/components/phone-dial-input/phone-dial-input.component';
 import {
   CANONICAL_CURRICULUM_TREE,
   CurriculumCode,
@@ -31,10 +32,9 @@ import { LangService } from '../../../core/seo-theme-i18n/lang.service';
 import {
   validatePhoneNumber,
   arePhoneNumbersIdentical,
-  getPhonePlaceholderByCountry,
-  getAvailableCountryGroups,
-  getDialCodeByCountry,
-  CountryGroup
+  combinePhoneWithDialCode,
+  detectCountryFromPhone,
+  stripDialCodeForInput
 } from '../../../core/utils/phone-validator.util';
 import {
   getPendingPlacementResult,
@@ -49,7 +49,7 @@ import {
 @Component({
   selector: 'app-student-profile-completion',
   standalone: true,
-  imports: [CommonModule, FormsModule, AppIconComponent],
+  imports: [CommonModule, FormsModule, AppIconComponent, PhoneDialInputComponent],
   templateUrl: './student-profile-completion.component.html',
   styleUrl: './student-profile-completion.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -66,7 +66,9 @@ export class StudentProfileCompletionComponent implements OnInit {
   // Form Signals
   readonly fullName = signal<string>('');
   readonly phone = signal<string>('');
+  readonly studentPhoneCountry = signal<string>('EG');
   readonly parentPhone = signal<string>('');
+  readonly parentPhoneCountry = signal<string>('EG');
   readonly curriculum = signal<CurriculumCode>('EGYPTIAN');
   readonly gradeLevel = signal<string>('SEC_3');
   readonly academicTerm = signal<AcademicTermCode>('TERM_1');
@@ -98,19 +100,11 @@ export class StudentProfileCompletionComponent implements OnInit {
   readonly selectedIntlDivision = signal<'AMERICAN_CURRICULUM' | 'BRITISH_CURRICULUM'>('AMERICAN_CURRICULUM');
 
   // Computed Properties
-  readonly isEgypt = computed<boolean>(() => this.country() === 'EG');
+  readonly effectiveCountry = computed<string>(() =>
+    this.curriculum() === 'GULF' ? this.country() : this.studentPhoneCountry()
+  );
+  readonly isEgypt = computed<boolean>(() => this.effectiveCountry() === 'EG');
   readonly hasTerms = computed<boolean>(() => curriculumHasTerms(this.curriculum()));
-
-  readonly countryGroups = computed<CountryGroup[]>(() =>
-    getAvailableCountryGroups(this.curriculum())
-  );
-
-  readonly phonePlaceholder = computed<string>(() =>
-    getPhonePlaceholderByCountry(this.country())
-  );
-  readonly activeDialCode = computed<string>(() =>
-    getDialCodeByCountry(this.country())
-  );
 
   readonly availableGrades = computed(() => {
     const curr = this.curriculum();
@@ -147,7 +141,9 @@ export class StudentProfileCompletionComponent implements OnInit {
       this.fullName.set(user.full_name);
     }
     if (user?.phone && !this.phone()) {
-      this.phone.set(user.phone);
+      const detected = detectCountryFromPhone(user.phone, user.country || 'EG');
+      this.studentPhoneCountry.set(detected);
+      this.phone.set(stripDialCodeForInput(user.phone, detected));
     }
 
     if (pending?.curriculum && !qp['curriculum']) {
@@ -219,9 +215,11 @@ export class StudentProfileCompletionComponent implements OnInit {
 
   submitProfile(): void {
     const name = this.fullName().trim();
-    const stPhone = this.phone().trim();
-    const prPhone = this.parentPhone().trim();
-    const selectedCountry = this.country();
+    const stRawPhone = this.phone().trim();
+    const prRawPhone = this.parentPhone().trim();
+    const stPhoneCountry = this.studentPhoneCountry();
+    const prPhoneCountry = this.parentPhoneCountry();
+    const selectedCountry = this.effectiveCountry();
 
     // 1. Full Name Validation
     if (!name || name.length < 3) {
@@ -233,8 +231,8 @@ export class StudentProfileCompletionComponent implements OnInit {
       return;
     }
 
-    // 2. Student Phone Country Validation
-    const stVal = validatePhoneNumber(stPhone, selectedCountry);
+    // 2. Student Phone Country Validation (independent country code)
+    const stVal = validatePhoneNumber(stRawPhone, stPhoneCountry);
     if (!stVal.isValid) {
       this.errorMessage.set(
         this.langService.isArabic()
@@ -244,8 +242,8 @@ export class StudentProfileCompletionComponent implements OnInit {
       return;
     }
 
-    // 3. Parent Phone Country Validation
-    const prVal = validatePhoneNumber(prPhone, selectedCountry);
+    // 3. Parent Phone Country Validation (independent country code)
+    const prVal = validatePhoneNumber(prRawPhone, prPhoneCountry);
     if (!prVal.isValid) {
       this.errorMessage.set(
         this.langService.isArabic()
@@ -255,8 +253,11 @@ export class StudentProfileCompletionComponent implements OnInit {
       return;
     }
 
+    const stPhone = combinePhoneWithDialCode(stRawPhone, stPhoneCountry);
+    const prPhone = combinePhoneWithDialCode(prRawPhone, prPhoneCountry);
+
     // 4. Strict Requirement: Parent phone CANNOT be identical to Student phone
-    if (arePhoneNumbersIdentical(stPhone, prPhone, selectedCountry)) {
+    if (arePhoneNumbersIdentical(stPhone, prPhone, stPhoneCountry, prPhoneCountry)) {
       this.errorMessage.set(
         this.langService.isArabic()
           ? 'يجب اختلاف رقم ولي الأمر عن الطالب.'

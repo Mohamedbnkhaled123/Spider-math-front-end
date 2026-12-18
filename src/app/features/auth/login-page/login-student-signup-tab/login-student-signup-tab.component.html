@@ -103,74 +103,33 @@
       </div>
     </div>
 
-    <!-- 3. Country Selector -->
-    <div>
-      <label for="regCountry" class="block text-xs sm:text-sm font-extrabold text-text-primary mb-1.5">
-        {{ langService.isArabic() ? 'دولة الإقامة' : 'Country of Residence' }}
-      </label>
-      <select
-        id="regCountry"
-        [ngModel]="regCountry()"
-        (ngModelChange)="onCountryChange($event)"
-        name="regCountry"
-        class="w-full px-4 py-3 rounded-2xl border border-surface-border bg-surface-bg text-text-primary text-sm font-bold focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/20 outline-none transition-all"
-      >
-        @for (group of regCountryGroups(); track group.id) {
-          <optgroup [label]="langService.isArabic() ? group.labelAr : group.labelEn">
-            @for (c of group.countries; track c.code) {
-              <option [value]="c.code">{{ langService.isArabic() ? c.nameAr : c.nameEn }}</option>
-            }
-          </optgroup>
-        }
-      </select>
-    </div>
-
-    <!-- 4. Phone Numbers (Student & Parent) -->
+    <!-- 3. Phone Numbers (Student & Parent — Independent World Flag + Dial Code Pickers) -->
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
       <div>
         <label for="regPhone" class="block text-xs sm:text-sm font-extrabold text-text-primary mb-1.5">
           {{ langService.isArabic() ? 'هاتف الطالب (واتساب)' : 'Student Phone (WhatsApp)' }}
         </label>
-        <div dir="ltr" class="flex items-stretch rounded-2xl border border-surface-border bg-surface-bg overflow-hidden focus-within:border-brand-primary focus-within:ring-2 focus-within:ring-brand-primary/20 transition-all">
-          @if (regDialCode()) {
-            <span class="px-3 py-3 text-xs sm:text-sm font-mono font-extrabold text-brand-primary dark:text-brand-accent bg-surface-card/70 border-r border-surface-border flex items-center select-none shrink-0">
-              {{ regDialCode() }}
-            </span>
-          }
-          <input
-            id="regPhone"
-            type="tel"
-            [ngModel]="regPhone()"
-            (ngModelChange)="regPhone.set($event)"
-            name="regPhone"
-            [placeholder]="regPhonePlaceholder()"
-            dir="ltr"
-            class="w-full min-w-0 px-3.5 py-3 bg-transparent text-text-primary text-sm font-mono font-bold outline-none placeholder:text-text-muted"
-          />
-        </div>
+        <app-phone-dial-input
+          inputId="regPhone"
+          inputName="regPhone"
+          [(phone)]="regPhone"
+          [(countryCode)]="regStudentPhoneCountry"
+          accentTone="primary"
+          (countryChanged)="onStudentPhoneCountryChange($event)"
+        />
       </div>
 
       <div>
         <label for="regParentPhone" class="block text-xs sm:text-sm font-extrabold text-text-primary mb-1.5">
           {{ langService.isArabic() ? 'هاتف ولي الأمر' : 'Parent Phone' }}
         </label>
-        <div dir="ltr" class="flex items-stretch rounded-2xl border border-surface-border bg-surface-bg overflow-hidden focus-within:border-brand-secondary focus-within:ring-2 focus-within:ring-brand-secondary/20 transition-all">
-          @if (regDialCode()) {
-            <span class="px-3 py-3 text-xs sm:text-sm font-mono font-extrabold text-brand-secondary bg-surface-card/70 border-r border-surface-border flex items-center select-none shrink-0">
-              {{ regDialCode() }}
-            </span>
-          }
-          <input
-            id="regParentPhone"
-            type="tel"
-            [ngModel]="regParentPhone()"
-            (ngModelChange)="regParentPhone.set($event)"
-            name="regParentPhone"
-            [placeholder]="regPhonePlaceholder()"
-            dir="ltr"
-            class="w-full min-w-0 px-3.5 py-3 bg-transparent text-text-primary text-sm font-mono font-bold outline-none placeholder:text-text-muted"
-          />
-        </div>
+        <app-phone-dial-input
+          inputId="regParentPhone"
+          inputName="regParentPhone"
+          [(phone)]="regParentPhone"
+          [(countryCode)]="regParentPhoneCountry"
+          accentTone="secondary"
+        />
       </div>
     </div>
 
