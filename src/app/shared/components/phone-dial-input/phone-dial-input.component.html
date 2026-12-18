@@ -6,6 +6,7 @@
   (keydown.escape)="closeDropdown()"
 >
   <div
+    #controlRow
     dir="ltr"
     class="flex items-stretch rounded-2xl border border-surface-border transition-all"
     [class.bg-surface-bg]="!readonly()"
@@ -18,6 +19,7 @@
   >
     <!-- Clickable Flag + Dial Code Picker Button -->
     <button
+      #triggerBtn
       type="button"
       data-testid="country-dial-trigger"
       (click)="toggleDropdown()"
@@ -78,27 +80,39 @@
     </div>
   </div>
 
-  <!-- Searchable All-Countries Popover Dropdown (EG, SA, QA, AE, KW pinned first; IL excluded) -->
+  <!-- Searchable All-Countries Popover Dropdown (Viewport-clamped, solid opaque surface) -->
   @if (isDropdownOpen()) {
     <div
       data-testid="country-dial-dropdown"
-      class="absolute top-full left-0 rtl:left-0 ltr:left-0 mt-1.5 w-72 sm:w-80 max-w-[calc(100vw-2rem)] rounded-2xl border border-surface-border bg-surface-card shadow-2xl z-50 overflow-hidden animate-scale-up"
+      [style.top]="dropdownPosition()?.top || null"
+      [style.bottom]="dropdownPosition()?.bottom || null"
+      [style.left]="dropdownPosition()?.left || '12px'"
+      [style.width]="dropdownPosition()?.width || '288px'"
+      style="background-color: var(--surface-bg-elevated); z-index: 1050;"
+      class="fixed rounded-2xl border border-surface-border shadow-2xl overflow-hidden animate-scale-up"
     >
       <!-- Search Input -->
-      <div class="p-2.5 border-b border-surface-border bg-surface-bg/70">
+      <div
+        class="p-2.5 border-b border-surface-border"
+        style="background-color: var(--surface-bg-secondary);"
+      >
         <input
           type="text"
           data-testid="country-dial-search"
           [ngModel]="searchQuery()"
           (ngModelChange)="searchQuery.set($event)"
           [placeholder]="langService.isArabic() ? 'ابحث باسم الدولة أو المفتاح (+966)...' : 'Search country or code (+966)...'"
-          class="w-full px-3 py-2 rounded-xl border border-surface-border bg-surface-card text-xs font-bold text-text-primary outline-none focus:border-brand-primary placeholder:text-text-muted"
+          style="background-color: var(--surface-bg-elevated);"
+          class="w-full px-3 py-2 rounded-xl border border-surface-border text-xs font-bold text-text-primary outline-none focus:border-brand-primary placeholder:text-text-muted"
           autocomplete="off"
         />
       </div>
 
       <!-- Countries List -->
-      <div class="max-h-64 overflow-y-auto overscroll-contain p-1.5 space-y-2 custom-scrollbar">
+      <div
+        [style.maxHeight]="dropdownPosition()?.maxListHeight || '256px'"
+        class="overflow-y-auto overscroll-contain p-1.5 space-y-2 custom-scrollbar"
+      >
         @for (group of filteredGroups(); track group.id) {
           <div>
             <div class="px-2.5 py-1 text-[10px] font-black text-text-muted uppercase tracking-wide">
