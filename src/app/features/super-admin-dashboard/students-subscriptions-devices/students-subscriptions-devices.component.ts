@@ -34,7 +34,10 @@ import { StudentAccountModalsComponent } from './student-account-modals/student-
 import { UiReloadStateService } from '../../../core/services/ui-reload-state.service';
 import { ScrollRestorationService } from '../../../core/services/scroll-restoration.service';
 import { AdminUiTriggerService } from '../../../core/services/admin-ui-trigger.service';
-import { bindStudentsDirectoryReloadState } from './students-reload-state.helper';
+import {
+  bindStudentsDirectoryReloadState,
+  bindStudentsNotificationFocus
+} from './students-reload-state.helper';
 import {
   buildArchivedStudentPatch,
   buildCurriculumFilterOptions,
@@ -204,6 +207,7 @@ export class StudentsSubscriptionsDevicesComponent implements OnInit {
 
   constructor() {
     bindStudentsDirectoryReloadState(this, this.reloadState, this.scrollRestoration);
+    bindStudentsNotificationFocus(this, this.adminUiTrigger);
     effect(() => {
       if (this.adminUiTrigger.promoteRequestPending()) {
         if (this.adminUiTrigger.consumeStudentPromotionRequest()) {

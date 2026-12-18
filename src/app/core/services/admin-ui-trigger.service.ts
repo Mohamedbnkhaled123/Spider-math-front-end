@@ -1,9 +1,14 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 
+export interface PendingStudentFocusRequest {
+  readonly studentCode: string | null;
+  readonly focusDevices: boolean;
+}
+
 /**
  * Coordinates cross-shell admin UI commands (e.g. launching Student Promotion
- * from the header drawer or tools tray regardless of active route/tab).
+ * or deep-linking notifications to a specific student/device/submission).
  */
 @Injectable({
   providedIn: 'root'
@@ -12,6 +17,8 @@ export class AdminUiTriggerService {
   private readonly router = inject(Router);
 
   readonly promoteRequestPending = signal<boolean>(false);
+  readonly pendingStudentFocus = signal<PendingStudentFocusRequest | null>(null);
+  readonly pendingGradingStudentCode = signal<string | null>(null);
 
   requestStudentPromotion(): void {
     this.promoteRequestPending.set(true);
@@ -25,5 +32,32 @@ export class AdminUiTriggerService {
     if (!this.promoteRequestPending()) return false;
     this.promoteRequestPending.set(false);
     return true;
+  }
+
+  requestStudentFocus(studentCode: string | null, focusDevices: boolean = false): void {
+    this.pendingStudentFocus.set({
+      studentCode: studentCode ? studentCode.trim().toUpperCase() : null,
+      focusDevices
+    });
+  }
+
+  consumeStudentFocus(): PendingStudentFocusRequest | null {
+    const current = this.pendingStudentFocus();
+    if (!current) return null;
+    this.pendingStudentFocus.set(null);
+    return current;
+  }
+
+  requestGradingStudentFocus(studentCode: string | null): void {
+    const normalized = studentCode ? studentCode.trim().toUpperCase() : null;
+    if (!normalized) return;
+    this.pendingGradingStudentCode.set(normalized);
+  }
+
+  consumeGradingStudentFocus(): string | null {
+    const current = this.pendingGradingStudentCode();
+    if (!current) return null;
+    this.pendingGradingStudentCode.set(null);
+    return current;
   }
 }

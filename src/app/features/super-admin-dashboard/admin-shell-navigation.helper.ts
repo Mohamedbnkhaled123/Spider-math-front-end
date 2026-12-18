@@ -4,6 +4,8 @@ import {
   CurriculumCode
 } from '../../core/constants/curriculum-tree.constant';
 import { ICurriculumTrack } from '@core/models';
+import { resolveAdminNotificationNavigation } from '../../core/utils/admin-notification-target.util';
+import { AdminUiTriggerService } from '../../core/services/admin-ui-trigger.service';
 import {
   AdminTab,
   AssessmentAdminItem,
@@ -98,29 +100,46 @@ export function mapAdminBatchedNotifications(
   });
 }
 
+export type ResolvedAdminTabOrUrlTarget =
+  | { type: 'tab'; tab: AdminTab; studentCode: string | null; focusDevices: boolean }
+  | { type: 'url'; url: string }
+  | null;
+
 export function resolveAdminNotificationTarget(
   item: BatchedNotificationItem
-): { type: 'tab'; tab: AdminTab } | { type: 'url'; url: string } | null {
-  const cat = item.alertCategory || '';
+): ResolvedAdminTabOrUrlTarget {
+  const nav = resolveAdminNotificationNavigation({
+    alertCategory: item.alertCategory,
+    actionUrl: item.actionUrl,
+    titleAr: item.assessmentTitle,
+    bodyAr: item.body
+  });
+  if (nav) {
+    return {
+      type: 'tab',
+      tab: nav.tab,
+      studentCode: nav.studentCode,
+      focusDevices: nav.focusDevices
+    };
+  }
   const url = item.actionUrl || '';
-  if (cat === 'ADMIN_BATCHED_SUBMISSIONS' || url.includes('grading')) {
-    return { type: 'tab', tab: 'grading' };
-  }
-  if (
-    cat === 'ADMIN_NEW_STUDENT_REGISTERED' ||
-    cat === 'ADMIN_DEVICE_APPROVAL_REQ' ||
-    url.includes('device') ||
-    url.includes('student')
-  ) {
-    return { type: 'tab', tab: 'students' };
-  }
-  if (cat === 'ADMIN_NEW_LEAD_INSTANT' || url.includes('lead')) {
-    return { type: 'tab', tab: 'leads_cms' };
-  }
   if (url && !url.startsWith('/admin')) {
     return { type: 'url', url };
   }
   return null;
+}
+
+export function dispatchAdminQueryFocus(
+  trigger: AdminUiTriggerService,
+  tab: AdminTab,
+  studentCode: string | null,
+  focusDevices: boolean = false
+): void {
+  if (tab === 'students' && (studentCode || focusDevices)) {
+    trigger.requestStudentFocus(studentCode, focusDevices);
+  } else if (tab === 'grading' && studentCode) {
+    trigger.requestGradingStudentFocus(studentCode);
+  }
 }
 
 export function downloadAdminBackupFile(data: unknown): void {

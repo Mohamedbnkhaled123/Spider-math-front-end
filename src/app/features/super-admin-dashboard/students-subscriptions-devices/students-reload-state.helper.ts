@@ -1,6 +1,7 @@
 import { effect } from '@angular/core';
 import { UiReloadStateService } from '../../../core/services/ui-reload-state.service';
 import { ScrollRestorationService } from '../../../core/services/scroll-restoration.service';
+import { AdminUiTriggerService } from '../../../core/services/admin-ui-trigger.service';
 import { PromotionMode, StudentAdminSummary } from './students-subscriptions-devices.models';
 
 export type StudentsCategoryTab =
@@ -170,6 +171,62 @@ export function bindStudentsDirectoryReloadState(
         host.studentForXp.set(target);
         scrollRestoration.notifyDynamicViewRestored();
       }
+    }
+  });
+}
+
+/**
+ * Reacts to notification deep-links routed to the Students tab:
+ * - Device approval alerts scroll smoothly to the pending device approval queue.
+ * - Student alerts reset hiding filters, search by HA code, and open the student's details modal.
+ */
+export function bindStudentsNotificationFocus(
+  host: IStudentsReloadHost,
+  adminUiTrigger: AdminUiTriggerService
+): void {
+  effect(() => {
+    const req = adminUiTrigger.pendingStudentFocus();
+    if (!req) return;
+
+    if (req.focusDevices) {
+      adminUiTrigger.consumeStudentFocus();
+      if (req.studentCode) {
+        host.activeCategory.set('ALL');
+        host.selectedCurriculumFilter.set('ALL');
+        host.selectedGradeFilter.set('ALL');
+        host.currentPage.set(1);
+        host.searchQuery.set(req.studentCode);
+      }
+      if (typeof document !== 'undefined') {
+        setTimeout(() => {
+          const queueEl = document.querySelector('[data-testid="device-approval-queue"]');
+          if (queueEl) {
+            queueEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
+        }, 120);
+      }
+      return;
+    }
+
+    if (!req.studentCode) {
+      adminUiTrigger.consumeStudentFocus();
+      return;
+    }
+
+    const list = host.sanitizedStudents();
+    if (!list.length) return;
+
+    adminUiTrigger.consumeStudentFocus();
+    const codeUpper = req.studentCode.toUpperCase();
+    host.activeCategory.set('ALL');
+    host.selectedCurriculumFilter.set('ALL');
+    host.selectedGradeFilter.set('ALL');
+    host.currentPage.set(1);
+    host.searchQuery.set(req.studentCode);
+
+    const match = list.find((s) => (s.haCode || '').trim().toUpperCase() === codeUpper);
+    if (match) {
+      host.selectedStudentDetailsId.set(match.id);
     }
   });
 }

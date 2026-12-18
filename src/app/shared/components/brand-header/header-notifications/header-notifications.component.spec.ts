@@ -183,4 +183,91 @@ describe('HeaderNotificationsComponent', () => {
 
     expect(navigateSpy).toHaveBeenCalledWith(['/admin'], { queryParams: { tab: 'grading' } });
   });
+
+  it('should extract HA code from student notification text and trigger student focus even without action_url query param', () => {
+    const fixture = TestBed.createComponent(HeaderNotificationsComponent);
+    const component = fixture.componentInstance;
+    const router = TestBed.inject(Router);
+    const navigateSpy = spyOn(router, 'navigate');
+    const triggerSpy = spyOn(
+      (component as any).adminUiTrigger,
+      'requestStudentFocus'
+    ).and.callThrough();
+
+    component.authService.currentUser.set({
+      _id: 'adm_test',
+      role: 'SUPER_ADMIN',
+      full_name: 'Eng. Heba',
+      email: 'admin@spidermath.edu'
+    });
+
+    component.onNotificationClick({
+      _id: 'n_admin_new_student',
+      alert_category: 'ADMIN_NEW_STUDENT_REGISTERED',
+      title_ar: 'تسجيل طالب جديد (HA1025)',
+      title_en: 'New Student Registered (HA1025)',
+      body_ar: 'سجّل الطالب أحمد (HA1025) حساباً جديداً.',
+      body_en: 'Student Ahmed (HA1025) registered.',
+      action_url: '/admin/students',
+      is_read: false,
+      created_at: new Date().toISOString()
+    });
+
+    expect(triggerSpy).toHaveBeenCalledWith('HA1025', false);
+    expect(navigateSpy).toHaveBeenCalledWith(['/admin'], {
+      queryParams: { tab: 'students', student: 'HA1025' }
+    });
+
+    component.onNotificationClick({
+      _id: 'n_admin_no_url',
+      alert_category: 'ADMIN_NEW_STUDENT_REGISTERED',
+      title_ar: 'تسجيل طالب جديد (HA1099)',
+      title_en: 'New Student Registered (HA1099)',
+      body_ar: 'سجّل الطالب عمر (HA1099).',
+      body_en: 'Student Omar (HA1099).',
+      action_url: null,
+      is_read: false,
+      created_at: new Date().toISOString()
+    });
+
+    expect(triggerSpy).toHaveBeenCalledWith('HA1099', false);
+    expect(navigateSpy).toHaveBeenCalledWith(['/admin'], {
+      queryParams: { tab: 'students', student: 'HA1099' }
+    });
+  });
+
+  it('should trigger device queue focus for ADMIN_DEVICE_APPROVAL_REQ notifications', () => {
+    const fixture = TestBed.createComponent(HeaderNotificationsComponent);
+    const component = fixture.componentInstance;
+    const router = TestBed.inject(Router);
+    const navigateSpy = spyOn(router, 'navigate');
+    const triggerSpy = spyOn(
+      (component as any).adminUiTrigger,
+      'requestStudentFocus'
+    ).and.callThrough();
+
+    component.authService.currentUser.set({
+      _id: 'adm_test',
+      role: 'SUPER_ADMIN',
+      full_name: 'Eng. Heba',
+      email: 'admin@spidermath.edu'
+    });
+
+    component.onNotificationClick({
+      _id: 'n_admin_dev',
+      alert_category: 'ADMIN_DEVICE_APPROVAL_REQ',
+      title_ar: 'طلب اعتماد جهاز جديد (HA1042)',
+      title_en: 'New Device Approval Request (HA1042)',
+      body_ar: 'طلب الطالب محمود (HA1042) دخولاً من جهاز جديد.',
+      body_en: 'Student Mahmoud (HA1042) requested a new device.',
+      action_url: '/admin/device-requests',
+      is_read: false,
+      created_at: new Date().toISOString()
+    });
+
+    expect(triggerSpy).toHaveBeenCalledWith('HA1042', true);
+    expect(navigateSpy).toHaveBeenCalledWith(['/admin'], {
+      queryParams: { tab: 'students', student: 'HA1042' }
+    });
+  });
 });

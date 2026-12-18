@@ -42,6 +42,7 @@ import { GradingCanvasInspectorStore } from './services/grading-canvas-inspector
 import { readSessionUiState, writeSessionUiState } from '../../../core/utils/session-ui-state.util';
 import { UiReloadStateService } from '../../../core/services/ui-reload-state.service';
 import { ScrollRestorationService } from '../../../core/services/scroll-restoration.service';
+import { AdminUiTriggerService } from '../../../core/services/admin-ui-trigger.service';
 
 // Re-export shared pure utilities for backwards compatibility with existing imports and specs
 export {
@@ -89,6 +90,7 @@ export class InteractiveGradingStudioComponent implements OnInit {
   readonly inspectorStore = inject(GradingCanvasInspectorStore);
   private readonly reloadState = inject(UiReloadStateService);
   private readonly scrollRestoration = inject(ScrollRestorationService);
+  private readonly adminUiTrigger = inject(AdminUiTriggerService);
 
   private pendingReloadAnswersId: string | null = null;
   private pendingReloadCanvasId: string | null = null;
@@ -254,6 +256,16 @@ export class InteractiveGradingStudioComponent implements OnInit {
         });
       }
       this.scrollRestoration.notifyDynamicViewRestored();
+    });
+
+    effect(() => {
+      const code = this.adminUiTrigger.pendingGradingStudentCode();
+      if (!code) return;
+      this.adminUiTrigger.consumeGradingStudentFocus();
+      this.activeStudioTab.set('SUBMISSIONS');
+      this.submissionsStore.resetCategoryFilters();
+      this.submissionsStore.setStatusFilter('ALL');
+      this.submissionsStore.setSearchQuery(code);
     });
   }
 

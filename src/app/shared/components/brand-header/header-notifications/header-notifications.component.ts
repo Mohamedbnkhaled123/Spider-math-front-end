@@ -18,6 +18,8 @@ import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
 import { NotificationsService } from '../../../../core/services/notifications.service';
 import { INotificationItem } from '../../../../core/services/notifications.models';
 import { sanitizeInternalPath } from '../../../../core/utils/safe-redirect.util';
+import { AdminUiTriggerService } from '../../../../core/services/admin-ui-trigger.service';
+import { resolveAdminNotificationNavigation } from '../../../../core/utils/admin-notification-target.util';
 
 @Component({
   selector: 'app-header-notifications',
@@ -31,6 +33,7 @@ export class HeaderNotificationsComponent implements OnInit {
   readonly authService = inject(AuthService);
   readonly langService = inject(LangService);
   private readonly router = inject(Router);
+  private readonly adminUiTrigger = inject(AdminUiTriggerService);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly toggleTrigger = input<number>(0);
@@ -86,6 +89,31 @@ export class HeaderNotificationsComponent implements OnInit {
   onNotificationClick(notif: INotificationItem): void {
     this.notificationsService.markAsRead(notif._id).subscribe();
     this.notificationsService.closeDropdown();
+
+    if (this.authService.isSuperAdmin()) {
+      const target = resolveAdminNotificationNavigation({
+        alertCategory: notif.alert_category,
+        actionUrl: notif.action_url,
+        titleAr: notif.title_ar,
+        titleEn: notif.title_en,
+        bodyAr: notif.body_ar,
+        bodyEn: notif.body_en
+      });
+      if (target) {
+        if (target.tab === 'students' && (target.studentCode || target.focusDevices)) {
+          this.adminUiTrigger.requestStudentFocus(target.studentCode, target.focusDevices);
+        } else if (target.tab === 'grading' && target.studentCode) {
+          this.adminUiTrigger.requestGradingStudentFocus(target.studentCode);
+        }
+        const queryParams: Record<string, string> = { tab: target.tab };
+        if (target.studentCode) {
+          queryParams['student'] = target.studentCode;
+        }
+        this.router.navigate(['/admin'], { queryParams });
+        return;
+      }
+    }
+
     if (notif.action_url) {
       const safeActionUrl = sanitizeInternalPath(notif.action_url, '/');
       if (safeActionUrl === '/dashboard') {
@@ -97,15 +125,7 @@ export class HeaderNotificationsComponent implements OnInit {
         return;
       }
       if (this.authService.isSuperAdmin() && safeActionUrl.startsWith('/admin/')) {
-        let tab: string | null = null;
-        if (safeActionUrl.includes('grading')) {
-          tab = 'grading';
-        } else if (safeActionUrl.includes('device') || safeActionUrl.includes('student')) {
-          tab = 'students';
-        } else if (safeActionUrl.includes('lead')) {
-          tab = 'leads_cms';
-        }
-        this.router.navigate(['/admin'], tab ? { queryParams: { tab } } : undefined);
+        this.router.navigate(['/admin']);
         return;
       }
       this.router.navigateByUrl(safeActionUrl);
@@ -129,7 +149,21 @@ export class HeaderNotificationsComponent implements OnInit {
 
   onLiveToastClick(notif: INotificationItem): void {
     this.notificationsService.dismissToast();
-    if (!notif.action_url || notif.alert_category === 'BATCH_SUMMARY') {
+    if (notif.alert_category === 'BATCH_SUMMARY') {
+      this.notificationsService.isDropdownOpen.set(true);
+      return;
+    }
+    const hasAdminTarget =
+      this.authService.isSuperAdmin() &&
+      !!resolveAdminNotificationNavigation({
+        alertCategory: notif.alert_category,
+        actionUrl: notif.action_url,
+        titleAr: notif.title_ar,
+        titleEn: notif.title_en,
+        bodyAr: notif.body_ar,
+        bodyEn: notif.body_en
+      });
+    if (!notif.action_url && !hasAdminTarget) {
       this.notificationsService.isDropdownOpen.set(true);
       return;
     }

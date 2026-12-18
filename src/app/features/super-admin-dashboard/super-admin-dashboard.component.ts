@@ -19,6 +19,7 @@ import { SwrCacheService } from '../../core/services/swr-cache.service';
 import { PublicDiscoveryService } from '../../core/services/public-discovery.service';
 import { NotificationsService } from '../../core/services/notifications.service';
 import { ViewTransitionService } from '../../core/services/view-transition.service';
+import { AdminUiTriggerService } from '../../core/services/admin-ui-trigger.service';
 import {
   CurriculumCode,
   AcademicTermCode
@@ -41,6 +42,7 @@ import {
 } from './services/admin-dashboard-data.service';
 import {
   VALID_ADMIN_TABS,
+  dispatchAdminQueryFocus,
   downloadAdminBackupFile,
   mapAdminBatchedNotifications,
   mergeSavedAssessmentIntoUnits,
@@ -101,6 +103,7 @@ export class SuperAdminDashboardComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
   private readonly viewTransition = inject(ViewTransitionService);
+  private readonly adminUiTrigger = inject(AdminUiTriggerService);
 
   // Active navigation tab (defaults directly to assessments per teacher workflow)
   readonly activeTab = signal<AdminTab>('assessments');
@@ -175,6 +178,7 @@ export class SuperAdminDashboardComponent implements OnInit {
         const tabParam = params.get('tab') as AdminTab | null;
         if (tabParam && VALID_ADMIN_TABS.includes(tabParam)) {
           this.activeTab.set(tabParam);
+          dispatchAdminQueryFocus(this.adminUiTrigger, tabParam, params.get('student'));
         }
       });
 
@@ -419,6 +423,7 @@ export class SuperAdminDashboardComponent implements OnInit {
     this.isDesktopNotificationsOpen.set(false);
     const target = resolveAdminNotificationTarget(item);
     if (target?.type === 'tab') {
+      dispatchAdminQueryFocus(this.adminUiTrigger, target.tab, target.studentCode, target.focusDevices);
       this.setTab(target.tab);
     } else if (target?.type === 'url') {
       this.router.navigateByUrl(target.url);
