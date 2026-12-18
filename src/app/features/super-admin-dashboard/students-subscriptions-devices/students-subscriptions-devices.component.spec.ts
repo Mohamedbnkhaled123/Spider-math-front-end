@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { StudentsSubscriptionsDevicesComponent } from './students-subscriptions-devices.component';
+import { AdminUiTriggerService } from '../../../core/services/admin-ui-trigger.service';
 
 describe('StudentsSubscriptionsDevicesComponent', () => {
   let component: StudentsSubscriptionsDevicesComponent;
@@ -486,10 +487,17 @@ describe('StudentsSubscriptionsDevicesComponent', () => {
     expect(egCard.textContent).not.toContain('01012345678');
     expect(egCard.textContent).not.toContain('omar@test.com');
 
-    // Filter by Gulf curriculum
-    (hostEl.querySelector('[data-testid="filter-curriculum-GULF"]') as HTMLButtonElement).click();
+    // Filter by Gulf curriculum using dropdown select
+    const currSelect = hostEl.querySelector('[data-testid="filter-curriculum-select"]') as HTMLSelectElement;
+    expect(currSelect).toBeTruthy();
+    currSelect.value = 'GULF';
+    currSelect.dispatchEvent(new Event('change'));
     fixture.detectChanges();
     expect(component.filteredStudents().map((s) => s.id)).toEqual(['st_gulf_1']);
+
+    // Filter selects box keeps clean spacing above curriculum groups
+    const filterBox = hostEl.querySelector('[data-testid="students-curriculum-grade-filters"]') as HTMLElement;
+    expect(filterBox.className).toContain('mb-6');
 
     // Click student card to open details modal with student & parent WhatsApp links
     const gulfCard = hostEl.querySelector('[data-testid="student-summary-card"][data-card-student-id="st_gulf_1"]') as HTMLButtonElement;
@@ -533,9 +541,9 @@ describe('StudentsSubscriptionsDevicesComponent', () => {
       fixture.detectChanges();
 
       const hostEl = fixture.nativeElement as HTMLElement;
-      const openBtn = hostEl.querySelector('[data-testid="open-promotion-modal-btn"]') as HTMLButtonElement;
-      expect(openBtn).toBeTruthy();
-      openBtn.click();
+      expect(hostEl.querySelector('[data-testid="open-promotion-modal-btn"]')).toBeNull();
+      const uiTrigger = TestBed.inject(AdminUiTriggerService);
+      uiTrigger.promoteRequestPending.set(true);
       fixture.detectChanges();
 
       expect(hostEl.querySelector('[data-testid="academic-promotion-modal"]')).toBeTruthy();

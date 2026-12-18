@@ -9,6 +9,7 @@ import { CommonModule } from '@angular/common';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
 import { ClickOutsideDirective } from '../../../../shared/directives/click-outside.directive';
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
+import { AdminUiTriggerService } from '../../../../core/services/admin-ui-trigger.service';
 import { AdminTab, BatchedNotificationItem } from '../../super-admin-dashboard.models';
 
 @Component({
@@ -20,6 +21,7 @@ import { AdminTab, BatchedNotificationItem } from '../../super-admin-dashboard.m
 })
 export class AdminDesktopHeaderComponent {
   readonly langService = inject(LangService);
+  private readonly adminUiTrigger = inject(AdminUiTriggerService);
 
   readonly activeTab = input.required<AdminTab>();
   readonly pendingGradingCount = input<number>(0);
@@ -42,4 +44,9 @@ export class AdminDesktopHeaderComponent {
   readonly backupRequested = output<void>();
   readonly purgeRequested = output<void>();
   readonly securityRequested = output<void>();
+
+  requestStudentPromotion(): void {
+    this.closeToolsRequested.emit();
+    this.adminUiTrigger.requestStudentPromotion();
+  }
 }

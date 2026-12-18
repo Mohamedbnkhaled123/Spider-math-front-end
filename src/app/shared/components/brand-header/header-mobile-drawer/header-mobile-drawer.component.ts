@@ -5,6 +5,7 @@ import { AppIconComponent } from '../../app-icon/app-icon.component';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
 import { ThemeService } from '../../../../core/seo-theme-i18n/theme.service';
+import { AdminUiTriggerService } from '../../../../core/services/admin-ui-trigger.service';
 import type { IHeaderActivePortal } from '../header-auth-controls/header-auth-controls.component';
 
 @Component({
@@ -19,6 +20,7 @@ export class HeaderMobileDrawerComponent {
   readonly authService = inject(AuthService);
   readonly langService = inject(LangService);
   readonly themeService = inject(ThemeService);
+  private readonly adminUiTrigger = inject(AdminUiTriggerService);
 
   readonly isOpen = input<boolean>(false);
   readonly headerUnreadCount = input<number>(0);
@@ -43,5 +45,10 @@ export class HeaderMobileDrawerComponent {
     if (this.isOpen()) {
       this.closed.emit();
     }
+  }
+
+  openStudentPromotion(): void {
+    this.closed.emit();
+    this.adminUiTrigger.requestStudentPromotion();
   }
 }

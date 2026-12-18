@@ -3,7 +3,11 @@ import {
   PromoteStudentsResponse,
   StudentAdminSummary
 } from './students-subscriptions-devices.models';
-import { getCurriculumDisplayLabel, getGradeDisplayLabel } from './student-promotion.util';
+import {
+  getCurriculumDisplayLabel,
+  getGradeDisplayLabel,
+  normalizePromotionCurriculum
+} from './student-promotion.util';
 import { StudentsCategoryTab } from './students-reload-state.helper';
 
 export interface IStudentFilterOption {
@@ -35,6 +39,8 @@ const CURRICULUM_SORT_ORDER: Record<string, number> = {
 
 export function resolveStudentCurriculumKey(student: StudentAdminSummary): string {
   if (student.role === 'PARENT') return 'PARENT';
+  const normalized = normalizePromotionCurriculum(student.curriculum, student.gradeLevel);
+  if (normalized) return normalized;
   const raw = String(student.curriculum || '').trim().toUpperCase();
   return raw || 'OTHER';
 }

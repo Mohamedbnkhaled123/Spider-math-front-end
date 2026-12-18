@@ -158,8 +158,18 @@
 
       <button
         type="button"
+        data-testid="desktop-tools-promote-btn"
+        (click)="requestStudentPromotion()"
+        class="py-2.5 px-3 rounded-xl border border-brand-gold/35 bg-brand-gold/10 hover:bg-brand-gold/15 text-brand-gold flex items-center justify-center gap-2 font-bold transition-colors cursor-pointer"
+      >
+        <app-icon name="graduation-cap" [size]="14" />
+        <span>{{ langService.isArabic() ? 'ترقية الطلاب (الترم / الصف)' : 'Promote Students (Term / Grade)' }}</span>
+      </button>
+
+      <button
+        type="button"
         (click)="securityRequested.emit()"
-        class="col-span-2 py-2.5 px-3 rounded-xl border border-brand-primary/30 bg-brand-primary/10 hover:bg-brand-primary/15 text-brand-primary flex items-center justify-center gap-2 font-bold transition-colors cursor-pointer"
+        class="py-2.5 px-3 rounded-xl border border-brand-primary/30 bg-brand-primary/10 hover:bg-brand-primary/15 text-brand-primary flex items-center justify-center gap-2 font-bold transition-colors cursor-pointer"
       >
         <app-icon name="shield" [size]="14" />
         <span>{{ langService.isArabic() ? 'أمان الدخول (كود المعلمة / Google / المطور)' : 'Portal Access Security' }}</span>

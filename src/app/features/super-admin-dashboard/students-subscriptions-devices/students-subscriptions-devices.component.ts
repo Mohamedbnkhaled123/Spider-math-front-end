@@ -1,6 +1,7 @@
 import {
   Component,
   ChangeDetectionStrategy,
+  effect,
   input,
   output,
   signal,
@@ -32,6 +33,7 @@ import { StudentPromotionModalComponent } from './student-promotion-modal/studen
 import { StudentAccountModalsComponent } from './student-account-modals/student-account-modals.component';
 import { UiReloadStateService } from '../../../core/services/ui-reload-state.service';
 import { ScrollRestorationService } from '../../../core/services/scroll-restoration.service';
+import { AdminUiTriggerService } from '../../../core/services/admin-ui-trigger.service';
 import { bindStudentsDirectoryReloadState } from './students-reload-state.helper';
 import {
   buildArchivedStudentPatch,
@@ -71,6 +73,7 @@ export class StudentsSubscriptionsDevicesComponent implements OnInit {
   private readonly api = inject(StudentsAdminApiService);
   private readonly reloadState = inject(UiReloadStateService);
   private readonly scrollRestoration = inject(ScrollRestorationService);
+  private readonly adminUiTrigger = inject(AdminUiTriggerService);
 
   // Inputs
   readonly studentsList = input.required<StudentAdminSummary[]>();
@@ -201,6 +204,13 @@ export class StudentsSubscriptionsDevicesComponent implements OnInit {
 
   constructor() {
     bindStudentsDirectoryReloadState(this, this.reloadState, this.scrollRestoration);
+    effect(() => {
+      if (this.adminUiTrigger.promoteRequestPending()) {
+        if (this.adminUiTrigger.consumeStudentPromotionRequest()) {
+          this.openPromotionModal('GRADE');
+        }
+      }
+    });
   }
 
   ngOnInit(): void {
