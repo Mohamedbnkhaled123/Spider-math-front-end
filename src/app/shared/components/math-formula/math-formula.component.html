@@ -5,8 +5,8 @@
     } @else {
       <span
         class="math-katex-token"
-        [class.math-katex-token--block]="token.type === 'BLOCK_MATH'"
-        [class.math-katex-token--inline]="token.type === 'INLINE_MATH'"
+        [class.math-katex-token--block]="token.isBlock"
+        [class.math-katex-token--inline]="!token.isBlock"
         [attr.data-raw-math]="token.raw"
         [attr.data-math-type]="token.type"
         [innerHTML]="token.safeHtml"

@@ -1,19 +1,25 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
+  HostListener,
+  OnDestroy,
+  PLATFORM_ID,
   effect,
   inject,
   input,
   output,
   signal,
-  untracked
+  untracked,
+  viewChild
 } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { CommonModule, DOCUMENT } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { IHonorBoardEntry } from '@core/models';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
 import { STUDENT_PRESET_AVATARS } from '../../../../core/constants/student-avatars.constant';
+import { BodyPortalHost } from '../../../../shared/utils/body-portal.util';
 import { createEmptyHonoree } from '../cms-honor-board.defaults';
 
 @Component({
@@ -23,8 +29,10 @@ import { createEmptyHonoree } from '../cms-honor-board.defaults';
   templateUrl: './cms-honoree-modal.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class CmsHonoreeModalComponent {
+export class CmsHonoreeModalComponent implements OnDestroy {
   readonly langService = inject(LangService);
+  private readonly platformId = inject(PLATFORM_ID);
+  private readonly doc = inject(DOCUMENT);
   readonly studentPresetAvatars = STUDENT_PRESET_AVATARS;
 
   readonly isOpen = input<boolean>(false);
@@ -37,6 +45,9 @@ export class CmsHonoreeModalComponent {
 
   readonly honoreeForm = signal<IHonorBoardEntry>(createEmptyHonoree(1));
 
+  private readonly modalOverlay = viewChild<ElementRef<HTMLElement>>('honoreeModalOverlay');
+  private readonly portal = new BodyPortalHost();
+
   constructor() {
     effect(() => {
       const open = this.isOpen();
@@ -47,6 +58,28 @@ export class CmsHonoreeModalComponent {
         }
       });
     });
+
+    // Teleport overlay to document.body so parent glass cards (backdrop-filter / overflow: hidden)
+    // never trap position: fixed or clip the modal footer on mobile / landscape screens.
+    effect(() => {
+      this.portal.sync(
+        this.doc,
+        this.platformId,
+        [this.modalOverlay()?.nativeElement ?? null],
+        this.isOpen()
+      );
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.portal.destroy(this.doc, this.platformId);
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscapeKey(): void {
+    if (this.isOpen()) {
+      this.closed.emit();
+    }
   }
 
   onAvatarFileSelected(event: Event): void {

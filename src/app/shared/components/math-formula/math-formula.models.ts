@@ -15,6 +15,7 @@ export interface IMathToken {
 
 export interface ISafeMathToken extends IMathToken {
   safeHtml?: SafeHtml;
+  isBlock?: boolean;
 }
 
 let katexStylesInjected = false;

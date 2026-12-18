@@ -135,6 +135,19 @@ describe('MathFormulaComponent', () => {
       expect(blockToken).toBeTruthy();
     });
 
+    it('should upgrade inline LaTeX array tables to horizontally scrollable block mode', () => {
+      const tableText =
+        'The table shows frequencies: $\\begin{array}{|c|c|c|}\\hline \\text{less than 30} & \\text{less than 35} & \\text{less than 40} \\\\\\hline 0 & 22 & 56 \\\\\\hline\\end{array}$';
+      fixture.componentRef.setInput('text', tableText);
+      fixture.detectChanges();
+
+      const el: HTMLElement = fixture.nativeElement;
+      const blockToken = el.querySelector('.math-katex-token--block') as HTMLElement | null;
+      expect(blockToken).toBeTruthy();
+      expect(getComputedStyle(blockToken!).overflowX).toBe('auto');
+      expect(blockToken?.getAttribute('data-math-type')).toBe('INLINE_MATH');
+    });
+
     it('should normalize visual math notations for KaTeX correctly', () => {
       expect(normalizeForKaTeX('(3/5)')).toBe('\\frac{3}{5}');
       expect(normalizeForKaTeX('½')).toBe('\\frac{1}{2}');

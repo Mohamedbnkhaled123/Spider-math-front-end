@@ -56,7 +56,16 @@ export class MathFormulaComponent {
       }
 
       ensureKatexStylesLoaded();
-      const isBlock = token.type === 'BLOCK_MATH' || (!this.inline() && rawTokens.length === 1);
+      const isTableOrWideEnv =
+        /\\begin\{(?:array|tabular)\}/i.test(token.raw) ||
+        (token.raw.length > 40 &&
+          /\\begin\{(?:matrix|bmatrix|pmatrix|vmatrix|Vmatrix|Bmatrix|cases|aligned|gathered)\}/i.test(
+            token.raw
+          ));
+      const isBlock =
+        token.type === 'BLOCK_MATH' ||
+        isTableOrWideEnv ||
+        (!this.inline() && rawTokens.length === 1);
       try {
         const katexInput = normalizeForKaTeX(token.raw);
         const rendered = katex.renderToString(katexInput, {
@@ -69,11 +78,14 @@ export class MathFormulaComponent {
         // Eliminate hollow broken placeholder boxes (such as KaTeX PUA \uE020 for \neq and \not\subset)
         const sanitizedRendered = sanitizeKatexRenderedHtml(rendered);
 
-        const displayStyle = isBlock ? 'block' : 'inline-block';
-        const wrappedHtml = `<span class="math-katex-wrap" dir="ltr" style="unicode-bidi: isolate; display: ${displayStyle};">${sanitizedRendered}</span>`;
+        const wrapStyle = isBlock
+          ? 'unicode-bidi: isolate; display: block; width: max-content; margin: 0 auto;'
+          : 'unicode-bidi: isolate; display: inline-block;';
+        const wrappedHtml = `<span class="math-katex-wrap" dir="ltr" style="${wrapStyle}">${sanitizedRendered}</span>`;
 
         return {
           ...token,
+          isBlock,
           safeHtml: this.sanitizer.bypassSecurityTrustHtml(wrappedHtml)
         };
       } catch {
@@ -82,6 +94,7 @@ export class MathFormulaComponent {
         const fallbackHtml = `<span class="math-katex-error font-mono text-xs text-rose-500" dir="ltr">${escaped}</span>`;
         return {
           ...token,
+          isBlock,
           safeHtml: this.sanitizer.bypassSecurityTrustHtml(fallbackHtml)
         };
       }

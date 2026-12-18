@@ -1,10 +1,17 @@
 :host {
   display: inline;
+  max-width: 100%;
+  min-width: 0;
 }
 
 :host ::ng-deep .katex {
   line-height: 1.2 !important;
   box-sizing: content-box;
+}
+
+:host ::ng-deep .katex-display {
+  margin: 0.25rem 0;
+  overflow: visible;
 }
 
 :host ::ng-deep .katex-mathml {
@@ -21,32 +28,52 @@
 
 .math-formula-host {
   display: inline;
+  max-width: 100%;
   vertical-align: baseline;
   line-height: inherit;
+  overflow-wrap: break-word;
 }
 
 .math-plain-text {
   display: inline;
   white-space: pre-wrap;
+  overflow-wrap: break-word;
 }
 
 .math-katex-token {
   unicode-bidi: isolate;
   direction: ltr;
   text-align: left;
+  max-width: 100%;
+  box-sizing: border-box;
 
   &--inline {
     display: inline-block;
     vertical-align: -0.1em;
     margin: 0 0.15em;
+    max-width: 100%;
   }
 
   &--block {
     display: block;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
     margin: 0.75rem 0;
     text-align: center;
     overflow-x: auto;
     overflow-y: hidden;
-    padding: 0.25rem 0;
+    padding: 0.4rem 0.15rem 0.5rem;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+
+    &::-webkit-scrollbar {
+      height: 6px;
+    }
+
+    &::-webkit-scrollbar-thumb {
+      background: rgba(212, 175, 106, 0.45);
+      border-radius: 9999px;
+    }
   }
 }
