@@ -12,8 +12,11 @@ export type StudentsCategoryTab =
 
 export interface IStudentsReloadSnapshot {
   readonly category: StudentsCategoryTab;
+  readonly curriculumFilter: string;
+  readonly gradeFilter: string;
   readonly searchQuery: string;
   readonly currentPage: number;
+  readonly detailsModalStudentId: string | null;
   readonly subscriptionsModalStudentId: string | null;
   readonly activationUnitId: string;
   readonly activationScope: 'FULL' | 'ASSESSMENTS_ONLY';
@@ -27,8 +30,11 @@ export interface IStudentsReloadSnapshot {
 export interface IStudentsReloadHost {
   readonly sanitizedStudents: () => StudentAdminSummary[];
   readonly activeCategory: { (): StudentsCategoryTab; set: (v: StudentsCategoryTab) => void };
+  readonly selectedCurriculumFilter: { (): string; set: (v: string) => void };
+  readonly selectedGradeFilter: { (): string; set: (v: string) => void };
   readonly searchQuery: { (): string; set: (v: string) => void };
   readonly currentPage: { (): number; set: (v: number) => void };
+  readonly selectedStudentDetailsId: { (): string | null; set: (v: string | null) => void };
   readonly isSubscriptionsModalOpen: () => boolean;
   readonly studentForSubscriptions: () => StudentAdminSummary | null;
   readonly activationUnitId: { (): string; set: (v: string) => void };
@@ -46,8 +52,8 @@ const VIEW_KEY = 'admin_students_directory';
 
 /**
  * Connects StudentsSubscriptionsDevicesComponent to UiReloadStateService so active filters,
- * pagination, and open non-destructive modals (subscriptions, devices, XP, promotion)
- * restore seamlessly across browser reloads. Never restores destructive delete dialogs.
+ * curriculum/grade selections, pagination, and open non-destructive modals restore cleanly
+ * across browser reloads. Never restores destructive delete dialogs.
  */
 export function bindStudentsDirectoryReloadState(
   host: IStudentsReloadHost,
@@ -55,6 +61,7 @@ export function bindStudentsDirectoryReloadState(
   scrollRestoration: ScrollRestorationService
 ): void {
   const saved = reloadState.readReloadViewState<IStudentsReloadSnapshot>(VIEW_KEY);
+  let pendingDetailsId = saved?.detailsModalStudentId ?? null;
   let pendingSubsId = saved?.subscriptionsModalStudentId ?? null;
   let pendingDevicesId = saved?.devicesModalStudentId ?? null;
   let pendingXpId = saved?.xpModalStudentId ?? null;
@@ -62,6 +69,12 @@ export function bindStudentsDirectoryReloadState(
 
   if (saved) {
     if (saved.category) host.activeCategory.set(saved.category);
+    if (typeof saved.curriculumFilter === 'string') {
+      host.selectedCurriculumFilter.set(saved.curriculumFilter);
+    }
+    if (typeof saved.gradeFilter === 'string') {
+      host.selectedGradeFilter.set(saved.gradeFilter);
+    }
     if (typeof saved.searchQuery === 'string') host.searchQuery.set(saved.searchQuery);
     if (typeof saved.currentPage === 'number' && saved.currentPage >= 1) {
       host.currentPage.set(saved.currentPage);
@@ -81,8 +94,11 @@ export function bindStudentsDirectoryReloadState(
 
   effect(() => {
     const category = host.activeCategory();
+    const curriculumFilter = host.selectedCurriculumFilter();
+    const gradeFilter = host.selectedGradeFilter();
     const searchQuery = host.searchQuery();
     const currentPage = host.currentPage();
+    const detailsStudentId = host.selectedStudentDetailsId();
     const subsOpen = host.isSubscriptionsModalOpen();
     const subsStudentId = subsOpen ? (host.studentForSubscriptions()?.id ?? null) : null;
     const activationUnitId = host.activationUnitId();
@@ -97,8 +113,11 @@ export function bindStudentsDirectoryReloadState(
 
     reloadState.saveViewState<IStudentsReloadSnapshot>(VIEW_KEY, {
       category,
+      curriculumFilter,
+      gradeFilter,
       searchQuery,
       currentPage,
+      detailsModalStudentId: detailsStudentId ?? pendingDetailsId,
       subscriptionsModalStudentId: subsStudentId ?? pendingSubsId,
       activationUnitId,
       activationScope,
@@ -113,6 +132,15 @@ export function bindStudentsDirectoryReloadState(
   effect(() => {
     const list = host.sanitizedStudents();
     if (!list.length) return;
+
+    if (pendingDetailsId) {
+      const target = list.find((s) => s.id === pendingDetailsId);
+      if (target) {
+        pendingDetailsId = null;
+        host.selectedStudentDetailsId.set(target.id);
+        scrollRestoration.notifyDynamicViewRestored();
+      }
+    }
 
     if (pendingSubsId) {
       const target = list.find((s) => s.id === pendingSubsId);

@@ -26,12 +26,22 @@ import {
   filterMatchingUnitsForStudent
 } from './services/students-admin-api.service';
 import { StudentsDirectoryListComponent } from './students-directory-list/students-directory-list.component';
+import { StudentDetailsModalComponent } from './student-details-modal/student-details-modal.component';
 import { StudentSubscriptionsModalComponent } from './student-subscriptions-modal/student-subscriptions-modal.component';
 import { StudentPromotionModalComponent } from './student-promotion-modal/student-promotion-modal.component';
 import { StudentAccountModalsComponent } from './student-account-modals/student-account-modals.component';
 import { UiReloadStateService } from '../../../core/services/ui-reload-state.service';
 import { ScrollRestorationService } from '../../../core/services/scroll-restoration.service';
 import { bindStudentsDirectoryReloadState } from './students-reload-state.helper';
+import {
+  buildArchivedStudentPatch,
+  buildCurriculumFilterOptions,
+  buildGradeFilterOptions,
+  buildPromotionStudentPatches,
+  filterStudentsByCategory,
+  filterStudentsDirectory,
+  mergeAvailableUnitsLists
+} from './students-grouping.util';
 
 /**
  * Spider Math Educational Platform (v2.2)
@@ -47,6 +57,7 @@ import { bindStudentsDirectoryReloadState } from './students-reload-state.helper
     AdminPaginationComponent,
     AdminConfirmDialogComponent,
     StudentsDirectoryListComponent,
+    StudentDetailsModalComponent,
     StudentSubscriptionsModalComponent,
     StudentPromotionModalComponent,
     StudentAccountModalsComponent
@@ -75,9 +86,12 @@ export class StudentsSubscriptionsDevicesComponent implements OnInit {
   readonly deviceRejected = output<PendingDeviceRequest>();
   readonly toastTriggered = output<{ text: string; type: 'success' | 'warning' | 'error' }>();
 
-  // Search & Category State
+  // Search, Category, Curriculum & Grade Filter State
   readonly searchQuery = signal<string>('');
   readonly activeCategory = signal<'ALL' | 'ACTIVE_STUDENTS' | 'INACTIVE_STUDENTS' | 'ARCHIVED' | 'PARENTS'>('ALL');
+  readonly selectedCurriculumFilter = signal<string>('ALL');
+  readonly selectedGradeFilter = signal<string>('ALL');
+  readonly selectedStudentDetailsId = signal<string | null>(null);
 
   // Exclude Admin / Teacher accounts
   readonly sanitizedStudents = computed(() =>
@@ -101,40 +115,40 @@ export class StudentsSubscriptionsDevicesComponent implements OnInit {
     };
   });
 
-  readonly filteredStudents = computed(() => {
-    const q = this.searchQuery().trim().toLowerCase();
-    const cat = this.activeCategory();
-    let list = this.sanitizedStudents();
+  readonly categoryScopedStudents = computed(() =>
+    filterStudentsByCategory(this.sanitizedStudents(), this.activeCategory())
+  );
 
-    if (cat === 'ARCHIVED') {
-      list = list.filter((s) => (s.role === 'STUDENT' || !s.role) && !!s.isArchived);
-    } else if (cat === 'PARENTS') {
-      list = list.filter((s) => s.role === 'PARENT');
-    } else if (cat === 'ACTIVE_STUDENTS') {
-      list = list.filter(
-        (s) => (s.role === 'STUDENT' || !s.role) && !s.isArchived && s.hasActiveSubscription
-      );
-    } else if (cat === 'INACTIVE_STUDENTS') {
-      list = list.filter(
-        (s) => (s.role === 'STUDENT' || !s.role) && !s.isArchived && !s.hasActiveSubscription
-      );
-    } else {
-      list = list.filter((s) => !s.isArchived);
-    }
+  readonly curriculumFilterOptions = computed(() =>
+    buildCurriculumFilterOptions(this.categoryScopedStudents(), this.langService.isArabic())
+  );
 
-    if (!q) return list;
-    return list.filter(
-      (s) =>
-        s.name.toLowerCase().includes(q) ||
-        s.haCode.toLowerCase().includes(q) ||
-        (s.phone && s.phone.includes(q)) ||
-        (s.parentPhone && s.parentPhone.includes(q)) ||
-        (s.email && s.email.toLowerCase().includes(q))
-    );
+  readonly gradeFilterOptions = computed(() =>
+    buildGradeFilterOptions(
+      this.categoryScopedStudents(),
+      this.selectedCurriculumFilter(),
+      this.langService.isArabic()
+    )
+  );
+
+  readonly selectedStudentForDetails = computed<StudentAdminSummary | null>(() => {
+    const id = this.selectedStudentDetailsId();
+    if (!id) return null;
+    return this.sanitizedStudents().find((s) => s.id === id) ?? null;
   });
 
-  // Pagination (15 items / page)
-  readonly pageSize = 15;
+  readonly filteredStudents = computed(() =>
+    filterStudentsDirectory({
+      students: this.sanitizedStudents(),
+      category: this.activeCategory(),
+      curriculumFilter: this.selectedCurriculumFilter(),
+      gradeFilter: this.selectedGradeFilter(),
+      searchQuery: this.searchQuery()
+    })
+  );
+
+  // Pagination (24 items / page — balanced for 3-column curriculum/grade cards)
+  readonly pageSize = 24;
   readonly currentPage = signal<number>(1);
   readonly totalItems = computed(() => this.filteredStudents().length);
   readonly totalPages = computed(() => Math.ceil(this.totalItems() / this.pageSize) || 1);
@@ -177,19 +191,9 @@ export class StudentsSubscriptionsDevicesComponent implements OnInit {
     ).length
   );
 
-  readonly allAvailableUnits = computed(() => {
-    const merged = new Map<string, any>();
-    for (const u of this.realUnits() || []) {
-      const uid = String(u?.id || u?._id || '');
-      if (uid) merged.set(uid, u);
-    }
-    for (const u of this.availableUnits() || []) {
-      const uid = String(u?.id || u?._id || '');
-      if (!uid) continue;
-      merged.set(uid, merged.has(uid) ? { ...merged.get(uid), ...u } : u);
-    }
-    return Array.from(merged.values());
-  });
+  readonly allAvailableUnits = computed(() =>
+    mergeAvailableUnitsLists(this.realUnits(), this.availableUnits())
+  );
 
   readonly studentMatchingUnits = computed(() =>
     filterMatchingUnitsForStudent(this.studentForSubscriptions(), this.allAvailableUnits())
@@ -225,7 +229,28 @@ export class StudentsSubscriptionsDevicesComponent implements OnInit {
 
   setCategory(cat: 'ALL' | 'ACTIVE_STUDENTS' | 'INACTIVE_STUDENTS' | 'ARCHIVED' | 'PARENTS'): void {
     this.activeCategory.set(cat);
+    this.selectedCurriculumFilter.set('ALL');
+    this.selectedGradeFilter.set('ALL');
     this.currentPage.set(1);
+  }
+
+  setCurriculumFilter(curriculumKey: string): void {
+    this.selectedCurriculumFilter.set(curriculumKey);
+    this.selectedGradeFilter.set('ALL');
+    this.currentPage.set(1);
+  }
+
+  setGradeFilter(gradeKey: string): void {
+    this.selectedGradeFilter.set(gradeKey);
+    this.currentPage.set(1);
+  }
+
+  openStudentDetails(student: StudentAdminSummary): void {
+    this.selectedStudentDetailsId.set(student.id);
+  }
+
+  closeStudentDetails(): void {
+    this.selectedStudentDetailsId.set(null);
   }
 
   isUnitActiveForStudent(unitId: string): boolean {
@@ -476,41 +501,9 @@ export class StudentsSubscriptionsDevicesComponent implements OnInit {
   }
 
   onPromotionCompleted(result: PromoteStudentsResponse): void {
-    const currentById = new Map(this.sanitizedStudents().map((s) => [s.id, s]));
-
-    for (const item of result.promoted || []) {
-      const existing = currentById.get(item.studentId);
-      if (!existing) continue;
-      const isGradeReset = result.mode === 'GRADE';
-      this.studentUpdated.emit({
-        ...existing,
-        gradeLevel: item.toGrade || existing.gradeLevel,
-        academicTerm: (item.toTerm ?? existing.academicTerm ?? null) as 'TERM_1' | 'TERM_2' | null,
-        ...(isGradeReset
-          ? {
-              totalXp: 0,
-              hasActiveSubscription: false,
-              subscriptionStatus: 'CANCELLED' as const
-            }
-          : {})
-      });
+    for (const patch of buildPromotionStudentPatches(this.sanitizedStudents(), result)) {
+      this.studentUpdated.emit(patch);
     }
-
-    const nowIso = new Date().toISOString();
-    for (const item of result.archived || []) {
-      const existing = currentById.get(item.studentId);
-      if (!existing) continue;
-      this.studentUpdated.emit({
-        ...existing,
-        isArchived: true,
-        archivedAt: nowIso,
-        graduationStatus: 'GRADUATED',
-        graduatedFromGrade: item.fromGrade || existing.gradeLevel,
-        graduatedAt: nowIso,
-        isLeaderboardHidden: true
-      });
-    }
-
     if ((result.deleted || []).length > 0) {
       this.studentsDeleted.emit(result.deleted.map((d) => d.studentId));
     }
@@ -525,17 +518,7 @@ export class StudentsSubscriptionsDevicesComponent implements OnInit {
     this.api.toggleArchiveStudent(student.id, archived).subscribe({
       next: () => {
         this.isUpdatingArchiveStudentId.set(null);
-        const nowIso = new Date().toISOString();
-        this.studentUpdated.emit({
-          ...student,
-          isArchived: archived,
-          archivedAt: archived ? nowIso : null,
-          graduationStatus: archived ? 'GRADUATED' : 'ACTIVE',
-          graduatedFromGrade: archived
-            ? student.graduatedFromGrade || student.gradeLevel
-            : student.graduatedFromGrade,
-          isLeaderboardHidden: archived
-        });
+        this.studentUpdated.emit(buildArchivedStudentPatch(student, archived));
         this.studentsReloadRequested.emit();
         this.toastTriggered.emit({
           text: archived
@@ -576,6 +559,9 @@ export class StudentsSubscriptionsDevicesComponent implements OnInit {
       next: () => {
         this.isDeletingStudent.set(false);
         this.studentPendingPermanentDelete.set(null);
+        if (this.selectedStudentDetailsId() === target.id) {
+          this.selectedStudentDetailsId.set(null);
+        }
         this.studentsDeleted.emit([target.id]);
         this.studentsReloadRequested.emit();
         this.toastTriggered.emit({

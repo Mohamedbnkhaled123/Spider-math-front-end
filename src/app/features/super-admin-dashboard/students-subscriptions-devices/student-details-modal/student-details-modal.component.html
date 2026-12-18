@@ -1,0 +1,360 @@
+@if (student(); as s) {
+  <div
+    data-testid="student-details-modal"
+    class="fixed inset-0 z-layer-modal flex items-center justify-center p-2.5 sm:p-4 bg-black/60 backdrop-blur-sm animate-fade-in"
+    (click)="closed.emit()"
+    role="dialog"
+    aria-modal="true"
+    [attr.aria-label]="langService.isArabic() ? 'تفاصيل الطالب' : 'Student Details'"
+  >
+    <div
+      class="w-full max-w-2xl max-h-[90dvh] flex flex-col rounded-3xl spider-rim-glass-card shadow-2xl border border-surface-border bg-surface-card overflow-hidden animate-scale-up"
+      (click)="$event.stopPropagation()"
+    >
+      <!-- Pinned Header -->
+      <div class="shrink-0 flex items-start justify-between gap-3 p-4 sm:p-5 border-b border-surface-border bg-surface-card/95">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="relative shrink-0">
+            @if (s.avatarUrl || s.avatar_url) {
+              <img
+                [src]="s.avatarUrl || s.avatar_url"
+                [alt]="s.name"
+                width="48"
+                height="48"
+                loading="lazy"
+                decoding="async"
+                class="w-12 h-12 rounded-2xl object-cover border border-surface-border shadow-sm"
+                (error)="s.avatarUrl = undefined; s.avatar_url = undefined"
+              />
+            } @else {
+              <div class="w-12 h-12 rounded-2xl bg-brand-primary/10 border border-brand-primary/25 text-brand-primary flex items-center justify-center font-black text-base">
+                {{ s.name.charAt(0) }}
+              </div>
+            }
+            @if (s.isOnline) {
+              <span
+                class="absolute -bottom-0.5 -end-0.5 w-3.5 h-3.5 rounded-full bg-emerald-500 border-2 border-surface-card"
+                [title]="langService.isArabic() ? 'متصل الآن' : 'Online now'"
+              ></span>
+            }
+          </div>
+
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <h3 class="text-base sm:text-lg font-black text-text-primary truncate">{{ s.name }}</h3>
+              <span class="px-2.5 py-0.5 rounded-lg font-mono font-black text-xs bg-brand-primary/10 text-brand-primary border border-brand-primary/25 shrink-0">
+                {{ s.haCode }}
+              </span>
+            </div>
+
+            <div class="flex items-center gap-1.5 flex-wrap mt-1">
+              @if (s.role === 'PARENT') {
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-500/15 text-teal-400 border border-teal-500/30">
+                  {{ langService.isArabic() ? 'ولي أمر' : 'Parent' }}
+                </span>
+              } @else {
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/15 text-blue-400 border border-blue-500/30">
+                  {{ langService.isArabic() ? 'طالب' : 'Student' }}
+                </span>
+              }
+
+              @if (s.isOnline) {
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-500 border border-emerald-500/30 inline-flex items-center gap-1">
+                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                  <span>{{ langService.isArabic() ? 'متصل الآن' : 'Online now' }}</span>
+                </span>
+              } @else if (s.lastSeenAt) {
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-medium bg-surface-bg text-text-muted border border-surface-border inline-flex items-center gap-1 font-mono">
+                  <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
+                  <span>{{ formatLastSeen(s) }}</span>
+                </span>
+              }
+
+              @if (s.isProfileCompleted === false) {
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-500 border border-amber-500/30">
+                  {{ langService.isArabic() ? 'بانتظار إكمال البيانات' : 'Incomplete Profile' }}
+                </span>
+              } @else {
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-500 border border-emerald-500/30 inline-flex items-center gap-1">
+                  <app-icon name="check" [size]="11" />
+                  <span>{{ langService.isArabic() ? 'مكتمل البيانات' : 'Profile Complete' }}</span>
+                </span>
+              }
+            </div>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          data-testid="close-student-details-btn"
+          (click)="closed.emit()"
+          class="p-2 rounded-xl text-text-muted hover:text-text-primary hover:bg-surface-bg transition-colors cursor-pointer shrink-0"
+          [attr.aria-label]="langService.isArabic() ? 'إغلاق' : 'Close'"
+        >
+          <app-icon name="x" [size]="18" />
+        </button>
+      </div>
+
+      <!-- Scrollable Details Body -->
+      <div
+        data-restore-scroll="student-details-modal-body"
+        class="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5 space-y-4 custom-scrollbar"
+      >
+        <!-- Contact & WhatsApp Direct Actions -->
+        <div class="rounded-2xl border border-surface-border bg-surface-bg/60 p-3.5 sm:p-4 space-y-3">
+          <h4 class="text-xs font-black text-text-primary flex items-center gap-1.5">
+            <app-icon name="phone" [size]="14" className="text-brand-gold" />
+            <span>{{ langService.isArabic() ? 'بيانات التواصل السريع' : 'Direct Contact Details' }}</span>
+          </h4>
+
+          <div class="space-y-2.5 text-xs">
+            <!-- Student Phone + WhatsApp -->
+            <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-surface-card border border-surface-border/80">
+              <div class="min-w-0">
+                <span class="block text-[10px] font-bold text-text-muted">
+                  {{ langService.isArabic() ? 'رقم هاتف الطالب' : 'Student Phone' }}
+                </span>
+                <span class="font-mono font-bold text-text-primary text-xs sm:text-sm" dir="ltr">
+                  {{ s.phone || (langService.isArabic() ? 'غير مسجل' : 'Not provided') }}
+                </span>
+              </div>
+
+              @if (studentWhatsAppUrl(); as stWa) {
+                <a
+                  [href]="stWa"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-testid="student-whatsapp-btn"
+                  class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold inline-flex items-center gap-1.5 shadow-sm transition-colors shrink-0"
+                >
+                  <app-icon name="whatsapp" [size]="14" />
+                  <span>{{ langService.isArabic() ? 'واتساب الطالب' : 'Student WhatsApp' }}</span>
+                </a>
+              }
+            </div>
+
+            <!-- Parent Phone + WhatsApp -->
+            @if (s.role !== 'PARENT') {
+              <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-surface-card border border-surface-border/80">
+                <div class="min-w-0">
+                  <span class="block text-[10px] font-bold text-text-muted">
+                    {{ langService.isArabic() ? 'رقم هاتف ولي الأمر' : 'Parent Phone' }}
+                  </span>
+                  <span class="font-mono font-bold text-brand-primary dark:text-brand-accent text-xs sm:text-sm" dir="ltr">
+                    {{ s.parentPhone || (langService.isArabic() ? 'غير مسجل' : 'Not provided') }}
+                  </span>
+                </div>
+
+                @if (parentWhatsAppUrl(); as prWa) {
+                  <a
+                    [href]="prWa"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    data-testid="parent-whatsapp-btn"
+                    class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold inline-flex items-center gap-1.5 shadow-sm transition-colors shrink-0"
+                  >
+                    <app-icon name="whatsapp" [size]="14" />
+                    <span>{{ langService.isArabic() ? 'واتساب ولي الأمر' : 'Parent WhatsApp' }}</span>
+                  </a>
+                }
+              </div>
+            }
+
+            <!-- Email -->
+            @if (s.email) {
+              <div class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-surface-card/70 border border-surface-border/60">
+                <span class="text-[10px] font-bold text-text-muted shrink-0">
+                  {{ langService.isArabic() ? 'البريد الإلكتروني' : 'Email' }}
+                </span>
+                <span class="font-mono text-text-secondary truncate" dir="ltr">{{ s.email }}</span>
+              </div>
+            }
+          </div>
+        </div>
+
+        <!-- Academic Track, Subscription, XP & Devices Grid -->
+        @if (s.role !== 'PARENT') {
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <div class="p-3.5 rounded-2xl bg-surface-bg/70 border border-surface-border">
+              <span class="text-[10px] font-bold text-text-muted block mb-1">
+                {{ langService.isArabic() ? 'المنهج والصف والترم' : 'Curriculum, Grade & Term' }}
+              </span>
+              <div class="font-black text-text-primary text-sm">{{ formatCurriculumLabel(s) }}</div>
+              <div class="flex flex-wrap items-center gap-1.5 mt-1">
+                <span class="text-xs text-text-secondary font-bold">{{ formatGradeLabel(s) }}</span>
+                <span class="px-2 py-0.5 rounded-md bg-surface-card border border-surface-border text-[10px] font-bold text-text-secondary">
+                  {{ formatTermLabel(s) }}
+                </span>
+                @if (s.isArchived) {
+                  <span class="px-2 py-0.5 rounded-md bg-slate-500/15 border border-slate-500/30 text-[10px] font-bold text-slate-600 dark:text-slate-300">
+                    {{ langService.isArabic() ? 'خريج / أرشيف' : 'Archived' }}
+                  </span>
+                }
+              </div>
+            </div>
+
+            <div class="p-3.5 rounded-2xl bg-surface-bg/70 border border-surface-border flex flex-col justify-between">
+              <span class="text-[10px] font-bold text-text-muted block mb-1">
+                {{ langService.isArabic() ? 'حالة الاشتراك' : 'Subscription Status' }}
+              </span>
+              <div class="flex items-center justify-between gap-2">
+                <span
+                  class="px-3 py-1 rounded-full text-xs font-bold inline-block"
+                  [class.bg-emerald-500/10]="s.subscriptionStatus === 'ACTIVE'"
+                  [class.text-emerald-500]="s.subscriptionStatus === 'ACTIVE'"
+                  [class.bg-amber-500/10]="s.subscriptionStatus === 'FROZEN'"
+                  [class.text-amber-500]="s.subscriptionStatus === 'FROZEN'"
+                  [class.bg-rose-500/10]="s.subscriptionStatus === 'CANCELLED'"
+                  [class.text-rose-500]="s.subscriptionStatus === 'CANCELLED'"
+                >
+                  {{
+                    s.subscriptionStatus === 'ACTIVE'
+                      ? (langService.isArabic() ? 'اشتراك نشط' : 'Active Subscription')
+                      : s.subscriptionStatus === 'FROZEN'
+                        ? (langService.isArabic() ? 'مجمّد' : 'Frozen')
+                        : (langService.isArabic() ? 'غير مشترك' : 'Inactive')
+                  }}
+                </span>
+                @if (s.isLeaderboardHidden) {
+                  <span class="text-[10px] font-bold text-rose-500">
+                    {{ langService.isArabic() ? '(مخفي من لوحة الشرف)' : '(Hidden)' }}
+                  </span>
+                }
+              </div>
+            </div>
+
+            <div class="p-3.5 rounded-2xl bg-surface-bg/70 border border-surface-border flex items-center justify-between">
+              <div>
+                <span class="text-[10px] font-bold text-text-muted block">
+                  {{ langService.isArabic() ? 'نقاط التميز (XP)' : 'XP Points' }}
+                </span>
+                <span class="text-base font-black font-mono text-brand-primary mt-0.5 block">
+                  {{ s.totalXp }} XP
+                </span>
+              </div>
+              @if (!s.isArchived) {
+                <div class="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    (click)="openXpRequested.emit({ student: s, defaultAmount: 50 })"
+                    class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-brand-primary/10 text-brand-primary hover:bg-brand-primary/20 transition-colors cursor-pointer"
+                  >
+                    +XP
+                  </button>
+                  <button
+                    type="button"
+                    (click)="openXpRequested.emit({ student: s, defaultAmount: -20 })"
+                    class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-rose-500/10 text-rose-500 hover:bg-rose-500/20 transition-colors cursor-pointer"
+                  >
+                    -XP
+                  </button>
+                </div>
+              }
+            </div>
+
+            <div class="p-3.5 rounded-2xl bg-surface-bg/70 border border-surface-border flex items-center justify-between">
+              <div>
+                <span class="text-[10px] font-bold text-text-muted block">
+                  {{ langService.isArabic() ? 'الأجهزة المعتمدة' : 'Approved Devices' }}
+                </span>
+                <span class="text-base font-black font-mono text-text-primary mt-0.5 block">
+                  {{ s.approvedDevices }} / 2
+                </span>
+              </div>
+              <button
+                type="button"
+                (click)="openDevicesRequested.emit(s)"
+                data-testid="manage-student-devices-btn"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold transition-colors cursor-pointer"
+                [class.border-amber-500/40]="s.approvedDevices > 2"
+                [class.bg-amber-500/10]="s.approvedDevices > 2"
+                [class.text-amber-600]="s.approvedDevices > 2"
+                [class.dark:text-amber-400]="s.approvedDevices > 2"
+                [class.border-surface-border]="s.approvedDevices <= 2"
+                [class.bg-surface-card]="s.approvedDevices <= 2"
+                [class.text-text-primary]="s.approvedDevices <= 2"
+                [class.hover:border-brand-primary]="s.approvedDevices <= 2"
+              >
+                <app-icon name="lock" [size]="12" />
+                <span>{{ langService.isArabic() ? 'إدارة الأجهزة' : 'Manage' }}</span>
+              </button>
+            </div>
+          </div>
+        }
+
+        <!-- Control Actions -->
+        <div class="pt-3 border-t border-surface-border space-y-2.5" data-testid="student-details-actions">
+          @if (s.role === 'PARENT') {
+            <div class="p-3 rounded-2xl bg-surface-bg border border-surface-border text-center text-xs font-bold text-text-muted">
+              {{ langService.isArabic() ? 'حساب ولي أمر (متابعة فقط)' : 'Parent Account (View Only)' }}
+            </div>
+          } @else if (s.isArchived) {
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                (click)="toggleArchiveRequested.emit({ student: s, archived: false })"
+                [disabled]="isUpdatingArchiveStudentId() === s.id"
+                data-testid="restore-archived-student-btn"
+                class="px-4 py-2.5 rounded-xl text-xs font-bold border border-emerald-500/35 text-emerald-600 bg-emerald-500/10 hover:bg-emerald-500/20 transition-colors cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50"
+              >
+                <app-icon name="rotate-ccw" [size]="14" />
+                <span>{{ langService.isArabic() ? 'استعادة من الأرشيف' : 'Restore from Archive' }}</span>
+              </button>
+              <button
+                type="button"
+                (click)="requestDeleteRequested.emit(s)"
+                data-testid="delete-archived-student-btn"
+                class="px-4 py-2.5 rounded-xl text-xs font-bold border border-rose-500/35 text-rose-500 bg-rose-500/10 hover:bg-rose-500/20 transition-colors cursor-pointer flex items-center justify-center gap-2"
+              >
+                <app-icon name="trash" [size]="14" />
+                <span>{{ langService.isArabic() ? 'حذف نهائي من قاعدة البيانات' : 'Delete Permanently' }}</span>
+              </button>
+            </div>
+          } @else {
+            <div class="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                (click)="openSubscriptionsRequested.emit(s)"
+                data-testid="details-manage-units-btn"
+                class="flex-1 min-w-[160px] px-4 py-2.5 rounded-xl text-xs font-bold border border-cyan-500/35 text-cyan-600 dark:text-cyan-400 bg-cyan-500/10 hover:bg-cyan-500/20 transition-colors cursor-pointer flex items-center justify-center gap-2 shadow-sm"
+              >
+                <app-icon name="book-open" [size]="14" />
+                <span>{{ langService.isArabic() ? 'إدارة الوحدات والاشتراكات' : 'Manage Units & Subscriptions' }}</span>
+              </button>
+
+              @if (s.subscriptionStatus === 'ACTIVE') {
+                <button
+                  type="button"
+                  (click)="updateStatusRequested.emit({ student: s, status: 'FROZEN' })"
+                  class="px-4 py-2.5 rounded-xl text-xs font-bold border border-amber-500/35 bg-amber-500/10 text-amber-600 hover:bg-amber-500/20 transition-colors cursor-pointer"
+                >
+                  {{ langService.isArabic() ? 'تجميد الاشتراك' : 'Freeze' }}
+                </button>
+              } @else if (s.subscriptionStatus === 'FROZEN') {
+                <button
+                  type="button"
+                  (click)="updateStatusRequested.emit({ student: s, status: 'ACTIVE' })"
+                  class="px-4 py-2.5 rounded-xl text-xs font-bold border border-emerald-500/35 bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/20 transition-colors cursor-pointer"
+                >
+                  {{ langService.isArabic() ? 'إلغاء التجميد' : 'Unfreeze' }}
+                </button>
+              }
+
+              <button
+                type="button"
+                (click)="toggleLeaderboardRequested.emit(s)"
+                class="px-4 py-2.5 rounded-xl text-xs font-bold border border-surface-border bg-surface-bg text-text-secondary hover:text-text-primary hover:border-brand-primary/40 transition-colors cursor-pointer"
+              >
+                {{
+                  s.isLeaderboardHidden
+                    ? (langService.isArabic() ? 'إظهار في لوحة الشرف' : 'Show in Hall of Fame')
+                    : (langService.isArabic() ? 'إخفاء من لوحة الشرف' : 'Hide from Hall of Fame')
+                }}
+              </button>
+            </div>
+          }
+        </div>
+      </div>
+    </div>
+  </div>
+}

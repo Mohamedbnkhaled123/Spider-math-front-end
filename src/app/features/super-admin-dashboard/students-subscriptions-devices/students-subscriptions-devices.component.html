@@ -212,18 +212,113 @@
       </button>
     </div>
 
-    <!-- Students Directory List (Desktop Table & Mobile Cards) -->
+    <!-- Curriculum & Grade Segmentation Bar -->
+    @if (activeCategory() !== 'PARENTS' && curriculumFilterOptions().length > 0) {
+      <div
+        data-testid="students-curriculum-grade-filters"
+        class="p-3 sm:p-4 rounded-2xl border border-surface-border bg-surface-card/75 space-y-3"
+      >
+        <!-- Curriculum Filter Pills -->
+        <div class="flex flex-wrap items-center gap-1.5 text-[11px] sm:text-xs font-bold">
+          <span class="text-text-muted me-1 flex items-center gap-1 shrink-0">
+            <app-icon name="book-open" [size]="13" className="text-brand-gold" />
+            <span>{{ langService.isArabic() ? 'المنهج:' : 'Curriculum:' }}</span>
+          </span>
+          <button
+            type="button"
+            data-testid="filter-curriculum-ALL"
+            (click)="setCurriculumFilter('ALL')"
+            class="px-2.5 py-1 rounded-xl border transition-all cursor-pointer shrink-0"
+            [class.bg-brand-gold]="selectedCurriculumFilter() === 'ALL'"
+            [class.text-slate-950]="selectedCurriculumFilter() === 'ALL'"
+            [class.border-brand-gold]="selectedCurriculumFilter() === 'ALL'"
+            [class.bg-surface-bg]="selectedCurriculumFilter() !== 'ALL'"
+            [class.text-text-secondary]="selectedCurriculumFilter() !== 'ALL'"
+            [class.border-surface-border]="selectedCurriculumFilter() !== 'ALL'"
+          >
+            {{ langService.isArabic() ? 'كل المناهج' : 'All Curricula' }}
+          </button>
+
+          @for (curr of curriculumFilterOptions(); track curr.key) {
+            <button
+              type="button"
+              [attr.data-testid]="'filter-curriculum-' + curr.key"
+              (click)="setCurriculumFilter(curr.key)"
+              class="px-2.5 py-1 rounded-xl border transition-all cursor-pointer flex items-center gap-1.5 shrink-0"
+              [class.bg-brand-gold]="selectedCurriculumFilter() === curr.key"
+              [class.text-slate-950]="selectedCurriculumFilter() === curr.key"
+              [class.border-brand-gold]="selectedCurriculumFilter() === curr.key"
+              [class.bg-surface-bg]="selectedCurriculumFilter() !== curr.key"
+              [class.text-text-secondary]="selectedCurriculumFilter() !== curr.key"
+              [class.border-surface-border]="selectedCurriculumFilter() !== curr.key"
+            >
+              <span>{{ curr.label }}</span>
+              <span
+                class="px-1.5 py-0.2 rounded-full text-[10px] font-numeric"
+                [class.bg-black/15]="selectedCurriculumFilter() === curr.key"
+                [class.bg-surface-card]="selectedCurriculumFilter() !== curr.key"
+              >
+                {{ curr.count }}
+              </span>
+            </button>
+          }
+        </div>
+
+        <!-- Grade Filter Pills -->
+        @if (gradeFilterOptions().length > 0) {
+          <div class="flex flex-wrap items-center gap-1.5 pt-2.5 border-t border-surface-border/60 text-[11px] sm:text-xs font-bold">
+            <span class="text-text-muted me-1 flex items-center gap-1 shrink-0">
+              <app-icon name="graduation-cap" [size]="13" className="text-brand-primary" />
+              <span>{{ langService.isArabic() ? 'الصف:' : 'Grade:' }}</span>
+            </span>
+            <button
+              type="button"
+              data-testid="filter-grade-ALL"
+              (click)="setGradeFilter('ALL')"
+              class="px-2.5 py-1 rounded-xl border transition-all cursor-pointer shrink-0"
+              [class.bg-brand-primary]="selectedGradeFilter() === 'ALL'"
+              [class.text-white]="selectedGradeFilter() === 'ALL'"
+              [class.border-brand-primary]="selectedGradeFilter() === 'ALL'"
+              [class.bg-surface-bg]="selectedGradeFilter() !== 'ALL'"
+              [class.text-text-secondary]="selectedGradeFilter() !== 'ALL'"
+              [class.border-surface-border]="selectedGradeFilter() !== 'ALL'"
+            >
+              {{ langService.isArabic() ? 'كل الصفوف' : 'All Grades' }}
+            </button>
+
+            @for (grade of gradeFilterOptions(); track grade.key) {
+              <button
+                type="button"
+                [attr.data-testid]="'filter-grade-' + grade.key"
+                (click)="setGradeFilter(grade.key)"
+                class="px-2.5 py-1 rounded-xl border transition-all cursor-pointer flex items-center gap-1.5 shrink-0"
+                [class.bg-brand-primary]="selectedGradeFilter() === grade.key"
+                [class.text-white]="selectedGradeFilter() === grade.key"
+                [class.border-brand-primary]="selectedGradeFilter() === grade.key"
+                [class.bg-surface-bg]="selectedGradeFilter() !== grade.key"
+                [class.text-text-secondary]="selectedGradeFilter() !== grade.key"
+                [class.border-surface-border]="selectedGradeFilter() !== grade.key"
+              >
+                <span>{{ grade.label }}</span>
+                <span
+                  class="px-1.5 py-0.2 rounded-full text-[10px] font-numeric"
+                  [class.bg-white/20]="selectedGradeFilter() === grade.key"
+                  [class.bg-surface-card]="selectedGradeFilter() !== grade.key"
+                >
+                  {{ grade.count }}
+                </span>
+              </button>
+            }
+          </div>
+        }
+      </div>
+    }
+
+    <!-- Students Directory List (Grouped by Curriculum & Grade — Compact Summary Cards) -->
     <app-students-directory-list
       [students]="paginatedStudents()"
       [isLoading]="isLoading()"
-      [isUpdatingArchiveStudentId]="isUpdatingArchiveStudentId()"
-      (openSubscriptionsRequested)="openSubscriptionsModal($event)"
-      (openXpRequested)="openXpModal($event.student, $event.defaultAmount)"
-      (openDevicesRequested)="openApprovedDevicesModal($event)"
-      (updateStatusRequested)="updateStatus($event.student, $event.status)"
-      (toggleArchiveRequested)="toggleArchiveStudent($event.student, $event.archived)"
-      (toggleLeaderboardRequested)="toggleLeaderboard($event)"
-      (requestDeleteRequested)="openPermanentDeleteModal($event)"
+      (studentSelected)="openStudentDetails($event)"
     />
 
     <!-- Shared Pagination Bar -->
@@ -240,6 +335,20 @@
 </section>
 
 <!-- Modals placed outside <section class="space-y-6"> so fixed overlays keep zero vertical margin -->
+<!-- Full Student Details Window (opens on student card click; includes WhatsApp & all actions) -->
+<app-student-details-modal
+  [student]="selectedStudentForDetails()"
+  [isUpdatingArchiveStudentId]="isUpdatingArchiveStudentId()"
+  (closed)="closeStudentDetails()"
+  (openSubscriptionsRequested)="openSubscriptionsModal($event)"
+  (openXpRequested)="openXpModal($event.student, $event.defaultAmount)"
+  (openDevicesRequested)="openApprovedDevicesModal($event)"
+  (updateStatusRequested)="updateStatus($event.student, $event.status)"
+  (toggleArchiveRequested)="toggleArchiveStudent($event.student, $event.archived)"
+  (toggleLeaderboardRequested)="toggleLeaderboard($event)"
+  (requestDeleteRequested)="openPermanentDeleteModal($event)"
+/>
+
 <!-- XP & Approved Devices Modals -->
 <app-student-account-modals
   [xpStudent]="studentForXp()"

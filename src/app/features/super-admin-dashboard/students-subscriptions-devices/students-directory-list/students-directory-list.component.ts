@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   inject,
   input,
   output
@@ -8,13 +9,15 @@ import {
 import { CommonModule } from '@angular/common';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
-import { formatLastSeen } from '../../../../core/utils/last-seen.util';
 import { StudentAdminSummary } from '../students-subscriptions-devices.models';
 import {
   getCurriculumDisplayLabel,
-  getGradeDisplayLabel,
-  getTermDisplayLabel
+  getGradeDisplayLabel
 } from '../student-promotion.util';
+import {
+  groupStudentsByCurriculumAndGrade,
+  IStudentCurriculumGroup
+} from '../students-grouping.util';
 
 @Component({
   selector: 'app-students-directory-list',
@@ -28,22 +31,12 @@ export class StudentsDirectoryListComponent {
 
   readonly students = input.required<StudentAdminSummary[]>();
   readonly isLoading = input<boolean>(false);
-  readonly isUpdatingArchiveStudentId = input<string | null>(null);
 
-  readonly openSubscriptionsRequested = output<StudentAdminSummary>();
-  readonly openXpRequested = output<{ student: StudentAdminSummary; defaultAmount: number }>();
-  readonly openDevicesRequested = output<StudentAdminSummary>();
-  readonly updateStatusRequested = output<{
-    student: StudentAdminSummary;
-    status: 'ACTIVE' | 'FROZEN' | 'CANCELLED';
-  }>();
-  readonly toggleArchiveRequested = output<{ student: StudentAdminSummary; archived: boolean }>();
-  readonly toggleLeaderboardRequested = output<StudentAdminSummary>();
-  readonly requestDeleteRequested = output<StudentAdminSummary>();
+  readonly studentSelected = output<StudentAdminSummary>();
 
-  formatLastSeen(student: StudentAdminSummary): string {
-    return formatLastSeen(student.lastSeenAt, !!student.isOnline, this.langService.isArabic());
-  }
+  readonly groupedStudents = computed<IStudentCurriculumGroup[]>(() =>
+    groupStudentsByCurriculumAndGrade(this.students(), this.langService.isArabic())
+  );
 
   formatCurriculumLabel(student: StudentAdminSummary): string {
     return getCurriculumDisplayLabel(
@@ -57,15 +50,6 @@ export class StudentsDirectoryListComponent {
     return getGradeDisplayLabel(
       student.curriculum,
       student.gradeLevel,
-      this.langService.isArabic()
-    );
-  }
-
-  formatTermLabel(student: StudentAdminSummary): string {
-    return getTermDisplayLabel(
-      student.curriculum,
-      student.gradeLevel,
-      student.academicTerm,
       this.langService.isArabic()
     );
   }

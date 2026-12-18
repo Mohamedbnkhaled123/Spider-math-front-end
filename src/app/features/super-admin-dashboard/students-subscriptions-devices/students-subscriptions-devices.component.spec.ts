@@ -426,9 +426,82 @@ describe('StudentsSubscriptionsDevicesComponent', () => {
     fixture.detectChanges();
 
     const compiled = fixture.nativeElement as HTMLElement;
-    const actionCell = compiled.querySelector('tbody tr td.text-center');
-    expect(actionCell?.textContent).toContain('حساب ولي أمر');
-    expect(actionCell?.querySelector('button')).toBeNull();
+    const parentCard = compiled.querySelector('[data-testid="student-summary-card"][data-card-student-id="parent_1"]') as HTMLButtonElement;
+    expect(parentCard).toBeTruthy();
+    parentCard.click();
+    fixture.detectChanges();
+
+    const detailsActions = compiled.querySelector('[data-testid="student-details-actions"]');
+    expect(detailsActions?.textContent).toContain('حساب ولي أمر');
+    expect(detailsActions?.querySelector('button')).toBeNull();
+  });
+
+  it('should group students by curriculum & grade, show minimal outside cards, and open full details modal with WhatsApp links', () => {
+    fixture.componentRef.setInput('studentsList', [
+      {
+        id: 'st_eg_1',
+        name: 'عمر طارق',
+        haCode: 'HA1201',
+        email: 'omar@test.com',
+        phone: '01012345678',
+        parentPhone: '01198765432',
+        country: 'EG',
+        curriculum: 'EGYPTIAN',
+        gradeLevel: 'SEC_3',
+        hasActiveSubscription: true,
+        subscriptionStatus: 'ACTIVE',
+        totalXp: 250,
+        approvedDevices: 1,
+        isLocked: false,
+        isLeaderboardHidden: false
+      },
+      {
+        id: 'st_gulf_1',
+        name: 'سارة فهد',
+        haCode: 'HA1202',
+        email: 'sara@test.com',
+        phone: '0501234567',
+        parentPhone: '0557654321',
+        country: 'SA',
+        curriculum: 'GULF',
+        gradeLevel: 'GRADE_12',
+        hasActiveSubscription: false,
+        subscriptionStatus: 'CANCELLED',
+        totalXp: 40,
+        approvedDevices: 1,
+        isLocked: false,
+        isLeaderboardHidden: false
+      }
+    ]);
+    fixture.detectChanges();
+
+    const hostEl = fixture.nativeElement as HTMLElement;
+    expect(hostEl.querySelector('[data-curriculum-group="EGYPTIAN"]')).toBeTruthy();
+    expect(hostEl.querySelector('[data-curriculum-group="GULF"]')).toBeTruthy();
+
+    // Outside summary card contains only Name, Code, Curriculum, Grade (no phone/email clutter)
+    const egCard = hostEl.querySelector('[data-testid="student-summary-card"][data-card-student-id="st_eg_1"]') as HTMLButtonElement;
+    expect(egCard.textContent).toContain('عمر طارق');
+    expect(egCard.textContent).toContain('HA1201');
+    expect(egCard.textContent).not.toContain('01012345678');
+    expect(egCard.textContent).not.toContain('omar@test.com');
+
+    // Filter by Gulf curriculum
+    (hostEl.querySelector('[data-testid="filter-curriculum-GULF"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(component.filteredStudents().map((s) => s.id)).toEqual(['st_gulf_1']);
+
+    // Click student card to open details modal with student & parent WhatsApp links
+    const gulfCard = hostEl.querySelector('[data-testid="student-summary-card"][data-card-student-id="st_gulf_1"]') as HTMLButtonElement;
+    gulfCard.click();
+    fixture.detectChanges();
+
+    const modal = hostEl.querySelector('[data-testid="student-details-modal"]') as HTMLElement;
+    expect(modal).toBeTruthy();
+    const stWa = modal.querySelector('[data-testid="student-whatsapp-btn"]') as HTMLAnchorElement;
+    const prWa = modal.querySelector('[data-testid="parent-whatsapp-btn"]') as HTMLAnchorElement;
+    expect(stWa.getAttribute('href')).toBe('https://wa.me/966501234567');
+    expect(prWa.getAttribute('href')).toBe('https://wa.me/966557654321');
   });
 
   describe('Academic Promotion & Graduation Requirements', () => {
@@ -654,6 +727,12 @@ describe('StudentsSubscriptionsDevicesComponent', () => {
       (hostEl.querySelector('[data-testid="tab-archived-students"]') as HTMLButtonElement).click();
       fixture.detectChanges();
       expect(component.filteredStudents().map((s) => s.id)).toEqual(['s_arch']);
+
+      // Open archived student details modal first
+      const archivedCard = hostEl.querySelector('[data-testid="student-summary-card"][data-card-student-id="s_arch"]') as HTMLButtonElement;
+      expect(archivedCard).toBeTruthy();
+      archivedCard.click();
+      fixture.detectChanges();
 
       // Restore archived student
       const updated: any[] = [];
