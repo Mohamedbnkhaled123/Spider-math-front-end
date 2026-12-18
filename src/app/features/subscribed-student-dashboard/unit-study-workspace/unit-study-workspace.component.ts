@@ -390,6 +390,8 @@ export class UnitStudyWorkspaceComponent implements OnInit, OnDestroy {
         totalPoints: a.total_points || 0,
         timeLimitMinutes: a.time_limit_minutes || 30,
         maxAttempts: a.max_attempts || 1,
+        isFree: !!(a.is_free ?? a.isFree),
+        isAccessible: a.isAccessible !== undefined ? !!a.isAccessible : (isSubscribed || !!(a.is_free ?? a.isFree) || !!a.is_placement_test),
         requiresPassToUnlockNext,
         hasUnlimitedAttempts,
         availableFrom: a.available_from,

@@ -212,6 +212,7 @@ export class AssessmentStudioService {
       availableUntil:
         draft.availableUntil !== undefined ? draft.availableUntil || null : baseItem.availableUntil,
       isPlacementTest: draft.isPlacementTest ?? baseItem.isPlacementTest,
+      isFree: draft.isFree ?? baseItem.isFree,
       requiresTeacherReview: draft.requiresTeacherReview ?? baseItem.requiresTeacherReview,
       requiresPassToUnlockNext:
         draft.requiresPassToUnlockNext ?? baseItem.requiresPassToUnlockNext ?? true,
@@ -260,6 +261,7 @@ export class AssessmentStudioService {
           ? new Date(form.availableUntil).toISOString()
           : null,
       is_placement_test: !!form.isPlacementTest,
+      is_free: isHw ? false : !!form.isFree,
       requires_teacher_review: isHw ? true : (form.requiresTeacherReview ?? false),
       requires_pass_to_unlock_next: form.requiresPassToUnlockNext !== false,
       is_published: true,
@@ -324,6 +326,8 @@ export class AssessmentStudioService {
       available_from: fromIso,
       available_until: untilIso,
       is_placement_test: !!asm.isPlacementTest,
+      is_free:
+        asm.assessmentType === 'HOMEWORK' || asm.type === 'HOMEWORK' ? false : !!asm.isFree,
       requires_teacher_review: asm.questions.some(
         (q) => q.type === 'ESSAY' || (q.type as string) === 'ESSAY_PHOTO'
       )

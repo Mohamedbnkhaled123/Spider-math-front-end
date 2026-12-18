@@ -396,58 +396,48 @@
                       </span>
                     }
 
-                    @if (asm.xpReward !== null && asm.xpReward !== undefined) {
-                      <span class="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-emerald-500/10 text-emerald-500">
-                        +{{ asm.xpReward }} XP
-                      </span>
+                    @if (asm.type !== 'HOMEWORK') {
+                      <button
+                        type="button"
+                        (click)="toggleAssessmentFree(unit, asm, $event)"
+                        data-testid="curriculum-asm-free-toggle"
+                        class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[11px] font-bold border cursor-pointer transition-colors"
+                        [class.bg-emerald-500/10]="!!asm.isFree"
+                        [class.text-emerald-500]="!!asm.isFree"
+                        [class.border-emerald-500/30]="!!asm.isFree"
+                        [class.bg-surface-bg]="!asm.isFree"
+                        [class.text-text-secondary]="!asm.isFree"
+                        [class.border-surface-border]="!asm.isFree"
+                        [title]="asm.isFree ? (langService.isArabic() ? 'اضغطي للتحويل إلى خاص بالمشتركين' : 'Click to restrict to subscribers') : (langService.isArabic() ? 'اضغطي لإتاحة الاختبار مجاناً للجميع' : 'Click to make free for all students')"
+                      >
+                        <app-icon [name]="asm.isFree ? 'unlock' : 'lock'" [size]="11" />
+                        <span>{{ asm.isFree ? (langService.isArabic() ? 'مجاني' : 'Free') : (langService.isArabic() ? 'خاص' : 'Private') }}</span>
+                      </button>
                     }
 
-                    <span class="text-[11px] font-mono text-text-muted">
-                      {{ asm.questions.length }} {{ langService.isArabic() ? 'أسئلة' : 'Q' }} • {{ asm.durationMinutes }} {{ langService.isArabic() ? 'د' : 'min' }}
-                    </span>
+                    @if (asm.xpReward !== null && asm.xpReward !== undefined) {
+                      <span class="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-emerald-500/10 text-emerald-500">+{{ asm.xpReward }} XP</span>
+                    }
+
+                    <span class="text-[11px] font-mono text-text-muted">{{ asm.questions.length }} {{ langService.isArabic() ? 'أسئلة' : 'Q' }} • {{ asm.durationMinutes }} {{ langService.isArabic() ? 'د' : 'min' }}</span>
                   </div>
                   <h4 class="font-bold text-text-primary text-xs sm:text-sm break-words">{{ asm.titleAr }}</h4>
 
                   @if (asm.availableFrom || asm.availableUntil) {
-                    <div
-                      class="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-[11px] text-amber-600 dark:text-amber-400"
-                      data-testid="curriculum-asm-schedule-badge"
-                    >
-                      <span class="inline-flex items-center gap-1 font-bold">
-                        <app-icon name="calendar" [size]="12" />
-                        <span>{{ langService.isArabic() ? 'الجدولة:' : 'Schedule:' }}</span>
-                      </span>
-                      @if (asm.availableFrom) {
-                        <span class="font-mono">
-                          {{ langService.isArabic() ? 'يفتح:' : 'Opens:' }} {{ formatScheduleDateTime(asm.availableFrom) }}
-                        </span>
-                      }
-                      @if (asm.availableUntil) {
-                        <span class="font-mono">
-                          {{ langService.isArabic() ? 'يُغلق:' : 'Closes:' }} {{ formatScheduleDateTime(asm.availableUntil) }}
-                        </span>
-                      }
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-[11px] text-amber-600 dark:text-amber-400" data-testid="curriculum-asm-schedule-badge">
+                      <span class="inline-flex items-center gap-1 font-bold"><app-icon name="calendar" [size]="12" /><span>{{ langService.isArabic() ? 'الجدولة:' : 'Schedule:' }}</span></span>
+                      @if (asm.availableFrom) { <span class="font-mono">{{ langService.isArabic() ? 'يفتح:' : 'Opens:' }} {{ formatScheduleDateTime(asm.availableFrom) }}</span> }
+                      @if (asm.availableUntil) { <span class="font-mono">{{ langService.isArabic() ? 'يُغلق:' : 'Closes:' }} {{ formatScheduleDateTime(asm.availableUntil) }}</span> }
                     </div>
                   }
                 </div>
 
                 <div class="flex items-center gap-2 shrink-0 flex-wrap">
-                  <button
-                    type="button"
-                    (click)="openAssessmentEditor(asm)"
-                    class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-brand-primary/10 hover:bg-brand-primary/20 text-brand-primary transition-all flex items-center gap-1 cursor-pointer"
-                  >
+                  <button type="button" (click)="openAssessmentEditor(asm)" class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-brand-primary/10 hover:bg-brand-primary/20 text-brand-primary transition-all flex items-center gap-1 cursor-pointer">
                     <app-icon name="edit" [size]="13" />
                     <span>{{ langService.isArabic() ? 'تعديل وإدارة الأسئلة' : 'Edit & Questions' }}</span>
                   </button>
-
-                  <button
-                    type="button"
-                    (click)="deleteAssessment(unit, asm.id)"
-                    class="p-1.5 rounded-xl text-text-muted hover:text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer"
-                  >
-                    <app-icon name="trash" [size]="14" />
-                  </button>
+                  <button type="button" (click)="deleteAssessment(unit, asm.id)" class="p-1.5 rounded-xl text-text-muted hover:text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer"><app-icon name="trash" [size]="14" /></button>
                 </div>
               </div>
             } @empty {

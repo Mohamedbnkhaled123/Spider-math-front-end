@@ -57,6 +57,7 @@ export interface AssessmentSettingsFormValue {
   calculatorType: CalculatorType;
   referenceSheetUrl: string | null;
   isPlacementTest: boolean;
+  isFree?: boolean;
   requiresTeacherReview: boolean;
   requiresPassToUnlockNext?: boolean;
   xpReward?: number | null;

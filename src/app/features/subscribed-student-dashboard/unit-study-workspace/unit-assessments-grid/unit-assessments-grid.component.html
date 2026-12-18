@@ -29,6 +29,17 @@
                       ? (langService.isArabic() ? 'امتحان شامل' : 'Comprehensive Exam')
                       : (langService.isArabic() ? 'كويز تفاعلي' : 'Interactive Quiz') }}
                 </span>
+                @if (asm.isFree) {
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25">
+                    <app-icon name="unlock" [size]="10" />
+                    <span>{{ langService.isArabic() ? 'مجاني' : 'Free' }}</span>
+                  </span>
+                } @else if (asm.isAccessible === false) {
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/25">
+                    <app-icon name="lock" [size]="10" />
+                    <span>{{ langService.isArabic() ? 'للمشتركين فقط' : 'Subscribers Only' }}</span>
+                  </span>
+                }
                 @if (asm.lectureTitle) {
                   <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-brand-primary/10 text-brand-primary dark:text-brand-accent border border-brand-primary/25 max-w-[170px] truncate" [title]="asm.lectureTitle">
                     {{ langService.isArabic() ? ('درس: ' + asm.lectureTitle) : ('Lesson: ' + asm.lectureTitle) }}
@@ -88,14 +99,21 @@
           </div>
 
           <div class="pt-3 border-t border-surface-border/60">
-            <app-assessment-action-cta
-              [assessment]="asm"
-              [assessmentId]="asm._id"
-              variant="full"
-              [respectTimeWindow]="true"
-              [returnToHome]="returnToHome()"
-              (startRequested)="onStartRequested($event)"
-            />
+            @if (asm.isAccessible === false) {
+              <div class="w-full py-2.5 px-4 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300 text-xs font-bold flex items-center justify-center gap-1.5">
+                <app-icon name="lock" [size]="13" />
+                <span>{{ langService.isArabic() ? 'متاح للمشتركين في الوحدة فقط' : 'Subscribe to Unit to Unlock' }}</span>
+              </div>
+            } @else {
+              <app-assessment-action-cta
+                [assessment]="asm"
+                [assessmentId]="asm._id"
+                variant="full"
+                [respectTimeWindow]="true"
+                [returnToHome]="returnToHome()"
+                (startRequested)="onStartRequested($event)"
+              />
+            }
           </div>
         </div>
       }

@@ -28,6 +28,7 @@ export interface NewAssessmentFormState {
   isScheduled?: boolean;
   availableFrom?: string | null;
   availableUntil?: string | null;
+  isFree?: boolean;
 }
 
 export interface CurriculumScope {
@@ -79,7 +80,8 @@ export function emptyNewAssessmentForm(targetLectureId?: string | null): NewAsse
     module2TimeMinutes: 35,
     isScheduled: false,
     availableFrom: null,
-    availableUntil: null
+    availableUntil: null,
+    isFree: false
   };
 }
 
@@ -109,6 +111,7 @@ export function mapNewAssessmentFormToSettings(
     calculatorType: f.calculatorType,
     referenceSheetUrl: f.referenceSheetUrl,
     isPlacementTest: false,
+    isFree: f.type === 'HOMEWORK' ? false : !!f.isFree,
     requiresTeacherReview: f.requiresTeacherReview,
     requiresPassToUnlockNext: f.requiresPassToUnlockNext,
     xpReward: f.xpReward
@@ -135,7 +138,8 @@ export function mapSettingsToNewAssessmentForm(
     module2TimeMinutes: next.module2TimeMinutes,
     isScheduled: next.isScheduled,
     availableFrom: next.availableFrom,
-    availableUntil: next.availableUntil
+    availableUntil: next.availableUntil,
+    isFree: next.assessmentType === 'HOMEWORK' ? false : !!next.isFree
   };
 }
 
@@ -255,6 +259,7 @@ export function toAssessmentItem(asm: AssessmentAdminItem, scope: CurriculumScop
     totalPoints: (asm.questions || []).reduce((sum, q) => sum + (q.points || 1), 0),
     isPublished: asm.isPublished ?? true,
     isPlacementTest: !!asm.isPlacementTest,
+    isFree: !!asm.isFree,
     assessmentType: asm.type || 'QUIZ',
     type: asm.type || 'QUIZ',
     xpReward: asm.xpReward ?? null,
@@ -288,6 +293,7 @@ export function toAssessmentAdminItem(asm: AssessmentItem): AssessmentAdminItem 
     availableUntil: asm.availableUntil ?? null,
     isPublished: asm.isPublished ?? true,
     isPlacementTest: !!asm.isPlacementTest,
+    isFree: !!asm.isFree,
     xpReward: asm.xpReward ?? null,
     referenceSheetUrl: asm.referenceSheetUrl || null,
     extractionSource: asm.extractionSource || null,

@@ -2,7 +2,12 @@
 @let status = attemptStatus();
 
 @if (variant() === 'compact') {
-  @if (status?.inProgressSubmissionId) {
+  @if (asm?.isAccessible === false) {
+    <span class="w-full py-1.5 px-3 rounded-xl font-bold text-[11px] text-amber-600 dark:text-amber-400 bg-amber-500/10 border border-amber-500/25 flex items-center justify-center gap-1.5">
+      <app-icon name="lock" [size]="12" />
+      <span>{{ langService.isArabic() ? 'للمشتركين فقط' : 'Subscribers Only' }}</span>
+    </span>
+  } @else if (status?.inProgressSubmissionId) {
     <a
       [routerLink]="['/student/assessments', resolvedAssessmentId()]"
       [queryParams]="queryParams()"
@@ -64,7 +69,16 @@
     </button>
   }
 } @else {
-  @if (status?.inProgressSubmissionId) {
+  @if (asm?.isAccessible === false) {
+    <span
+      [class]="inline()
+        ? 'px-4 py-2.5 rounded-xl font-bold text-xs text-amber-700 dark:text-amber-300 bg-amber-500/10 border border-amber-500/30 flex items-center gap-1.5 shrink-0'
+        : 'w-full py-2.5 px-4 rounded-xl font-bold text-xs text-amber-700 dark:text-amber-300 bg-amber-500/10 border border-amber-500/30 flex items-center justify-center gap-1.5'"
+    >
+      <app-icon name="lock" [size]="14" />
+      <span>{{ langService.isArabic() ? 'متاح للمشتركين في الوحدة فقط' : 'Subscribe to Unit to Unlock' }}</span>
+    </span>
+  } @else if (status?.inProgressSubmissionId) {
     <a
       [routerLink]="['/student/assessments', resolvedAssessmentId()]"
       [queryParams]="queryParams()"

@@ -172,6 +172,7 @@ export function mapUnitCurriculumContents(data: any, unitId: string): HydratedUn
       isScheduled: !!(fromIso || untilIso),
       isPublished: a.is_published !== undefined ? !!a.is_published : true,
       isPlacementTest: !!(a.is_placement_test ?? a.isPlacementTest),
+      isFree: !!(a.is_free ?? a.isFree),
       xpReward: a.xp_reward ?? a.xpReward ?? null,
       referenceSheetUrl: a.reference_sheet_url || a.referenceSheetUrl || null,
       extractionSource: mapBackendExtractionSource(a.extraction_source || a.extractionSource),

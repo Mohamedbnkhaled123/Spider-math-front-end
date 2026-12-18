@@ -495,6 +495,49 @@
     }
   </div>
 
+  <!-- Free vs Paid Access Toggle (Quizzes & Comprehensive Exams) -->
+  @if (formValue().assessmentType !== 'HOMEWORK' && !formValue().isPlacementTest) {
+    <div
+      class="p-3.5 rounded-2xl border transition-colors"
+      [class.border-emerald-500/35]="!!formValue().isFree"
+      [class.bg-emerald-500/5]="!!formValue().isFree"
+      [class.border-surface-border]="!formValue().isFree"
+      [class.bg-surface-bg/60]="!formValue().isFree"
+      data-testid="assessment-free-access-card"
+    >
+      <div class="flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <span class="text-xs font-bold text-text-primary flex items-center gap-1.5">
+            <app-icon [name]="formValue().isFree ? 'unlock' : 'lock'" [size]="13" [className]="formValue().isFree ? 'text-emerald-500 shrink-0' : 'text-brand-gold shrink-0'" />
+            <span>{{ langService.isArabic() ? 'إتاحة الاختبار مجاناً بدون اشتراك في الوحدة' : 'Allow Free Access (No Unit Subscription Required)' }}</span>
+          </span>
+          <span class="text-[11px] text-text-muted block mt-1 leading-relaxed">
+            {{
+              formValue().isFree
+                ? (langService.isArabic() ? 'مجاني: يمكن لأي طالب في نفس الصف حل هذا الاختبار حتى لو لم يشترك في الوحدة.' : 'Free: any student in this grade can take this assessment without buying the unit.')
+                : (langService.isArabic() ? 'خاص بالمشتركين: يظهر ومفتوح فقط للطلاب المشتركين في هذه الوحدة.' : 'Paid: restricted to students subscribed to this unit.')
+            }}
+          </span>
+        </div>
+        <button
+          type="button"
+          dir="ltr"
+          (click)="patchField('isFree', !formValue().isFree)"
+          data-testid="assessment-free-access-toggle"
+          class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none"
+          [class.bg-emerald-500]="!!formValue().isFree"
+          [class.bg-surface-border]="!formValue().isFree"
+        >
+          <span
+            class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out"
+            [class.translate-x-5]="!!formValue().isFree"
+            [class.translate-x-0]="!formValue().isFree"
+          ></span>
+        </button>
+      </div>
+    </div>
+  }
+
   <!-- Placement Diagnostic Test Toggle -->
   @if (showPlacementToggle()) {
     <div>

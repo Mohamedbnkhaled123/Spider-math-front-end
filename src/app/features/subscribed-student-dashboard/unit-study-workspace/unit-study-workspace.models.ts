@@ -57,6 +57,8 @@ export interface UnitAssessmentItem {
   totalPoints: number;
   timeLimitMinutes: number;
   maxAttempts: number;
+  isFree?: boolean;
+  isAccessible?: boolean;
   requiresPassToUnlockNext?: boolean;
   hasUnlimitedAttempts?: boolean;
   availableFrom?: string | null;

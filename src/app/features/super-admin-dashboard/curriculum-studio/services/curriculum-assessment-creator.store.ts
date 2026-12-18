@@ -114,7 +114,8 @@ export class CurriculumAssessmentCreatorStore {
       durationMinutes: type === 'HOMEWORK' ? 60 : type === 'COMPREHENSIVE_EXAM' ? 45 : 20,
       maxAttempts: type === 'HOMEWORK' ? 5 : prev.type === 'HOMEWORK' ? 3 : (prev.maxAttempts ?? 3),
       requiresTeacherReview: type === 'HOMEWORK' ? true : prev.requiresTeacherReview,
-      isMultiModule: type === 'HOMEWORK' ? false : prev.isMultiModule
+      isMultiModule: type === 'HOMEWORK' ? false : prev.isMultiModule,
+      isFree: type === 'HOMEWORK' ? false : prev.isFree
     }));
   }
 
@@ -225,6 +226,7 @@ export class CurriculumAssessmentCreatorStore {
       available_from: fromIso,
       available_until: untilIso,
       xp_reward: Number(form.xpReward),
+      is_free: isHw ? false : !!form.isFree,
       is_published: true,
       requires_teacher_review: requiresTeacherReview,
       requires_pass_to_unlock_next: requiresPassToUnlockNext,
@@ -257,6 +259,7 @@ export class CurriculumAssessmentCreatorStore {
           availableUntil: untilIso,
           isPublished: true,
           isPlacementTest: false,
+          isFree: isHw ? false : !!form.isFree,
           xpReward: form.xpReward,
           referenceSheetUrl: form.referenceSheetUrl || null,
           requiresTeacherReview,
@@ -355,6 +358,56 @@ export class CurriculumAssessmentCreatorStore {
       this.langService.isArabic() ? 'نعم، احذف التقييم' : 'Yes, Delete',
       this.langService.isArabic() ? 'إلغاء' : 'Cancel'
     );
+  }
+
+  toggleAssessmentFree(unit: UnitPackageAdminItem, asm: AssessmentAdminItem, event?: Event): void {
+    if (event) event.stopPropagation();
+    if (asm.type === 'HOMEWORK') {
+      this.cb?.onToast({
+        text: this.langService.isArabic()
+          ? 'الواجبات المنزلية خاصة بالمشتركين دائماً'
+          : 'Homework assessments are always private for subscribers',
+        type: 'warning'
+      });
+      return;
+    }
+    const prev = !!asm.isFree;
+    const next = !prev;
+    const applyState = (val: boolean) => {
+      this.cb?.onUnitUpdated({
+        ...unit,
+        assessments: (unit.assessments || []).map((a) =>
+          a.id === asm.id ? { ...a, isFree: val } : a
+        )
+      });
+    };
+    applyState(next);
+    this.assessmentStudioService.toggleFree(asm.id).subscribe({
+      next: (res) => {
+        this.assessmentStudioService.invalidateAllCaches();
+        const confirmed = res?.data?.is_free !== undefined ? !!res.data.is_free : next;
+        applyState(confirmed);
+        this.cb?.onToast({
+          text:
+            res?.message ||
+            (confirmed
+              ? this.langService.isArabic()
+                ? 'تم جعل الاختبار مجانياً لجميع الطلاب'
+                : 'Assessment is now free for all students'
+              : this.langService.isArabic()
+                ? 'تم جعل الاختبار خاصاً بالمشتركين فقط'
+                : 'Assessment is now private for subscribers'),
+          type: 'success'
+        });
+      },
+      error: (err) => {
+        applyState(prev);
+        this.cb?.onToast({
+          text: err?.error?.error?.message || err?.error?.message || 'تعذر تحديث حالة الاختبار',
+          type: 'error'
+        });
+      }
+    });
   }
 
   async checkForPendingDrafts(): Promise<void> {

@@ -22,6 +22,7 @@ export interface AssessmentAdminItem extends IBaseAdminAssessment {
   availableUntil?: string | null;
   isPublished?: boolean;
   isPlacementTest?: boolean;
+  isFree?: boolean;
 }
 
 export interface LecturePdfMaterialItem {

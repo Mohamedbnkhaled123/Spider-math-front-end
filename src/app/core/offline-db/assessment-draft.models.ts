@@ -60,6 +60,7 @@ export interface AssessmentDraft extends IBaseAssessmentTiming {
   availableFrom?: string | null;
   availableUntil?: string | null;
   isPlacementTest: boolean;
+  isFree?: boolean;
   requiresTeacherReview: boolean;
   requiresPassToUnlockNext?: boolean;
   totalPoints: number;

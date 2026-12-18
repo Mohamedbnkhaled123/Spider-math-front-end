@@ -24,6 +24,7 @@ export function buildEditorSettingsFormValue(asm: AssessmentItem): AssessmentSet
     calculatorType: asm.calculatorType || 'NONE',
     referenceSheetUrl: asm.referenceSheetUrl || null,
     isPlacementTest: !!asm.isPlacementTest,
+    isFree: asm.assessmentType === 'HOMEWORK' || asm.type === 'HOMEWORK' ? false : !!asm.isFree,
     requiresTeacherReview: !!asm.requiresTeacherReview,
     requiresPassToUnlockNext: asm.requiresPassToUnlockNext !== false,
     xpReward: asm.xpReward ?? null
@@ -54,6 +55,7 @@ export function applySettingsToAssessment(
     calculatorType: next.calculatorType,
     referenceSheetUrl: next.referenceSheetUrl,
     isPlacementTest: next.isPlacementTest,
+    isFree: next.assessmentType === 'HOMEWORK' ? false : !!next.isFree,
     requiresTeacherReview: next.requiresTeacherReview,
     requiresPassToUnlockNext: next.requiresPassToUnlockNext !== false,
     xpReward: next.xpReward ?? null
@@ -160,6 +162,7 @@ export function buildAssessmentDraftPayload(
     availableFrom: asm.availableFrom || null,
     availableUntil: asm.availableUntil || null,
     isPlacementTest: !!asm.isPlacementTest,
+    isFree: asm.assessmentType === 'HOMEWORK' || asm.type === 'HOMEWORK' ? false : !!asm.isFree,
     requiresTeacherReview: !!asm.requiresTeacherReview,
     requiresPassToUnlockNext: asm.requiresPassToUnlockNext !== false,
     totalPoints: asm.totalPoints || (asm.questions || []).reduce((sum, q) => sum + (q.points || 1), 0),
