@@ -107,7 +107,10 @@ export class CurriculumLecturesStore {
       })),
       isPrintAllowed: form.isPrintAllowed,
       isFreeTrial: !!form.isFreeTrial,
-      xpReward: form.xpReward
+      xpReward:
+        form.xpReward === null || form.xpReward === undefined || (form.xpReward as any) === ''
+          ? 0
+          : Math.max(0, Number(form.xpReward))
     };
 
     this.isSavingLecture.set(true);
@@ -143,7 +146,7 @@ export class CurriculumLecturesStore {
           isPrintAllowed: form.isPrintAllowed,
           durationMinutes: resolvedDurationMinutes,
           isFreeTrial: !!form.isFreeTrial,
-          xpReward: form.xpReward
+          xpReward: payload.xpReward
         };
         const nextLectures =
           existingIdx >= 0
@@ -190,7 +193,10 @@ export class CurriculumLecturesStore {
       })),
       isPrintAllowed: form.isPrintAllowed,
       isFreeTrial: !!form.isFreeTrial,
-      xpReward: form.xpReward
+      xpReward:
+        form.xpReward === null || form.xpReward === undefined || (form.xpReward as any) === ''
+          ? 0
+          : Math.max(0, Number(form.xpReward))
     };
 
     this.isSavingLecture.set(true);
@@ -223,7 +229,7 @@ export class CurriculumLecturesStore {
                     : l.durationMinutes || 0
                   : 0,
                 isFreeTrial: !!form.isFreeTrial,
-                xpReward: form.xpReward,
+                xpReward: payload.xpReward,
                 encryptedVideoId:
                   d?.youtube_encrypted_id || (form.youtubeUrl?.trim() ? l.encryptedVideoId : '')
               }

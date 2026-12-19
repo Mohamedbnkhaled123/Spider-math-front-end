@@ -166,8 +166,13 @@ export function validateAndSanitizeLectureForm(
       hasVideo: boolean;
     }
   | { ok: false; text: string; type: 'warning' | 'error' } {
-  if (form.xpReward === null || form.xpReward === undefined || form.xpReward < 0) {
-    return { ok: false, text: 'أدخل نقاط XP للمحاضرة', type: 'warning' };
+  if (
+    form.xpReward !== null &&
+    form.xpReward !== undefined &&
+    (form.xpReward as any) !== '' &&
+    (Number.isNaN(Number(form.xpReward)) || Number(form.xpReward) < 0)
+  ) {
+    return { ok: false, text: 'نقاط XP يجب أن تكون صفراً أو أكبر', type: 'warning' };
   }
 
   const rawItems =

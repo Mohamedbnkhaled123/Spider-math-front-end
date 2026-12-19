@@ -367,14 +367,23 @@
       </div>
 
       <div>
-        <label class="block font-bold text-text-secondary mb-1">{{ langService.isArabic() ? 'نقاط التميز (XP) *' : 'XP Reward *' }}</label>
+        <label class="block font-bold text-text-secondary mb-1">
+          {{ langService.isArabic() ? 'نقاط التميز (XP) — اختياري' : 'XP Reward (Optional)' }}
+        </label>
         <input
           type="number"
           [(ngModel)]="l.xpReward"
           min="0"
-          placeholder="50"
+          [placeholder]="langService.isArabic() ? '0 (بدون نقاط)' : '0 (No XP)'"
           class="w-full px-3.5 py-2 rounded-xl border border-surface-border bg-surface-bg text-xs font-mono text-text-primary focus:outline-none focus:border-brand-primary"
         />
+        <p class="mt-1 text-[10px] text-text-muted">
+          {{
+            langService.isArabic()
+              ? 'اتركه فارغاً أو 0 إذا لم ترغبي في إضافة نقاط لهذه المحاضرة أو الملف (تُضاف مرة واحدة فقط للطالب).'
+              : 'Leave empty or 0 to disable XP for this lecture/file (awarded once per student).'
+          }}
+        </p>
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">

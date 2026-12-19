@@ -221,7 +221,7 @@
 
                   <div class="flex items-center justify-between gap-2 pt-2.5 border-t border-indigo-400/20 dark:border-violet-400/15 flex-wrap">
                     <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-                      @if (lec.xpReward !== null && lec.xpReward !== undefined) {
+                      @if (lec.xpReward !== null && lec.xpReward !== undefined && lec.xpReward > 0) {
                         <span class="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-amber-500/10 text-amber-500 border border-amber-500/20">
                           +{{ lec.xpReward }} XP
                         </span>
