@@ -208,3 +208,35 @@ export function formatUnansweredQuestionsWarning(
   const numbersList = unansweredOrders.join('، ');
   return isArabic ? `أجب عن الأسئلة: (${numbersList})` : `Answer remaining: (${numbersList})`;
 }
+
+const EXAM_QIDX_PREFIX = 'sm_exam_qidx_v1_';
+
+export function readSavedExamQuestionIndex(assessmentId: string, moduleNum: 1 | 2): number {
+  if (!assessmentId || typeof window === 'undefined' || !window.sessionStorage) return 0;
+  try {
+    const raw = window.sessionStorage.getItem(`${EXAM_QIDX_PREFIX}${assessmentId}_m${moduleNum}`);
+    const parsed = raw ? Number.parseInt(raw, 10) : 0;
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export function saveExamQuestionIndex(assessmentId: string, moduleNum: 1 | 2, idx: number): void {
+  if (!assessmentId || typeof window === 'undefined' || !window.sessionStorage) return;
+  try {
+    window.sessionStorage.setItem(`${EXAM_QIDX_PREFIX}${assessmentId}_m${moduleNum}`, String(Math.max(0, idx)));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function clearSavedExamQuestionIndex(assessmentId: string): void {
+  if (!assessmentId || typeof window === 'undefined' || !window.sessionStorage) return;
+  try {
+    window.sessionStorage.removeItem(`${EXAM_QIDX_PREFIX}${assessmentId}_m1`);
+    window.sessionStorage.removeItem(`${EXAM_QIDX_PREFIX}${assessmentId}_m2`);
+  } catch {
+    // Ignore storage errors
+  }
+}

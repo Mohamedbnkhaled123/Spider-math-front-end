@@ -243,3 +243,102 @@ export function buildGuestPlacementLoginQueryParams(
   };
 }
 
+export interface IPlacementProgressSnapshot {
+  readonly assessmentId?: string;
+  readonly selectedAnswers: Record<string, number>;
+  readonly textAnswers: Record<string, string>;
+  readonly uploadedImages: Record<string, string[]>;
+  readonly currentQuestionIdx: number;
+  readonly endsAtMs: number;
+}
+
+const PLACEMENT_PROGRESS_PREFIX = 'sm_placement_progress_v1_';
+
+function buildPlacementProgressKey(curriculum: string, gradeLevel: string, term: string): string {
+  return `${PLACEMENT_PROGRESS_PREFIX}${curriculum}_${gradeLevel}_${term}`;
+}
+
+export function loadPlacementProgress(
+  curriculum: string,
+  gradeLevel: string,
+  term: string
+): IPlacementProgressSnapshot | null {
+  if (typeof window === 'undefined' || !window.localStorage) return null;
+  try {
+    const key = buildPlacementProgressKey(curriculum, gradeLevel, term);
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<IPlacementProgressSnapshot>;
+    if (!parsed || typeof parsed !== 'object') return null;
+    if (typeof parsed.endsAtMs === 'number' && parsed.endsAtMs > 0 && parsed.endsAtMs < Date.now() - 5 * 60_000) {
+      window.localStorage.removeItem(key);
+      return null;
+    }
+    return {
+      assessmentId: typeof parsed.assessmentId === 'string' ? parsed.assessmentId : undefined,
+      selectedAnswers: parsed.selectedAnswers && typeof parsed.selectedAnswers === 'object' ? parsed.selectedAnswers : {},
+      textAnswers: parsed.textAnswers && typeof parsed.textAnswers === 'object' ? parsed.textAnswers : {},
+      uploadedImages: parsed.uploadedImages && typeof parsed.uploadedImages === 'object' ? parsed.uploadedImages : {},
+      currentQuestionIdx:
+        typeof parsed.currentQuestionIdx === 'number' && parsed.currentQuestionIdx >= 0
+          ? Math.floor(parsed.currentQuestionIdx)
+          : 0,
+      endsAtMs: typeof parsed.endsAtMs === 'number' ? parsed.endsAtMs : 0
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function savePlacementProgress(
+  curriculum: string,
+  gradeLevel: string,
+  term: string,
+  snapshot: IPlacementProgressSnapshot
+): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    window.localStorage.setItem(buildPlacementProgressKey(curriculum, gradeLevel, term), JSON.stringify(snapshot));
+  } catch {
+    // Ignore storage quota / private mode errors
+  }
+}
+
+export function clearPlacementProgress(curriculum: string, gradeLevel: string, term: string): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    window.localStorage.removeItem(buildPlacementProgressKey(curriculum, gradeLevel, term));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function resolveRestoredPlacementTimerSec(
+  timeLimitMinutes: number,
+  savedEndsAtMs?: number,
+  hasSavedAnswers: boolean = false
+): { remainingSec: number; endsAtMs: number } {
+  const totalSec = timeLimitMinutes * 60;
+  if (savedEndsAtMs && savedEndsAtMs > 0) {
+    const remaining = Math.floor((savedEndsAtMs - Date.now()) / 1000);
+    if (remaining > 0 && remaining <= totalSec) {
+      return { remainingSec: remaining, endsAtMs: savedEndsAtMs };
+    }
+    if (remaining <= 0 && hasSavedAnswers) {
+      return { remainingSec: 1, endsAtMs: Date.now() + 1000 };
+    }
+  }
+  return { remainingSec: totalSec, endsAtMs: Date.now() + totalSec * 1000 };
+}
+
+export function mapPlacementResultSnapshot(res: PlacementResultPayload): IPlacementFinalResult {
+  return {
+    score: res.score ?? 0,
+    maxScore: res.maxScore ?? 0,
+    percentage: res.percentage ?? 0,
+    passed: Boolean(res.passed),
+    correctAnswersCount: res.correctAnswersCount ?? 0,
+    totalQuestions: res.totalQuestions
+  };
+}
+

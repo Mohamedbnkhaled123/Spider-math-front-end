@@ -41,7 +41,8 @@ import {
   resolveExamTimerUrgency, isPlacementQuestionAnswered, countAnsweredPlacementQuestions,
   buildPlacementSubmitAnswers, parsePlacementGuestQueryParams, createEmptyPlacementTestFallback,
   createPlacementSubmitFallback, buildPendingPlacementSnapshot, buildGuestPlacementLoginQueryParams,
-  buildPlacementSubmitConfirmConfig
+  buildPlacementSubmitConfirmConfig, loadPlacementProgress, savePlacementProgress,
+  clearPlacementProgress, resolveRestoredPlacementTimerSec, mapPlacementResultSnapshot
 } from './placement-exam-runner.helpers';
 
 @Component({
@@ -131,6 +132,7 @@ export class PlacementExamRunnerComponent implements OnInit, OnDestroy {
   readonly submissionResult = signal<ISubmitPlacementResult | null>(null);
 
   private timerInterval: ReturnType<typeof setInterval> | null = null;
+  private examEndsAtMs = 0;
   private queryParamsSub: Subscription | null = null;
   private examLoadSub: Subscription | null = null;
   private examLoadGeneration = 0;
@@ -175,11 +177,10 @@ export class PlacementExamRunnerComponent implements OnInit, OnDestroy {
 
   onTextAnswerValueChange(questionId: string, value: string): void {
     this.textAnswers.update((prev) => ({ ...prev, [questionId]: value }));
+    this.persistProgress();
   }
 
-  getQuestionImages(questionId: string): string[] {
-    return this.uploadedImages()[questionId] ?? [];
-  }
+  getQuestionImages(questionId: string): string[] { return this.uploadedImages()[questionId] ?? []; }
 
   onHomeworkImagesUploaded(questionId: string, urls: string[]): void {
     if (!urls || urls.length === 0) return;
@@ -187,13 +188,12 @@ export class PlacementExamRunnerComponent implements OnInit, OnDestroy {
       const existing = prev[questionId] ?? [];
       return { ...prev, [questionId]: [...existing, ...urls.filter((u) => !existing.includes(u))].slice(-2) };
     });
+    this.persistProgress();
   }
 
   removeQuestionImage(questionId: string, imageUrl: string): void {
-    this.uploadedImages.update((prev) => ({
-      ...prev,
-      [questionId]: (prev[questionId] ?? []).filter((u) => u !== imageUrl)
-    }));
+    this.uploadedImages.update((prev) => ({ ...prev, [questionId]: (prev[questionId] ?? []).filter((u) => u !== imageUrl) }));
+    this.persistProgress();
   }
 
   toggleTimerVisibility(): void {
@@ -273,7 +273,7 @@ export class PlacementExamRunnerComponent implements OnInit, OnDestroy {
       }
 
       this.loadExam();
-      this.scrollToTop(false);
+      if (this.currentQuestionIdx() === 0) this.scrollToTop(false);
     });
   }
 
@@ -322,39 +322,56 @@ export class PlacementExamRunnerComponent implements OnInit, OnDestroy {
     const cacheKey = `pub_placement_${reqCurriculum}_${reqGrade}_${reqTerm}`;
     const cached = this.swrCache.get<IPlacementTestResponse>(cacheKey);
 
-    this.selectedAnswers.set({});
-    this.textAnswers.set({});
-    this.uploadedImages.set({});
-    this.currentQuestionIdx.set(0);
+    const saved = loadPlacementProgress(reqCurriculum, reqGrade, reqTerm);
+    this.selectedAnswers.set(saved?.selectedAnswers ?? {});
+    this.textAnswers.set(saved?.textAnswers ?? {});
+    this.uploadedImages.set(saved?.uploadedImages ?? {});
+    this.currentQuestionIdx.set(saved?.currentQuestionIdx ?? 0);
     this.studentExamFinished.set(false);
     this.studentFinalResult.set(null);
     this.clearTimer();
 
-    if (cached && cached.hasTest !== false && cached.questions?.length > 0) {
-      this.examData.set(cached);
+    const applyLoadedExam = (data: IPlacementTestResponse) => {
+      this.examData.set(data);
       this.isLoading.set(false);
-      this.timeRemainingSec.set(cached.time_limit_minutes * 60);
-      this.startTimer();
-    } else {
-      this.isLoading.set(true);
-    }
+      if (data.hasTest !== false && data.questions?.length > 0) {
+        if (saved?.assessmentId && data.assessment_id && saved.assessmentId !== data.assessment_id) {
+          this.selectedAnswers.set({});
+          this.textAnswers.set({});
+          this.uploadedImages.set({});
+          this.currentQuestionIdx.set(0);
+          clearPlacementProgress(reqCurriculum, reqGrade, reqTerm);
+        } else {
+          const clampedIdx = Math.min(this.currentQuestionIdx(), Math.max(0, data.questions.length - 1));
+          this.currentQuestionIdx.set(clampedIdx);
+          if (clampedIdx > 0) this.scrollToActiveQuestion(false);
+        }
+        if (!this.timerInterval) {
+          const hasAnswers =
+            Object.keys(this.selectedAnswers()).length > 0 ||
+            Object.keys(this.textAnswers()).length > 0 ||
+            Object.keys(this.uploadedImages()).length > 0;
+          const timerState = resolveRestoredPlacementTimerSec(data.time_limit_minutes, saved?.endsAtMs, hasAnswers);
+          this.examEndsAtMs = timerState.endsAtMs;
+          this.timeRemainingSec.set(timerState.remainingSec);
+          this.persistProgress();
+          this.startTimer();
+        }
+      }
+    };
+
+    if (cached && cached.hasTest !== false && cached.questions?.length > 0) applyLoadedExam(cached);
+    else this.isLoading.set(true);
 
     this.examLoadSub = this.discoveryService.getPlacementTest(reqCurriculum, reqGrade, reqTerm).subscribe({
       next: (data) => {
         if (generation !== this.examLoadGeneration) return;
-        this.examData.set(data);
-        this.isLoading.set(false);
         this.swrCache.set(cacheKey, data);
-        if (data.hasTest !== false && data.questions?.length > 0 && !this.timerInterval) {
-          this.timeRemainingSec.set(data.time_limit_minutes * 60);
-          this.startTimer();
-        }
+        applyLoadedExam(data);
       },
       error: () => {
         if (generation !== this.examLoadGeneration) return;
-        if (!this.swrCache.has(cacheKey)) {
-          this.examData.set(createEmptyPlacementTestFallback(reqCurriculum, reqGrade, reqTerm));
-        }
+        if (!this.swrCache.has(cacheKey)) this.examData.set(createEmptyPlacementTestFallback(reqCurriculum, reqGrade, reqTerm));
         this.isLoading.set(false);
       }
     });
@@ -364,6 +381,7 @@ export class PlacementExamRunnerComponent implements OnInit, OnDestroy {
     const q = this.currentQuestion();
     if (!q) return;
     this.selectedAnswers.update((curr) => ({ ...curr, [q.question_id]: optionIndex }));
+    this.persistProgress();
   }
 
   readonly questionCardAnchor = viewChild<ElementRef<HTMLElement>>('questionCardAnchor');
@@ -371,6 +389,7 @@ export class PlacementExamRunnerComponent implements OnInit, OnDestroy {
   nextQuestion(): void {
     if (this.currentQuestionIdx() < this.totalQuestionsCount() - 1) {
       this.currentQuestionIdx.update((i) => i + 1);
+      this.persistProgress();
       this.scrollToActiveQuestion(true);
     }
   }
@@ -378,6 +397,7 @@ export class PlacementExamRunnerComponent implements OnInit, OnDestroy {
   prevQuestion(): void {
     if (this.currentQuestionIdx() > 0) {
       this.currentQuestionIdx.update((i) => i - 1);
+      this.persistProgress();
       this.scrollToActiveQuestion(true);
     }
   }
@@ -385,6 +405,7 @@ export class PlacementExamRunnerComponent implements OnInit, OnDestroy {
   jumpToQuestion(idx: number): void {
     if (idx >= 0 && idx < this.totalQuestionsCount()) {
       this.currentQuestionIdx.set(idx);
+      this.persistProgress();
       this.scrollToActiveQuestion(true);
     }
   }
@@ -434,6 +455,7 @@ export class PlacementExamRunnerComponent implements OnInit, OnDestroy {
 
   retakeExam(): void {
     clearPendingPlacementResult();
+    clearPlacementProgress(this.curriculum(), this.gradeLevel(), this.term());
     this.router.navigate([], {
       relativeTo: this.route,
       queryParams: { showResult: null, attemptId: null },
@@ -448,23 +470,11 @@ export class PlacementExamRunnerComponent implements OnInit, OnDestroy {
     if (res.gradeLevel) this.gradeLevel.set(res.gradeLevel);
     if (res.academicTerm) this.term.set(res.academicTerm as AcademicTermCode);
 
-    const score = res.score ?? 0;
-    const maxScore = res.maxScore ?? 0;
-    const percentage = res.percentage ?? 0;
-    const passed = Boolean(res.passed);
-    const correctAnswersCount = res.correctAnswersCount ?? 0;
-
-    this.studentFinalResult.set({
-      score,
-      maxScore,
-      percentage,
-      passed,
-      correctAnswersCount,
-      totalQuestions: res.totalQuestions
-    });
+    const snapshot = mapPlacementResultSnapshot(res);
+    this.studentFinalResult.set(snapshot);
     this.studentExamFinished.set(true);
     this.isLoading.set(false);
-    const shouldCelebrate = percentage >= 70;
+    const shouldCelebrate = snapshot.percentage >= 70;
     this.isCelebrationOpen.set(shouldCelebrate);
     this.isEncouragementOpen.set(!shouldCelebrate);
     clearPendingPlacementResult();
@@ -473,8 +483,22 @@ export class PlacementExamRunnerComponent implements OnInit, OnDestroy {
 
   private handleSubmissionOutcome(result: ISubmitPlacementResult): void {
     this.isSubmitting.set(false);
+    clearPlacementProgress(this.curriculum(), this.gradeLevel(), this.term());
     if (this.authService.isAuthenticated()) this.applyPlacementResult(result, false);
     else this.redirectGuestToLoginWithResult(result);
+  }
+
+  private persistProgress(): void {
+    if (!isPlatformBrowser(this.platformId) || this.studentExamFinished()) return;
+    const endsAtMs = this.examEndsAtMs || (this.timeRemainingSec() > 0 ? Date.now() + this.timeRemainingSec() * 1000 : 0);
+    savePlacementProgress(this.curriculum(), this.gradeLevel(), this.term(), {
+      assessmentId: this.examData()?.assessment_id || undefined,
+      selectedAnswers: this.selectedAnswers(),
+      textAnswers: this.textAnswers(),
+      uploadedImages: this.uploadedImages(),
+      currentQuestionIdx: this.currentQuestionIdx(),
+      endsAtMs
+    });
   }
 
   private redirectGuestToLoginWithResult(result: ISubmitPlacementResult): void {
@@ -510,20 +534,11 @@ export class PlacementExamRunnerComponent implements OnInit, OnDestroy {
 
       this.applyPlacementResult(pending, true);
       if (isValidMongoObjectId(pending.attemptId)) {
-        this.discoveryService
-          .claimPlacementAttempt(pending.attemptId, pending.unlockToken)
-          .subscribe((claimed) => {
-            if (claimed && claimed.score != null && claimed.percentage != null) {
-              this.studentFinalResult.set({
-                score: claimed.score,
-                maxScore: claimed.maxScore ?? 0,
-                percentage: claimed.percentage,
-                passed: Boolean(claimed.passed),
-                correctAnswersCount: claimed.correctAnswersCount ?? 0,
-                totalQuestions: claimed.totalQuestions
-              });
-            }
-          });
+        this.discoveryService.claimPlacementAttempt(pending.attemptId, pending.unlockToken).subscribe((claimed) => {
+          if (claimed && claimed.score != null && claimed.percentage != null) {
+            this.studentFinalResult.set(mapPlacementResultSnapshot(claimed));
+          }
+        });
       }
       return;
     }
@@ -534,38 +549,28 @@ export class PlacementExamRunnerComponent implements OnInit, OnDestroy {
 
     this.isLoading.set(true);
     request$.subscribe((restored) => {
-      if (restored) {
-        this.applyPlacementResult(restored, true);
-      } else {
-        this.loadExam();
-        this.scrollToTop(false);
-      }
+      if (restored) this.applyPlacementResult(restored, true);
+      else { this.loadExam(); this.scrollToTop(false); }
     });
   }
 
   private syncAvailableGradeSelection(): void {
     const grades = this.availableGradesForCurriculum();
-    if (grades.length > 0 && !grades.some((g) => g.code === this.gradeLevel())) {
-      this.gradeLevel.set(grades[0].code);
-    }
+    if (grades.length > 0 && !grades.some((g) => g.code === this.gradeLevel())) this.gradeLevel.set(grades[0].code);
   }
 
   private scrollToActiveQuestion(smooth: boolean = true): void {
     if (!isPlatformBrowser(this.platformId)) return;
     requestAnimationFrame(() => {
       const el = this.questionCardAnchor()?.nativeElement;
-      if (!el) {
-        this.scrollToTop(smooth);
-        return;
-      }
+      if (!el) { this.scrollToTop(smooth); return; }
       const top = el.getBoundingClientRect().top + window.scrollY - 84;
       window.scrollTo({ top: Math.max(0, top), left: 0, behavior: smooth ? 'smooth' : 'auto' });
     });
   }
 
   private scrollToTop(smooth: boolean = true): void {
-    if (!isPlatformBrowser(this.platformId)) return;
-    window.scrollTo({ top: 0, left: 0, behavior: smooth ? 'smooth' : 'auto' });
+    if (isPlatformBrowser(this.platformId)) window.scrollTo({ top: 0, left: 0, behavior: smooth ? 'smooth' : 'auto' });
   }
 
   private startTimer(): void {

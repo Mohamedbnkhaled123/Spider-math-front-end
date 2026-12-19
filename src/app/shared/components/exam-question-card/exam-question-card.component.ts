@@ -1,11 +1,14 @@
 import {
   Component,
   ChangeDetectionStrategy,
+  ElementRef,
   computed,
+  effect,
   input,
   output,
   inject,
-  signal
+  signal,
+  viewChild
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { AppIconComponent } from '../app-icon/app-icon.component';
@@ -68,6 +71,34 @@ export class ExamQuestionCardComponent {
   readonly photoRemoved = output<string>();
 
   readonly enlargedImageUrl = signal<string | null>(null);
+  readonly isQuestionImageLoaded = signal<boolean>(false);
+  readonly isQuestionImageError = signal<boolean>(false);
+  readonly questionImgEl = viewChild<ElementRef<HTMLImageElement>>('questionImgEl');
+
+  constructor() {
+    effect(() => {
+      const url = this.questionImageUrl();
+      this.isQuestionImageLoaded.set(false);
+      this.isQuestionImageError.set(false);
+      if (!url) return;
+      queueMicrotask(() => {
+        const el = this.questionImgEl()?.nativeElement;
+        if (el && el.complete && el.naturalWidth > 0) {
+          this.isQuestionImageLoaded.set(true);
+        }
+      });
+    });
+  }
+
+  onQuestionImageLoad(): void {
+    this.isQuestionImageLoaded.set(true);
+    this.isQuestionImageError.set(false);
+  }
+
+  onQuestionImageError(): void {
+    this.isQuestionImageLoaded.set(false);
+    this.isQuestionImageError.set(true);
+  }
 
   readonly normalizedType = computed<'MCQ' | 'INPUT_TEXT' | 'ESSAY'>(() => {
     const raw = this.questionType();

@@ -64,14 +64,43 @@
           [title]="langService.isArabic() ? 'انقر لتكبير صورة السؤال' : 'Click to enlarge question image'"
           data-testid="exam-question-image-trigger"
         >
-          <img
-            [src]="imgUrl"
-            [appProgressiveBlurImg]="imgUrl"
-            [alt]="langService.isArabic() ? 'شكل توضيحي للسؤال' : 'Question illustration'"
-            loading="lazy"
-            decoding="async"
-            class="w-full h-auto rounded-xl object-contain transition-transform duration-200 group-hover:scale-[1.01]"
-          />
+          <div
+            class="relative w-full rounded-xl overflow-hidden bg-surface-secondary/40"
+            [class.min-h-[190px]]="!isQuestionImageLoaded() && !isQuestionImageError()"
+            [class.sm:min-h-[230px]]="!isQuestionImageLoaded() && !isQuestionImageError()"
+          >
+            @if (!isQuestionImageLoaded() && !isQuestionImageError()) {
+              <div
+                data-testid="exam-question-image-skeleton"
+                class="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 p-6 animate-pulse bg-surface-secondary/70 rounded-xl"
+              >
+                <div class="w-12 h-12 rounded-2xl skeleton-gold flex items-center justify-center text-brand-gold/80">
+                  <app-icon name="image" [size]="22" />
+                </div>
+                <div class="w-3/4 max-w-[220px] h-3 rounded-full skeleton-shimmer"></div>
+                <div class="w-1/2 max-w-[150px] h-2.5 rounded-full skeleton-shimmer opacity-70"></div>
+                <span class="text-[11px] font-bold text-text-muted mt-0.5">
+                  {{ langService.isArabic() ? 'جاري تحميل صورة السؤال...' : 'Loading question image...' }}
+                </span>
+              </div>
+            }
+
+            <img
+              #questionImgEl
+              [src]="imgUrl"
+              [appProgressiveBlurImg]="imgUrl"
+              [alt]="langService.isArabic() ? 'شكل توضيحي للسؤال' : 'Question illustration'"
+              loading="eager"
+              fetchpriority="high"
+              decoding="async"
+              (load)="onQuestionImageLoad()"
+              (error)="onQuestionImageError()"
+              class="w-full h-auto rounded-xl object-contain transition-all duration-300 group-hover:scale-[1.01]"
+              [class.opacity-0]="!isQuestionImageLoaded()"
+              [class.opacity-100]="isQuestionImageLoaded()"
+            />
+          </div>
+
           <span class="mt-1.5 inline-flex items-center justify-center gap-1.5 w-full text-[11px] font-bold text-text-muted group-hover:text-brand-primary transition-colors">
             <app-icon name="maximize" [size]="12" />
             <span>{{ langService.isArabic() ? 'انقر على الصورة لتكبيرها' : 'Click image to enlarge' }}</span>

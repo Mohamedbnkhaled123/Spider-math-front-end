@@ -29,10 +29,13 @@ import { IStudentAssessmentQuestion } from '@core/models';
 import { AssessmentAttemptBundle } from './assessment-attempt-view.models';
 import {
   buildAssessmentSubmissionPayload,
+  clearSavedExamQuestionIndex,
   formatUnansweredQuestionsWarning,
   mapCachedQuestionsToStudentQuestions,
   mergeUploadedQuestionImages,
-  resolveAssessmentStartError
+  readSavedExamQuestionIndex,
+  resolveAssessmentStartError,
+  saveExamQuestionIndex
 } from './assessment-submission.helper';
 
 /**
@@ -228,7 +231,14 @@ export class AssessmentAttemptViewComponent implements OnInit {
             this.isModule1Locked.set(false);
           }
         }
+        const savedIdx = readSavedExamQuestionIndex(record.assessmentId, this.currentModule());
+        const maxIdx = Math.max(0, this.activeModuleQuestions().length - 1);
+        const restoredIdx = Math.min(savedIdx, maxIdx);
+        this.activeQuestionIdx.set(restoredIdx);
         this.isLoadingQuestions.set(false);
+        if (restoredIdx > 0) {
+          this.scrollToActiveQuestion(false);
+        }
       },
       error: async (err) => {
         console.error('Failed to load assessment questions', err);
@@ -326,6 +336,7 @@ export class AssessmentAttemptViewComponent implements OnInit {
   prevQuestion(): void {
     if (this.activeQuestionIdx() > 0) {
       this.activeQuestionIdx.update(i => i - 1);
+      saveExamQuestionIndex(this.bundle().assessmentId, this.currentModule(), this.activeQuestionIdx());
       this.scrollToActiveQuestion(true);
     }
   }
@@ -333,6 +344,7 @@ export class AssessmentAttemptViewComponent implements OnInit {
   nextQuestion(): void {
     if (this.activeQuestionIdx() < this.totalQuestionsCount() - 1) {
       this.activeQuestionIdx.update(i => i + 1);
+      saveExamQuestionIndex(this.bundle().assessmentId, this.currentModule(), this.activeQuestionIdx());
       this.scrollToActiveQuestion(true);
     }
   }
@@ -340,6 +352,7 @@ export class AssessmentAttemptViewComponent implements OnInit {
   selectQuestion(idx: number): void {
     if (idx >= 0 && idx < this.totalQuestionsCount()) {
       this.activeQuestionIdx.set(idx);
+      saveExamQuestionIndex(this.bundle().assessmentId, this.currentModule(), idx);
       this.scrollToActiveQuestion(true);
     }
   }
@@ -410,6 +423,7 @@ export class AssessmentAttemptViewComponent implements OnInit {
       this.isModule1Locked.set(true);
       this.currentModule.set(2);
       this.activeQuestionIdx.set(0);
+      saveExamQuestionIndex(this.bundle().assessmentId, 2, 0);
       this.scrollToActiveQuestion(true);
     } finally {
       this.isTransitioningModule.set(false);
@@ -464,6 +478,7 @@ export class AssessmentAttemptViewComponent implements OnInit {
             )
           );
           await this.quizCache.clearQuiz(this.bundle().assessmentId);
+          clearSavedExamQuestionIndex(this.bundle().assessmentId);
           this.isSubmissionCompleted.set(true);
           const subId = res?.data?.submissionId || this.bundle().assessmentId;
           this.router.navigate(['/student/submissions', subId, 'feedback'], navExtras);
@@ -483,6 +498,7 @@ export class AssessmentAttemptViewComponent implements OnInit {
         built.textAnswers
       );
       await this.quizCache.clearQuiz(this.bundle().assessmentId);
+      clearSavedExamQuestionIndex(this.bundle().assessmentId);
 
       this.isSubmissionCompleted.set(true);
       this.router.navigate(['/student/submissions', this.bundle().assessmentId, 'feedback'], navExtras);

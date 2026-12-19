@@ -222,14 +222,26 @@ export class WebPushManagerService implements OnDestroy {
       if (this.authService.isAuthenticated()) {
         const json = existing.toJSON();
         if (json.endpoint && json.keys?.['p256dh'] && json.keys?.['auth']) {
-          await firstValueFrom(
+          const syncRes = await firstValueFrom(
             this.http
-              .post(`${this.apiBase}/push/subscribe`, {
+              .post<{ success?: boolean }>(`${this.apiBase}/push/subscribe`, {
                 endpoint: json.endpoint,
                 keys: { p256dh: json.keys['p256dh'], auth: json.keys['auth'] }
               })
-              .pipe(catchError(() => of(null)))
+              .pipe(
+                catchError((err: any) =>
+                  of({ __conflict: err?.status === 409 })
+                )
+              )
           );
+          if ((syncRes as any)?.__conflict) {
+            await existing.unsubscribe().catch(() => false);
+            if (!readPushManuallyDisabled()) {
+              await this.subscribeAndRegisterWithBackend(reg, { sendTestPush: false, silent: true });
+            } else {
+              this.isPushSubscribed.set(false);
+            }
+          }
         }
       }
     } catch {
