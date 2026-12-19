@@ -14,6 +14,8 @@ export type StudentsCategoryTab =
 export interface IStudentsReloadSnapshot {
   readonly category: StudentsCategoryTab;
   readonly curriculumFilter: string;
+  readonly gulfCountryFilter?: string;
+  readonly intlDivisionFilter?: string;
   readonly gradeFilter: string;
   readonly searchQuery: string;
   readonly currentPage: number;
@@ -32,6 +34,8 @@ export interface IStudentsReloadHost {
   readonly sanitizedStudents: () => StudentAdminSummary[];
   readonly activeCategory: { (): StudentsCategoryTab; set: (v: StudentsCategoryTab) => void };
   readonly selectedCurriculumFilter: { (): string; set: (v: string) => void };
+  readonly selectedGulfCountryFilter: { (): string; set: (v: string) => void };
+  readonly selectedIntlDivisionFilter: { (): string; set: (v: string) => void };
   readonly selectedGradeFilter: { (): string; set: (v: string) => void };
   readonly searchQuery: { (): string; set: (v: string) => void };
   readonly currentPage: { (): number; set: (v: number) => void };
@@ -73,6 +77,12 @@ export function bindStudentsDirectoryReloadState(
     if (typeof saved.curriculumFilter === 'string') {
       host.selectedCurriculumFilter.set(saved.curriculumFilter);
     }
+    if (typeof saved.gulfCountryFilter === 'string') {
+      host.selectedGulfCountryFilter.set(saved.gulfCountryFilter);
+    }
+    if (typeof saved.intlDivisionFilter === 'string') {
+      host.selectedIntlDivisionFilter.set(saved.intlDivisionFilter);
+    }
     if (typeof saved.gradeFilter === 'string') {
       host.selectedGradeFilter.set(saved.gradeFilter);
     }
@@ -96,6 +106,8 @@ export function bindStudentsDirectoryReloadState(
   effect(() => {
     const category = host.activeCategory();
     const curriculumFilter = host.selectedCurriculumFilter();
+    const gulfCountryFilter = host.selectedGulfCountryFilter();
+    const intlDivisionFilter = host.selectedIntlDivisionFilter();
     const gradeFilter = host.selectedGradeFilter();
     const searchQuery = host.searchQuery();
     const currentPage = host.currentPage();
@@ -115,6 +127,8 @@ export function bindStudentsDirectoryReloadState(
     reloadState.saveViewState<IStudentsReloadSnapshot>(VIEW_KEY, {
       category,
       curriculumFilter,
+      gulfCountryFilter,
+      intlDivisionFilter,
       gradeFilter,
       searchQuery,
       currentPage,
@@ -193,6 +207,8 @@ export function bindStudentsNotificationFocus(
       if (req.studentCode) {
         host.activeCategory.set('ALL');
         host.selectedCurriculumFilter.set('ALL');
+        host.selectedGulfCountryFilter.set('ALL');
+        host.selectedIntlDivisionFilter.set('ALL');
         host.selectedGradeFilter.set('ALL');
         host.currentPage.set(1);
         host.searchQuery.set(req.studentCode);
@@ -220,6 +236,8 @@ export function bindStudentsNotificationFocus(
     const codeUpper = req.studentCode.toUpperCase();
     host.activeCategory.set('ALL');
     host.selectedCurriculumFilter.set('ALL');
+    host.selectedGulfCountryFilter.set('ALL');
+    host.selectedIntlDivisionFilter.set('ALL');
     host.selectedGradeFilter.set('ALL');
     host.currentPage.set(1);
     host.searchQuery.set(req.studentCode);

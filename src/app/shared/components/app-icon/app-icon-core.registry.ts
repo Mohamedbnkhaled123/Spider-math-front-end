@@ -98,6 +98,10 @@ export const APP_ICON_CORE_REGISTRY = {
     paths: [{ d: 'M21 3 12.5 11.5' }],
     polylines: ['12.5 8.5 12.5 11.5 15.5 11.5', '18.5 2.5 19.5 4.5 21.5 5.5']
   },
+  'search': {
+    circles: [{ cx: 11, cy: 11, r: 8 }],
+    paths: [{ d: 'm21 21-4.3-4.3' }]
+  },
   'whatsapp': {
     paths: [{
       fill: 'currentColor',

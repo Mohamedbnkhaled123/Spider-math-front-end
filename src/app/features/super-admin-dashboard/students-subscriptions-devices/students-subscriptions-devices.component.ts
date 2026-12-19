@@ -42,7 +42,10 @@ import {
   buildArchivedStudentPatch,
   buildCurriculumFilterOptions,
   buildGradeFilterOptions,
+  buildGulfCountryFilterOptions,
+  buildIntlDivisionFilterOptions,
   buildPromotionStudentPatches,
+  computeStudentsUserCounts,
   filterStudentsByCategory,
   filterStudentsDirectory,
   mergeAvailableUnitsLists
@@ -96,6 +99,8 @@ export class StudentsSubscriptionsDevicesComponent implements OnInit {
   readonly searchQuery = signal<string>('');
   readonly activeCategory = signal<'ALL' | 'ACTIVE_STUDENTS' | 'INACTIVE_STUDENTS' | 'ARCHIVED' | 'PARENTS'>('ALL');
   readonly selectedCurriculumFilter = signal<string>('ALL');
+  readonly selectedGulfCountryFilter = signal<string>('ALL');
+  readonly selectedIntlDivisionFilter = signal<string>('ALL');
   readonly selectedGradeFilter = signal<string>('ALL');
   readonly selectedStudentDetailsId = signal<string | null>(null);
 
@@ -108,18 +113,7 @@ export class StudentsSubscriptionsDevicesComponent implements OnInit {
     this.sanitizedStudents().filter((s) => (s.role === 'STUDENT' || !s.role) && !s.isArchived)
   );
 
-  readonly userCounts = computed(() => {
-    const list = this.sanitizedStudents();
-    const isActiveStudent = (s: StudentAdminSummary) =>
-      (s.role === 'STUDENT' || !s.role) && !s.isArchived;
-    return {
-      all: list.filter((s) => !s.isArchived).length,
-      activeStudents: list.filter((s) => isActiveStudent(s) && s.hasActiveSubscription).length,
-      inactiveStudents: list.filter((s) => isActiveStudent(s) && !s.hasActiveSubscription).length,
-      archived: list.filter((s) => (s.role === 'STUDENT' || !s.role) && !!s.isArchived).length,
-      parents: list.filter((s) => s.role === 'PARENT').length
-    };
-  });
+  readonly userCounts = computed(() => computeStudentsUserCounts(this.sanitizedStudents()));
 
   readonly categoryScopedStudents = computed(() =>
     filterStudentsByCategory(this.sanitizedStudents(), this.activeCategory())
@@ -129,18 +123,27 @@ export class StudentsSubscriptionsDevicesComponent implements OnInit {
     buildCurriculumFilterOptions(this.categoryScopedStudents(), this.langService.isArabic())
   );
 
+  readonly gulfCountryFilterOptions = computed(() =>
+    buildGulfCountryFilterOptions(this.categoryScopedStudents(), this.langService.isArabic())
+  );
+
+  readonly intlDivisionFilterOptions = computed(() =>
+    buildIntlDivisionFilterOptions(this.categoryScopedStudents(), this.langService.isArabic())
+  );
+
   readonly gradeFilterOptions = computed(() =>
     buildGradeFilterOptions(
       this.categoryScopedStudents(),
       this.selectedCurriculumFilter(),
-      this.langService.isArabic()
+      this.langService.isArabic(),
+      this.selectedGulfCountryFilter(),
+      this.selectedIntlDivisionFilter()
     )
   );
 
   readonly selectedStudentForDetails = computed<StudentAdminSummary | null>(() => {
     const id = this.selectedStudentDetailsId();
-    if (!id) return null;
-    return this.sanitizedStudents().find((s) => s.id === id) ?? null;
+    return id ? (this.sanitizedStudents().find((s) => s.id === id) ?? null) : null;
   });
 
   readonly filteredStudents = computed(() =>
@@ -148,6 +151,8 @@ export class StudentsSubscriptionsDevicesComponent implements OnInit {
       students: this.sanitizedStudents(),
       category: this.activeCategory(),
       curriculumFilter: this.selectedCurriculumFilter(),
+      gulfCountryFilter: this.selectedGulfCountryFilter(),
+      intlDivisionFilter: this.selectedIntlDivisionFilter(),
       gradeFilter: this.selectedGradeFilter(),
       searchQuery: this.searchQuery()
     })
@@ -209,10 +214,8 @@ export class StudentsSubscriptionsDevicesComponent implements OnInit {
     bindStudentsDirectoryReloadState(this, this.reloadState, this.scrollRestoration);
     bindStudentsNotificationFocus(this, this.adminUiTrigger);
     effect(() => {
-      if (this.adminUiTrigger.promoteRequestPending()) {
-        if (this.adminUiTrigger.consumeStudentPromotionRequest()) {
-          this.openPromotionModal('GRADE');
-        }
+      if (this.adminUiTrigger.promoteRequestPending() && this.adminUiTrigger.consumeStudentPromotionRequest()) {
+        this.openPromotionModal('GRADE');
       }
     });
   }
@@ -231,9 +234,7 @@ export class StudentsSubscriptionsDevicesComponent implements OnInit {
   }
 
   goToPage(page: number): void {
-    if (page >= 1 && page <= this.totalPages()) {
-      this.currentPage.set(page);
-    }
+    if (page >= 1 && page <= this.totalPages()) this.currentPage.set(page);
   }
 
   onSearchChange(q: string): void {
@@ -243,13 +244,25 @@ export class StudentsSubscriptionsDevicesComponent implements OnInit {
 
   setCategory(cat: 'ALL' | 'ACTIVE_STUDENTS' | 'INACTIVE_STUDENTS' | 'ARCHIVED' | 'PARENTS'): void {
     this.activeCategory.set(cat);
-    this.selectedCurriculumFilter.set('ALL');
-    this.selectedGradeFilter.set('ALL');
-    this.currentPage.set(1);
+    this.setCurriculumFilter('ALL');
   }
 
   setCurriculumFilter(curriculumKey: string): void {
     this.selectedCurriculumFilter.set(curriculumKey);
+    this.selectedGulfCountryFilter.set('ALL');
+    this.selectedIntlDivisionFilter.set('ALL');
+    this.selectedGradeFilter.set('ALL');
+    this.currentPage.set(1);
+  }
+
+  setGulfCountryFilter(countryCode: string): void {
+    this.selectedGulfCountryFilter.set(countryCode);
+    this.selectedGradeFilter.set('ALL');
+    this.currentPage.set(1);
+  }
+
+  setIntlDivisionFilter(divisionCode: string): void {
+    this.selectedIntlDivisionFilter.set(divisionCode);
     this.selectedGradeFilter.set('ALL');
     this.currentPage.set(1);
   }
@@ -295,41 +308,38 @@ export class StudentsSubscriptionsDevicesComponent implements OnInit {
     }
   }
 
-  // Additive Device Approval Queue
-  approveDevice(dev: PendingDeviceRequest): void {
-    if (this.processingDeviceId() === dev.id) return;
-    this.processingDeviceId.set(dev.id);
-    this.api.approveDevice(dev.id).subscribe({
-      next: () => {
-        this.processingDeviceId.set(null);
-        this.deviceApproved.emit(dev);
-        this.toastTriggered.emit({ text: `تم اعتماد جهاز ${dev.studentName}`, type: 'success' });
-      },
-      error: (err) => {
-        this.processingDeviceId.set(null);
-        this.toastTriggered.emit({
-          text: err?.error?.error?.message || `تعذر اعتماد جهاز ${dev.studentName}`,
-          type: 'error'
-        });
-      }
+  private emitError(err: any, fallback: string): void {
+    this.toastTriggered.emit({
+      text: err?.error?.error?.message || err?.error?.message || fallback,
+      type: 'error'
     });
   }
 
+  // Additive Device Approval Queue
+  approveDevice(dev: PendingDeviceRequest): void {
+    this.handleDeviceDecision(dev, true);
+  }
+
   rejectDevice(dev: PendingDeviceRequest): void {
+    this.handleDeviceDecision(dev, false);
+  }
+
+  private handleDeviceDecision(dev: PendingDeviceRequest, approve: boolean): void {
     if (this.processingDeviceId() === dev.id) return;
     this.processingDeviceId.set(dev.id);
-    this.api.rejectDevice(dev.id).subscribe({
+    const req$ = approve ? this.api.approveDevice(dev.id) : this.api.rejectDevice(dev.id);
+    req$.subscribe({
       next: () => {
         this.processingDeviceId.set(null);
-        this.deviceRejected.emit(dev);
-        this.toastTriggered.emit({ text: `تم رفض جهاز ${dev.studentName}`, type: 'warning' });
+        (approve ? this.deviceApproved : this.deviceRejected).emit(dev);
+        this.toastTriggered.emit({
+          text: approve ? `تم اعتماد جهاز ${dev.studentName}` : `تم رفض جهاز ${dev.studentName}`,
+          type: approve ? 'success' : 'warning'
+        });
       },
       error: (err) => {
         this.processingDeviceId.set(null);
-        this.toastTriggered.emit({
-          text: err?.error?.error?.message || `تعذر رفض جهاز ${dev.studentName}`,
-          type: 'error'
-        });
+        this.emitError(err, approve ? `تعذر اعتماد جهاز ${dev.studentName}` : `تعذر رفض جهاز ${dev.studentName}`);
       }
     });
   }
@@ -397,9 +407,7 @@ export class StudentsSubscriptionsDevicesComponent implements OnInit {
         },
         error: (err) => {
           this.isRevokingSubscription.set(null);
-          const errMsg =
-            err?.error?.error?.message || err?.error?.message || 'تعذر إلغاء اشتراك الوحدة.';
-          this.toastTriggered.emit({ text: errMsg, type: 'error' });
+          this.emitError(err, 'تعذر إلغاء اشتراك الوحدة.');
         }
       });
   }
@@ -440,9 +448,7 @@ export class StudentsSubscriptionsDevicesComponent implements OnInit {
         },
         error: (err) => {
           this.isActivatingUnit.set(false);
-          const errMsg =
-            err?.error?.error?.message || err?.error?.message || 'فشل تفعيل الوحدة.';
-          this.toastTriggered.emit({ text: errMsg, type: 'error' });
+          this.emitError(err, 'فشل تفعيل الوحدة.');
         }
       });
   }
@@ -462,15 +468,13 @@ export class StudentsSubscriptionsDevicesComponent implements OnInit {
           type: 'success'
         });
       },
-      error: (err) => {
-        const msg =
-          err?.error?.error?.message ||
-          err?.error?.message ||
-          (this.langService.isArabic()
+      error: (err) =>
+        this.emitError(
+          err,
+          this.langService.isArabic()
             ? 'تعذر تحديث حالة اشتراك الطالب.'
-            : 'Failed to update student subscription status.');
-        this.toastTriggered.emit({ text: msg, type: 'error' });
-      }
+            : 'Failed to update student subscription status.'
+        )
     });
   }
 
@@ -489,15 +493,13 @@ export class StudentsSubscriptionsDevicesComponent implements OnInit {
           type: 'success'
         });
       },
-      error: (err) => {
-        const msg =
-          err?.error?.error?.message ||
-          err?.error?.message ||
-          (this.langService.isArabic()
+      error: (err) =>
+        this.emitError(
+          err,
+          this.langService.isArabic()
             ? 'تعذر تحديث ظهور الطالب في لوحة الشرف.'
-            : 'Failed to update leaderboard visibility.');
-        this.toastTriggered.emit({ text: msg, type: 'error' });
-      }
+            : 'Failed to update leaderboard visibility.'
+        )
     });
   }
 
@@ -547,9 +549,7 @@ export class StudentsSubscriptionsDevicesComponent implements OnInit {
       },
       error: (err) => {
         this.isUpdatingArchiveStudentId.set(null);
-        const errMsg =
-          err?.error?.error?.message || err?.error?.message || 'تعذر تحديث حالة الأرشفة.';
-        this.toastTriggered.emit({ text: errMsg, type: 'error' });
+        this.emitError(err, 'تعذر تحديث حالة الأرشفة.');
       }
     });
   }
@@ -587,9 +587,7 @@ export class StudentsSubscriptionsDevicesComponent implements OnInit {
       },
       error: (err) => {
         this.isDeletingStudent.set(false);
-        const errMsg =
-          err?.error?.error?.message || err?.error?.message || 'تعذر حذف سجل الطالب.';
-        this.toastTriggered.emit({ text: errMsg, type: 'error' });
+        this.emitError(err, 'تعذر حذف سجل الطالب.');
       }
     });
   }

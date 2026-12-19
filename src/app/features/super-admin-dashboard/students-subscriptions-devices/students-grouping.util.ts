@@ -1,4 +1,9 @@
 import { combinePhoneWithDialCode } from '../../../core/utils/phone-validator.util';
+import { INTERNATIONAL_DIVISIONS_DATA } from '../../../core/constants/curriculum-tree.constant';
+import {
+  ADMIN_GULF_COUNTRIES,
+  normalizeCountryCode
+} from '../shared/admin-curriculum-catalog.service';
 import {
   PromoteStudentsResponse,
   StudentAdminSummary
@@ -49,6 +54,37 @@ export function resolveStudentGradeKey(student: StudentAdminSummary): string {
   if (student.role === 'PARENT') return 'PARENT';
   const raw = String(student.gradeLevel || '').trim().toUpperCase();
   return raw || 'UNASSIGNED';
+}
+
+export function resolveStudentCountryCode(student: StudentAdminSummary): string {
+  return normalizeCountryCode(student.country);
+}
+
+export function resolveStudentIntlDivision(student: StudentAdminSummary): string {
+  const gradeKey = resolveStudentGradeKey(student);
+  for (const div of INTERNATIONAL_DIVISIONS_DATA) {
+    const matches = div.stages.some((st) => st.gradeCodes.includes(gradeKey));
+    if (matches) return div.code;
+  }
+  if (gradeKey.startsWith('US_') || gradeKey.startsWith('SAT') || gradeKey.startsWith('EST') || gradeKey.startsWith('ACT')) {
+    return 'AMERICAN_CURRICULUM';
+  }
+  if (gradeKey.startsWith('IGCSE') || gradeKey.startsWith('UK_') || gradeKey.startsWith('YEAR_')) {
+    return 'BRITISH_CURRICULUM';
+  }
+  return '';
+}
+
+export function computeStudentsUserCounts(list: StudentAdminSummary[]) {
+  const isActiveStudent = (s: StudentAdminSummary) =>
+    (s.role === 'STUDENT' || !s.role) && !s.isArchived;
+  return {
+    all: list.filter((s) => !s.isArchived).length,
+    activeStudents: list.filter((s) => isActiveStudent(s) && s.hasActiveSubscription).length,
+    inactiveStudents: list.filter((s) => isActiveStudent(s) && !s.hasActiveSubscription).length,
+    archived: list.filter((s) => (s.role === 'STUDENT' || !s.role) && !!s.isArchived).length,
+    parents: list.filter((s) => s.role === 'PARENT').length
+  };
 }
 
 /**
@@ -115,16 +151,60 @@ export function buildCurriculumFilterOptions(
     .map(([key, value]) => ({ key, label: value.label, count: value.count }));
 }
 
+export function buildGulfCountryFilterOptions(
+  students: StudentAdminSummary[],
+  isArabic: boolean
+): IStudentFilterOption[] {
+  const gulfStudents = students.filter(
+    (s) => s.role !== 'PARENT' && resolveStudentCurriculumKey(s) === 'GULF'
+  );
+  return ADMIN_GULF_COUNTRIES.map((country) => ({
+    key: country.code,
+    label: isArabic ? country.shortNameAr : country.shortNameEn,
+    count: gulfStudents.filter((s) => resolveStudentCountryCode(s) === country.code).length
+  }));
+}
+
+export function buildIntlDivisionFilterOptions(
+  students: StudentAdminSummary[],
+  isArabic: boolean
+): IStudentFilterOption[] {
+  const intlStudents = students.filter(
+    (s) => s.role !== 'PARENT' && resolveStudentCurriculumKey(s) === 'INTERNATIONAL'
+  );
+  return INTERNATIONAL_DIVISIONS_DATA.map((div) => ({
+    key: div.code,
+    label: isArabic ? div.nameAr : div.nameEn,
+    count: intlStudents.filter((s) => resolveStudentIntlDivision(s) === div.code).length
+  }));
+}
+
 export function buildGradeFilterOptions(
   students: StudentAdminSummary[],
   selectedCurriculum: string,
-  isArabic: boolean
+  isArabic: boolean,
+  gulfCountryFilter = 'ALL',
+  intlDivisionFilter = 'ALL'
 ): IStudentFilterOption[] {
   const map = new Map<string, { label: string; count: number }>();
 
   for (const s of students) {
     if (s.role === 'PARENT') continue;
     if (selectedCurriculum !== 'ALL' && resolveStudentCurriculumKey(s) !== selectedCurriculum) {
+      continue;
+    }
+    if (
+      selectedCurriculum === 'GULF' &&
+      gulfCountryFilter !== 'ALL' &&
+      resolveStudentCountryCode(s) !== gulfCountryFilter
+    ) {
+      continue;
+    }
+    if (
+      selectedCurriculum === 'INTERNATIONAL' &&
+      intlDivisionFilter !== 'ALL' &&
+      resolveStudentIntlDivision(s) !== intlDivisionFilter
+    ) {
       continue;
     }
     const gradeKey = resolveStudentGradeKey(s);
@@ -148,6 +228,8 @@ export function filterStudentsDirectory(params: {
   students: StudentAdminSummary[];
   category: StudentsCategoryTab;
   curriculumFilter: string;
+  gulfCountryFilter?: string;
+  intlDivisionFilter?: string;
   gradeFilter: string;
   searchQuery: string;
 }): StudentAdminSummary[] {
@@ -157,6 +239,24 @@ export function filterStudentsDirectory(params: {
     if (params.curriculumFilter && params.curriculumFilter !== 'ALL') {
       list = list.filter(
         (s) => s.role !== 'PARENT' && resolveStudentCurriculumKey(s) === params.curriculumFilter
+      );
+    }
+    if (
+      params.curriculumFilter === 'GULF' &&
+      params.gulfCountryFilter &&
+      params.gulfCountryFilter !== 'ALL'
+    ) {
+      list = list.filter(
+        (s) => s.role !== 'PARENT' && resolveStudentCountryCode(s) === params.gulfCountryFilter
+      );
+    }
+    if (
+      params.curriculumFilter === 'INTERNATIONAL' &&
+      params.intlDivisionFilter &&
+      params.intlDivisionFilter !== 'ALL'
+    ) {
+      list = list.filter(
+        (s) => s.role !== 'PARENT' && resolveStudentIntlDivision(s) === params.intlDivisionFilter
       );
     }
     if (params.gradeFilter && params.gradeFilter !== 'ALL') {

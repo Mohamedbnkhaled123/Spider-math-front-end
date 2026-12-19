@@ -6,16 +6,9 @@
       <div class="flex items-center gap-2">
         <app-icon name="shield" [size]="18" className="text-brand-primary" />
         <h3 class="text-sm font-black text-text-primary">
-          {{ langService.isArabic() ? 'طابور الموافقة التراكمية على الأجهزة' : 'Device Approval Queue' }}
+          {{ langService.isArabic() ? 'طابور الموافقة على الأجهزة' : 'Device Approval Queue' }}
         </h3>
       </div>
-      @if (isLoading() && pendingDevices().length === 0) {
-        <span class="inline-block skeleton-gold h-4 w-24 rounded-full"></span>
-      } @else {
-        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-500">
-          {{ pendingDevices().length }} {{ langService.isArabic() ? 'بانتظار الاعتماد' : 'Pending Approval' }}
-        </span>
-      }
     </div>
 
     <div class="space-y-2.5">
@@ -91,7 +84,7 @@
             class="w-full ps-4 pe-10 py-2.5 rounded-xl border border-surface-border bg-surface-card text-xs text-text-primary focus:outline-none focus:border-brand-primary"
           />
           <span class="absolute end-3.5 top-3 text-text-muted pointer-events-none">
-            <app-icon name="target" [size]="14" />
+            <app-icon name="search" [size]="14" />
           </span>
         </div>
       </div>
@@ -206,7 +199,9 @@
     @if (activeCategory() !== 'PARENTS' && curriculumFilterOptions().length > 0) {
       <div
         data-testid="students-curriculum-grade-filters"
-        class="p-3.5 sm:p-4 mb-6 rounded-2xl border border-surface-border bg-surface-card/75 grid grid-cols-1 sm:grid-cols-2 gap-3"
+        class="p-3.5 sm:p-4 mb-6 rounded-2xl border border-surface-border bg-surface-card/75 grid grid-cols-1 gap-3"
+        [class.sm:grid-cols-3]="selectedCurriculumFilter() === 'GULF' || selectedCurriculumFilter() === 'INTERNATIONAL'"
+        [class.sm:grid-cols-2]="selectedCurriculumFilter() !== 'GULF' && selectedCurriculumFilter() !== 'INTERNATIONAL'"
       >
         <!-- Curriculum Select List -->
         <div>
@@ -232,6 +227,60 @@
             </div>
           </div>
         </div>
+
+        <!-- Gulf Country Selector (4 Countries: SA, QA, AE, KW) -->
+        @if (selectedCurriculumFilter() === 'GULF') {
+          <div>
+            <label for="studentsGulfCountrySelect" class="flex items-center gap-1.5 text-[11px] font-bold text-text-muted mb-1.5">
+              <app-icon name="globe" [size]="13" className="text-brand-gold" />
+              <span>{{ langService.isArabic() ? 'الدولة:' : 'Country:' }}</span>
+            </label>
+            <div class="relative">
+              <select
+                id="studentsGulfCountrySelect"
+                data-testid="filter-gulf-country-select"
+                [ngModel]="selectedGulfCountryFilter()"
+                (ngModelChange)="setGulfCountryFilter($event)"
+                class="w-full ps-3.5 pe-9 py-2.5 rounded-xl border border-surface-border bg-surface-bg text-xs font-bold text-text-primary focus:outline-none focus:border-brand-gold transition-colors appearance-none cursor-pointer"
+              >
+                <option value="ALL">{{ langService.isArabic() ? 'كل دول الخليج' : 'All Gulf Countries' }}</option>
+                @for (country of gulfCountryFilterOptions(); track country.key) {
+                  <option [value]="country.key">{{ country.label }} ({{ country.count }})</option>
+                }
+              </select>
+              <div class="pointer-events-none absolute inset-y-0 end-0 flex items-center pe-3 text-text-muted">
+                <app-icon name="chevron-down" [size]="14" />
+              </div>
+            </div>
+          </div>
+        }
+
+        <!-- International Division Selector (American & British) -->
+        @if (selectedCurriculumFilter() === 'INTERNATIONAL') {
+          <div>
+            <label for="studentsIntlDivisionSelect" class="flex items-center gap-1.5 text-[11px] font-bold text-text-muted mb-1.5">
+              <app-icon name="globe" [size]="13" className="text-brand-gold" />
+              <span>{{ langService.isArabic() ? 'القسم الدولي:' : 'Division:' }}</span>
+            </label>
+            <div class="relative">
+              <select
+                id="studentsIntlDivisionSelect"
+                data-testid="filter-intl-division-select"
+                [ngModel]="selectedIntlDivisionFilter()"
+                (ngModelChange)="setIntlDivisionFilter($event)"
+                class="w-full ps-3.5 pe-9 py-2.5 rounded-xl border border-surface-border bg-surface-bg text-xs font-bold text-text-primary focus:outline-none focus:border-brand-gold transition-colors appearance-none cursor-pointer"
+              >
+                <option value="ALL">{{ langService.isArabic() ? 'كل الأقسام الدولية' : 'All Divisions' }}</option>
+                @for (div of intlDivisionFilterOptions(); track div.key) {
+                  <option [value]="div.key">{{ div.label }} ({{ div.count }})</option>
+                }
+              </select>
+              <div class="pointer-events-none absolute inset-y-0 end-0 flex items-center pe-3 text-text-muted">
+                <app-icon name="chevron-down" [size]="14" />
+              </div>
+            </div>
+          </div>
+        }
 
         <!-- Grade Select List -->
         <div>
