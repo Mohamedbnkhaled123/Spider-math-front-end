@@ -1,5 +1,5 @@
 import {
-  Component, ChangeDetectionStrategy, signal, computed, inject, OnInit, OnDestroy, PLATFORM_ID
+  Component, ChangeDetectionStrategy, ElementRef, signal, computed, inject, viewChild, OnInit, OnDestroy, PLATFORM_ID
 } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -366,24 +366,26 @@ export class PlacementExamRunnerComponent implements OnInit, OnDestroy {
     this.selectedAnswers.update((curr) => ({ ...curr, [q.question_id]: optionIndex }));
   }
 
+  readonly questionCardAnchor = viewChild<ElementRef<HTMLElement>>('questionCardAnchor');
+
   nextQuestion(): void {
     if (this.currentQuestionIdx() < this.totalQuestionsCount() - 1) {
       this.currentQuestionIdx.update((i) => i + 1);
-      this.scrollToTop(true);
+      this.scrollToActiveQuestion(true);
     }
   }
 
   prevQuestion(): void {
     if (this.currentQuestionIdx() > 0) {
       this.currentQuestionIdx.update((i) => i - 1);
-      this.scrollToTop(true);
+      this.scrollToActiveQuestion(true);
     }
   }
 
   jumpToQuestion(idx: number): void {
     if (idx >= 0 && idx < this.totalQuestionsCount()) {
       this.currentQuestionIdx.set(idx);
-      this.scrollToTop(true);
+      this.scrollToActiveQuestion(true);
     }
   }
 
@@ -546,6 +548,19 @@ export class PlacementExamRunnerComponent implements OnInit, OnDestroy {
     if (grades.length > 0 && !grades.some((g) => g.code === this.gradeLevel())) {
       this.gradeLevel.set(grades[0].code);
     }
+  }
+
+  private scrollToActiveQuestion(smooth: boolean = true): void {
+    if (!isPlatformBrowser(this.platformId)) return;
+    requestAnimationFrame(() => {
+      const el = this.questionCardAnchor()?.nativeElement;
+      if (!el) {
+        this.scrollToTop(smooth);
+        return;
+      }
+      const top = el.getBoundingClientRect().top + window.scrollY - 84;
+      window.scrollTo({ top: Math.max(0, top), left: 0, behavior: smooth ? 'smooth' : 'auto' });
+    });
   }
 
   private scrollToTop(smooth: boolean = true): void {

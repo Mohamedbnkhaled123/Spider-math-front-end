@@ -31,9 +31,11 @@ export class StudentSubscriptionsModalComponent {
   readonly isRevokingSubscription = input<string | null>(null);
   readonly isActivatingUnit = input<boolean>(false);
   readonly activationUnitId = input<string>('');
+  readonly activationUnitIds = input<string[]>([]);
   readonly activationScope = input<'FULL' | 'ASSESSMENTS_ONLY'>('FULL');
 
   readonly activationUnitIdChange = output<string>();
+  readonly activationUnitIdsChange = output<string[]>();
   readonly activationScopeChange = output<'FULL' | 'ASSESSMENTS_ONLY'>();
   readonly revokeRequested = output<any>();
   readonly activateRequested = output<void>();
@@ -45,6 +47,44 @@ export class StudentSubscriptionsModalComponent {
         (s) => s.subscriptionStatus === 'ACTIVE' || s.subscriptionStatus === 'FROZEN'
       ).length
   );
+
+  readonly effectiveSelectedIds = computed<string[]>(() => {
+    const ids = this.activationUnitIds();
+    if (ids.length > 0) return ids;
+    const single = this.activationUnitId();
+    return single ? [single] : [];
+  });
+
+  readonly selectedCount = computed(() => this.effectiveSelectedIds().length);
+
+  isUnitSelected(unitId: string): boolean {
+    return Boolean(unitId) && this.effectiveSelectedIds().includes(unitId);
+  }
+
+  toggleUnitSelection(unitId: string): void {
+    if (!unitId) return;
+    const current = this.effectiveSelectedIds();
+    const next = current.includes(unitId)
+      ? current.filter((id) => id !== unitId)
+      : [...current, unitId];
+    this.emitSelection(next);
+  }
+
+  selectAllMatchingUnits(): void {
+    const allIds = this.matchingUnits()
+      .map((u) => String(u.id || u._id || ''))
+      .filter((id) => Boolean(id));
+    this.emitSelection(Array.from(new Set(allIds)));
+  }
+
+  clearSelectedUnits(): void {
+    this.emitSelection([]);
+  }
+
+  private emitSelection(ids: string[]): void {
+    this.activationUnitIdsChange.emit(ids);
+    this.activationUnitIdChange.emit(ids[0] ?? '');
+  }
 
   isUnitActiveForStudent(unitId: string): boolean {
     if (!unitId) return false;

@@ -26,7 +26,7 @@
           <app-icon [name]="notificationsService.notificationsEnabled() ? 'volume-2' : 'volume-x'" [size]="13" />
         </button>
 
-        @if (notificationsService.unreadCount() > 0) {
+        @if (notificationsService.notifications().length > 0 || notificationsService.unreadCount() > 0) {
           <button
             type="button"
             (click)="markAllRead()"

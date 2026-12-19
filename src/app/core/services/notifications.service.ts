@@ -325,8 +325,9 @@ export class NotificationsService implements OnDestroy {
   }
 
   markAllAsRead(): Observable<boolean> {
-    this.notifications.update((list) => list.map((n) => ({ ...n, is_read: true })));
+    this.notifications.set([]);
     this.unreadCount.set(0);
+    this.dismissToast();
 
     return this.http.patch<{ success: boolean }>(`${this.apiBase}/read-all`, {}).pipe(
       map((res) => res.success),

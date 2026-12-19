@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, of } from 'rxjs';
+import { Observable, forkJoin, of } from 'rxjs';
 import { catchError, map, tap } from 'rxjs/operators';
 import {
   ApprovedDeviceEntry,
@@ -174,6 +174,39 @@ export class StudentsAdminApiService {
     return this.http.post<{ success: boolean; data?: any; error?: any }>(
       '/api/v1/admin/subscriptions/activate',
       payload
+    );
+  }
+
+  activateMultipleSubscriptions(
+    studentId: string,
+    unitIds: string[],
+    accessScope: 'FULL' | 'ASSESSMENTS_ONLY'
+  ): Observable<{ succeeded: number; failed: number; lastError: any }> {
+    const uniqueIds = Array.from(new Set(unitIds.filter((id) => Boolean(id))));
+    if (uniqueIds.length === 0) {
+      return of({ succeeded: 0, failed: 0, lastError: null });
+    }
+    return forkJoin(
+      uniqueIds.map((unitId) =>
+        this.activateSubscription({
+          student_id: studentId,
+          unit_id: unitId,
+          access_scope: accessScope
+        }).pipe(
+          map(() => ({ ok: true as const, err: null })),
+          catchError((err) => of({ ok: false as const, err }))
+        )
+      )
+    ).pipe(
+      map((results) => {
+        const succeeded = results.filter((r) => r.ok).length;
+        const failedItems = results.filter((r) => !r.ok);
+        return {
+          succeeded,
+          failed: failedItems.length,
+          lastError: failedItems[0]?.err ?? null
+        };
+      })
     );
   }
 

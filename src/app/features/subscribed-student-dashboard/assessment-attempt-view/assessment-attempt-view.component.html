@@ -187,7 +187,8 @@
       </div>
 
       <!-- 4. Active Question Card (Shared ExamQuestionCardComponent) -->
-      @for (activeKey of [q.id]; track activeKey) {
+      <div #questionCardAnchor class="scroll-mt-20 sm:scroll-mt-24">
+        @for (activeKey of [q.id]; track activeKey) {
         <app-exam-question-card
           [questionId]="q.id"
           [questionIndex]="activeQuestionIdx()"
@@ -280,7 +281,8 @@
             }
           </div>
         </app-exam-question-card>
-      }
+        }
+      </div>
     }
   } @else {
     <!-- ========================================================================= -->

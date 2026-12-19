@@ -179,6 +179,7 @@ export class StudentsSubscriptionsDevicesComponent implements OnInit {
   readonly isRevokingSubscription = signal<string | null>(null);
   readonly isActivatingUnit = signal<boolean>(false);
   readonly activationUnitId = signal<string>('');
+  readonly activationUnitIds = signal<string[]>([]);
   readonly activationScope = signal<'FULL' | 'ASSESSMENTS_ONLY'>('FULL');
 
   // Device Queue, XP, Devices & Archive/Delete Modals State
@@ -292,19 +293,22 @@ export class StudentsSubscriptionsDevicesComponent implements OnInit {
 
   syncSelectedActivationUnit(): void {
     const matching = this.studentMatchingUnits();
-    if (matching && matching.length > 0) {
+    const validIds = new Set(matching.map((u) => String(u.id || u._id || '')));
+    const filteredSelected = this.activationUnitIds().filter((id) => validIds.has(id));
+    if (matching.length > 0) {
       const currentId = this.activationUnitId();
-      const stillValid = matching.some((u) => (u.id || u._id) === currentId);
-      if (!currentId || !stillValid) {
+      if (filteredSelected.length > 0) {
+        this.activationUnitIds.set(filteredSelected);
+        this.activationUnitId.set(filteredSelected[0]);
+      } else if (!currentId || !validIds.has(currentId)) {
         const notYetEnrolled = matching.find((u) => !this.isUnitActiveForStudent(u.id || u._id));
-        this.activationUnitId.set(
-          notYetEnrolled
-            ? notYetEnrolled.id || notYetEnrolled._id
-            : matching[0].id || matching[0]._id
-        );
+        const nextId = notYetEnrolled ? notYetEnrolled.id || notYetEnrolled._id : matching[0].id || matching[0]._id;
+        this.activationUnitId.set(nextId);
+        this.activationUnitIds.set(nextId ? [nextId] : []);
       }
     } else {
       this.activationUnitId.set('');
+      this.activationUnitIds.set([]);
     }
   }
 
@@ -360,6 +364,7 @@ export class StudentsSubscriptionsDevicesComponent implements OnInit {
     this.studentForSubscriptions.set(null);
     this.studentActiveSubscriptions.set([]);
     this.activationUnitId.set('');
+    this.activationUnitIds.set([]);
   }
 
   loadStudentSubscriptions(studentId: string): void {
@@ -414,43 +419,38 @@ export class StudentsSubscriptionsDevicesComponent implements OnInit {
 
   confirmUnitActivation(): void {
     const student = this.studentForSubscriptions();
-    const unitId = this.activationUnitId();
+    const unitIds = this.activationUnitIds().length > 0
+      ? this.activationUnitIds()
+      : (this.activationUnitId() ? [this.activationUnitId()] : []);
     if (!student) return;
-    if (!unitId) {
-      this.toastTriggered.emit({ text: 'اختر وحدة دراسية', type: 'warning' });
+    if (unitIds.length === 0) {
+      this.toastTriggered.emit({ text: 'اختر وحدة دراسية واحدة على الأقل', type: 'warning' });
       return;
     }
 
     this.isActivatingUnit.set(true);
-    this.api
-      .activateSubscription({
-        student_id: student.id,
-        unit_id: unitId,
-        access_scope: this.activationScope()
-      })
-      .subscribe({
-        next: () => {
-          this.isActivatingUnit.set(false);
-          const updated: StudentAdminSummary = {
-            ...student,
-            hasActiveSubscription: true,
-            subscriptionStatus: 'ACTIVE'
-          };
+    this.api.activateMultipleSubscriptions(student.id, unitIds, this.activationScope()).subscribe({
+      next: ({ succeeded, failed, lastError }) => {
+        this.isActivatingUnit.set(false);
+        if (succeeded > 0) {
+          const updated: StudentAdminSummary = { ...student, hasActiveSubscription: true, subscriptionStatus: 'ACTIVE' };
           this.studentForSubscriptions.set(updated);
           this.studentUpdated.emit(updated);
           this.loadStudentSubscriptions(student.id);
-          const scopeLabel =
-            this.activationScope() === 'ASSESSMENTS_ONLY' ? 'اختبارات فقط' : 'الوحدة كاملة';
-          this.toastTriggered.emit({
-            text: `تم تفعيل ${scopeLabel} لـ ${student.name}`,
-            type: 'success'
-          });
-        },
-        error: (err) => {
-          this.isActivatingUnit.set(false);
-          this.emitError(err, 'فشل تفعيل الوحدة.');
+          const scopeLabel = this.activationScope() === 'ASSESSMENTS_ONLY' ? 'اختبارات فقط' : 'الوحدة كاملة';
+          const text = succeeded > 1
+            ? `تم تفعيل ${succeeded} وحدات (${scopeLabel}) لـ ${student.name}${failed > 0 ? ` (تعذر ${failed})` : ''}`
+            : `تم تفعيل ${scopeLabel} لـ ${student.name}`;
+          this.toastTriggered.emit({ text, type: failed > 0 ? 'warning' : 'success' });
+        } else {
+          this.emitError(lastError, 'فشل تفعيل الوحدة.');
         }
-      });
+      },
+      error: (err) => {
+        this.isActivatingUnit.set(false);
+        this.emitError(err, 'فشل تفعيل الوحدة.');
+      }
+    });
   }
 
   // Subscription Status, XP, Leaderboard & Devices

@@ -1,10 +1,12 @@
 import {
   Component,
   ChangeDetectionStrategy,
+  ElementRef,
   signal,
   computed,
   inject,
   effect,
+  viewChild,
   OnInit,
   PLATFORM_ID
 } from '@angular/core';
@@ -68,6 +70,8 @@ export class AssessmentAttemptViewComponent implements OnInit {
   readonly syncQueue = inject(OfflineSyncQueueService);
   readonly langService = inject(LangService);
   readonly confirmDialogService = inject(ConfirmDialogService);
+
+  readonly questionCardAnchor = viewChild<ElementRef<HTMLElement>>('questionCardAnchor');
 
   // Modal & Calculator State
   readonly isLoadingQuestions = signal<boolean>(true);
@@ -322,22 +326,36 @@ export class AssessmentAttemptViewComponent implements OnInit {
   prevQuestion(): void {
     if (this.activeQuestionIdx() > 0) {
       this.activeQuestionIdx.update(i => i - 1);
-      this.scrollToExamTop(true);
+      this.scrollToActiveQuestion(true);
     }
   }
 
   nextQuestion(): void {
     if (this.activeQuestionIdx() < this.totalQuestionsCount() - 1) {
       this.activeQuestionIdx.update(i => i + 1);
-      this.scrollToExamTop(true);
+      this.scrollToActiveQuestion(true);
     }
   }
 
   selectQuestion(idx: number): void {
     if (idx >= 0 && idx < this.totalQuestionsCount()) {
       this.activeQuestionIdx.set(idx);
-      this.scrollToExamTop(true);
+      this.scrollToActiveQuestion(true);
     }
+  }
+
+  private scrollToActiveQuestion(smooth: boolean = true): void {
+    if (!isPlatformBrowser(this.platformId)) return;
+    requestAnimationFrame(() => {
+      const el = this.questionCardAnchor()?.nativeElement;
+      if (!el) {
+        this.scrollToExamTop(smooth);
+        return;
+      }
+      const headerOffset = 84;
+      const top = el.getBoundingClientRect().top + window.scrollY - headerOffset;
+      window.scrollTo({ top: Math.max(0, top), left: 0, behavior: smooth ? 'smooth' : 'auto' });
+    });
   }
 
   private scrollToExamTop(smooth: boolean = true): void {
@@ -367,7 +385,7 @@ export class AssessmentAttemptViewComponent implements OnInit {
           formatUnansweredQuestionsWarning(unanswered.map((u) => u.order), this.langService.isArabic())
         );
         this.activeQuestionIdx.set(unanswered[0].index);
-        this.scrollToExamTop(true);
+        this.scrollToActiveQuestion(true);
         return;
       }
 
@@ -392,7 +410,7 @@ export class AssessmentAttemptViewComponent implements OnInit {
       this.isModule1Locked.set(true);
       this.currentModule.set(2);
       this.activeQuestionIdx.set(0);
-      this.scrollToExamTop(true);
+      this.scrollToActiveQuestion(true);
     } finally {
       this.isTransitioningModule.set(false);
     }
@@ -408,7 +426,7 @@ export class AssessmentAttemptViewComponent implements OnInit {
           formatUnansweredQuestionsWarning(unanswered.map((u) => u.order), this.langService.isArabic())
         );
         this.activeQuestionIdx.set(unanswered[0].index);
-        this.scrollToExamTop(true);
+        this.scrollToActiveQuestion(true);
         return;
       }
 

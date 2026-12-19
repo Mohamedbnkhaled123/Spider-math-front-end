@@ -238,8 +238,8 @@
 
       <!-- Current Question Card (Shared ExamQuestionCardComponent) -->
       @if (currentQuestion(); as q) {
-        @for (activeQ of [q]; track activeQ.question_id) {
-          <div class="mb-8">
+        <div #questionCardAnchor class="mb-8 scroll-mt-20 sm:scroll-mt-24">
+          @for (activeQ of [q]; track activeQ.question_id) {
             <app-exam-question-card
               [questionId]="activeQ.question_id"
               [questionIndex]="currentQuestionIdx()"
@@ -298,8 +298,8 @@
                 }
               </div>
             </app-exam-question-card>
-          </div>
-        }
+          }
+        </div>
       }
     }
   </main>
