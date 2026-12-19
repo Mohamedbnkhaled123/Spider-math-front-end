@@ -282,11 +282,15 @@
           </div>
         }
 
-        <!-- Grade Select List -->
+        <!-- Grade / SAT Section Select List -->
         <div>
           <label for="studentsGradeSelect" class="flex items-center gap-1.5 text-[11px] font-bold text-text-muted mb-1.5">
             <app-icon name="graduation-cap" [size]="13" className="text-brand-primary" />
-            <span>{{ langService.isArabic() ? 'الصف:' : 'Grade:' }}</span>
+            <span>
+              {{ selectedCurriculumFilter() === 'AMERICAN'
+                ? (langService.isArabic() ? 'القسم / الاختبار:' : 'Section / Exam:')
+                : (langService.isArabic() ? 'الصف:' : 'Grade:') }}
+            </span>
           </label>
           <div class="relative">
             <select
@@ -297,7 +301,11 @@
               [disabled]="gradeFilterOptions().length === 0"
               class="w-full ps-3.5 pe-9 py-2.5 rounded-xl border border-surface-border bg-surface-bg text-xs font-bold text-text-primary focus:outline-none focus:border-brand-primary transition-colors appearance-none cursor-pointer disabled:opacity-50"
             >
-              <option value="ALL">{{ langService.isArabic() ? 'كل الصفوف' : 'All Grades' }}</option>
+              <option value="ALL">
+                {{ selectedCurriculumFilter() === 'AMERICAN'
+                  ? (langService.isArabic() ? 'كل أقسام الدبلومة (SAT • EST • ACT)' : 'All Diploma Sections')
+                  : (langService.isArabic() ? 'كل الصفوف' : 'All Grades') }}
+              </option>
               @for (grade of gradeFilterOptions(); track grade.key) {
                 <option [value]="grade.key">{{ grade.label }} ({{ grade.count }})</option>
               }

@@ -1,5 +1,8 @@
 import { combinePhoneWithDialCode } from '../../../core/utils/phone-validator.util';
-import { INTERNATIONAL_DIVISIONS_DATA } from '../../../core/constants/curriculum-tree.constant';
+import {
+  CANONICAL_CURRICULUM_TREE,
+  INTERNATIONAL_DIVISIONS_DATA
+} from '../../../core/constants/curriculum-tree.constant';
 import {
   ADMIN_GULF_COUNTRIES,
   normalizeCountryCode
@@ -132,6 +135,13 @@ export function buildCurriculumFilterOptions(
 ): IStudentFilterOption[] {
   const map = new Map<string, { label: string; count: number }>();
 
+  for (const track of CANONICAL_CURRICULUM_TREE) {
+    map.set(track.code, {
+      label: isArabic ? track.titleAr : track.titleEn,
+      count: 0
+    });
+  }
+
   for (const s of students) {
     if (s.role === 'PARENT') continue;
     const key = resolveStudentCurriculumKey(s);
@@ -186,7 +196,18 @@ export function buildGradeFilterOptions(
   gulfCountryFilter = 'ALL',
   intlDivisionFilter = 'ALL'
 ): IStudentFilterOption[] {
-  const map = new Map<string, { label: string; count: number }>();
+  const map = new Map<string, { label: string; count: number; order?: number }>();
+
+  if (selectedCurriculum === 'AMERICAN') {
+    const americanTrack = CANONICAL_CURRICULUM_TREE.find((c) => c.code === 'AMERICAN');
+    (americanTrack?.grades || []).forEach((g, idx) => {
+      map.set(g.code.toUpperCase(), {
+        label: isArabic ? `${g.shortLabelAr} — ${g.titleAr}` : `${g.shortLabelEn} — ${g.titleEn}`,
+        count: 0,
+        order: idx
+      });
+    });
+  }
 
   for (const s of students) {
     if (s.role === 'PARENT') continue;
@@ -220,7 +241,12 @@ export function buildGradeFilterOptions(
   }
 
   return Array.from(map.entries())
-    .sort(([, a], [, b]) => a.label.localeCompare(b.label, isArabic ? 'ar' : 'en'))
+    .sort(([, a], [, b]) => {
+      if (a.order !== undefined && b.order !== undefined) return a.order - b.order;
+      if (a.order !== undefined) return -1;
+      if (b.order !== undefined) return 1;
+      return a.label.localeCompare(b.label, isArabic ? 'ar' : 'en');
+    })
     .map(([key, value]) => ({ key, label: value.label, count: value.count }));
 }
 
