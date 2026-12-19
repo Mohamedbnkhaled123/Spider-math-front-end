@@ -149,6 +149,7 @@
                       />
                       <div class="space-y-1 min-w-0">
                         <div class="flex flex-wrap items-center gap-2">
+                          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border" [ngClass]="getTypeBadge(quiz.assessmentType).badgeClass">{{ getTypeBadge(quiz.assessmentType).label }}</span>
                           <span class="text-sm font-black text-brand-primary dark:text-brand-accent">
                             {{ quiz.assessmentTitle }}
                           </span>
@@ -341,7 +342,8 @@
                   }
                 </div>
 
-                <div class="flex items-center gap-3">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border" [ngClass]="getTypeBadge(sub.assessmentType).badgeClass">{{ getTypeBadge(sub.assessmentType).label }}</span>
                   <h3 class="text-sm sm:text-base font-bold text-brand-primary dark:text-brand-accent">
                     {{ sub.assessmentTitle }}
                   </h3>
@@ -527,9 +529,10 @@
             <span class="text-xs text-text-muted">• {{ formatTime(sub.submittedAtIso, sub.submittedAt) }}</span>
           </div>
 
-          <h3 class="text-xs sm:text-sm font-bold text-brand-primary dark:text-brand-accent">
-            {{ sub.assessmentTitle }}
-          </h3>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border" [ngClass]="getTypeBadge(sub.assessmentType).badgeClass" data-testid="canvas-queue-type-badge">{{ getTypeBadge(sub.assessmentType).label }}</span>
+            <h3 class="text-xs sm:text-sm font-bold text-brand-primary dark:text-brand-accent">{{ sub.assessmentTitle }}</h3>
+          </div>
 
           <div class="text-xs text-text-secondary leading-relaxed max-w-2xl line-clamp-2">
             <app-math-formula [text]="sub.questionText" />
@@ -570,7 +573,7 @@
       } @else {
         <div class="p-12 rounded-3xl border border-dashed border-surface-border text-center space-y-3 bg-surface-card/50">
           <app-icon name="check-circle" [size]="32" className="text-emerald-500 mx-auto" />
-          <h4 class="text-sm font-bold text-text-primary">{{ langService.isArabic() ? 'لا توجد واجبات معلقة' : 'No pending essays' }}</h4>
+          <h4 class="text-sm font-bold text-text-primary">{{ langService.isArabic() ? 'لا توجد تسليمات معلقة' : 'No pending submissions' }}</h4>
           <p class="text-xs text-text-secondary max-w-md mx-auto">
             {{ langService.isArabic() ? 'تم تصحيح كافة التسليمات وإشعار أولياء الأمور.' : 'All submissions graded and parents notified.' }}
           </p>

@@ -7,7 +7,8 @@ import { AdminCurriculumCatalogService } from '../../shared/admin-curriculum-cat
 import {
   AllQuizSubmissionItem,
   PendingEssayGrading,
-  StudentQuizGroup
+  StudentQuizGroup,
+  getAssessmentTypeBadge
 } from '../interactive-grading-studio.models';
 
 export interface StudentQuizSummaryEntry {
@@ -84,6 +85,10 @@ export class SubmissionsFeedViewsComponent {
   getStudentPublishedQuizCount(studentId?: string, haCode?: string, studentName?: string): number {
     const key = studentId || haCode || studentName || '';
     return this.studentQuizSummaryMap().get(key)?.published ?? 0;
+  }
+
+  getTypeBadge(type?: 'QUIZ' | 'EXAM' | 'HOMEWORK') {
+    return getAssessmentTypeBadge(type, this.langService.isArabic());
   }
 
   formatDateTime(iso?: string, fallback?: string): string {

@@ -326,6 +326,11 @@ export function mapPendingSubmissionItems(
           : s.student_ha_code || 'HA4920',
       assessmentId: assessmentObj ? assessmentObj._id : s.assessment_id,
       assessmentTitle: assessmentObj ? assessmentObj.title_ar : s.assessment_title || 'تقييم المحاضرة',
+      assessmentType:
+        (assessmentObj?.assessment_type || s.assessment_type || 'QUIZ') as
+          | 'QUIZ'
+          | 'EXAM'
+          | 'HOMEWORK',
       curriculum:
         (assessmentObj ? assessmentObj.curriculum : '') ||
         (typeof s.student_id === 'object' ? s.student_id?.curriculum : '') ||
@@ -341,6 +346,8 @@ export function mapPendingSubmissionItems(
       country: typeof s.student_id === 'object' ? s.student_id?.country || '' : '',
       questionNumber: resolvedQuestionNum,
       questionText: resolvedQuestionText,
+      questionImageUrl:
+        targetQuestion?.question_image_url || targetQuestion?.questionImageUrl || null,
       studentAnswerImageWebp:
         s.homework_images?.[0]?.image_url || s.uploaded_solution_imgs?.[0]?.image_url || '',
       maxScore: resolvedEssayMaxScore,

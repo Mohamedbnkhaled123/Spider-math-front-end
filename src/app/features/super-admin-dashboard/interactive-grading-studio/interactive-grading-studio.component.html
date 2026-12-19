@@ -84,8 +84,8 @@
         [class.text-text-secondary]="activeStudioTab() !== 'SUBMISSIONS'"
       >
         {{ langService.isArabic()
-          ? ('جميع تسليمات الكويزات (' + categoryFilteredSubmissions().length + ')')
-          : ('All Quiz Submissions (' + categoryFilteredSubmissions().length + ')') }}
+          ? ('جميع التسليمات (' + categoryFilteredSubmissions().length + ')')
+          : ('All Submissions (' + categoryFilteredSubmissions().length + ')') }}
       </button>
 
       <button
@@ -96,7 +96,7 @@
         [class.text-white]="activeStudioTab() === 'CANVAS'"
         [class.text-text-secondary]="activeStudioTab() !== 'CANVAS'"
       >
-        <span>{{ langService.isArabic() ? 'تصحيح الواجبات اليدوية' : 'Interactive Canvas Grading' }}</span>
+        <span>{{ langService.isArabic() ? 'بانتظار التصحيح اليدوي' : 'Pending Manual Grading' }}</span>
         @if (filteredPendingSubmissions().length > 0) {
           <span class="px-1.5 py-0.2 rounded-full text-[10px] bg-rose-500 text-white font-mono">
             {{ filteredPendingSubmissions().length }}

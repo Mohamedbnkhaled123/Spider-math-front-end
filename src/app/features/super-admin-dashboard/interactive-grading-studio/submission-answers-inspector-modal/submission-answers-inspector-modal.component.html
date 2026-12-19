@@ -28,14 +28,15 @@
               </span>
             }
           </div>
-          <p class="text-[11px] text-text-secondary mt-0.5 truncate">
-            {{ langService.isArabic() ? 'تفاصيل إجابات تقييم: ' : 'Assessment Answer Details: ' }}<strong class="text-brand-primary">{{ item.assessmentTitle }}</strong>
+          <div class="flex flex-wrap items-center gap-1.5 text-[11px] text-text-secondary mt-1">
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border" [ngClass]="getTypeBadge(item.assessmentType).badgeClass" data-testid="inspector-assessment-type-badge">{{ getTypeBadge(item.assessmentType).label }}</span>
+            <strong class="text-brand-primary dark:text-brand-accent">{{ item.assessmentTitle }}</strong>
             @if (item.status === 'IN_PROGRESS') {
-              • <strong class="text-blue-500">{{ langService.isArabic() ? 'لم يُسلّم بعد' : 'Not submitted yet' }}</strong>
+              <span>• <strong class="text-blue-500">{{ langService.isArabic() ? 'لم يُسلّم بعد' : 'Not submitted yet' }}</strong></span>
             } @else {
-              • {{ langService.isArabic() ? 'الدرجة: ' : 'Score: ' }}<strong class="text-emerald-600 font-mono">{{ item.finalTotalScore }} / {{ item.totalPoints }}</strong>
+              <span>• {{ langService.isArabic() ? 'الدرجة: ' : 'Score: ' }}<strong class="text-emerald-600 font-mono">{{ item.finalTotalScore }} / {{ item.totalPoints }}</strong></span>
             }
-          </p>
+          </div>
         </div>
 
         <button

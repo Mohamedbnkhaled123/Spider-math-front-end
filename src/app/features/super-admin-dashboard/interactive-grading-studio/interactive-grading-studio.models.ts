@@ -94,8 +94,10 @@ export interface PendingEssayGrading {
   country?: string;
   assessmentId: string;
   assessmentTitle: string;
+  assessmentType?: 'QUIZ' | 'EXAM' | 'HOMEWORK';
   questionNumber: number;
   questionText: string;
+  questionImageUrl?: string | null;
   studentAnswerImageWebp: string;
   maxScore: number;
   awardedScore: number;
@@ -104,6 +106,29 @@ export interface PendingEssayGrading {
   status: 'PENDING' | 'PUBLISHED';
   submittedAt: string;
   submittedAtIso?: string;
+}
+
+export function getAssessmentTypeBadge(
+  type: 'QUIZ' | 'EXAM' | 'HOMEWORK' | string | undefined,
+  isArabic: boolean
+): { label: string; badgeClass: string } {
+  const normalized = (type || 'QUIZ').toUpperCase();
+  if (normalized === 'HOMEWORK') {
+    return {
+      label: isArabic ? 'واجب منزلي' : 'Homework',
+      badgeClass: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30'
+    };
+  }
+  if (normalized === 'EXAM') {
+    return {
+      label: isArabic ? 'اختبار / امتحان' : 'Exam',
+      badgeClass: 'bg-violet-500/15 text-violet-700 dark:text-violet-300 border-violet-500/30'
+    };
+  }
+  return {
+    label: isArabic ? 'كويز' : 'Quiz',
+    badgeClass: 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30'
+  };
 }
 
 export interface StudentQuizGroup {

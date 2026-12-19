@@ -491,6 +491,11 @@ export class InteractiveGradingStudioComponent implements OnInit {
     this.inspectorStore.saveTeacherNoteInModal(sub);
   }
   openGrading(item: PendingEssayGrading): void {
+    const matchedSubmission = this.allSubmissions().find((s) => s.id === item.id);
+    if (matchedSubmission) {
+      this.openAnswersInspector(matchedSubmission);
+      return;
+    }
     this.inspectorStore.openGrading(item);
   }
   closeGradingModal(): void {

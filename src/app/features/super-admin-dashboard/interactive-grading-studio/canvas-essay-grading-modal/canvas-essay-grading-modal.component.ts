@@ -2,13 +2,17 @@ import { ChangeDetectionStrategy, Component, inject, input, output } from '@angu
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
+import { MathFormulaComponent } from '../../../../shared/components/math-formula/math-formula.component';
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
-import { PendingEssayGrading } from '../interactive-grading-studio.models';
+import {
+  PendingEssayGrading,
+  getAssessmentTypeBadge
+} from '../interactive-grading-studio.models';
 
 @Component({
   selector: 'app-canvas-essay-grading-modal',
   standalone: true,
-  imports: [CommonModule, FormsModule, AppIconComponent],
+  imports: [CommonModule, FormsModule, AppIconComponent, MathFormulaComponent],
   templateUrl: './canvas-essay-grading-modal.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
@@ -35,4 +39,8 @@ export class CanvasEssayGradingModalComponent {
   readonly removeMistakeRequested = output<number>();
   readonly publishRequested = output<void>();
   readonly draftChanged = output<void>();
+
+  getTypeBadge(type?: 'QUIZ' | 'EXAM' | 'HOMEWORK') {
+    return getAssessmentTypeBadge(type, this.langService.isArabic());
+  }
 }

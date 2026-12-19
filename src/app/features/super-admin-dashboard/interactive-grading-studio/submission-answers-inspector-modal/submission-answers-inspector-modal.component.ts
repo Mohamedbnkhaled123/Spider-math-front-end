@@ -3,7 +3,11 @@ import { CommonModule } from '@angular/common';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
 import { MathFormulaComponent } from '../../../../shared/components/math-formula/math-formula.component';
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
-import { AllQuizSubmissionItem, QuestionAnswerDetail } from '../interactive-grading-studio.models';
+import {
+  AllQuizSubmissionItem,
+  QuestionAnswerDetail,
+  getAssessmentTypeBadge
+} from '../interactive-grading-studio.models';
 
 export interface EssayGradeRequest {
   submission: AllQuizSubmissionItem;
@@ -44,6 +48,10 @@ export class SubmissionAnswersInspectorModalComponent {
   readonly previewZoomInRequested = output<void>();
   readonly previewZoomOutRequested = output<void>();
   readonly previewRotateRequested = output<void>();
+
+  getTypeBadge(type?: 'QUIZ' | 'EXAM' | 'HOMEWORK') {
+    return getAssessmentTypeBadge(type, this.langService.isArabic());
+  }
 
   emitGrade(
     submission: AllQuizSubmissionItem,

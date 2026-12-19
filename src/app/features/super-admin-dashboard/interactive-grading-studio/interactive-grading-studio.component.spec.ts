@@ -965,4 +965,106 @@ describe('InteractiveGradingStudioComponent', () => {
       expect(component.allSubmissions().length).toBe(0);
     });
   });
+
+  describe('Manual Grading Context & Full Inspector Unification', () => {
+    it('should open full answers inspector with assessment type badge when matching submission exists', () => {
+      const fullSub: any = {
+        id: 'sub_ctx_1',
+        studentId: 'stu_ctx_1',
+        studentName: 'سارة أحمد',
+        haCode: 'HA3010',
+        assessmentId: 'asm_ctx_1',
+        assessmentTitle: 'Quiz Unit 2 - Angles',
+        assessmentType: 'QUIZ',
+        attemptNumber: 1,
+        totalPoints: 10,
+        mcqAutoScore: 4,
+        essayManualScore: 0,
+        finalTotalScore: 4,
+        scorePercentage: 40,
+        status: 'PENDING',
+        hasEssayQuestions: true,
+        submittedAt: '10:00',
+        elapsedTimeSec: 180,
+        isSuspiciousFastSolve: false,
+        clockTamperDetected: false,
+        answers: [
+          {
+            questionId: 'q_essay_1',
+            questionText: 'Find m(\\angle x) when AB \\parallel CD',
+            questionType: 'ESSAY_PHOTO',
+            points: 6,
+            pointsEarned: 0,
+            isCorrect: false,
+            isPendingManualGrading: true,
+            imageUrl: 'https://cdn.example.com/q-diagram.png',
+            studentSolutionImages: [{ imageUrl: 'https://cdn.example.com/student-sol.jpg', rotationDeg: 0 }]
+          }
+        ]
+      };
+      component.allSubmissions.set([fullSub]);
+
+      component.openGrading({
+        id: 'sub_ctx_1',
+        studentId: 'stu_ctx_1',
+        studentName: 'سارة أحمد',
+        haCode: 'HA3010',
+        assessmentId: 'asm_ctx_1',
+        assessmentTitle: 'Quiz Unit 2 - Angles',
+        assessmentType: 'QUIZ',
+        questionNumber: 1,
+        questionText: 'Find m(\\angle x) when AB \\parallel CD',
+        questionImageUrl: 'https://cdn.example.com/q-diagram.png',
+        studentAnswerImageWebp: 'https://cdn.example.com/student-sol.jpg',
+        maxScore: 6,
+        awardedScore: 0,
+        generalTeacherNote: '',
+        mistakes: [],
+        status: 'PENDING',
+        submittedAt: '10:00'
+      });
+      fixture.detectChanges();
+
+      expect(component.isAnswersModalOpen()).toBeTrue();
+      expect(component.isGradingModalOpen()).toBeFalse();
+      expect(component.selectedSubmissionForReview()?.id).toBe('sub_ctx_1');
+
+      const hostEl = fixture.nativeElement as HTMLElement;
+      const typeBadge = hostEl.querySelector('[data-testid="inspector-assessment-type-badge"]');
+      expect(typeBadge?.textContent?.trim()).toBeTruthy();
+    });
+
+    it('should render question prompt, question image, and assessment type badge in fallback canvas modal', () => {
+      component.allSubmissions.set([]);
+
+      component.openGrading({
+        id: 'sub_fallback_1',
+        studentId: 'stu_ctx_2',
+        studentName: 'مريم طارق',
+        haCode: 'HA3020',
+        assessmentId: 'asm_ctx_2',
+        assessmentTitle: 'Homework Lesson 3',
+        assessmentType: 'HOMEWORK',
+        questionNumber: 4,
+        questionText: 'Prove that AB is parallel to EF',
+        questionImageUrl: 'https://cdn.example.com/hw-diagram.png',
+        studentAnswerImageWebp: 'https://cdn.example.com/hw-sol.jpg',
+        maxScore: 6,
+        awardedScore: 0,
+        generalTeacherNote: '',
+        mistakes: [],
+        status: 'PENDING',
+        submittedAt: '10:15'
+      });
+      fixture.detectChanges();
+
+      expect(component.isGradingModalOpen()).toBeTrue();
+      const hostEl = fixture.nativeElement as HTMLElement;
+      const qContext = hostEl.querySelector('[data-testid="canvas-question-context"]');
+      const typeBadge = hostEl.querySelector('[data-testid="canvas-assessment-type-badge"]');
+      expect(qContext?.textContent).toContain('Prove that AB is parallel to EF');
+      expect(qContext?.querySelector('img')?.getAttribute('src')).toBe('https://cdn.example.com/hw-diagram.png');
+      expect(typeBadge?.textContent?.trim()).toBeTruthy();
+    });
+  });
 });

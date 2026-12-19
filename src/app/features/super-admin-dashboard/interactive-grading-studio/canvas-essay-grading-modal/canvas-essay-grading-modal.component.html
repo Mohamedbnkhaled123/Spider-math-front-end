@@ -3,14 +3,28 @@
     <div class="w-full max-w-5xl rounded-2xl sm:rounded-3xl border border-surface-border bg-surface-card shadow-2xl overflow-hidden max-h-full min-h-0 flex flex-col animate-scale-up">
 
       <!-- Modal Header -->
-      <div class="px-4 py-2.5 bg-surface-bg border-b border-surface-border flex items-center justify-between shrink-0">
-        <div class="flex items-center gap-2 min-w-0">
-          <app-icon name="award" [size]="18" className="text-brand-accent shrink-0" />
-          <h3 class="text-sm font-black text-text-primary truncate">
-            {{ langService.isArabic()
-              ? ('استوديو تصحيح الحل اليدوي للطالب: ' + current.studentName + ' (' + current.haCode + ')')
-              : ('Interactive Essay Grading for: ' + current.studentName + ' (' + current.haCode + ')') }}
-          </h3>
+      <div class="px-4 py-2.5 bg-surface-bg border-b border-surface-border flex items-start justify-between gap-2 shrink-0">
+        <div class="min-w-0 space-y-1">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <app-icon name="award" [size]="16" className="text-brand-accent shrink-0" />
+            <h3 class="text-sm font-black text-text-primary">
+              {{ current.studentName }}
+            </h3>
+            <span class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-surface-card border border-surface-border text-brand-secondary">
+              {{ current.haCode }}
+            </span>
+            <span
+              class="px-2 py-0.5 rounded-full text-[10px] font-bold border"
+              [ngClass]="getTypeBadge(current.assessmentType).badgeClass"
+              data-testid="canvas-assessment-type-badge"
+            >
+              {{ getTypeBadge(current.assessmentType).label }}
+            </span>
+          </div>
+          <p class="text-[11px] text-text-secondary truncate">
+            <strong class="text-brand-primary dark:text-brand-accent">{{ current.assessmentTitle }}</strong>
+            • {{ langService.isArabic() ? ('السؤال رقم ' + (current.questionNumber || 1)) : ('Question #' + (current.questionNumber || 1)) }}
+          </p>
         </div>
 
         <button
@@ -30,8 +44,42 @@
         class="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 grid grid-cols-1 lg:grid-cols-12 gap-4"
       >
 
-        <!-- Column 1: Interactive Canvas Image Viewport (7 Cols) -->
-        <div class="lg:col-span-7 flex flex-col gap-3">
+        <!-- Column 1: Question Prompt + Interactive Canvas Image Viewport (7 Cols) -->
+        <div class="lg:col-span-7 flex flex-col gap-3 min-w-0">
+          <!-- Question Context Card -->
+          <div
+            class="p-3.5 rounded-2xl bg-surface-bg border border-surface-border space-y-2 min-w-0 overflow-hidden"
+            data-testid="canvas-question-context"
+          >
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs font-black text-brand-primary dark:text-brand-accent flex items-center gap-1.5">
+                <app-icon name="file-text" [size]="13" />
+                <span>
+                  {{ langService.isArabic()
+                    ? ('نص السؤال (السؤال رقم ' + (current.questionNumber || 1) + ')')
+                    : ('Question Prompt (Question #' + (current.questionNumber || 1) + ')') }}
+                </span>
+              </span>
+              <span class="text-[11px] font-bold text-text-muted">
+                {{ current.assessmentTitle }}
+              </span>
+            </div>
+
+            <div class="text-xs sm:text-sm font-bold text-text-primary leading-relaxed min-w-0 max-w-full break-words">
+              <app-math-formula [text]="current.questionText" />
+            </div>
+
+            @if (current.questionImageUrl; as qImg) {
+              <div class="pt-1">
+                <img
+                  [src]="qImg"
+                  [alt]="langService.isArabic() ? 'صورة السؤال' : 'Question image'"
+                  class="max-h-44 w-auto max-w-full object-contain rounded-xl border border-surface-border bg-surface-card p-1"
+                />
+              </div>
+            }
+          </div>
+
           <!-- Canvas Controls Bar -->
           <div class="flex flex-wrap items-center justify-between gap-2 p-2 rounded-2xl bg-surface-bg border border-surface-border text-xs">
             <div class="flex items-center gap-1.5 font-numeric font-bold">
@@ -183,7 +231,7 @@
       </div>
 
       <!-- Modal Footer -->
-      <div class="px-6 py-4 bg-surface-bg border-t border-surface-border flex items-center justify-between">
+      <div class="px-4 sm:px-6 py-3 bg-surface-bg border-t border-surface-border flex items-center justify-between gap-2 flex-wrap shrink-0">
         <button
           type="button"
           (click)="closeRequested.emit()"
