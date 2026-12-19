@@ -122,7 +122,35 @@ export class SubmissionFeedbackViewerComponent implements OnInit, OnDestroy {
   readonly previewImageUrl = signal<string | null>(null);
 
   readonly isPublished = computed(
-    () => this.feedback().resultVisibility === 'PUBLISHED_TO_STUDENT_AND_PARENT'
+    () =>
+      !this.feedback().isResultLocked &&
+      this.feedback().resultVisibility === 'PUBLISHED_TO_STUDENT_AND_PARENT'
+  );
+
+  readonly isResultLocked = computed(() => Boolean(this.feedback().isResultLocked));
+
+  readonly formattedResultLockedUntil = computed(() => {
+    const iso = this.feedback().resultLockedUntil;
+    if (!iso) return '';
+    try {
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) return '';
+      return d.toLocaleString(this.langService.isArabic() ? 'ar-EG' : 'en-US', {
+        dateStyle: 'medium',
+        timeStyle: 'short'
+      });
+    } catch {
+      return '';
+    }
+  });
+
+  readonly canReportIssue = computed(
+    () =>
+      this.isPublished() &&
+      !this.isResultLocked() &&
+      !this.isReviewExpired() &&
+      Boolean(this.feedback().assessmentId) &&
+      this.authService.currentUser()?.role === 'STUDENT'
   );
 
   readonly canRetake = computed(
@@ -259,11 +287,13 @@ export class SubmissionFeedbackViewerComponent implements OnInit, OnDestroy {
       unitTitleAr: data.unitTitleAr || 'الوحدة الدراسية',
       unitTitleEn: data.unitTitleEn || 'Course Unit',
       resultVisibility: data.resultVisibility || 'HIDDEN_PENDING_TEACHER',
-      mcqAutoScore: data.mcqAutoScore ?? 0,
-      essayManualScore: data.essayManualScore ?? 0,
-      finalTotalScore: data.finalTotalScore ?? 0,
+      isResultLocked: Boolean(data.isResultLocked),
+      resultLockedUntil: data.resultLockedUntil || data.result_locked_until || null,
+      mcqAutoScore: data.isResultLocked ? null : (data.mcqAutoScore ?? 0),
+      essayManualScore: data.isResultLocked ? null : (data.essayManualScore ?? 0),
+      finalTotalScore: data.isResultLocked ? null : (data.finalTotalScore ?? 0),
       maxScore: data.maxScore ?? 20,
-      scorePercentage: data.scorePercentage ?? 0,
+      scorePercentage: data.isResultLocked ? null : (data.scorePercentage ?? 0),
       gradedAt: gradedAtIso
         ? new Date(gradedAtIso).toLocaleString(this.langService.isArabic() ? 'ar-EG' : 'en-US')
         : (data.gradedAt || ''),
@@ -279,6 +309,7 @@ export class SubmissionFeedbackViewerComponent implements OnInit, OnDestroy {
         questionImageUrl: m.questionImageUrl || m.question_image_url || m.imageUrl || null,
         studentTextAnswer: m.studentTextAnswer ?? m.studentAnswerText ?? '',
         correctAnswerText: m.correctAnswerText || '',
+        modelAnswerText: m.modelAnswerText || '',
         errorNote: m.errorNote || '',
         youtubeSolutionUrl: m.youtubeSolutionUrl || null
       })),
@@ -313,6 +344,8 @@ export class SubmissionFeedbackViewerComponent implements OnInit, OnDestroy {
           studentTextAnswer: q.studentTextAnswer ?? q.studentAnswerText ?? '',
           correctOptionIndex: q.correctOptionIndex,
           correctAnswerText: q.correctAnswerText || '',
+          modelAnswerText: q.modelAnswerText || '',
+          topicKey: q.topicKey || null,
           isCorrect: q.isCorrect,
           points: Number(q.points) || 1,
           pointsEarned:

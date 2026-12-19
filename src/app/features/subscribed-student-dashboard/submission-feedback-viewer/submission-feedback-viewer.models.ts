@@ -32,6 +32,8 @@ export interface SubmissionFeedbackData {
   unitTitleAr: string;
   unitTitleEn?: string;
   resultVisibility: 'HIDDEN_PENDING_TEACHER' | 'PUBLISHED_TO_STUDENT_AND_PARENT';
+  isResultLocked?: boolean;
+  resultLockedUntil?: string | null;
   mcqAutoScore?: number | null;
   essayManualScore?: number | null;
   finalTotalScore?: number | null;

@@ -379,6 +379,7 @@
     [isLectureGateActive]="isLectureGateActive()"
     [attemptOptions]="attemptOptions"
     (fieldPatched)="onChildFieldPatched($event)"
+    (fieldsPatched)="onChildFieldsPatched($event)"
     (multiModuleToggled)="multiModuleToggled.emit()"
   />
 

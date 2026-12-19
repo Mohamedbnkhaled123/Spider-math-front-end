@@ -35,6 +35,7 @@ export class AssessmentScheduleAndModulesComponent {
   readonly attemptOptions = input<readonly AttemptOptionItem[]>([]);
 
   readonly fieldPatched = output<AssessmentSettingsFieldPatch>();
+  readonly fieldsPatched = output<Partial<AssessmentSettingsFormValue>>();
   readonly multiModuleToggled = output<void>();
 
   patchField<K extends keyof AssessmentSettingsFormValue>(
@@ -42,6 +43,17 @@ export class AssessmentScheduleAndModulesComponent {
     value: AssessmentSettingsFormValue[K]
   ): void {
     this.fieldPatched.emit({ key, value });
+  }
+
+  toggleDelayedAnswerReveal(): void {
+    const nextDelayed = !this.formValue().delayedAnswerReveal;
+    const patch: Partial<AssessmentSettingsFormValue> = {
+      delayedAnswerReveal: nextDelayed
+    };
+    if (nextDelayed && !this.formValue().isScheduled) {
+      patch.isScheduled = true;
+    }
+    this.fieldsPatched.emit(patch);
   }
 
   isAttemptSelected(val: number): boolean {

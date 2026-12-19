@@ -118,9 +118,12 @@ export class AssessmentAttemptViewComponent implements OnInit {
     unitId: '',
     titleAr: '',
     titleEn: '',
+    graphCalculator: 'NONE',
     durationMinutes: 30,
     questions: []
   });
+
+  readonly isDesmosEnabled = computed<boolean>(() => this.bundle().graphCalculator === 'DESMOS');
 
   readonly module1Questions = computed(() =>
     this.bundle().questions.filter(q => (q.moduleIndex ?? 1) === 1)
@@ -214,6 +217,10 @@ export class AssessmentAttemptViewComponent implements OnInit {
           unitId: record.unitId || '',
           titleAr: record.title || 'تقييم تدريبي',
           titleEn: '',
+          graphCalculator:
+            record.graphCalculator === 'DESMOS' || (record as any).graph_calculator === 'DESMOS'
+              ? 'DESMOS'
+              : 'NONE',
           referenceSheetUrl: record.referenceSheetUrl || null,
           durationMinutes: record.durationMinutes || 30,
           isMultiModule,
@@ -377,6 +384,10 @@ export class AssessmentAttemptViewComponent implements OnInit {
   }
 
   toggleDesmos(): void {
+    if (!this.isDesmosEnabled()) {
+      this.isDesmosOpen.set(false);
+      return;
+    }
     this.isDesmosOpen.update(v => !v);
   }
 

@@ -11,6 +11,7 @@ import {
 } from '../../../core/constants/curriculum-tree.constant';
 import { IGradeQuizzesResponse, IGradeQuizItem } from '../../../core/services/public-discovery.models';
 import { StageFilterType, resolveCustomStageLabel } from './curriculum-grade-resolver.util';
+import { buildUnitSubscriptionWhatsAppLink } from '../../../core/utils/whatsapp-link.util';
 
 export interface ICurriculumSelection {
   curriculum: CurriculumCode;
@@ -180,6 +181,40 @@ export function isFreeLectureItem(lec: any): boolean {
 
 export function resolveLockedLectureTitle(lec: any, isAr: boolean): string {
   return lec?.lecture_title_ar || lec?.titleAr || lec?.title || (isAr ? 'محاضرة خاصة' : 'Private Lecture');
+}
+
+export function buildLockedUnitWhatsAppUrl(params: {
+  supportPhone: string;
+  unitTitle: string;
+  curriculum?: ICurriculumUiCard;
+  curriculumCode: CurriculumCode;
+  gradeLabel: string;
+  hasTerms: boolean;
+  termCode: AcademicTermCode;
+  studentName?: string | null;
+  studentCode?: string | null;
+  isAr: boolean;
+}): string {
+  const termLabel = params.hasTerms
+    ? params.termCode === 'TERM_2'
+      ? params.isAr ? 'الترم الثاني' : 'Term 2'
+      : params.isAr ? 'الترم الأول' : 'Term 1'
+    : null;
+  return buildUnitSubscriptionWhatsAppLink(
+    params.supportPhone,
+    {
+      unitTitle: params.unitTitle,
+      curriculumLabel: params.curriculum
+        ? params.isAr ? params.curriculum.titleAr : params.curriculum.titleEn
+        : params.curriculumCode,
+      gradeLabel: params.gradeLabel,
+      termLabel,
+      studentName: params.studentName ?? null,
+      studentCode: params.studentCode ?? null,
+      isArabic: params.isAr
+    },
+    '201012345678'
+  );
 }
 
 export interface IPersistedCurriculumPanelState {

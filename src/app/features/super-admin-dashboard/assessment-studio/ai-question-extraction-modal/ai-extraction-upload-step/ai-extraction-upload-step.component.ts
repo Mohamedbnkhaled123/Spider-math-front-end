@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { AiExtractionMode } from '@core/models';
 import { AppIconComponent, AppIconName } from '../../../../../shared/components/app-icon/app-icon.component';
 import { LangService } from '../../../../../core/seo-theme-i18n/lang.service';
+import { AiExtractionApiService } from '../services/ai-extraction-api.service';
 import { AiExtractionWizardStore } from '../services/ai-extraction-wizard.store';
 
 interface ExtractionModeOption {
@@ -32,6 +33,32 @@ interface ExtractionModeOption {
 export class AiExtractionUploadStepComponent {
   readonly langService = inject(LangService);
   readonly store = inject(AiExtractionWizardStore);
+  readonly extractionApi = inject(AiExtractionApiService);
+
+  onAnswerKeyFileSelected(event: Event): void {
+    const inputEl = event.target as HTMLInputElement | null;
+    const file = inputEl?.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) return;
+    const mime: 'image/webp' | 'image/jpeg' | 'image/png' =
+      file.type === 'image/png'
+        ? 'image/png'
+        : file.type === 'image/jpeg' || file.type === 'image/jpg'
+          ? 'image/jpeg'
+          : 'image/webp';
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = typeof reader.result === 'string' ? reader.result : '';
+      if (dataUrl) {
+        this.extractionApi.answerKeyImageBase64.set(dataUrl);
+        this.extractionApi.answerKeyMimeType.set(mime);
+        this.extractionApi.answerKeyFileName.set(file.name);
+        this.extractionApi.includeStepByStepSolutions.set(true);
+      }
+    };
+    reader.readAsDataURL(file);
+    if (inputEl) inputEl.value = '';
+  }
 
   readonly dragOverEvent = output<DragEvent>();
   readonly dragLeaveEvent = output<DragEvent>();

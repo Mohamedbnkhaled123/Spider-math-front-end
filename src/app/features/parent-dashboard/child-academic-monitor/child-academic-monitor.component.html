@@ -117,6 +117,13 @@
     </div>
 
     <!-- ========================================================================= -->
+    <!-- 1.5 XP Source Breakdown (Quiz / Lecture / Homework / Teacher / Regrade)   -->
+    <!-- ========================================================================= -->
+    @if (rep.xpBreakdown) {
+      <app-xp-source-breakdown [breakdown]="rep.xpBreakdown" [compact]="true" />
+    }
+
+    <!-- ========================================================================= -->
     <!-- 2. Enrolled Units & Lecture Watch Percentages (Shared Card Component)     -->
     <!-- ========================================================================= -->
     <section class="space-y-4">

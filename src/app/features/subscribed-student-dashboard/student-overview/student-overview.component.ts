@@ -13,10 +13,12 @@ import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.component';
 import { ComingSoonModalComponent } from '../../../shared/components/coming-soon-modal/coming-soon-modal.component';
+import { XpSourceBreakdownComponent } from '../../../shared/components/xp-source-breakdown/xp-source-breakdown.component';
 import { ConfirmDialogService } from '../../../core/services/confirm-dialog.service';
 import { AuthService } from '../../../core/auth/auth.service';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
 import { SwrCacheService } from '../../../core/services/swr-cache.service';
+import { IStudentXpBreakdown, XpBreakdownService } from '../../../core/services/xp-breakdown.service';
 import { ViewTransitionService } from '../../../core/services/view-transition.service';
 import { UiReloadStateService } from '../../../core/services/ui-reload-state.service';
 import { ScrollRestorationService } from '../../../core/services/scroll-restoration.service';
@@ -49,6 +51,7 @@ import { StudentUnitsSectionComponent } from './student-units-section/student-un
     RouterLink,
     AppIconComponent,
     ComingSoonModalComponent,
+    XpSourceBreakdownComponent,
     StudentProfileEditorModalComponent,
     StudentUnitsSectionComponent
   ],
@@ -62,6 +65,7 @@ export class StudentOverviewComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly swrCache = inject(SwrCacheService);
   readonly facade = inject(StudentOverviewFacadeService);
+  private readonly xpBreakdownService = inject(XpBreakdownService);
   readonly authService = inject(AuthService);
   readonly langService = inject(LangService);
   readonly confirmDialogService = inject(ConfirmDialogService);
@@ -106,6 +110,9 @@ export class StudentOverviewComponent implements OnInit {
   readonly showComingSoonModal = signal<boolean>(false);
   readonly comingSoonUnitTitle = signal<string>('');
   readonly toastMessage = signal<string | null>(null);
+  readonly xpBreakdown = signal<IStudentXpBreakdown | null>(null);
+  readonly isLoadingXpBreakdown = signal<boolean>(false);
+  readonly isXpBreakdownExpanded = signal<boolean>(false);
 
   // XP Progress Ring Computations (Animation 4.4)
   readonly userTotalXp = computed(() => this.authService.currentUser()?.total_xp ?? 0);
@@ -134,10 +141,32 @@ export class StudentOverviewComponent implements OnInit {
     return this.profileModal()?.isSavingProfile() ?? false;
   }
 
+  toggleXpBreakdown(): void {
+    const next = !this.isXpBreakdownExpanded();
+    this.isXpBreakdownExpanded.set(next);
+    if (next && !this.xpBreakdown()) {
+      this.loadXpBreakdown();
+    }
+  }
+
+  private loadXpBreakdown(): void {
+    this.isLoadingXpBreakdown.set(true);
+    this.xpBreakdownService.getMyXpBreakdown().subscribe({
+      next: (data) => {
+        this.xpBreakdown.set(data);
+        this.isLoadingXpBreakdown.set(false);
+      },
+      error: () => {
+        this.isLoadingXpBreakdown.set(false);
+      }
+    });
+  }
+
   ngOnInit(): void {
     if (!isPlatformBrowser(this.platformId)) {
       return;
     }
+    this.loadXpBreakdown();
     const saved = this.reloadState.readReloadViewState<{
       expandedUnitId?: string | null;
       isProfileModalOpen?: boolean;

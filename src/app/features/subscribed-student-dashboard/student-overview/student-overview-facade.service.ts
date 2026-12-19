@@ -79,7 +79,13 @@ export class StudentOverviewFacadeService implements OnDestroy {
 
   readonly gradedCompletedGrades = computed(() =>
     this.completedGrades().filter(
-      g => g.score !== null && g.score !== undefined && g.status !== 'PENDING_REVIEW' && !(g as any).isPending
+      g =>
+        g.score !== null &&
+        g.score !== undefined &&
+        g.status !== 'PENDING_REVIEW' &&
+        g.status !== 'RESULT_LOCKED' &&
+        !g.isResultLocked &&
+        !(g as any).isPending
     )
   );
 

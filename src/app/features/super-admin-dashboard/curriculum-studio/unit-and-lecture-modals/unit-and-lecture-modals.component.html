@@ -337,6 +337,33 @@
             </div>
           }
         </div>
+
+        @if (contentType() === 'VIDEO' && !hasAnyPdf(l) && !isMissingPdfWarningDismissed()) {
+          <div
+            data-testid="lecture-modal-missing-pdf-warning"
+            class="flex items-start justify-between gap-2 p-2.5 rounded-xl border border-amber-500/35 bg-amber-500/10 text-amber-700 dark:text-amber-300 text-[11px]"
+          >
+            <div class="flex items-start gap-2 min-w-0">
+              <app-icon name="alert-triangle" [size]="14" className="shrink-0 mt-0.5 text-amber-500" />
+              <span class="font-bold leading-snug">
+                {{
+                  langService.isArabic()
+                    ? 'تنبيه: هذه المحاضرة لا تحتوي على ملف PDF مرفق — يمكنك المتابعة والحفظ إذا كان ذلك مقصوداً.'
+                    : 'Notice: No PDF file attached to this lecture — you can still save if this is intentional.'
+                }}
+              </span>
+            </div>
+            <button
+              type="button"
+              data-testid="dismiss-lecture-modal-missing-pdf-btn"
+              (click)="dismissMissingPdfWarning()"
+              class="p-1 rounded-lg hover:bg-amber-500/20 text-amber-600 dark:text-amber-300 transition-colors cursor-pointer shrink-0"
+              [attr.aria-label]="langService.isArabic() ? 'إخفاء التنبيه' : 'Dismiss warning'"
+            >
+              <app-icon name="x" [size]="12" />
+            </button>
+          </div>
+        }
       </div>
 
       <div>

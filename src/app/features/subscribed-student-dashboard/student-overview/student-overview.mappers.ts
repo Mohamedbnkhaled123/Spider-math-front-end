@@ -159,17 +159,23 @@ function mapDueQuizItem(
     dueDateEn = canRetake
       ? `Retake available (${completedAttemptsCount} / ${maxAttempts})`
       : 'Submitted Successfully';
+    const isLockedMatch = Boolean(match.isResultLocked || match.status === 'RESULT_LOCKED');
     const isPendingMatch =
-      match.status === 'PENDING_REVIEW' ||
-      match.score === null ||
-      match.score === undefined ||
-      (match as any).isPending;
-    statusNote = isPendingMatch
-      ? 'تم التسليم — في انتظار التصحيح اليدوي'
-      : `تم التسليم — الدرجة: ${match.score} / ${match.maxScore}`;
-    statusNoteEn = isPendingMatch
-      ? 'Submitted — Pending manual grading'
-      : `Submitted — Score: ${match.score} / ${match.maxScore}`;
+      !isLockedMatch &&
+      (match.status === 'PENDING_REVIEW' ||
+        match.score === null ||
+        match.score === undefined ||
+        (match as any).isPending);
+    statusNote = isLockedMatch
+      ? 'تم التسليم — النتيجة محجوبة حتى موعد الإعلان'
+      : isPendingMatch
+        ? 'تم التسليم — في انتظار التصحيح اليدوي'
+        : `تم التسليم — الدرجة: ${match.score} / ${match.maxScore}`;
+    statusNoteEn = isLockedMatch
+      ? 'Submitted — Result locked until reveal'
+      : isPendingMatch
+        ? 'Submitted — Pending manual grading'
+        : `Submitted — Score: ${match.score} / ${match.maxScore}`;
   } else {
     if (asm.available_until) {
       const untilDate = new Date(asm.available_until);
@@ -267,11 +273,17 @@ function mapDueQuizItem(
       : match
         ? match.submissionId || match.id
         : undefined,
-    score: !inProgressMatch && match ? match.score : undefined,
+    score: !inProgressMatch && match && !match.isResultLocked && match.status !== 'RESULT_LOCKED' ? match.score : undefined,
     isPending:
       !inProgressMatch && match
         ? match.isPending || match.status === 'PENDING_REVIEW' || match.score === null
         : false,
+    isResultLocked:
+      !inProgressMatch && match
+        ? Boolean(match.isResultLocked || match.status === 'RESULT_LOCKED')
+        : false,
+    resultLockedUntil:
+      !inProgressMatch && match ? (match.resultLockedUntil || (match as any).result_locked_until || null) : null,
     maxScore: !inProgressMatch && match ? match.maxScore : undefined,
     feedbackUrl:
       !inProgressMatch && match

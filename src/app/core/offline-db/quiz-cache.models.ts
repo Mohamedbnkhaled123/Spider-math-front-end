@@ -36,6 +36,7 @@ export interface ActiveQuizRecord {
   idempotencyKey?: string;
   title: string;
   unitId?: string;
+  graphCalculator?: 'NONE' | 'DESMOS';
   referenceSheetUrl?: string | null;
   durationMinutes: number;
   // Multi-Module Additive Fields

@@ -151,8 +151,8 @@
     </div>
   </div>
 
-  <!-- Question Image Uploader -->
-  <div>
+  <!-- Question Image Uploader (hidden cleanly when hideQuestionImageInput is enabled) -->
+  <div [style.display]="hideQuestionImageInput() ? 'none' : null" data-testid="composer-image-section">
     <div class="flex items-center justify-between mb-1">
       <label class="block font-bold text-text-secondary">
         {{ langService.isArabic() ? 'صورة المسألة (اختياري):' : 'Question Image (Optional):' }}
@@ -327,8 +327,73 @@
     </div>
   }
 
-  <!-- YouTube Solution URL -->
-  <div class="space-y-2">
+  <!-- R1: Math Topic Selector -->
+  @if (topics().length > 0) {
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1.5 border-t border-surface-border">
+      <div>
+        <label class="block font-bold text-text-secondary text-xs mb-1">
+          {{ langService.isArabic() ? 'فرع / موضوع السؤال (للتحليلات وبنك الأخطاء):' : 'Math Topic / Branch:' }}
+        </label>
+        <select
+          [ngModel]="draft().topicKey || ''"
+          (ngModelChange)="onTopicSelected($event)"
+          class="w-full px-3 py-2 rounded-xl border border-surface-border bg-surface-card text-xs font-bold text-text-primary focus:border-brand-primary outline-none cursor-pointer"
+          data-testid="composer-topic-select"
+        >
+          <option value="">{{ langService.isArabic() ? '-- بدون تصنيف فرع --' : '-- No Topic Selected --' }}</option>
+          @for (topic of topics(); track topic.id) {
+            <option [value]="topic.key">
+              {{ langService.isArabic() ? (topic.nameAr + ' (' + topic.nameEn + ')') : (topic.nameEn + ' (' + topic.nameAr + ')') }}
+            </option>
+          }
+        </select>
+      </div>
+    </div>
+  }
+
+  <!-- R2: Editable Step-by-Step Model Answer (Text + LaTeX Only) -->
+  <div class="space-y-1.5 pt-1.5 border-t border-surface-border">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <label class="block font-bold text-text-secondary text-xs">
+        {{ langService.isArabic() ? 'الحل النموذجي بالخطوات (نص + LaTeX فقط):' : 'Step-by-Step Model Solution (Text + LaTeX):' }}
+      </label>
+      <button
+        type="button"
+        [disabled]="isGeneratingSolution() || !draft().textAr.trim()"
+        (click)="generateAiSolutionRequested.emit()"
+        class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-brand-primary/10 text-brand-primary hover:bg-brand-primary/20 border border-brand-primary/25 disabled:opacity-45 disabled:cursor-not-allowed transition-all inline-flex items-center gap-1.5 cursor-pointer"
+        data-testid="generate-ai-solution-btn"
+      >
+        <app-icon name="sparkles" [size]="12" />
+        <span>
+          {{
+            isGeneratingSolution()
+              ? (langService.isArabic() ? 'جارٍ توليد الحل...' : 'Generating...')
+              : (langService.isArabic() ? 'توليد الحل بالخطوات بالذكاء الاصطناعي' : 'Generate Step-by-Step with AI')
+          }}
+        </span>
+      </button>
+    </div>
+    <textarea
+      rows="3"
+      [ngModel]="draft().modelAnswerText || ''"
+      (ngModelChange)="updateField('modelAnswerText', $event)"
+      [placeholder]="
+        langService.isArabic()
+          ? 'اكتبي خطوات الحل النموذجي هنا (يدعم صيغ LaTeX مثل $x = 5$) ويمكن تعديله يدوياً في أي وقت...'
+          : 'Write step-by-step model solution here (supports LaTeX e.g. $x = 5$)...'
+      "
+      class="w-full px-3 py-2 rounded-xl border border-surface-border bg-surface-bg text-text-primary text-xs leading-relaxed focus:border-brand-primary outline-none resize-y"
+      data-testid="composer-model-answer-textarea"
+    ></textarea>
+  </div>
+
+  <!-- YouTube Solution URL (hidden cleanly via display: none when hideYoutubeSolutionInput is enabled) -->
+  <div
+    class="space-y-2"
+    [style.display]="hideYoutubeSolutionInput() ? 'none' : null"
+    data-testid="composer-youtube-section"
+  >
     <div class="flex items-center justify-between">
       <label class="block font-bold text-text-secondary text-xs">
         {{ langService.isArabic() ? 'إرفاق حل المسألة (يوتيوب):' : 'Question Solution (YouTube):' }}

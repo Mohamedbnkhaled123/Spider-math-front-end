@@ -3,6 +3,8 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, catchError, map, of } from 'rxjs';
 import { IUnitPackageItem, IWhatsAppLinkResponse } from './units-subscriptions.models';
 import { AuthService } from '../auth/auth.service';
+import { findCurriculumByCode, findGradeByCode } from '../constants/curriculum-tree.constant';
+import { buildUnitSubscriptionWhatsAppLink } from '../utils/whatsapp-link.util';
 
 @Injectable({
   providedIn: 'root'
@@ -63,7 +65,18 @@ export class UnitsSubscriptionsService {
    * Requests WhatsApp subscription activation link for a specific unit package.
    * Calls POST /api/v1/subscriptions/whatsapp-request-link
    */
-  requestWhatsAppSubscription(unitPackageId: string): Observable<IWhatsAppLinkResponse> {
+  requestWhatsAppSubscription(
+    unitPackageId: string,
+    unitMeta?: {
+      titleAr?: string;
+      titleEn?: string;
+      curriculum?: string;
+      gradeLevel?: string;
+      termLabel?: string | null;
+      supportPhone?: string | null;
+      isArabic?: boolean;
+    }
+  ): Observable<IWhatsAppLinkResponse> {
     return this.http.post<{ success: boolean; data: IWhatsAppLinkResponse }>(
       `${this.apiBase}/subscriptions/whatsapp-request-link`,
       { unitPackageId }
@@ -71,15 +84,32 @@ export class UnitsSubscriptionsService {
       map(res => res.data),
       catchError(() => {
         const user = this.authService.currentUser();
+        const isAr = unitMeta?.isArabic !== false;
         const studentCode = user?.student_ha_code || 'HA1001';
-        const studentName = user?.full_name || 'طالب سبايدر ماث';
-        const msg = encodeURIComponent(
-          `مرحباً م/ هبة عبدالوهاب، أرغب في تفعيل اشتراكي على منصة سبايدر ماث للوحدة المطلوبة.\nكود الطالب: ${studentCode}\nالاسم: ${studentName}\nمعرف الباقة: ${unitPackageId}`
-        );
-        return of({
-          whatsappUrl: `https://wa.me/201000000001?text=${msg}`,
+        const studentName = user?.full_name || (isAr ? 'طالب سبايدر ماث' : 'Spider Math Student');
+        const resolvedCurr = unitMeta?.curriculum || user?.curriculum;
+        const resolvedGrade = unitMeta?.gradeLevel || user?.grade_level;
+        const currMeta = resolvedCurr ? findCurriculumByCode(resolvedCurr) : undefined;
+        const gradeMeta =
+          resolvedCurr && resolvedGrade
+            ? findGradeByCode(resolvedCurr, resolvedGrade)
+            : undefined;
+        const unitTitle =
+          (isAr ? unitMeta?.titleAr : unitMeta?.titleEn || unitMeta?.titleAr)?.trim() ||
+          (isAr ? 'الوحدة الدراسية المختارة' : 'Selected Course Unit');
+        const whatsappUrl = buildUnitSubscriptionWhatsAppLink(unitMeta?.supportPhone ?? null, {
+          unitTitle,
+          curriculumLabel: currMeta ? (isAr ? currMeta.titleAr : currMeta.titleEn) : (resolvedCurr || null),
+          gradeLabel: gradeMeta ? (isAr ? gradeMeta.titleAr : gradeMeta.titleEn) : (resolvedGrade || null),
+          termLabel: unitMeta?.termLabel ?? null,
+          studentName,
           studentCode,
-          unitTitle: 'الوحدة الدراسية المختارة',
+          isArabic: isAr
+        });
+        return of({
+          whatsappUrl,
+          studentCode,
+          unitTitle,
           priceEgp: 350
         });
       })

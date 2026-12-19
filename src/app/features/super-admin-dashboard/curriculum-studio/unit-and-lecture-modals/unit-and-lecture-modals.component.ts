@@ -64,10 +64,12 @@ export class UnitAndLectureModalsComponent {
   readonly switchToCreateQuiz = output<void>();
 
   readonly contentType = signal<LectureContentTypeMode>('VIDEO');
+  readonly isMissingPdfWarningDismissed = signal<boolean>(false);
 
   constructor() {
     effect(() => {
       if (!this.isLectureModalOpen()) return;
+      this.isMissingPdfWarningDismissed.set(false);
       const mode = this.lectureModalMode();
       const form = this.lectureForm();
       if (!Array.isArray(form.pdfMaterials) || form.pdfMaterials.length === 0) {
@@ -122,6 +124,15 @@ export class UnitAndLectureModalsComponent {
 
   onSelectQuizOnly(): void {
     this.switchToCreateQuiz.emit();
+  }
+
+  hasAnyPdf(form: LectureFormValue): boolean {
+    if (form.googleDrivePdfFileId?.trim()) return true;
+    return Array.isArray(form.pdfMaterials) && form.pdfMaterials.some((p) => Boolean(p.fileId?.trim()));
+  }
+
+  dismissMissingPdfWarning(): void {
+    this.isMissingPdfWarningDismissed.set(true);
   }
 
   isFormDiscountValid(): boolean {

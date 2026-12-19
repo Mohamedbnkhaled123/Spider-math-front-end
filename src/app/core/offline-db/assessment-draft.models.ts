@@ -25,6 +25,9 @@ export interface QuestionComposerOriginalSnapshot {
   acceptedAnswers: string[];
   youtubeUrl: string;
   solutionType: DraftSolutionLinkType;
+  modelAnswerText?: string;
+  topicId?: string | null;
+  topicKey?: string | null;
   points: number;
   moduleIndex: 1 | 2;
 }
@@ -41,6 +44,9 @@ export interface QuestionComposerSnapshot {
   moduleIndex?: ModuleIndex;
   youtubeUrl: string;
   solutionType?: DraftSolutionLinkType;
+  modelAnswerText?: string;
+  topicId?: string | null;
+  topicKey?: string | null;
   originalSnapshot?: QuestionComposerOriginalSnapshot | null;
 }
 
@@ -63,6 +69,10 @@ export interface AssessmentDraft extends IBaseAssessmentTiming {
   isFree?: boolean;
   requiresTeacherReview: boolean;
   requiresPassToUnlockNext?: boolean;
+  delayedAnswerReveal?: boolean;
+  answersRevealedManually?: boolean;
+  hideYoutubeSolutionInput?: boolean;
+  hideQuestionImageInput?: boolean;
   totalPoints: number;
   questions: IAdminAssessmentQuestion[];
   composerSnapshot?: QuestionComposerSnapshot;

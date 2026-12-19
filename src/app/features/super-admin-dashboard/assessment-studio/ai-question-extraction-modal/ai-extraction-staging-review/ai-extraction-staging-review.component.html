@@ -441,6 +441,43 @@
             </div>
           </div>
         }
+
+        <!-- R1 & R2: Topic Dropdown & Editable Step-by-Step Model Answer -->
+        <div class="pt-3 border-t border-surface-border/70 grid grid-cols-1 sm:grid-cols-2 gap-3">
+          @if (topicsService.topics().length > 0) {
+            <div>
+              <label class="block text-[11px] font-bold text-text-secondary mb-1">
+                {{ langService.isArabic() ? 'فرع السؤال:' : 'Math Topic:' }}
+              </label>
+              <select
+                [ngModel]="q.topicKey || ''"
+                (focus)="topicsService.loadTopics()"
+                (ngModelChange)="onStagedTopicChanged(q, $event)"
+                class="w-full px-2.5 py-1.5 rounded-xl border border-surface-border bg-surface-bg text-xs font-bold text-text-primary outline-none focus:border-brand-primary cursor-pointer"
+                data-testid="staged-question-topic-select"
+              >
+                <option value="">{{ langService.isArabic() ? '-- بدون تصنيف --' : '-- No Topic --' }}</option>
+                @for (t of topicsService.topics(); track t.id) {
+                  <option [value]="t.key">{{ langService.isArabic() ? t.nameAr : t.nameEn }}</option>
+                }
+              </select>
+            </div>
+          }
+
+          <div class="sm:col-span-2">
+            <label class="block text-[11px] font-bold text-text-secondary mb-1">
+              {{ langService.isArabic() ? 'الحل النموذجي بالخطوات (نص + LaTeX):' : 'Step-by-Step Model Answer (Text + LaTeX):' }}
+            </label>
+            <textarea
+              rows="2"
+              [ngModel]="q.model_answer_text || ''"
+              (ngModelChange)="onStagedModelAnswerChanged(q, $event)"
+              [placeholder]="langService.isArabic() ? 'خطوات الحل النموذجي (قابل للتعديل يدوياً)...' : 'Editable step-by-step model answer...'"
+              class="w-full px-3 py-1.5 rounded-xl border border-surface-border bg-surface-bg text-xs text-text-primary outline-none focus:border-brand-primary resize-y"
+              data-testid="staged-question-model-answer"
+            ></textarea>
+          </div>
+        </div>
       </div>
     }
   </div>

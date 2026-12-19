@@ -60,5 +60,9 @@ export interface AssessmentSettingsFormValue {
   isFree?: boolean;
   requiresTeacherReview: boolean;
   requiresPassToUnlockNext?: boolean;
+  delayedAnswerReveal?: boolean;
+  answersRevealedManually?: boolean;
+  hideYoutubeSolutionInput?: boolean;
+  hideQuestionImageInput?: boolean;
   xpReward?: number | null;
 }

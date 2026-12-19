@@ -41,7 +41,7 @@
                 </span>
               }
             } @else {
-              @if (q.pointsEarned === undefined) {
+              @if (q.pointsEarned === undefined || q.pointsEarned === null) {
                 <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 font-numeric">
                   <app-icon name="clock" [size]="14" />
                   <span>{{ langService.isArabic() ? 'بانتظار التصحيح اليدوي' : 'Pending Manual Review' }} ({{ q.points }} {{ langService.isArabic() ? 'درجات' : 'Pts' }})</span>
@@ -183,28 +183,108 @@
             </div>
           }
 
-          <!-- Essay Solution Images (Strictly per-question) -->
-          @if ((q.studentSolutionImages?.length ?? 0) > 0) {
-            <div class="mt-4 p-4 rounded-2xl bg-surface-bg border border-surface-border space-y-3">
-              <span class="text-xs font-bold text-text-primary block flex items-center gap-1.5">
-                <app-icon name="image" [size]="14" className="text-brand-primary" />
-                <span>{{ langService.isArabic() ? 'صور خطوات الحل:' : 'Solution Steps:' }}</span>
-              </span>
-              <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                @for (img of q.studentSolutionImages; track img.imageUrl) {
-                  <div
-                    (click)="requestImagePreview(img.imageUrl)"
-                    class="group relative aspect-video rounded-xl overflow-hidden border border-surface-border bg-black/5 hover:border-brand-primary transition-all cursor-pointer shadow-sm"
-                  >
-                    <img [src]="img.imageUrl" [alt]="langService.isArabic() ? 'حل الطالب' : 'Student Solution'" loading="lazy" decoding="async" class="w-full h-full object-cover group-hover:scale-105 transition-all" />
-                    <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-xs font-bold gap-1">
-                      <app-icon name="maximize" [size]="14" />
-                      <span>{{ langService.isArabic() ? 'تكبير الصورة' : 'Zoom Image' }}</span>
+          <!-- R2: Side-by-Side Essay Review (Student Photo + Grade vs Step-by-Step Model Answer) -->
+          @if (isEssayWithPhotos(q)) {
+            <div
+              class="mt-4 grid grid-cols-1 gap-4"
+              [class.lg:grid-cols-2]="!!q.modelAnswerText"
+              data-testid="essay-side-by-side-review"
+            >
+              <!-- Left Column: Student Uploaded Solution Photos & Grade -->
+              <div class="p-4 rounded-2xl bg-surface-bg border border-surface-border space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-black text-text-primary inline-flex items-center gap-1.5">
+                    <app-icon name="image" [size]="14" className="text-brand-primary" />
+                    <span>{{ langService.isArabic() ? 'حل الطالب المصوّر' : 'Student Uploaded Solution' }}</span>
+                  </span>
+                  @if (q.pointsEarned !== undefined && q.pointsEarned !== null) {
+                    <span class="px-2 py-0.5 rounded-full text-[11px] font-black bg-brand-primary/10 text-brand-primary font-numeric">
+                      {{ q.pointsEarned }} / {{ q.points }}
+                    </span>
+                  }
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  @for (img of q.studentSolutionImages; track img.imageUrl) {
+                    <div
+                      (click)="requestImagePreview(img.imageUrl)"
+                      class="group relative aspect-video rounded-xl overflow-hidden border border-surface-border bg-black/5 hover:border-brand-primary transition-all cursor-pointer shadow-sm"
+                    >
+                      <img [src]="img.imageUrl" [alt]="langService.isArabic() ? 'حل الطالب' : 'Student Solution'" loading="lazy" decoding="async" class="w-full h-full object-cover group-hover:scale-105 transition-all" />
+                      <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-xs font-bold gap-1">
+                        <app-icon name="maximize" [size]="14" />
+                        <span>{{ langService.isArabic() ? 'تكبير الصورة' : 'Zoom Image' }}</span>
+                      </div>
                     </div>
+                  }
+                </div>
+              </div>
+
+              <!-- Right Column: Teacher/AI Step-by-Step Model Answer -->
+              @if (q.modelAnswerText; as modelAns) {
+                <div class="p-4 rounded-2xl bg-emerald-500/5 border border-emerald-500/25 space-y-2.5">
+                  <span class="text-xs font-black text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1.5">
+                    <app-icon name="check-circle" [size]="14" />
+                    <span>{{ langService.isArabic() ? 'الحل النموذجي بالخطوات' : 'Step-by-Step Model Solution' }}</span>
+                  </span>
+                  <div class="text-xs text-text-primary leading-relaxed whitespace-pre-line">
+                    <app-math-formula [text]="modelAns" />
+                  </div>
+                </div>
+              }
+            </div>
+          } @else {
+            <!-- Non-Essay or Essay Without Photos: Step-by-Step Model Answer -->
+            @if ((q.studentSolutionImages?.length ?? 0) > 0) {
+              <div class="mt-4 p-4 rounded-2xl bg-surface-bg border border-surface-border space-y-3">
+                <span class="text-xs font-bold text-text-primary block flex items-center gap-1.5">
+                  <app-icon name="image" [size]="14" className="text-brand-primary" />
+                  <span>{{ langService.isArabic() ? 'صور خطوات الحل:' : 'Solution Steps:' }}</span>
+                </span>
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  @for (img of q.studentSolutionImages; track img.imageUrl) {
+                    <div
+                      (click)="requestImagePreview(img.imageUrl)"
+                      class="group relative aspect-video rounded-xl overflow-hidden border border-surface-border bg-black/5 hover:border-brand-primary transition-all cursor-pointer shadow-sm"
+                    >
+                      <img [src]="img.imageUrl" [alt]="langService.isArabic() ? 'حل الطالب' : 'Student Solution'" loading="lazy" decoding="async" class="w-full h-full object-cover group-hover:scale-105 transition-all" />
+                      <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-xs font-bold gap-1">
+                        <app-icon name="maximize" [size]="14" />
+                        <span>{{ langService.isArabic() ? 'تكبير الصورة' : 'Zoom Image' }}</span>
+                      </div>
+                    </div>
+                  }
+                </div>
+              </div>
+            }
+
+            @if (q.modelAnswerText; as modelAns) {
+              <div class="p-4 rounded-2xl bg-emerald-500/5 border border-emerald-500/25 space-y-2" data-testid="question-model-answer-box">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-black text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1.5">
+                    <app-icon name="book-open" [size]="14" />
+                    <span>{{ langService.isArabic() ? 'الحل النموذجي بالخطوات' : 'Step-by-Step Model Solution' }}</span>
+                  </span>
+                  @if (q.isCorrect !== false) {
+                    <button
+                      type="button"
+                      (click)="toggleModelAnswer(q.questionId)"
+                      class="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
+                    >
+                      {{
+                        isModelAnswerExpanded(q)
+                          ? (langService.isArabic() ? 'إخفاء الخطوات' : 'Hide Steps')
+                          : (langService.isArabic() ? 'عرض خطوات الحل' : 'Show Steps')
+                      }}
+                    </button>
+                  }
+                </div>
+                @if (isModelAnswerExpanded(q)) {
+                  <div class="text-xs text-text-primary leading-relaxed whitespace-pre-line pt-1">
+                    <app-math-formula [text]="modelAns" />
                   </div>
                 }
               </div>
-            </div>
+            }
           }
 
           <!-- Teacher Note on Question -->
@@ -239,6 +319,63 @@
               </span>
               <app-icon name="arrow-left" [size]="12" />
             </button>
+          }
+
+          <!-- R4: Post-Exam Only Report Issue Button -->
+          @if (canReportIssue()) {
+            <div class="pt-2 border-t border-surface-border/60">
+              @if (reportedQuestionIds().has(q.questionId)) {
+                <span class="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+                  <app-icon name="check-circle" [size]="13" />
+                  <span>{{ langService.isArabic() ? 'تم إرسال بلاغك للمعلمة للمراجعة' : 'Issue reported to teacher for review' }}</span>
+                </span>
+              } @else if (reportingQuestionId() === q.questionId) {
+                <div class="p-3 rounded-2xl bg-surface-bg border border-amber-500/30 space-y-2.5 animate-fade-in">
+                  <label class="block text-[11px] font-bold text-text-primary">
+                    {{ langService.isArabic() ? 'وضّح الخطأ أو الملاحظة على هذا السؤال:' : 'Describe the issue with this question:' }}
+                  </label>
+                  <textarea
+                    rows="2"
+                    [ngModel]="reportNoteText()"
+                    (ngModelChange)="reportNoteText.set($event)"
+                    [placeholder]="langService.isArabic() ? 'مثال: الإجابة الصحيحة مختلفة أو يوجد خطأ مطبعي...' : 'e.g. Correct option seems mismatched or typo in stem...'"
+                    class="w-full px-3 py-2 rounded-xl border border-surface-border bg-surface-card text-xs text-text-primary focus:border-amber-500 outline-none resize-none"
+                    data-testid="report-issue-textarea"
+                  ></textarea>
+                  @if (reportErrorText()) {
+                    <p class="text-[11px] font-bold text-rose-500">{{ reportErrorText() }}</p>
+                  }
+                  <div class="flex items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      (click)="cancelReportForm()"
+                      class="px-3 py-1.5 rounded-xl border border-surface-border text-[11px] font-bold text-text-secondary cursor-pointer"
+                    >
+                      {{ langService.isArabic() ? 'إلغاء' : 'Cancel' }}
+                    </button>
+                    <button
+                      type="button"
+                      [disabled]="reportSubmittingId() === q.questionId"
+                      (click)="submitIssueReport(q.questionId)"
+                      class="px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-black disabled:opacity-50 cursor-pointer"
+                      data-testid="submit-report-issue-btn"
+                    >
+                      {{ reportSubmittingId() === q.questionId ? (langService.isArabic() ? 'جارٍ الإرسال...' : 'Sending...') : (langService.isArabic() ? 'إرسال البلاغ' : 'Submit Report') }}
+                    </button>
+                  </div>
+                </div>
+              } @else {
+                <button
+                  type="button"
+                  (click)="openReportForm(q.questionId)"
+                  class="inline-flex items-center gap-1.5 text-[11px] font-bold text-text-muted hover:text-amber-600 dark:hover:text-amber-400 transition-colors cursor-pointer"
+                  data-testid="open-report-issue-btn"
+                >
+                  <app-icon name="alert-triangle" [size]="12" />
+                  <span>{{ langService.isArabic() ? 'الإبلاغ عن خطأ في السؤال' : 'Report Issue' }}</span>
+                </button>
+              }
+            </div>
           }
         </div>
       }
@@ -345,6 +482,19 @@
                       </span>
                     </div>
                   }
+                </div>
+              }
+
+              <!-- R2: Step-by-Step Model Answer in Mistakes Tab -->
+              @if (mistake.modelAnswerText; as mistakeModelAns) {
+                <div class="p-4 rounded-2xl bg-emerald-500/5 border border-emerald-500/25 space-y-1.5" data-testid="mistake-model-answer-box">
+                  <span class="text-xs font-black text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1.5">
+                    <app-icon name="book-open" [size]="14" />
+                    <span>{{ langService.isArabic() ? 'الحل النموذجي بالخطوات:' : 'Step-by-Step Model Solution:' }}</span>
+                  </span>
+                  <div class="text-xs text-text-primary leading-relaxed whitespace-pre-line">
+                    <app-math-formula [text]="mistakeModelAns" />
+                  </div>
                 </div>
               }
 

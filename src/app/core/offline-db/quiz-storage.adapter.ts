@@ -122,6 +122,10 @@ export function buildActiveQuizRecordFromStart(
     idempotencyKey: data.idempotencyKey || cached?.idempotencyKey || undefined,
     title: asm.title_ar || asm.titleAr || data.title || cached?.title || 'Interactive Assessment',
     unitId: asm.unit_package_id || asm.unit_id || data.unit_id || cached?.unitId,
+    graphCalculator:
+      (asm.graph_calculator ?? asm.graphCalculator ?? asm.calculator_mode ?? cached?.graphCalculator) === 'DESMOS'
+        ? 'DESMOS'
+        : 'NONE',
     referenceSheetUrl: optimizeCloudinaryUrl(
       asm.reference_sheet_url ||
         asm.referenceSheetUrl ||

@@ -9,6 +9,7 @@ import {
   IEnrolledUnitCardData
 } from '../../../shared/components/enrolled-unit-card/enrolled-unit-card.component';
 import { YoutubeSolutionModalComponent } from '../../../shared/components/youtube-solution-modal/youtube-solution-modal.component';
+import { XpSourceBreakdownComponent } from '../../../shared/components/xp-source-breakdown/xp-source-breakdown.component';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
 import { SwrCacheService } from '../../../core/services/swr-cache.service';
 import { UiReloadStateService } from '../../../core/services/ui-reload-state.service';
@@ -40,6 +41,7 @@ import {
     AppIconComponent,
     EnrolledUnitCardComponent,
     YoutubeSolutionModalComponent,
+    XpSourceBreakdownComponent,
     ChildSubmissionsReportComponent
   ],
   templateUrl: './child-academic-monitor.component.html',
@@ -202,6 +204,7 @@ export class ChildAcademicMonitorComponent implements OnDestroy {
         category = 'EXAM';
       }
 
+      const isResultLocked = Boolean(s.isResultLocked || s.status === 'RESULT_LOCKED');
       return {
         submissionId: s.submissionId || s._id,
         assessmentTitleAr: s.titleAr || s.assessmentTitleAr || 'تقييم دراسي',
@@ -210,19 +213,23 @@ export class ChildAcademicMonitorComponent implements OnDestroy {
         unitTitleEn: sanitizeEnglishText(s.unitTitleEn, s.unitTitleAr, 'General Assessment'),
         unitId: s.unitPackageId || s.unitId,
         category,
-        scorePercentage: s.percentage ?? s.scorePercentage ?? 0,
-        finalTotalScore: s.finalTotalScore ?? s.final_total_score ?? 0,
+        scorePercentage: isResultLocked ? null : (s.percentage ?? s.scorePercentage ?? 0),
+        finalTotalScore: isResultLocked ? null : (s.finalTotalScore ?? s.final_total_score ?? 0),
         maxScore: s.totalPoints ?? s.maxScore ?? 10,
         gradedAt: s.gradedAt || s.submittedAt || '',
         status: s.status || (s.result_visibility === 'HIDDEN_PENDING_TEACHER' ? 'PENDING_REVIEW' : 'PUBLISHED'),
-        isPendingReview: s.isPendingReview ?? (s.result_visibility === 'HIDDEN_PENDING_TEACHER'),
+        isPendingReview: !isResultLocked && (s.isPendingReview ?? (s.result_visibility === 'HIDDEN_PENDING_TEACHER')),
         isInProgress: s.isInProgress ?? (s.sync_queue_status === 'IN_PROGRESS'),
-        teacherNote: s.teacherFeedbackNotes || s.teacherNote,
-        mistakeCases: (s.customMistakeCases || s.mistakeCases || []).map((m: any, idx: number) => ({
-          questionOrder: m.questionOrder ?? idx + 1,
-          errorNote: m.errorNote || m.error_note || '',
-          youtubeSolutionUrl: m.youtubeSolutionUrl || m.youtube_solution_url
-        }))
+        isResultLocked,
+        resultLockedUntil: s.resultLockedUntil || s.result_locked_until || null,
+        teacherNote: isResultLocked ? undefined : (s.teacherFeedbackNotes || s.teacherNote),
+        mistakeCases: isResultLocked
+          ? []
+          : (s.customMistakeCases || s.mistakeCases || []).map((m: any, idx: number) => ({
+              questionOrder: m.questionOrder ?? idx + 1,
+              errorNote: m.errorNote || m.error_note || '',
+              youtubeSolutionUrl: m.youtubeSolutionUrl || m.youtube_solution_url
+            }))
       };
     });
 
@@ -321,6 +328,7 @@ export class ChildAcademicMonitorComponent implements OnDestroy {
       },
       overallWatchPercentage: data.attendanceMetrics?.overallWatchPercentage ?? data.overallWatchPercentage ?? 0,
       totalXp: data.student?.totalXp ?? data.totalXp ?? 0,
+      xpBreakdown: data.xpBreakdown || null,
       units: mappedUnits,
       submissions: mappedSubmissions
     };

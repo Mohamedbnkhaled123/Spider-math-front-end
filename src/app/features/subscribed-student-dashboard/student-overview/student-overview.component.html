@@ -89,9 +89,16 @@
     </div>
 
     <!-- Card 2: XP Progress Ring -->
-    <div class="spider-rim-glass-card p-3.5 sm:p-6 rounded-2xl sm:rounded-3xl flex flex-col justify-between relative overflow-hidden hover:-translate-y-1 transition-all duration-300">
+    <div
+      (click)="toggleXpBreakdown()"
+      class="spider-rim-glass-card p-3.5 sm:p-6 rounded-2xl sm:rounded-3xl flex flex-col justify-between relative overflow-hidden hover:-translate-y-1 transition-all duration-300 cursor-pointer"
+      data-testid="student-xp-kpi-card"
+    >
       <div class="flex items-center justify-between mb-2">
         <span class="text-[11px] sm:text-xs font-bold text-text-secondary leading-tight">{{ langService.isArabic() ? 'نقاط التميز' : 'XP Points' }}</span>
+        <span class="text-[10px] font-bold text-brand-primary">
+          {{ isXpBreakdownExpanded() ? (langService.isArabic() ? 'إخفاء التحليل' : 'Hide') : (langService.isArabic() ? 'تحليل المصدر' : 'Sources') }}
+        </span>
       </div>
       <div class="flex items-center gap-2 sm:gap-3">
         <div class="relative w-11 h-11 sm:w-14 sm:h-14 shrink-0 flex items-center justify-center">
@@ -195,6 +202,15 @@
       </div>
     </div>
   </section>
+
+  <!-- XP Source Breakdown (Expandable or visible when student clicks XP card) -->
+  @if (isXpBreakdownExpanded()) {
+    <app-xp-source-breakdown
+      [breakdown]="xpBreakdown()"
+      [isLoading]="isLoadingXpBreakdown()"
+      [compact]="true"
+    />
+  }
 
   <!-- ========================================================================= -->
   <!-- Coming Soon Banner or Active Units, Lectures, Quizzes, Grades & Catalog   -->

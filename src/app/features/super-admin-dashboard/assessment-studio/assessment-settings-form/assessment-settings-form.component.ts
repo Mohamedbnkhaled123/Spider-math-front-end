@@ -140,6 +140,13 @@ export class AssessmentSettingsFormComponent {
     this.patchField(patch.key, patch.value);
   }
 
+  onChildFieldsPatched(patch: Partial<AssessmentSettingsFormValue>): void {
+    this.formValueChange.emit({
+      ...this.formValue(),
+      ...patch
+    });
+  }
+
   isAttemptSelected(val: number): boolean {
     const current = this.formValue().maxAttempts;
     return val === 99 ? current >= 90 : current === val;

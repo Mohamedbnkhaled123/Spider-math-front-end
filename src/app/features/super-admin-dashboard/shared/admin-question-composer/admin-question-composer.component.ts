@@ -18,6 +18,7 @@ import {
 } from '../../../../shared/components/visual-math-editor/visual-math-editor.component';
 import { IVisualMathEditorTarget } from '../../../../shared/components/math-virtual-keyboard/math-virtual-keyboard.models';
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
+import { IMathTopicItem } from '../../../../core/services/math-topics.service';
 
 export type AdminQuestionComposerMode = 'create' | 'inline-edit';
 export type AdminQuestionDraftType = 'MCQ' | 'INPUT_TEXT' | 'ESSAY';
@@ -32,6 +33,9 @@ export interface AdminQuestionComposerDraft {
   acceptedAnswers: string[];
   youtubeUrl: string;
   solutionType: AdminSolutionLinkType;
+  modelAnswerText?: string;
+  topicId?: string | null;
+  topicKey?: string | null;
   points: number;
   moduleIndex: 1 | 2;
 }
@@ -63,11 +67,16 @@ export class AdminQuestionComposerComponent {
   readonly useExternalLightbox = input<boolean>(false);
   readonly originalSnapshot = input<AdminQuestionComposerDraft | null>(null);
   readonly canUndoToOriginal = input<boolean>(false);
+  readonly hideYoutubeSolutionInput = input<boolean>(false);
+  readonly hideQuestionImageInput = input<boolean>(false);
+  readonly topics = input<ReadonlyArray<IMathTopicItem>>([]);
+  readonly isGeneratingSolution = input<boolean>(false);
 
   readonly draftChange = output<AdminQuestionComposerDraft>();
   readonly saveRequested = output<void>();
   readonly cancelRequested = output<void>();
   readonly undoToOriginalRequested = output<void>();
+  readonly generateAiSolutionRequested = output<void>();
   readonly pasted = output<string>();
   readonly mcqKeyChanged = output<void>();
   readonly manualSliceRequested = output<void>();
@@ -126,6 +135,16 @@ export class AdminQuestionComposerComponent {
     const parsed = Number(raw);
     const normalized = Number.isFinite(parsed) ? Math.max(1, Math.min(50, parsed)) : 1;
     this.updateField('points', normalized);
+  }
+
+  onTopicSelected(topicKey: string): void {
+    const cleanKey = (topicKey || '').trim() || null;
+    const matched = cleanKey ? this.topics().find((t) => t.key === cleanKey) : null;
+    this.draftChange.emit({
+      ...this.draft(),
+      topicKey: cleanKey,
+      topicId: matched?.id || null
+    });
   }
 
   getOptionPrefix(index: number): string {

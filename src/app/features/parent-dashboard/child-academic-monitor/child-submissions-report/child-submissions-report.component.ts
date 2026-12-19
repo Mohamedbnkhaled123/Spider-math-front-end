@@ -163,11 +163,11 @@ export class ChildSubmissionsReportComponent {
     const exams = subs.filter(s => s.category === 'EXAM');
 
     const getGraded = (items: ChildSubmissionSummary[]) =>
-      items.filter(i => !i.isPendingReview && !i.isInProgress);
+      items.filter(i => !i.isPendingReview && !i.isInProgress && !i.isResultLocked && i.scorePercentage !== null);
 
     const calcAvg = (gradedItems: ChildSubmissionSummary[]) => {
       if (gradedItems.length === 0) return 0;
-      const sum = gradedItems.reduce((acc, curr) => acc + curr.scorePercentage, 0);
+      const sum = gradedItems.reduce((acc, curr) => acc + (curr.scorePercentage ?? 0), 0);
       return Math.round(sum / gradedItems.length);
     };
 
@@ -200,6 +200,20 @@ export class ChildSubmissionsReportComponent {
   requestYoutubeSolution(url?: string | null): void {
     if (url) {
       this.youtubeSolutionRequested.emit(url);
+    }
+  }
+
+  formatRevealTime(iso?: string | null): string {
+    if (!iso) return '';
+    try {
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) return '';
+      return d.toLocaleString(this.langService.isArabic() ? 'ar-EG' : 'en-US', {
+        dateStyle: 'medium',
+        timeStyle: 'short'
+      });
+    } catch {
+      return '';
     }
   }
 }

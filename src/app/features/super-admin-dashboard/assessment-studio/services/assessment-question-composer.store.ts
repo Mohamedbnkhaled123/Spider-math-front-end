@@ -32,6 +32,9 @@ export class AssessmentQuestionComposerStore {
   readonly newQuestionModuleIndex = signal<1 | 2>(1);
   readonly newQuestionYoutubeUrl = signal<string>('');
   readonly newQuestionSolutionType = signal<'VIDEO' | 'POST'>('VIDEO');
+  readonly newQuestionModelAnswerText = signal<string>('');
+  readonly newQuestionTopicId = signal<string | null>(null);
+  readonly newQuestionTopicKey = signal<string | null>(null);
   readonly editingQuestionId = signal<string | null>(null);
   readonly composerOriginalSnapshot = signal<AdminQuestionComposerDraft | null>(null);
   wasComposerEmptyBeforeLastChange = false;
@@ -49,6 +52,9 @@ export class AssessmentQuestionComposerStore {
       acceptedAnswers: this.newQuestionAcceptedAnswers(),
       youtubeUrl: this.newQuestionYoutubeUrl(),
       solutionType: this.newQuestionSolutionType(),
+      modelAnswerText: this.newQuestionModelAnswerText(),
+      topicId: this.newQuestionTopicId(),
+      topicKey: this.newQuestionTopicKey(),
       points: this.newQuestionPoints(),
       moduleIndex: this.newQuestionModuleIndex()
     };
@@ -64,6 +70,8 @@ export class AssessmentQuestionComposerStore {
     if (cur.correctIndex !== snap.correctIndex) return true;
     if ((cur.youtubeUrl || '') !== (snap.youtubeUrl || '')) return true;
     if (cur.solutionType !== snap.solutionType) return true;
+    if ((cur.modelAnswerText || '') !== (snap.modelAnswerText || '')) return true;
+    if ((cur.topicKey || null) !== (snap.topicKey || null)) return true;
     if (cur.points !== snap.points) return true;
     if (cur.moduleIndex !== snap.moduleIndex) return true;
     if (cur.options.length !== snap.options.length) return true;
@@ -90,6 +98,9 @@ export class AssessmentQuestionComposerStore {
           : [''],
       youtubeUrl: draft.youtubeUrl || '',
       solutionType: draft.solutionType === 'POST' ? 'POST' : 'VIDEO',
+      modelAnswerText: draft.modelAnswerText || '',
+      topicId: draft.topicId || null,
+      topicKey: draft.topicKey || null,
       points: Number.isFinite(draft.points) ? draft.points : 5,
       moduleIndex: draft.moduleIndex === 2 ? 2 : 1
     };
@@ -124,6 +135,9 @@ export class AssessmentQuestionComposerStore {
     }
     this.newQuestionYoutubeUrl.set('');
     this.newQuestionSolutionType.set('VIDEO');
+    this.newQuestionModelAnswerText.set('');
+    this.newQuestionTopicId.set(null);
+    this.newQuestionTopicKey.set(null);
     this.composerOriginalSnapshot.set(null);
     this.wasComposerEmptyBeforeLastChange = false;
   }
@@ -150,6 +164,9 @@ export class AssessmentQuestionComposerStore {
     this.newQuestionSolutionType.set(
       yt.includes('/post/') || yt.includes('/community') ? 'POST' : 'VIDEO'
     );
+    this.newQuestionModelAnswerText.set(q.explanationAr || '');
+    this.newQuestionTopicId.set(q.topicId || null);
+    this.newQuestionTopicKey.set(q.topicKey || null);
     this.composerOriginalSnapshot.set(this.cloneComposerDraft(this.composerDraft()));
     this.wasComposerEmptyBeforeLastChange = false;
   }
@@ -169,6 +186,9 @@ export class AssessmentQuestionComposerStore {
     this.newQuestionAcceptedAnswers.set(next.acceptedAnswers);
     this.newQuestionYoutubeUrl.set(next.youtubeUrl);
     this.newQuestionSolutionType.set(next.solutionType);
+    this.newQuestionModelAnswerText.set(next.modelAnswerText ?? '');
+    this.newQuestionTopicId.set(next.topicId ?? null);
+    this.newQuestionTopicKey.set(next.topicKey ?? null);
     this.newQuestionPoints.set(next.points);
     return {
       imageChanged: Boolean(next.imageUrl && next.imageUrl !== prevImg),
@@ -201,6 +221,9 @@ export class AssessmentQuestionComposerStore {
     this.newQuestionAcceptedAnswers.set(restored.acceptedAnswers);
     this.newQuestionYoutubeUrl.set(restored.youtubeUrl);
     this.newQuestionSolutionType.set(restored.solutionType);
+    this.newQuestionModelAnswerText.set(restored.modelAnswerText || '');
+    this.newQuestionTopicId.set(restored.topicId || null);
+    this.newQuestionTopicKey.set(restored.topicKey || null);
     this.newQuestionPoints.set(restored.points);
     this.newQuestionModuleIndex.set(restored.moduleIndex);
     this.wasComposerEmptyBeforeLastChange = false;
@@ -225,6 +248,9 @@ export class AssessmentQuestionComposerStore {
           : undefined,
       points,
       moduleIndex: (isMultiModule ? (this.newQuestionModuleIndex() === 2 ? 2 : 1) : 1) as 1 | 2,
+      topicId: this.newQuestionTopicId() || null,
+      topicKey: this.newQuestionTopicKey() || null,
+      explanationAr: (this.newQuestionModelAnswerText() || '').trim(),
       youtubeSolutionUrl: (this.newQuestionYoutubeUrl() || '').trim() || null
     };
   }
@@ -242,6 +268,9 @@ export class AssessmentQuestionComposerStore {
       moduleIndex: this.newQuestionModuleIndex(),
       youtubeUrl: this.newQuestionYoutubeUrl(),
       solutionType: this.newQuestionSolutionType(),
+      modelAnswerText: this.newQuestionModelAnswerText(),
+      topicId: this.newQuestionTopicId(),
+      topicKey: this.newQuestionTopicKey(),
       originalSnapshot: this.composerOriginalSnapshot()
         ? this.cloneComposerDraft(this.composerOriginalSnapshot()!)
         : null
@@ -271,6 +300,9 @@ export class AssessmentQuestionComposerStore {
       this.newQuestionPoints.set(snapshot.points ?? 5);
       this.newQuestionModuleIndex.set(snapshot.moduleIndex ?? 1);
       this.newQuestionYoutubeUrl.set(snapshot.youtubeUrl || '');
+      this.newQuestionModelAnswerText.set(snapshot.modelAnswerText || '');
+      this.newQuestionTopicId.set(snapshot.topicId || null);
+      this.newQuestionTopicKey.set(snapshot.topicKey || null);
       this.newQuestionSolutionType.set(
         snapshot.solutionType === 'POST'
           ? 'POST'

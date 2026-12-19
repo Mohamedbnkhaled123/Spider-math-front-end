@@ -15,9 +15,37 @@ import { cleanOptionText } from '../../../../shared/utils/option-formatter.util'
 import { sanitizeMcqOptionsForSave } from '../../shared/admin-math-answer.util';
 import { AdminQuestionComposerDraft } from '../../shared/admin-question-composer/admin-question-composer.component';
 import { AssessmentItem, AssessmentSettingsFormValue } from '../assessment-studio.models';
+import {
+  extractAssessmentHttpErrorHelper,
+  validateAssessmentBeforeSaveHelper,
+  validateQuestionDraftHelper
+} from './assessment-studio-validators.helper';
 
 const ADMIN_ASM_CACHE_PREFIX = 'admin_asm_';
 const ADMIN_ASM_CACHE_TTL_MS = 60_000;
+
+export interface IQuestionIssueReportItem {
+  id: string;
+  assessmentId: string;
+  assessmentTitleAr: string;
+  assessmentTitleEn: string;
+  curriculum: string | null;
+  gradeLevel: string | null;
+  academicTerm: string | null;
+  questionId: string;
+  questionOrder: number | null;
+  questionTextSnippet: string;
+  questionType: string | null;
+  submissionId: string;
+  studentId: string;
+  studentName: string;
+  studentCode: string;
+  note: string;
+  status: 'OPEN' | 'RESOLVED' | 'DISMISSED';
+  resolutionNote: string | null;
+  resolvedAt: string | null;
+  createdAt: string;
+}
 
 @Injectable({ providedIn: 'root' })
 export class AssessmentStudioService {
@@ -103,6 +131,54 @@ export class AssessmentStudioService {
     return this.http.delete(`/api/v1/admin/assessments/${id}`);
   }
 
+  revealAnswersNow(
+    id: string
+  ): Observable<{ success: boolean; data: any; notifiedStudentsCount?: number; message?: string }> {
+    return this.http.post<{
+      success: boolean;
+      data: any;
+      notifiedStudentsCount?: number;
+      message?: string;
+    }>(`/api/v1/admin/assessments/${id}/reveal-now`, {});
+  }
+
+  generateAiStepByStepSolution(payload: {
+    questionText: string;
+    questionType: 'MCQ' | 'INPUT_TEXT' | 'ESSAY' | 'ESSAY_PHOTO';
+    options?: string[];
+    correctOptionIndex?: number;
+    acceptedAnswers?: string[];
+    curriculum?: string;
+    gradeLevel?: string;
+  }): Observable<{ success: boolean; data: { model_answer_text: string } }> {
+    return this.http.post<{ success: boolean; data: { model_answer_text: string } }>(
+      '/api/v1/admin/assessments/ai-generate-solution',
+      payload
+    );
+  }
+
+  fetchIssueReports(status?: string): Observable<{
+    success: boolean;
+    data: { items: IQuestionIssueReportItem[]; totalCount: number; openCount: number };
+  }> {
+    const query = status && status !== 'ALL' ? `?status=${encodeURIComponent(status)}` : '';
+    return this.http.get<{
+      success: boolean;
+      data: { items: IQuestionIssueReportItem[]; totalCount: number; openCount: number };
+    }>(`/api/v1/admin/assessments/issue-reports${query}`);
+  }
+
+  resolveIssueReport(
+    reportId: string,
+    status: 'OPEN' | 'RESOLVED' | 'DISMISSED',
+    resolutionNote?: string
+  ): Observable<{ success: boolean; data: any }> {
+    return this.http.patch<{ success: boolean; data: any }>(
+      `/api/v1/admin/assessments/issue-reports/${reportId}`,
+      { status, ...(resolutionNote ? { resolution_note: resolutionNote } : {}) }
+    );
+  }
+
   mapDocToAssessmentItem(a: any): AssessmentItem {
     let fromIso: string | null = null;
     let untilIso: string | null = null;
@@ -164,6 +240,10 @@ export class AssessmentStudioService {
       requiresTeacherReview: !!(a.requires_teacher_review ?? a.requiresTeacherReview),
       requiresPassToUnlockNext:
         a.requires_pass_to_unlock_next !== false && a.requiresPassToUnlockNext !== false,
+      delayedAnswerReveal: !!(a.delayed_answer_reveal ?? a.delayedAnswerReveal),
+      answersRevealedManually: !!(a.answers_revealed_manually ?? a.answersRevealedManually),
+      hideYoutubeSolutionInput: !!(a.hide_youtube_solution_input ?? a.hideYoutubeSolutionInput),
+      hideQuestionImageInput: !!(a.hide_question_image_input ?? a.hideQuestionImageInput),
       submissionsCount: a.submissions_count || 0,
       questions: (a.questions || []).map((q: any, idx: number) => ({
         id: q._id ? q._id.toString() : q.id || `q_${idx}`,
@@ -178,6 +258,8 @@ export class AssessmentStudioService {
         ),
         points: q.points || 5,
         moduleIndex: q.module_index === 2 || q.moduleIndex === 2 ? 2 : 1,
+        topicId: q.topic_id ? q.topic_id.toString() : q.topicId || null,
+        topicKey: q.topic_key || q.topicKey || null,
         explanationAr: q.model_answer_text || q.explanation_ar || '',
         youtubeSolutionUrl: q.youtube_solution_url || q.youtubeSolutionUrl || null
       }))
@@ -216,6 +298,13 @@ export class AssessmentStudioService {
       requiresTeacherReview: draft.requiresTeacherReview ?? baseItem.requiresTeacherReview,
       requiresPassToUnlockNext:
         draft.requiresPassToUnlockNext ?? baseItem.requiresPassToUnlockNext ?? true,
+      delayedAnswerReveal: draft.delayedAnswerReveal ?? baseItem.delayedAnswerReveal ?? false,
+      answersRevealedManually:
+        draft.answersRevealedManually ?? baseItem.answersRevealedManually ?? false,
+      hideYoutubeSolutionInput:
+        draft.hideYoutubeSolutionInput ?? baseItem.hideYoutubeSolutionInput ?? false,
+      hideQuestionImageInput:
+        draft.hideQuestionImageInput ?? baseItem.hideQuestionImageInput ?? false,
       questions: draftQuestions,
       totalPoints:
         draft.totalPoints || draftQuestions.reduce((sum, q) => sum + (q.points || 1), 0)
@@ -264,6 +353,9 @@ export class AssessmentStudioService {
       is_free: isHw ? false : !!form.isFree,
       requires_teacher_review: isHw ? true : (form.requiresTeacherReview ?? false),
       requires_pass_to_unlock_next: form.requiresPassToUnlockNext !== false,
+      delayed_answer_reveal: !!form.delayedAnswerReveal,
+      hide_youtube_solution_input: !!form.hideYoutubeSolutionInput,
+      hide_question_image_input: !!form.hideQuestionImageInput,
       is_published: true,
       questions: []
     };
@@ -334,6 +426,10 @@ export class AssessmentStudioService {
         ? true
         : !!asm.requiresTeacherReview,
       requires_pass_to_unlock_next: asm.requiresPassToUnlockNext !== false,
+      delayed_answer_reveal: !!asm.delayedAnswerReveal,
+      answers_revealed_manually: !!asm.answersRevealedManually,
+      hide_youtube_solution_input: !!asm.hideYoutubeSolutionInput,
+      hide_question_image_input: !!asm.hideQuestionImageInput,
       questions: asm.questions.map((q, idx) =>
         this.mapQuestionToBackend(q, idx, isMultiMod, isArabic, sanitizeDuplicateMcq)
       )
@@ -392,113 +488,25 @@ export class AssessmentStudioService {
         : undefined,
       points: Math.max(1, Math.min(50, Number(q.points || 1))),
       module_index: isMultiMod ? (q.moduleIndex === 2 ? 2 : 1) : 1,
+      topic_id: q.topicId && /^[0-9a-fA-F]{24}$/.test(q.topicId) ? q.topicId : null,
+      topic_key: (q.topicKey || '').trim().toLowerCase() || null,
       model_answer_text: (q.explanationAr || '').trim(),
       youtube_solution_url: (q.youtubeSolutionUrl || '').trim() || null
     };
   }
 
   validateQuestionDraft(draft: AdminQuestionComposerDraft, isArabic: boolean): string | null {
-    const text = (draft.textAr || '').trim();
-    if (!text && !draft.imageUrl) {
-      return isArabic ? 'أدخل نص السؤال أو صورته' : 'Enter question text or image';
-    }
-    if (draft.type === 'MCQ') {
-      const trimmedOpts = (draft.options || []).map((o) => (o || '').trim());
-      if (trimmedOpts.some((o) => !o)) {
-        return isArabic ? 'املأ جميع الخيارات الأربعة' : 'Fill all 4 options';
-      }
-      if (new Set(trimmedOpts).size < trimmedOpts.length) {
-        return isArabic ? 'الخيارات يجب أن تكون مختلفة' : 'Options must be unique';
-      }
-    } else if (draft.type === 'INPUT_TEXT') {
-      const validAccepted = (draft.acceptedAnswers || []).map((a) => (a || '').trim()).filter(Boolean);
-      if (validAccepted.length === 0) {
-        return isArabic ? 'أضف إجابة مقبولة' : 'Add accepted answer';
-      }
-    }
-    return null;
+    return validateQuestionDraftHelper(draft, isArabic);
   }
 
   validateAssessmentBeforeSave(
     asm: AssessmentItem,
     isArabic: boolean
   ): { error: string; tab: 'SETTINGS' | 'QUESTIONS' } | null {
-    const rawTitle = (asm.titleAr || asm.titleEn || '').trim();
-    if (!rawTitle) {
-      return {
-        error: isArabic ? 'أدخل عنوان الامتحان' : 'Enter assessment title',
-        tab: 'SETTINGS'
-      };
-    }
-
-    if (asm.isScheduled) {
-      if (!asm.availableFrom && !asm.availableUntil) {
-        return { error: 'اضبط موعد الجدولة.', tab: 'SETTINGS' };
-      }
-      if (asm.availableFrom && asm.availableUntil) {
-        const fromDate = new Date(asm.availableFrom);
-        const untilDate = new Date(asm.availableUntil);
-        if (isNaN(fromDate.getTime()) || isNaN(untilDate.getTime())) {
-          return {
-            error: isArabic ? 'تاريخ الجدولة غير صالح' : 'Invalid schedule date',
-            tab: 'SETTINGS'
-          };
-        }
-        if (untilDate <= fromDate) {
-          return { error: 'يجب أن يلي الإغلاق البدء.', tab: 'SETTINGS' };
-        }
-      }
-    }
-
-    if (!asm.questions || asm.questions.length === 0) {
-      return {
-        error: isArabic ? 'أضف سؤالاً واحداً على الأقل' : 'Add at least one question',
-        tab: 'QUESTIONS'
-      };
-    }
-
-    for (const q of asm.questions) {
-      if (q.type === 'MCQ') {
-        const opts = (q.options || []).map((o) => (o || '').trim());
-        if (opts.length < 2) {
-          return { error: `س${q.order}: أضف خيارين على الأقل`, tab: 'QUESTIONS' };
-        }
-        if (opts.some((o) => !o)) {
-          return { error: `س${q.order}: املأ جميع الخيارات`, tab: 'QUESTIONS' };
-        }
-        if (new Set(opts).size < opts.length) {
-          return { error: `س${q.order}: الخيارات متطابقة`, tab: 'QUESTIONS' };
-        }
-        if (
-          q.correctOptionIndex === undefined ||
-          q.correctOptionIndex === null ||
-          q.correctOptionIndex < 0 ||
-          q.correctOptionIndex >= opts.length
-        ) {
-          return { error: `س${q.order}: حدد الإجابة الصحيحة`, tab: 'QUESTIONS' };
-        }
-      } else if (q.type === 'INPUT_TEXT') {
-        const answers = (q.acceptedAnswers || []).map((a) => (a || '').trim()).filter(Boolean);
-        if (answers.length === 0) {
-          return { error: `س${q.order}: أضف إجابة مقبولة`, tab: 'QUESTIONS' };
-        }
-      }
-    }
-
-    return null;
+    return validateAssessmentBeforeSaveHelper(asm, isArabic);
   }
 
   extractHttpError(err: any, fallback: string, isArabic: boolean): string {
-    let errorMsg = err?.error?.error?.message || err?.error?.message;
-    if (err?.error?.error?.details && Array.isArray(err.error.error.details)) {
-      const first = err.error.error.details[0];
-      if (first?.message) errorMsg = first.message;
-    }
-    if (err?.name === 'TimeoutError') {
-      return isArabic
-        ? 'انتهت مهلة حفظ الامتحان، يرجى التحقق من الاتصال والمحاولة مرة أخرى.'
-        : 'Save request timed out. Please check your connection and try again.';
-    }
-    return errorMsg || fallback;
+    return extractAssessmentHttpErrorHelper(err, fallback, isArabic);
   }
 }

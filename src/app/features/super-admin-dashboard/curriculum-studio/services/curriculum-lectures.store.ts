@@ -39,6 +39,7 @@ export class CurriculumLecturesStore {
   readonly isLectureModalOpen = signal<boolean>(false);
   readonly isEditLectureModalOpen = signal<boolean>(false);
   readonly isSavingLecture = signal<boolean>(false);
+  readonly dismissedMissingPdfLectureIds = signal<Set<string>>(new Set());
   readonly editingLectureId = signal<string>('');
   readonly activeUnitForLecture = signal<UnitPackageAdminItem | null>(null);
   readonly lectureForm = signal<LectureFormValue>(emptyLectureForm());
@@ -425,6 +426,21 @@ export class CurriculumLecturesStore {
     this.visibleAssessmentsByUnit.update((map) => {
       const next = { ...map };
       delete next[unitId];
+      return next;
+    });
+  }
+
+  shouldShowMissingPdfWarning = (lec: LectureAdminItem): boolean => {
+    const hasPdf =
+      Boolean(lec.googleDrivePdfFileId?.trim()) ||
+      (Array.isArray(lec.pdfMaterials) && lec.pdfMaterials.some((p) => Boolean(p.fileId?.trim())));
+    return !hasPdf && !this.dismissedMissingPdfLectureIds().has(lec.id);
+  };
+
+  dismissMissingPdfWarning(lectureId: string): void {
+    this.dismissedMissingPdfLectureIds.update((prev) => {
+      const next = new Set(prev);
+      next.add(lectureId);
       return next;
     });
   }

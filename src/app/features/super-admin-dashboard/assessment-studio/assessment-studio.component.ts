@@ -26,6 +26,7 @@ import { AssessmentDraft } from '../../../core/offline-db/assessment-draft.model
 import { UiLayoutService } from '../../../core/services/ui-layout.service';
 import { UiReloadStateService } from '../../../core/services/ui-reload-state.service';
 import { ScrollRestorationService } from '../../../core/services/scroll-restoration.service';
+import { MathTopicsService } from '../../../core/services/math-topics.service';
 import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.component';
 import { ISliceResult } from '../../../shared/components/manual-image-slicer-modal/manual-image-slicer-modal.models';
 import {
@@ -41,11 +42,13 @@ import {
   formatAssessmentScheduleIso,
   formatDraftTimestamp
 } from './assessment-studio-drafts.helper';
-import { AssessmentStudioService } from './services/assessment-studio.service';
+import { AssessmentStudioService, IQuestionIssueReportItem } from './services/assessment-studio.service';
 import { AssessmentEditorStore } from './services/assessment-editor.store';
 import { AssessmentStudioCatalogStore } from './services/assessment-studio-catalog.store';
 import { AssessmentCreateModalComponent } from './assessment-create-modal/assessment-create-modal.component';
 import { AssessmentEditorModalComponent } from './assessment-editor-modal/assessment-editor-modal.component';
+import { MathTopicsManagerModalComponent } from './math-topics-manager-modal/math-topics-manager-modal.component';
+import { AssessmentIssueReportsModalComponent } from './assessment-issue-reports-modal/assessment-issue-reports-modal.component';
 
 @Component({
   selector: 'app-assessment-studio',
@@ -57,7 +60,9 @@ import { AssessmentEditorModalComponent } from './assessment-editor-modal/assess
     AdminDraftBannerComponent,
     AdminConfirmDialogComponent,
     AssessmentCreateModalComponent,
-    AssessmentEditorModalComponent
+    AssessmentEditorModalComponent,
+    MathTopicsManagerModalComponent,
+    AssessmentIssueReportsModalComponent
   ],
   providers: [AssessmentEditorStore, AssessmentStudioCatalogStore],
   templateUrl: './assessment-studio.component.html',
@@ -72,8 +77,18 @@ export class AssessmentStudioComponent implements OnInit, OnDestroy {
   private readonly scrollRestoration = inject(ScrollRestorationService);
   readonly catalog = inject(AdminCurriculumCatalogService);
   private readonly studioService = inject(AssessmentStudioService);
+  private readonly topicsService = inject(MathTopicsService);
   readonly editorStore = inject(AssessmentEditorStore);
   readonly catalogStore = inject(AssessmentStudioCatalogStore);
+
+  // Phase 1 Modals & Counters (Topics, Issue Reports Inbox, Reveal-Now)
+  readonly isTopicsManagerOpen = signal<boolean>(false);
+  readonly isIssueReportsOpen = signal<boolean>(false);
+  readonly isLoadingIssueReports = signal<boolean>(false);
+  readonly issueReportsList = signal<IQuestionIssueReportItem[]>([]);
+  readonly openIssueReportsCount = signal<number>(0);
+  readonly issueReportsFilter = signal<'OPEN' | 'RESOLVED' | 'DISMISSED' | 'ALL'>('OPEN');
+  readonly revealingAssessmentId = signal<string | null>(null);
 
   private pendingReloadEditor: {
     assessmentId: string;
@@ -332,6 +347,8 @@ export class AssessmentStudioComponent implements OnInit, OnDestroy {
     }>('admin_assessment_studio');
 
     this.catalogStore.initCatalog();
+    this.topicsService.loadTopics();
+    this.loadIssueReports('OPEN');
 
     if (saved) {
       if (typeof saved.visibleCount === 'number' && saved.visibleCount > this.visibleStep) {
@@ -471,4 +488,109 @@ export class AssessmentStudioComponent implements OnInit, OnDestroy {
   onManualSliceSaved = (result: ISliceResult) => this.editorStore.onManualSliceSaved(result);
   autoPersistAssessmentToBackend = (asm: AssessmentItem) =>
     this.editorStore.autoPersistAssessmentToBackend(asm);
+
+  // Phase 1: Topics Manager, Issue Reports Inbox, and Delayed Reveal Unlock
+  openTopicsManager(): void {
+    this.topicsService.loadTopics(true);
+    this.isTopicsManagerOpen.set(true);
+  }
+
+  openIssueReportsInbox(): void {
+    this.isIssueReportsOpen.set(true);
+    this.loadIssueReports(this.issueReportsFilter());
+  }
+
+  onIssueReportsFilterChange(status: 'OPEN' | 'RESOLVED' | 'DISMISSED' | 'ALL'): void {
+    this.issueReportsFilter.set(status);
+    this.loadIssueReports(status);
+  }
+
+  loadIssueReports(status: 'OPEN' | 'RESOLVED' | 'DISMISSED' | 'ALL' = this.issueReportsFilter()): void {
+    this.isLoadingIssueReports.set(true);
+    this.studioService.fetchIssueReports(status).subscribe({
+      next: (res) => {
+        this.issueReportsList.set(res?.data?.items || []);
+        this.openIssueReportsCount.set(Number(res?.data?.openCount) || 0);
+        this.isLoadingIssueReports.set(false);
+      },
+      error: () => {
+        this.isLoadingIssueReports.set(false);
+      }
+    });
+  }
+
+  jumpToReportedQuestion(report: IQuestionIssueReportItem): void {
+    this.isIssueReportsOpen.set(false);
+    const localMatch = this.assessmentsList().find((a) => a.id === report.assessmentId);
+    if (localMatch) {
+      this.pendingEditorPostOpen = {
+        assessmentId: localMatch.id,
+        moduleFilterTab: 'ALL',
+        editingQuestionId: report.questionId || null,
+        isQuestionDrawerOpen: false
+      };
+      this.openEditor(localMatch, 'QUESTIONS');
+      return;
+    }
+
+    if (report.curriculum && report.gradeLevel) {
+      this.pendingReloadEditor = {
+        assessmentId: report.assessmentId,
+        tab: 'QUESTIONS',
+        moduleFilterTab: 'ALL',
+        editingQuestionId: report.questionId || null,
+        isQuestionDrawerOpen: false
+      };
+      this.selectCurriculum(report.curriculum as CurriculumCode);
+      this.selectGrade(report.gradeLevel);
+      if (report.academicTerm) {
+        this.selectTerm(report.academicTerm as AcademicTermCode);
+      }
+    }
+  }
+
+  isDelayedRevealLocked(item: AssessmentItem): boolean {
+    if (!item.delayedAnswerReveal || item.answersRevealedManually) return false;
+    if (!item.availableUntil) return true;
+    const untilMs = new Date(item.availableUntil).getTime();
+    return Number.isFinite(untilMs) ? Date.now() < untilMs : true;
+  }
+
+  revealAnswersNow(item: AssessmentItem): void {
+    this.openConfirm(
+      this.langService.isArabic() ? 'إظهار الدرجات والإجابات الآن' : 'Reveal Scores & Answers Now',
+      this.langService.isArabic()
+        ? `هل تريدين فتح الدرجات والحلول النموذجية فوراً لجميع الطلاب في "${item.titleAr}" قبل موعد الإغلاق؟`
+        : `Unlock scores and step-by-step answers immediately for all students in "${item.titleEn || item.titleAr}"?`,
+      () => {
+        this.revealingAssessmentId.set(item.id);
+        this.studioService.revealAnswersNow(item.id).subscribe({
+          next: () => {
+            this.revealingAssessmentId.set(null);
+            const updated: AssessmentItem = { ...item, answersRevealedManually: true };
+            this.syncAssessmentInMemoryList(updated);
+            this.studioService.invalidateAllCaches();
+            this.toastTriggered.emit({
+              text: this.langService.isArabic()
+                ? 'تم إظهار الدرجات والإجابات النموذجية للطلاب بنجاح'
+                : 'Scores and answers revealed to students',
+              type: 'success'
+            });
+          },
+          error: () => {
+            this.revealingAssessmentId.set(null);
+            this.toastTriggered.emit({
+              text: this.langService.isArabic()
+                ? 'تعذر إظهار النتائج حالياً، حاولي مرة أخرى'
+                : 'Failed to reveal results right now',
+              type: 'error'
+            });
+          }
+        });
+      },
+      false,
+      this.langService.isArabic() ? 'نعم، إظهار الآن' : 'Yes, Reveal Now',
+      this.langService.isArabic() ? 'إلغاء' : 'Cancel'
+    );
+  }
 }

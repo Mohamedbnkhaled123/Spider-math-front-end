@@ -1,0 +1,127 @@
+<div
+  class="rounded-2xl border border-surface-border bg-surface-card"
+  [class.p-4]="compact()"
+  [class.p-5]="!compact()"
+  data-testid="xp-source-breakdown-card"
+>
+  <div class="flex items-center justify-between gap-2 mb-3">
+    <div class="flex items-center gap-2">
+      <div class="w-8 h-8 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+        <app-icon name="award" [size]="16" />
+      </div>
+      <div>
+        <h4 class="text-xs sm:text-sm font-black text-text-primary">
+          {{ langService.isArabic() ? 'تحليل مصادر نقاط الخبرة (XP)' : 'XP Source Breakdown' }}
+        </h4>
+        <p class="text-[11px] text-text-muted">
+          {{ langService.isArabic() ? 'توزيع النقاط بين الكويزات والمحاضرات والواجبات والمعلمة' : 'Distribution across quizzes, lectures, homework, and teacher adjustments' }}
+        </p>
+      </div>
+    </div>
+
+    @if (breakdown(); as data) {
+      <span class="px-2.5 py-1 rounded-full bg-amber-500/10 border border-amber-500/25 text-amber-600 dark:text-amber-400 text-xs font-black font-numeric shrink-0">
+        {{ data.totalXp }} XP
+      </span>
+    }
+  </div>
+
+  @if (isLoading()) {
+    <div class="space-y-2 py-2 animate-pulse">
+      <div class="h-2.5 rounded-full bg-surface-border/60 w-full"></div>
+      <div class="grid grid-cols-2 gap-2">
+        <div class="h-10 rounded-xl bg-surface-border/40"></div>
+        <div class="h-10 rounded-xl bg-surface-border/40"></div>
+      </div>
+    </div>
+  } @else if (breakdown(); as data) {
+    <!-- Segmented Distribution Bar -->
+    @if (positiveSegments().length > 0) {
+      <div class="h-2.5 w-full rounded-full overflow-hidden bg-surface-bg border border-surface-border flex mb-3.5">
+        @for (seg of positiveSegments(); track seg.key) {
+          <div
+            [class]="getBarColorClass(seg.key)"
+            [style.width.%]="seg.percentage"
+            [title]="(langService.isArabic() ? seg.labelAr : seg.labelEn) + ': ' + seg.xp + ' XP (' + seg.percentage + '%)'"
+            class="h-full transition-all duration-300"
+          ></div>
+        }
+      </div>
+    }
+
+    <!-- Category Cards -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+      @for (src of displaySources(); track src.key) {
+        <div class="p-2.5 rounded-xl border border-surface-border bg-surface-bg/70 flex flex-col justify-between gap-1">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span class="w-2 h-2 rounded-full shrink-0" [class]="getBarColorClass(src.key)"></span>
+            <span class="text-[11px] font-bold text-text-secondary truncate">
+              {{ langService.isArabic() ? src.labelAr : src.labelEn }}
+            </span>
+          </div>
+          <div class="flex items-baseline justify-between gap-1">
+            <span class="text-xs sm:text-sm font-black text-text-primary font-numeric">
+              {{ src.xp > 0 ? ('+' + src.xp) : src.xp }} XP
+            </span>
+            @if (src.percentage > 0) {
+              <span class="text-[10px] font-bold text-text-muted font-numeric">{{ src.percentage }}%</span>
+            }
+          </div>
+        </div>
+      }
+    </div>
+
+    <!-- Expandable Recent XP Activity -->
+    @if (data.recentLogs.length > 0) {
+      <div class="mt-3 pt-2.5 border-t border-surface-border/70">
+        <button
+          type="button"
+          (click)="toggleRecentLogs()"
+          class="text-[11px] font-bold text-brand-primary hover:underline inline-flex items-center gap-1 cursor-pointer"
+        >
+          <app-icon [name]="showRecentLogs() ? 'chevron-up' : 'chevron-down'" [size]="13" />
+          <span>
+            {{
+              showRecentLogs()
+                ? (langService.isArabic() ? 'إخفاء سجل حركة النقاط' : 'Hide XP Activity Log')
+                : (langService.isArabic() ? ('عرض آخر ' + data.recentLogs.length + ' حركة نقاط') : ('View last ' + data.recentLogs.length + ' XP events'))
+            }}
+          </span>
+        </button>
+
+        @if (showRecentLogs()) {
+          <div class="mt-2.5 space-y-1.5 max-h-56 overflow-y-auto pe-1">
+            @for (log of data.recentLogs; track log.id || $index) {
+              <div class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-surface-bg border border-surface-border/60 text-xs">
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="px-1.5 py-0.5 rounded-md border text-[10px] font-bold" [class]="getBadgeColorClass(log.sourceCategory)">
+                      {{ langService.isArabic() ? log.sourceLabelAr : log.sourceLabelEn }}
+                    </span>
+                    <span class="text-[10px] text-text-muted font-numeric">{{ formatDate(log.createdAt) }}</span>
+                  </div>
+                  @if (log.reasonNote) {
+                    <p class="text-[11px] text-text-secondary truncate mt-0.5">{{ log.reasonNote }}</p>
+                  }
+                </div>
+                <span
+                  class="text-xs font-black font-numeric shrink-0"
+                  [class.text-emerald-600]="log.xpDelta >= 0"
+                  [class.dark:text-emerald-400]="log.xpDelta >= 0"
+                  [class.text-rose-600]="log.xpDelta < 0"
+                  [class.dark:text-rose-400]="log.xpDelta < 0"
+                >
+                  {{ log.xpDelta >= 0 ? ('+' + log.xpDelta) : log.xpDelta }} XP
+                </span>
+              </div>
+            }
+          </div>
+        }
+      </div>
+    }
+  } @else {
+    <p class="text-xs text-text-muted py-2">
+      {{ langService.isArabic() ? 'لا توجد بيانات نقاط مسجلة حتى الآن.' : 'No XP records available yet.' }}
+    </p>
+  }
+</div>

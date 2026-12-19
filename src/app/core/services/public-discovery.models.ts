@@ -227,6 +227,7 @@ export interface IPlacementTestResponse {
   academic_term: AcademicTermCode;
   total_questions: number;
   time_limit_minutes: number;
+  graph_calculator?: 'NONE' | 'DESMOS';
   questions: IPlacementQuestion[];
   hasTest?: boolean;
 }

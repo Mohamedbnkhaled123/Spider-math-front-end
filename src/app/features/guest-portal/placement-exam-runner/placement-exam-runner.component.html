@@ -98,16 +98,18 @@
       <!-- Action Group: Desmos Calculator Trigger + Shared Monotonic Timer Badge -->
       @if (hasValidTest() && !studentExamFinished()) {
         <div class="flex items-center gap-3">
-          <button
-            type="button"
-            (click)="toggleDesmosCalculator()"
-            class="px-3 py-1.5 rounded-xl border border-surface-border bg-surface-bg hover:border-brand-accent text-xs font-bold transition-all duration-200 flex items-center gap-1.5"
-            [ngClass]="{ 'bg-brand-primary text-white border-brand-accent': isDesmosActive() }"
-            title="Desmos Graphing Calculator"
-          >
-            <app-icon name="calculator" [size]="14" />
-            <span class="hidden md:inline">{{ langService.isArabic() ? 'ديسموس' : 'Desmos' }}</span>
-          </button>
+          @if (isDesmosEnabled()) {
+            <button
+              type="button"
+              (click)="toggleDesmosCalculator()"
+              class="px-3 py-1.5 rounded-xl border border-surface-border bg-surface-bg hover:border-brand-accent text-xs font-bold transition-all duration-200 flex items-center gap-1.5"
+              [ngClass]="{ 'bg-brand-primary text-white border-brand-accent': isDesmosActive() }"
+              title="Desmos Graphing Calculator"
+            >
+              <app-icon name="calculator" [size]="14" />
+              <span class="hidden md:inline">{{ langService.isArabic() ? 'ديسموس' : 'Desmos' }}</span>
+            </button>
+          }
 
           <app-exam-timer-badge
             [formattedTime]="formattedTime()"
@@ -305,11 +307,13 @@
   </main>
 
   <!-- Official Desmos Graphing Calculator Modal -->
-  <app-graph-calculator-modal
-    [(isOpen)]="isDesmosActive"
-    calculatorType="DESMOS"
-    (closed)="isDesmosActive.set(false)"
-  />
+  @if (isDesmosEnabled()) {
+    <app-graph-calculator-modal
+      [(isOpen)]="isDesmosActive"
+      calculatorType="DESMOS"
+      (closed)="isDesmosActive.set(false)"
+    />
+  }
 
   <!-- Success Celebration / Calm Encouragement Modal -->
   <app-celebration-modal

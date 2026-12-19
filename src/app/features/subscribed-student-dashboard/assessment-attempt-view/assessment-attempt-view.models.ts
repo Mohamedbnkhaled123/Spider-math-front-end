@@ -10,5 +10,6 @@ export interface AssessmentAttemptBundle extends IBaseAssessmentTiming {
   unitId: string;
   titleAr: string;
   titleEn: string;
+  graphCalculator?: 'NONE' | 'DESMOS';
   questions: IStudentAssessmentQuestion[];
 }

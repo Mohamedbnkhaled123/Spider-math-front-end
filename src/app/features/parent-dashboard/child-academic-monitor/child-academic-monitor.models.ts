@@ -4,6 +4,7 @@
  */
 
 import { IBaseQuestionMistake } from '@core/models';
+import { IStudentXpBreakdown } from '../../../core/services/xp-breakdown.service';
 
 export interface ChildPresenceStatus {
   isOnline: boolean;
@@ -50,13 +51,15 @@ export interface ChildSubmissionSummary {
   unitTitleEn?: string;
   unitId?: string;
   category: 'QUIZ' | 'HOMEWORK' | 'EXAM';
-  scorePercentage: number;
-  finalTotalScore: number;
+  scorePercentage: number | null;
+  finalTotalScore: number | null;
   maxScore: number;
   gradedAt: string;
   status?: string;
   isPendingReview?: boolean;
   isInProgress?: boolean;
+  isResultLocked?: boolean;
+  resultLockedUntil?: string | null;
   teacherNote?: string;
   mistakeCases: Array<Pick<IBaseQuestionMistake, 'questionOrder' | 'errorNote' | 'youtubeSolutionUrl'>>;
 }
@@ -70,6 +73,7 @@ export interface ChildAcademicReport {
   presence: ChildPresenceStatus;
   overallWatchPercentage: number;
   totalXp: number;
+  xpBreakdown?: IStudentXpBreakdown | null;
   units: ChildUnitWatchMetric[];
   submissions: ChildSubmissionSummary[];
 }

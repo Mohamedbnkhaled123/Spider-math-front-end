@@ -410,9 +410,8 @@ export class PlacementExamRunnerComponent implements OnInit, OnDestroy {
     }
   }
 
-  toggleDesmosCalculator(): void {
-    this.isDesmosActive.update((active) => !active);
-  }
+  readonly isDesmosEnabled = computed<boolean>(() => this.examData()?.graph_calculator === 'DESMOS');
+  toggleDesmosCalculator(): void { this.isDesmosActive.set(this.isDesmosEnabled() ? !this.isDesmosActive() : false); }
 
   async submitExam(isAutoSubmit: boolean = false): Promise<void> {
     const answers = buildPlacementSubmitAnswers(this.selectedAnswers(), this.textAnswers(), this.uploadedImages());

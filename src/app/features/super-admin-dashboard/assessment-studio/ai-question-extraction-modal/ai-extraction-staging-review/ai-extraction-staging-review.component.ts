@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, input, output, viewChildren } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { IStagedQuestion } from '@core/models';
 import { AppIconComponent } from '../../../../../shared/components/app-icon/app-icon.component';
 import {
@@ -8,18 +9,20 @@ import {
 } from '../../../../../shared/components/visual-math-editor/visual-math-editor.component';
 import { IVisualMathEditorTarget } from '../../../../../shared/components/math-virtual-keyboard/math-virtual-keyboard.models';
 import { LangService } from '../../../../../core/seo-theme-i18n/lang.service';
+import { MathTopicsService } from '../../../../../core/services/math-topics.service';
 import { AiExtractionWizardStore } from '../services/ai-extraction-wizard.store';
 
 @Component({
   selector: 'app-ai-extraction-staging-review',
   standalone: true,
-  imports: [CommonModule, AppIconComponent, VisualMathEditorComponent],
+  imports: [CommonModule, FormsModule, AppIconComponent, VisualMathEditorComponent],
   templateUrl: './ai-extraction-staging-review.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class AiExtractionStagingReviewComponent {
   readonly langService = inject(LangService);
   readonly store = inject(AiExtractionWizardStore);
+  readonly topicsService = inject(MathTopicsService);
   readonly visualEditors = viewChildren(VisualMathEditorComponent);
 
   readonly isMultiModule = input<boolean>(false);
@@ -92,5 +95,16 @@ export class AiExtractionStagingReviewComponent {
     if (mode === 'TEXT_LATEX_ONLY') return 'Text & Formulas';
     if (mode === 'MANUAL_CROP') return 'Manual Crop';
     return 'Full Image';
+  }
+
+  onStagedTopicChanged(q: IStagedQuestion, topicKey: string): void {
+    const cleanKey = (topicKey || '').trim() || null;
+    const matched = cleanKey ? this.topicsService.topics().find((t) => t.key === cleanKey) : null;
+    q.topicKey = cleanKey;
+    q.topicId = matched?.id || null;
+  }
+
+  onStagedModelAnswerChanged(q: IStagedQuestion, text: string): void {
+    q.model_answer_text = text;
   }
 }

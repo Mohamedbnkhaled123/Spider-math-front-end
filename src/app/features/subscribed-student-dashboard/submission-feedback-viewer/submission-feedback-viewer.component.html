@@ -34,7 +34,13 @@
         class="px-3 py-1 rounded-lg text-xs font-bold border whitespace-nowrap shrink-0"
         [ngClass]="isPublished() ? 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20' : 'bg-amber-500/10 text-amber-600 border-amber-500/20'"
       >
-        {{ isPublished() ? (langService.isArabic() ? 'النتيجة معتمدة' : 'Result Published') : (langService.isArabic() ? 'في انتظار التصحيح اليدوي' : 'Pending Manual Review') }}
+        {{
+          isPublished()
+            ? (langService.isArabic() ? 'النتيجة معتمدة' : 'Result Published')
+            : isResultLocked()
+              ? (langService.isArabic() ? 'النتيجة مؤجلة حتى موعد الإعلان' : 'Result Locked Until Reveal')
+              : (langService.isArabic() ? 'في انتظار التصحيح اليدوي' : 'Pending Manual Review')
+        }}
       </span>
     </div>
   </div>
@@ -95,21 +101,48 @@
     @if (!isPublished()) {
       <div class="space-y-8 animate-fade-in">
         <div class="p-8 sm:p-12 rounded-3xl spider-rim-glass-card shadow-glass text-center max-w-xl mx-auto my-6 animate-fade-in">
-          <div class="w-16 h-16 rounded-full bg-amber-500/10 text-amber-500 flex items-center justify-center mx-auto mb-4 animate-pulse">
-            <app-icon name="clock" [size]="32" />
+          <div class="w-16 h-16 rounded-full bg-amber-500/10 text-amber-500 flex items-center justify-center mx-auto mb-4">
+            <app-icon [name]="isResultLocked() ? 'lock' : 'clock'" [size]="32" />
           </div>
 
-          <h2 class="text-xl font-black text-text-primary mb-2">
-            {{ langService.isArabic() ? 'في انتظار التصحيح اليدوي' : 'Pending Manual Review' }}
-          </h2>
-          <p class="text-xs sm:text-sm text-text-secondary leading-relaxed mb-6">
-            {{ langService.isArabic() ? 'تم الاستلام وجاري التصحيح.' : 'Answers received. Grading in progress.' }}
-          </p>
+          @if (isResultLocked()) {
+            <h2 class="text-xl font-black text-text-primary mb-2" data-testid="delayed-reveal-locked-banner">
+              {{ langService.isArabic() ? 'تم استلام إجاباتك بنجاح — الدرجات والإجابات محجوبة مؤقتاً' : 'Submission Received — Scores & Answers Locked' }}
+            </h2>
+            <p class="text-xs sm:text-sm text-text-secondary leading-relaxed mb-5">
+              {{
+                formattedResultLockedUntil()
+                  ? (langService.isArabic()
+                      ? ('ستظهر الدرجة والحلول النموذجية تلقائياً في: ' + formattedResultLockedUntil())
+                      : ('Scores and step-by-step model answers will unlock automatically at: ' + formattedResultLockedUntil()))
+                  : (langService.isArabic()
+                      ? 'ستظهر الدرجة والحلول النموذجية فور إغلاق الامتحان أو إعلان المعلمة.'
+                      : 'Scores and model answers will appear once the exam window closes or the teacher unlocks them.')
+              }}
+            </p>
+            <span class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-500/10 border border-amber-500/25 text-xs font-black text-amber-700 dark:text-amber-400">
+              <app-icon name="calendar" [size]="14" />
+              <span>
+                {{
+                  formattedResultLockedUntil()
+                    ? (langService.isArabic() ? ('موعد الإعلان: ' + formattedResultLockedUntil()) : ('Unlocks: ' + formattedResultLockedUntil()))
+                    : (langService.isArabic() ? 'في انتظار موعد إعلان النتائج' : 'Awaiting Result Reveal')
+                }}
+              </span>
+            </span>
+          } @else {
+            <h2 class="text-xl font-black text-text-primary mb-2">
+              {{ langService.isArabic() ? 'في انتظار التصحيح اليدوي' : 'Pending Manual Review' }}
+            </h2>
+            <p class="text-xs sm:text-sm text-text-secondary leading-relaxed mb-6">
+              {{ langService.isArabic() ? 'تم الاستلام وجاري التصحيح.' : 'Answers received. Grading in progress.' }}
+            </p>
 
-          <span class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-surface-bg border border-surface-border text-xs font-bold text-text-muted">
-            <app-icon name="shield" [size]="14" className="text-brand-accent" />
-            <span>{{ langService.isArabic() ? 'سيصلك إشعار فور الاعتماد.' : 'You will be notified once graded.' }}</span>
-          </span>
+            <span class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-surface-bg border border-surface-border text-xs font-bold text-text-muted">
+              <app-icon name="shield" [size]="14" className="text-brand-accent" />
+              <span>{{ langService.isArabic() ? 'سيصلك إشعار فور الاعتماد.' : 'You will be notified once graded.' }}</span>
+            </span>
+          }
 
           @if (canRetake()) {
             <div class="mt-6 pt-5 border-t border-surface-border">
@@ -415,6 +448,9 @@
           [questionsReview]="feedback().questionsReview"
           [customMistakeCases]="feedback().customMistakeCases"
           [unlinkedCustomMistakes]="unlinkedCustomMistakes()"
+          [assessmentId]="feedback().assessmentId || ''"
+          [submissionId]="feedback().submissionId || ''"
+          [canReportIssue]="canReportIssue()"
           (imagePreviewRequested)="openImagePreview($event)"
           (solutionRequested)="openInPlatformSolution($event.url, $event.title)"
         />

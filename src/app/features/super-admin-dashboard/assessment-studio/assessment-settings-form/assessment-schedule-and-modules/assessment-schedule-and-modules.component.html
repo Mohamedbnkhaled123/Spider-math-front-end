@@ -199,5 +199,73 @@
         {{ langService.isArabic() ? '* يُفتح الامتحان في موعد البدء ويُغلق تلقائياً عند الانتهاء.' : '* Opens at start time and closes at deadline.' }}
       </p>
     }
+
+    <!-- R3: Delayed Score & Answer Reveal -->
+    <div class="pt-3 border-t border-surface-border/60 flex items-center justify-between gap-3">
+      <div>
+        <span class="text-xs font-bold text-text-primary block">
+          {{ langService.isArabic() ? 'تأجيل إظهار الدرجات والإجابات حتى موعد الإغلاق:' : 'Delay Score & Answer Reveal Until Deadline:' }}
+        </span>
+        <span class="text-[11px] text-text-muted">
+          {{
+            formValue().delayedAnswerReveal
+              ? (langService.isArabic()
+                  ? 'تُحجب الدرجة والإجابات النموذجية عن الطالب وولي الأمر حتى موعد الإغلاق أو الإظهار اليدوي.'
+                  : 'Hides both score and model answers from students & parents until closing deadline or manual reveal.')
+              : (langService.isArabic()
+                  ? 'تظهر النتيجة والإجابات بمجرد النشر أو الاعتماد.'
+                  : 'Results appear immediately once published/approved.')
+          }}
+        </span>
+      </div>
+      <button
+        type="button"
+        dir="ltr"
+        (click)="toggleDelayedAnswerReveal()"
+        class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none"
+        [class.bg-brand-primary]="formValue().delayedAnswerReveal"
+        [class.bg-surface-border]="!formValue().delayedAnswerReveal"
+        data-testid="delayed-answer-reveal-toggle"
+      >
+        <span
+          class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out"
+          [class.translate-x-5]="formValue().delayedAnswerReveal"
+          [class.translate-x-0]="!formValue().delayedAnswerReveal"
+        ></span>
+      </button>
+    </div>
+  </div>
+
+  <!-- R2: Question Editor Simplification Preferences -->
+  <div class="p-3.5 rounded-2xl border border-surface-border bg-surface-card space-y-2.5">
+    <span class="text-xs font-black text-text-primary block">
+      {{ langService.isArabic() ? 'تبسيط نموذج إدخال الأسئلة (إخفاء الحقول غير المستخدمة):' : 'Question Editor Field Visibility:' }}
+    </span>
+
+    <label class="flex items-center justify-between gap-2 cursor-pointer text-xs">
+      <span class="text-text-secondary font-bold">
+        {{ langService.isArabic() ? 'إخفاء حقل رابط فيديو الحل (يوتيوب)' : 'Hide YouTube Solution URL field' }}
+      </span>
+      <input
+        type="checkbox"
+        [ngModel]="!!formValue().hideYoutubeSolutionInput"
+        (ngModelChange)="patchField('hideYoutubeSolutionInput', !!$event)"
+        class="accent-brand-primary w-4 h-4 cursor-pointer"
+        data-testid="hide-youtube-solution-toggle"
+      />
+    </label>
+
+    <label class="flex items-center justify-between gap-2 cursor-pointer text-xs">
+      <span class="text-text-secondary font-bold">
+        {{ langService.isArabic() ? 'إخفاء حقل رفع صورة السؤال' : 'Hide Question Image Upload field' }}
+      </span>
+      <input
+        type="checkbox"
+        [ngModel]="!!formValue().hideQuestionImageInput"
+        (ngModelChange)="patchField('hideQuestionImageInput', !!$event)"
+        class="accent-brand-primary w-4 h-4 cursor-pointer"
+        data-testid="hide-question-image-toggle"
+      />
+    </label>
   </div>
 </div>

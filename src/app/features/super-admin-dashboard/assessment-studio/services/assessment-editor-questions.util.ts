@@ -27,6 +27,10 @@ export function buildEditorSettingsFormValue(asm: AssessmentItem): AssessmentSet
     isFree: asm.assessmentType === 'HOMEWORK' || asm.type === 'HOMEWORK' ? false : !!asm.isFree,
     requiresTeacherReview: !!asm.requiresTeacherReview,
     requiresPassToUnlockNext: asm.requiresPassToUnlockNext !== false,
+    delayedAnswerReveal: !!asm.delayedAnswerReveal,
+    answersRevealedManually: !!asm.answersRevealedManually,
+    hideYoutubeSolutionInput: !!asm.hideYoutubeSolutionInput,
+    hideQuestionImageInput: !!asm.hideQuestionImageInput,
     xpReward: asm.xpReward ?? null
   };
 }
@@ -58,6 +62,10 @@ export function applySettingsToAssessment(
     isFree: next.assessmentType === 'HOMEWORK' ? false : !!next.isFree,
     requiresTeacherReview: next.requiresTeacherReview,
     requiresPassToUnlockNext: next.requiresPassToUnlockNext !== false,
+    delayedAnswerReveal: !!next.delayedAnswerReveal,
+    answersRevealedManually: next.answersRevealedManually ?? asm.answersRevealedManually ?? false,
+    hideYoutubeSolutionInput: !!next.hideYoutubeSolutionInput,
+    hideQuestionImageInput: !!next.hideQuestionImageInput,
     xpReward: next.xpReward ?? null
   };
 }
@@ -165,6 +173,10 @@ export function buildAssessmentDraftPayload(
     isFree: asm.assessmentType === 'HOMEWORK' || asm.type === 'HOMEWORK' ? false : !!asm.isFree,
     requiresTeacherReview: !!asm.requiresTeacherReview,
     requiresPassToUnlockNext: asm.requiresPassToUnlockNext !== false,
+    delayedAnswerReveal: !!asm.delayedAnswerReveal,
+    answersRevealedManually: !!asm.answersRevealedManually,
+    hideYoutubeSolutionInput: !!asm.hideYoutubeSolutionInput,
+    hideQuestionImageInput: !!asm.hideQuestionImageInput,
     totalPoints: asm.totalPoints || (asm.questions || []).reduce((sum, q) => sum + (q.points || 1), 0),
     questions: asm.questions || [],
     composerSnapshot,

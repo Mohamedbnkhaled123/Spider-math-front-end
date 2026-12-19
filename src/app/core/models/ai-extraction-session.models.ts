@@ -31,6 +31,9 @@ export interface IStagedQuestionOriginalSnapshot {
   acceptedAnswers?: string[];
   points: number;
   moduleIndex?: ModuleIndex;
+  model_answer_text?: string;
+  topicId?: string | null;
+  topicKey?: string | null;
   has_geometry_diagram: boolean;
   box_2d?: [number, number, number, number];
   localCropBlob?: Blob | null;
@@ -58,6 +61,9 @@ export interface IStagedQuestion {
   question_image_url?: string | null;
   isManualCrop?: boolean;
   moduleIndex?: ModuleIndex;
+  model_answer_text?: string;
+  topicId?: string | null;
+  topicKey?: string | null;
   originalSnapshot?: IStagedQuestionOriginalSnapshot;
 }
 

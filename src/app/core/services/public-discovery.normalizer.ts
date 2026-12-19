@@ -226,7 +226,7 @@ export function normalizePlacementTestResponse(
     };
   }
 
-  const defaultDesmos = raw.graphCalculator === 'DESMOS';
+  const defaultDesmos = raw.graphCalculator === 'DESMOS' || raw.graph_calculator === 'DESMOS';
   return {
     hasTest: true,
     assessment_id: raw.assessment_id || raw.assessmentId || `placement_${curriculum}_${gradeLevel}`,
@@ -236,6 +236,7 @@ export function normalizePlacementTestResponse(
     academic_term: raw.academic_term || raw.academicTerm || term,
     total_questions: raw.questions.length,
     time_limit_minutes: raw.time_limit_minutes || raw.timeLimitMinutes || 15,
+    graph_calculator: defaultDesmos ? 'DESMOS' : 'NONE',
     questions: raw.questions.map((q: any, qIdx: number) =>
       normalizePlacementQuestion(q, qIdx, defaultDesmos)
     )

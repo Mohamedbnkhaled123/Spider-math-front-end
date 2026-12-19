@@ -79,11 +79,16 @@
             [useExternalLightbox]="true"
             [originalSnapshot]="store.composerOriginalSnapshot()"
             [canUndoToOriginal]="store.isComposerDirtyFromOriginal()"
+            [hideYoutubeSolutionInput]="!!asm.hideYoutubeSolutionInput"
+            [hideQuestionImageInput]="!!asm.hideQuestionImageInput"
+            [topics]="topics()"
+            [isGeneratingSolution]="isGeneratingSolution()"
             [radioGroupName]="'inlineCorrectChoice_' + q.id"
             (draftChange)="store.applyComposerDraft($event)"
             (saveRequested)="saveQuestionRequested.emit()"
             (cancelRequested)="cancelEditRequested.emit()"
             (undoToOriginalRequested)="undoToOriginalRequested.emit()"
+            (generateAiSolutionRequested)="generateAiSolutionRequested.emit()"
             (pasted)="store.onComposerPasted()"
             (mcqKeyChanged)="store.onMcqKeyChanged()"
             (manualSliceRequested)="store.openManualSlicerForExistingQuestion(q)"
@@ -125,6 +130,11 @@
             <span class="font-bold text-emerald-500 font-mono text-xs">
               {{ q.points }} {{ langService.isArabic() ? 'درجات' : 'Pts' }}
             </span>
+            @if (q.topicKey) {
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">
+                {{ getTopicLabel(q.topicKey) }}
+              </span>
+            }
           </div>
 
           <div class="flex items-center gap-1">
@@ -263,6 +273,17 @@
                   {{ langService.isArabic() ? 'لم تُحدد إجابات مقبولة بعد' : 'No accepted answers configured' }}
                 </span>
               }
+            </div>
+          </div>
+        }
+
+        @if (q.explanationAr) {
+          <div class="p-2.5 rounded-xl border border-brand-primary/20 bg-brand-primary/5 text-[11px] space-y-1">
+            <span class="font-black text-brand-primary block">
+              {{ langService.isArabic() ? 'الحل النموذجي بالخطوات:' : 'Step-by-Step Model Answer:' }}
+            </span>
+            <div class="text-text-secondary leading-relaxed">
+              <app-math-formula [text]="q.explanationAr" />
             </div>
           </div>
         }

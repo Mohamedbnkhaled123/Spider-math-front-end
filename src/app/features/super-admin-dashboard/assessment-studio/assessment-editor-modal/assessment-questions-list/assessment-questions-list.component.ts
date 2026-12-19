@@ -10,6 +10,7 @@ import {
 import { CommonModule } from '@angular/common';
 import { IAdminAssessmentQuestion } from '@core/models';
 import { LangService } from '../../../../../core/seo-theme-i18n/lang.service';
+import { IMathTopicItem } from '../../../../../core/services/math-topics.service';
 import { AppIconComponent } from '../../../../../shared/components/app-icon/app-icon.component';
 import { MathFormulaComponent } from '../../../../../shared/components/math-formula/math-formula.component';
 import { IVisualMathEditorTarget } from '../../../../../shared/components/math-virtual-keyboard/math-virtual-keyboard.models';
@@ -44,10 +45,13 @@ export class AssessmentQuestionsListComponent {
   readonly inlineEditorTestId = input<string>('inline-question-editor');
   readonly editingQuestionOrder = input<number | null>(null);
   readonly copiedQuestionId = input<string | null>(null);
+  readonly topics = input<ReadonlyArray<IMathTopicItem>>([]);
+  readonly isGeneratingSolution = input<boolean>(false);
 
   readonly saveQuestionRequested = output<void>();
   readonly cancelEditRequested = output<void>();
   readonly undoToOriginalRequested = output<void>();
+  readonly generateAiSolutionRequested = output<void>();
   readonly keyboardRequested = output<
     HTMLInputElement | HTMLTextAreaElement | IVisualMathEditorTarget
   >();
@@ -65,4 +69,11 @@ export class AssessmentQuestionsListComponent {
 
   readonly cleanOptionText = cleanOptionText;
   readonly optionPrefixes = ['a:', 'b:', 'c:', 'd:'];
+
+  getTopicLabel(topicKey?: string | null): string {
+    if (!topicKey) return '';
+    const match = this.topics().find((t) => t.key === topicKey);
+    if (!match) return topicKey;
+    return this.langService.isArabic() ? match.nameAr : match.nameEn;
+  }
 }

@@ -107,6 +107,8 @@ export interface StudentDueQuizItem {
   maxScore?: number;
   status?: string;
   isPending?: boolean;
+  isResultLocked?: boolean;
+  resultLockedUntil?: string | null;
   feedbackUrl?: string;
   maxAttempts?: number;
   completedAttemptsCount?: number;
@@ -132,6 +134,8 @@ export interface StudentCompletedGradeItem {
   syncQueueStatus?: string;
   isInProgress?: boolean;
   isPending?: boolean;
+  isResultLocked?: boolean;
+  resultLockedUntil?: string | null;
   gradedBy: string;
   gradedByAr?: string;
   gradedByEn?: string;

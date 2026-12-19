@@ -21,6 +21,8 @@ export interface IBaseAssessmentQuestion {
   questionImageUrl?: string | null;
   points: number;
   moduleIndex?: ModuleIndex;
+  topicId?: string | null;
+  topicKey?: string | null;
 }
 
 /**
@@ -60,6 +62,7 @@ export interface IBaseQuestionMistake {
   questionOrder: number;
   questionPromptText: string;
   errorNote: string;
+  modelAnswerText?: string;
   youtubeSolutionUrl?: string | null;
 }
 
@@ -76,14 +79,17 @@ export interface IBaseQuestionReview {
   questionType: QuestionType;
   questionText: string;
   questionImageUrl?: string | null;
+  topicId?: string | null;
+  topicKey?: string | null;
   options: string[];
   selectedOptionIndex?: number | null;
   studentTextAnswer: string;
   correctOptionIndex?: number;
   correctAnswerText?: string;
-  isCorrect?: boolean;
+  modelAnswerText?: string;
+  isCorrect?: boolean | null;
   points: number;
-  pointsEarned?: number;
+  pointsEarned?: number | null;
   youtubeSolutionUrl?: string | null;
   teacherNote?: string | null;
   studentSolutionImages?: ISolutionImageItem[];
@@ -106,6 +112,10 @@ export interface IBaseAdminAssessment extends IBaseAssessmentTiming {
   calculatorType: CalculatorType;
   requiresTeacherReview?: boolean;
   requiresPassToUnlockNext?: boolean;
+  delayedAnswerReveal?: boolean;
+  answersRevealedManually?: boolean;
+  hideYoutubeSolutionInput?: boolean;
+  hideQuestionImageInput?: boolean;
   extractionSource?: IAssessmentExtractionSource | null;
   submissionsCount: number;
   questions: IAdminAssessmentQuestion[];

@@ -25,7 +25,13 @@ import { UnitsSubscriptionsService } from '../../../core/services/units-subscrip
 import { PublicDiscoveryService } from '../../../core/services/public-discovery.service';
 import { IUnitPackageItem } from '../../../core/services/units-subscriptions.models';
 import { ITrialLecture, IPlacementReportSummary } from './inactive-dashboard.models';
-import { CurriculumCode, AcademicTermCode, curriculumHasTerms } from '../../../core/constants/curriculum-tree.constant';
+import {
+  CurriculumCode,
+  AcademicTermCode,
+  curriculumHasTerms,
+  findCurriculumByCode,
+  findGradeByCode
+} from '../../../core/constants/curriculum-tree.constant';
 import {
   getUnitMathTheme,
   getUnitMediaCounts,
@@ -36,7 +42,10 @@ import {
   getItemDiscountPercentage,
   getItemOriginalPriceEgp
 } from '../../../core/utils/unit-pricing.util';
-import { buildWhatsAppLink } from '../../../core/utils/whatsapp-link.util';
+import {
+  buildUnitSubscriptionWhatsAppLink,
+  buildWhatsAppLink
+} from '../../../core/utils/whatsapp-link.util';
 import {
   extractYoutubeVideoId,
   safeYoutubeEmbedUrl
@@ -365,8 +374,20 @@ export class InactiveDashboardComponent implements OnInit, OnDestroy {
 
   subscribeViaWhatsApp(unit: IUnitPackageItem): void {
     this.subscribingUnitId.set(unit._id);
+    const isAr = this.langService.isArabic();
+    const termLabel = this.hasAcademicTerms()
+      ? (this.term() === 'TERM_2' ? (isAr ? 'الترم الثاني' : 'Term 2') : (isAr ? 'الترم الأول' : 'Term 1'))
+      : null;
 
-    this.unitsService.requestWhatsAppSubscription(unit._id).subscribe({
+    this.unitsService.requestWhatsAppSubscription(unit._id, {
+      titleAr: unit.title_ar,
+      titleEn: unit.title_en,
+      curriculum: unit.curriculum || this.curriculum(),
+      gradeLevel: unit.grade_level || this.gradeLevel(),
+      termLabel,
+      supportPhone: this.teacherWhatsAppNumber(),
+      isArabic: isAr
+    }).subscribe({
       next: result => {
         this.subscribingUnitId.set(null);
         if (isPlatformBrowser(this.platformId) && result.whatsappUrl) {
@@ -375,9 +396,23 @@ export class InactiveDashboardComponent implements OnInit, OnDestroy {
       },
       error: () => {
         this.subscribingUnitId.set(null);
-        const msg = `مرحباً م/ هبة عبدالوهاب، أرغب في تفعيل اشتراكي في ${unit.title_ar}.\nكود الطالب: ${this.haCode()}\nالاسم: ${this.studentName()}`;
+        const isAr = this.langService.isArabic();
+        const currMeta = findCurriculumByCode(unit.curriculum || this.curriculum());
+        const gradeMeta = findGradeByCode(unit.curriculum || this.curriculum(), unit.grade_level || this.gradeLevel());
+        const termLabel = this.hasAcademicTerms()
+          ? (this.term() === 'TERM_2' ? (isAr ? 'الترم الثاني' : 'Term 2') : (isAr ? 'الترم الأول' : 'Term 1'))
+          : null;
+        const url = buildUnitSubscriptionWhatsAppLink(this.teacherWhatsAppNumber(), {
+          unitTitle: isAr ? unit.title_ar : (unit.title_en || unit.title_ar),
+          curriculumLabel: currMeta ? (isAr ? currMeta.titleAr : currMeta.titleEn) : this.curriculum(),
+          gradeLabel: gradeMeta ? (isAr ? gradeMeta.titleAr : gradeMeta.titleEn) : this.gradeLevel(),
+          termLabel,
+          studentName: this.studentName(),
+          studentCode: this.haCode(),
+          isArabic: isAr
+        });
         if (isPlatformBrowser(this.platformId)) {
-          window.open(buildWhatsAppLink(null, msg), '_blank', 'noopener,noreferrer');
+          window.open(url, '_blank', 'noopener,noreferrer');
         }
       }
     });

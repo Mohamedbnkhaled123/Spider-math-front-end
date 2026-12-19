@@ -1,4 +1,4 @@
-import { Injectable, PLATFORM_ID, inject } from '@angular/core';
+import { Injectable, PLATFORM_ID, inject, signal } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
@@ -8,6 +8,7 @@ import {
   IStagedQuestion,
   IStagedQuestionOriginalSnapshot
 } from '@core/models';
+import { MathTopicsService } from '../../../../../core/services/math-topics.service';
 import {
   applyBoundingBoxPadding,
   cropBoundingBoxToBlob,
@@ -32,6 +33,18 @@ export interface ExtractPageRequestContext {
 export class AiExtractionApiService {
   private readonly platformId = inject(PLATFORM_ID);
   private readonly http = inject(HttpClient);
+  private readonly topicsService = inject(MathTopicsService);
+
+  // R2: Optional Answer Key image & step-by-step solution mode for extraction runs
+  readonly answerKeyImageBase64 = signal<string | null>(null);
+  readonly answerKeyFileName = signal<string | null>(null);
+  readonly answerKeyMimeType = signal<'image/webp' | 'image/jpeg' | 'image/png'>('image/webp');
+  readonly includeStepByStepSolutions = signal<boolean>(false);
+
+  clearAnswerKey(): void {
+    this.answerKeyImageBase64.set(null);
+    this.answerKeyFileName.set(null);
+  }
 
   /**
    * Scales oversized canvases down to <=1400px for fast AI inference (~1.3s),
@@ -100,8 +113,23 @@ export class AiExtractionApiService {
       mimeType: 'image/webp',
       mode: ctx.extractionMode,
       curriculum: ctx.curriculum,
-      gradeLevel: ctx.gradeLevel
+      gradeLevel: ctx.gradeLevel,
+      includeStepByStepSolutions:
+        this.includeStepByStepSolutions() || Boolean(this.answerKeyImageBase64())
     };
+    const answerKeyBase64 = this.answerKeyImageBase64();
+    if (answerKeyBase64) {
+      payload['answerKeyImageBase64'] = answerKeyBase64;
+      payload['answerKeyMimeType'] = this.answerKeyMimeType();
+    }
+    const topics = this.topicsService.topics();
+    if (topics.length > 0) {
+      payload['availableTopics'] = topics.map((t) => ({
+        key: t.key,
+        name_en: t.nameEn,
+        name_ar: t.nameAr
+      }));
+    }
     if (customKey) {
       payload['apiKey'] = customKey;
     }
@@ -158,6 +186,12 @@ export class AiExtractionApiService {
           : undefined;
       const resolvedCropBlob = isTextOnlyMode ? null : localCropBlob;
       const resolvedCropPreviewUrl = isTextOnlyMode ? null : localCropPreviewUrl;
+      const resolvedModelAnswer = (rawQ.model_answer_text || '').trim();
+      const resolvedTopicKey = (rawQ.topic_key || '').trim().toLowerCase() || null;
+      const matchedTopic = resolvedTopicKey
+        ? this.topicsService.topics().find((t) => t.key === resolvedTopicKey)
+        : null;
+      const resolvedTopicId = matchedTopic?.id || null;
 
       const originalSnapshot: IStagedQuestionOriginalSnapshot = {
         type: resolvedType,
@@ -166,6 +200,9 @@ export class AiExtractionApiService {
         correct_option_index: resolvedCorrectIndex,
         points: resolvedPoints,
         moduleIndex: resolvedModuleIndex,
+        model_answer_text: resolvedModelAnswer,
+        topicId: resolvedTopicId,
+        topicKey: resolvedTopicKey,
         has_geometry_diagram: resolvedHasDiagram,
         box_2d: resolvedBox2d
           ? ([...resolvedBox2d] as [number, number, number, number])
@@ -186,6 +223,9 @@ export class AiExtractionApiService {
         options: [...resolvedOptions],
         correct_option_index: resolvedCorrectIndex,
         points: resolvedPoints,
+        model_answer_text: resolvedModelAnswer,
+        topicId: resolvedTopicId,
+        topicKey: resolvedTopicKey,
         has_geometry_diagram: resolvedHasDiagram,
         box_2d: resolvedBox2d,
         localCropBlob: resolvedCropBlob,
@@ -234,7 +274,9 @@ export class AiExtractionApiService {
             : [q.question_text.trim() || 'إجابة']
           : undefined,
         points: q.points > 0 ? q.points : 1,
-        explanationAr: '',
+        topicId: q.topicId || null,
+        topicKey: q.topicKey || null,
+        explanationAr: (q.model_answer_text || '').trim(),
         moduleIndex: isMultiModule
           ? q.moduleIndex === 2
             ? 2

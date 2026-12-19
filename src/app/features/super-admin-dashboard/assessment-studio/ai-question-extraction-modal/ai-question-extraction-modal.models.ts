@@ -41,6 +41,8 @@ export interface IAiExtractionBackendResponse {
       has_geometry_diagram: boolean;
       box_2d?: [number, number, number, number];
       points: number;
+      model_answer_text?: string;
+      topic_key?: string;
     }>;
     count: number;
   };

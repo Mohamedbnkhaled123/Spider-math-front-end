@@ -57,19 +57,21 @@
 
     <!-- Controls: Desmos & Reference & Monotonic Clock -->
     <div class="flex items-center gap-2 sm:gap-3 shrink-0">
-      <button
-        type="button"
-        (click)="toggleDesmos()"
-        class="px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl border border-surface-border bg-surface-card hover:border-brand-accent text-xs font-bold transition-all flex items-center gap-1.5 sm:gap-2 shadow-sm cursor-pointer"
-        [class.border-brand-accent]="isDesmosOpen()"
-        [class.bg-brand-primary/10]="isDesmosOpen()"
-        [class.text-brand-primary]="isDesmosOpen()"
-        [title]="langService.isArabic() ? 'ديسموس' : 'Desmos'"
-      >
-        <app-icon name="calculator" [size]="16" />
-        <span class="hidden sm:inline">{{ langService.isArabic() ? 'ديسموس' : 'Desmos' }}</span>
-        <span class="inline sm:hidden text-[11px]">{{ langService.isArabic() ? 'ديسموس' : 'Desmos' }}</span>
-      </button>
+      @if (isDesmosEnabled()) {
+        <button
+          type="button"
+          (click)="toggleDesmos()"
+          class="px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl border border-surface-border bg-surface-card hover:border-brand-accent text-xs font-bold transition-all flex items-center gap-1.5 sm:gap-2 shadow-sm cursor-pointer"
+          [class.border-brand-accent]="isDesmosOpen()"
+          [class.bg-brand-primary/10]="isDesmosOpen()"
+          [class.text-brand-primary]="isDesmosOpen()"
+          [title]="langService.isArabic() ? 'ديسموس' : 'Desmos'"
+        >
+          <app-icon name="calculator" [size]="16" />
+          <span class="hidden sm:inline">{{ langService.isArabic() ? 'ديسموس' : 'Desmos' }}</span>
+          <span class="inline sm:hidden text-[11px]">{{ langService.isArabic() ? 'ديسموس' : 'Desmos' }}</span>
+        </button>
+      }
 
       @if (bundle().referenceSheetUrl) {
         <button
@@ -323,11 +325,13 @@
   }
 
   <!-- 6. Embedded Desmos Graphing Calculator Modal -->
-  <app-graph-calculator-modal
-    [(isOpen)]="isDesmosOpen"
-    calculatorType="DESMOS"
-    (closed)="isDesmosOpen.set(false)"
-  />
+  @if (isDesmosEnabled()) {
+    <app-graph-calculator-modal
+      [(isOpen)]="isDesmosOpen"
+      calculatorType="DESMOS"
+      (closed)="isDesmosOpen.set(false)"
+    />
+  }
 
   <!-- 7. Embedded Reference Sheet Window (Bluebook / SAT Scholar Style) -->
   @if (isReferenceOpen() && bundle().referenceSheetUrl) {

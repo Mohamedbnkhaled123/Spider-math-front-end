@@ -209,6 +209,12 @@
                           <app-icon name="book-open" [size]="11" />
                           <span>{{ (lec.pdfMaterials?.length || 1) > 1 ? ((lec.pdfMaterials?.length || 1) + (langService.isArabic() ? ' ملفات' : ' Files')) : (langService.isArabic() ? 'ملف' : 'File') }}</span>
                         </span>
+                      } @else if (lecturesStore.shouldShowMissingPdfWarning(lec)) {
+                        <span data-testid="lecture-missing-pdf-warning" class="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-amber-500/12 text-amber-600 dark:text-amber-400 border border-amber-500/30 inline-flex items-center gap-1">
+                          <app-icon name="alert-triangle" [size]="11" />
+                          <span>{{ langService.isArabic() ? 'بدون ملف PDF' : 'No PDF' }}</span>
+                          <button type="button" data-testid="dismiss-lecture-missing-pdf-btn" (click)="lecturesStore.dismissMissingPdfWarning(lec.id); $event.stopPropagation()" class="p-0.5 rounded hover:bg-amber-500/20 cursor-pointer" [title]="langService.isArabic() ? 'إخفاء التنبيه' : 'Dismiss'"><app-icon name="x" [size]="10" /></button>
+                        </span>
                       }
                     </div>
                   </div>

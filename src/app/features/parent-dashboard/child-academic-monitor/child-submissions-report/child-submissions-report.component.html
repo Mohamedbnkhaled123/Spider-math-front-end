@@ -296,7 +296,25 @@
         </div>
 
         <div class="flex items-center gap-3">
-          @if (sub.isPendingReview) {
+          @if (sub.isResultLocked) {
+            <span
+              class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/25 flex items-center gap-1.5"
+              data-testid="parent-submission-result-locked-badge"
+            >
+              <app-icon name="lock" [size]="14" />
+              <span>
+                {{
+                  formatRevealTime(sub.resultLockedUntil)
+                    ? (langService.isArabic()
+                        ? ('تم التسليم — النتيجة محجوبة حتى ' + formatRevealTime(sub.resultLockedUntil))
+                        : ('Submitted — Locked until ' + formatRevealTime(sub.resultLockedUntil)))
+                    : (langService.isArabic()
+                        ? 'تم التسليم — النتيجة محجوبة حتى موعد الإعلان'
+                        : 'Submitted — Result locked until reveal')
+                }}
+              </span>
+            </span>
+          } @else if (sub.isPendingReview) {
             <span class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-amber-500/10 text-amber-600 border border-amber-500/20 flex items-center gap-1.5">
               <app-icon name="clock" [size]="14" />
               <span>{{ langService.isArabic() ? 'تم التسليم — في انتظار التصحيح اليدوي' : 'Submitted — Pending Manual Review' }}</span>
@@ -316,17 +334,17 @@
 
             <span
               class="px-3 py-1.5 rounded-xl text-xs font-black font-mono border"
-              [class.bg-emerald-500/10]="sub.scorePercentage >= 85"
-              [class.text-emerald-500]="sub.scorePercentage >= 85"
-              [class.border-emerald-500/20]="sub.scorePercentage >= 85"
-              [class.bg-amber-500/10]="sub.scorePercentage >= 50 && sub.scorePercentage < 85"
-              [class.text-amber-500]="sub.scorePercentage >= 50 && sub.scorePercentage < 85"
-              [class.border-amber-500/20]="sub.scorePercentage >= 50 && sub.scorePercentage < 85"
-              [class.bg-rose-500/10]="sub.scorePercentage < 50"
-              [class.text-rose-500]="sub.scorePercentage < 50"
-              [class.border-rose-500/20]="sub.scorePercentage < 50"
+              [class.bg-emerald-500/10]="(sub.scorePercentage ?? 0) >= 85"
+              [class.text-emerald-500]="(sub.scorePercentage ?? 0) >= 85"
+              [class.border-emerald-500/20]="(sub.scorePercentage ?? 0) >= 85"
+              [class.bg-amber-500/10]="(sub.scorePercentage ?? 0) >= 50 && (sub.scorePercentage ?? 0) < 85"
+              [class.text-amber-500]="(sub.scorePercentage ?? 0) >= 50 && (sub.scorePercentage ?? 0) < 85"
+              [class.border-amber-500/20]="(sub.scorePercentage ?? 0) >= 50 && (sub.scorePercentage ?? 0) < 85"
+              [class.bg-rose-500/10]="(sub.scorePercentage ?? 0) < 50"
+              [class.text-rose-500]="(sub.scorePercentage ?? 0) < 50"
+              [class.border-rose-500/20]="(sub.scorePercentage ?? 0) < 50"
             >
-              {{ sub.scorePercentage }}%
+              {{ sub.scorePercentage ?? 0 }}%
             </span>
           }
         </div>
@@ -385,12 +403,12 @@
             </div>
           </div>
         }
-      } @else if (!sub.isPendingReview && !sub.isInProgress && sub.finalTotalScore === sub.maxScore && sub.maxScore > 0) {
+      } @else if (!sub.isPendingReview && !sub.isInProgress && !sub.isResultLocked && sub.finalTotalScore === sub.maxScore && sub.maxScore > 0) {
         <div class="mt-4 p-3 rounded-xl bg-emerald-500/5 border border-emerald-500/20 text-xs font-bold text-emerald-500 flex items-center gap-2">
           <app-icon name="check-circle" [size]="16" />
           <span>{{ langService.isArabic() ? 'إجابة نموذجية — ممتاز!' : 'Perfect score!' }}</span>
         </div>
-      } @else if (!sub.isPendingReview && !sub.isInProgress) {
+      } @else if (!sub.isPendingReview && !sub.isInProgress && !sub.isResultLocked) {
         <div class="mt-4 p-3 rounded-xl bg-surface-bg border border-surface-border text-xs text-text-muted text-center">
           {{ langService.isArabic() ? 'رُصدت الدرجة.' : 'Score recorded.' }}
         </div>

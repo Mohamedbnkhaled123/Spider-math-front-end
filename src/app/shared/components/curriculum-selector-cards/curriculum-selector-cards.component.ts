@@ -21,13 +21,12 @@ import {
   IPersistedCurriculumPanelState, CURRICULUM_PANEL_STORAGE_KEY,
   buildInitialExpandedAccordions, buildPlacementQueryParams, buildQuizStartConfirmConfig,
   getCustomEgyptianGrades, buildStagedGradeGroups, resolveOtherEgyptianStageLabelFromCard,
-  buildGuestQuizReturnUrl, isFreeLectureItem, resolveLockedLectureTitle
+  buildGuestQuizReturnUrl, isFreeLectureItem, resolveLockedLectureTitle, buildLockedUnitWhatsAppUrl
 } from './curriculum-selector-cards.models';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
 import { ThemeService } from '../../../core/seo-theme-i18n/theme.service';
 import { getUnitMathTheme, isUnitContentEmpty } from '../../../core/utils/unit-math-art.util';
 import { hasItemDiscount, getItemDiscountPercentage, getItemOriginalPriceEgp } from '../../../core/utils/unit-pricing.util';
-import { buildWhatsAppLink } from '../../../core/utils/whatsapp-link.util';
 import { AuthService } from '../../../core/auth/auth.service';
 import { ConfirmDialogService } from '../../../core/services/confirm-dialog.service';
 import { ViewTransitionService } from '../../../core/services/view-transition.service';
@@ -120,19 +119,22 @@ export class CurriculumSelectorCardsComponent implements OnInit, AfterViewInit, 
   private pendingReloadPreviewUnitId: string | null = null;
   private readonly timers = new Map<string, ReturnType<typeof setTimeout>>();
 
-  readonly supportWhatsappNumber = computed<string>(() => {
-    const data = this.landingData();
-    return data?.whatsappSupportNumber || data?.contactChannels?.support_whatsapp || data?.contactChannels?.subscription_whatsapp || '01012345678';
-  });
-
-  readonly whatsappSubscriptionUrl = computed<string>(() =>
-    buildWhatsAppLink(this.supportWhatsappNumber(), `أرغب في الاشتراك بمحتوى: "${this.lockedContentTitle()}".`, '201012345678')
+  readonly supportWhatsappNumber = computed<string>(() =>
+    this.landingData()?.whatsappSupportNumber || this.landingData()?.contactChannels?.support_whatsapp || this.landingData()?.contactChannels?.subscription_whatsapp || '01012345678'
   );
 
-  readonly totalGradeQuizzesCount = computed<number>(() => {
-    const data = this.gradeQuizzesData();
-    return (data.units || []).reduce((sum, u) => sum + (u.quizzes?.length || 0), 0) + (data.generalQuizzes?.length || 0);
-  });
+  readonly whatsappSubscriptionUrl = computed<string>(() => buildLockedUnitWhatsAppUrl({
+    supportPhone: this.supportWhatsappNumber(), unitTitle: this.lockedContentTitle(),
+    curriculum: this.selectedCurriculum(), curriculumCode: this.selectedCurriculumCode(),
+    gradeLabel: this.currentSelectedGrade() ? this.getGradeDisplayTitle(this.currentSelectedGrade()!) : this.selectedGradeCode(),
+    hasTerms: this.currentCurriculumHasTerms(), termCode: this.selectedTermCode(),
+    studentName: this.authService.currentUser()?.full_name, studentCode: this.authService.currentUser()?.student_ha_code,
+    isAr: this.langService.isArabic()
+  }));
+
+  readonly totalGradeQuizzesCount = computed<number>(() =>
+    (this.gradeQuizzesData().units || []).reduce((sum, u) => sum + (u.quizzes?.length || 0), 0) + (this.gradeQuizzesData().generalQuizzes?.length || 0)
+  );
 
   readonly curriculumCards = computed<ICurriculumUiCard[]>(() =>
     buildCurriculumUiCards(this.dynamicTree(), this.discoveryService.curriculaTracks(), (code) => this.discoveryService.isGradeActive(code))

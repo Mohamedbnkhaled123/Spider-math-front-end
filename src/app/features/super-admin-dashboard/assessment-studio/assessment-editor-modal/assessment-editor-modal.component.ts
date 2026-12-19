@@ -13,6 +13,7 @@ import { CommonModule } from '@angular/common';
 import { AcademicTermCode, CurriculumCode, IAdminAssessmentQuestion } from '@core/models';
 import { curriculumHasTerms } from '../../../../core/constants/curriculum-tree.constant';
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
+import { MathTopicsService } from '../../../../core/services/math-topics.service';
 import { ViewTransitionService } from '../../../../core/services/view-transition.service';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
 import { MathVirtualKeyboardComponent } from '../../../../shared/components/math-virtual-keyboard/math-virtual-keyboard.component';
@@ -64,6 +65,7 @@ import { AssessmentQuestionsListComponent } from './assessment-questions-list/as
 export class AssessmentEditorModalComponent {
   readonly langService = inject(LangService);
   readonly store = inject(AssessmentEditorStore);
+  readonly topicsService = inject(MathTopicsService);
   private readonly catalog = inject(AdminCurriculumCatalogService);
   private readonly viewTransition = inject(ViewTransitionService);
   private readonly destroyRef = inject(DestroyRef);
@@ -86,6 +88,7 @@ export class AssessmentEditorModalComponent {
   readonly lightboxImageUrl = signal<string | null>(null);
   readonly copiedQuestionId = signal<string | null>(null);
   readonly isUndoOriginalConfirmOpen = signal<boolean>(false);
+  readonly isGeneratingAiSolution = signal<boolean>(false);
   private copiedResetTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
@@ -276,6 +279,41 @@ export class AssessmentEditorModalComponent {
 
   saveQuestion(): void {
     this.store.saveQuestion(true, this.cardIdPrefix);
+  }
+
+  generateAiStepByStepSolution(): void {
+    const draft = this.store.composerDraft();
+    const asm = this.store.activeAssessment();
+    if (!draft.textAr.trim() || this.isGeneratingAiSolution()) return;
+
+    this.isGeneratingAiSolution.set(true);
+    this.store.api
+      .generateAiStepByStepSolution({
+        questionText: draft.textAr.trim(),
+        questionType: draft.type,
+        options: draft.type === 'MCQ' ? draft.options : [],
+        correctOptionIndex: draft.type === 'MCQ' ? draft.correctIndex : undefined,
+        acceptedAnswers: draft.type === 'INPUT_TEXT' ? draft.acceptedAnswers : undefined,
+        curriculum: asm?.curriculum,
+        gradeLevel: asm?.gradeLevel
+      })
+      .subscribe({
+        next: (res) => {
+          this.isGeneratingAiSolution.set(false);
+          const text = (res?.data?.model_answer_text || '').trim();
+          if (text) {
+            this.store.applyComposerDraft({ ...this.store.composerDraft(), modelAnswerText: text });
+          }
+        },
+        error: () => {
+          this.isGeneratingAiSolution.set(false);
+          this.store.editorErrorMessage.set(
+            this.langService.isArabic()
+              ? 'تعذر توليد الحل بالذكاء الاصطناعي حالياً، يمكنك كتابته يدوياً أو المحاولة مرة أخرى.'
+              : 'Could not generate AI solution right now. You can edit manually or retry.'
+          );
+        }
+      });
   }
 
   scrollToQuestion(index: number): void {
