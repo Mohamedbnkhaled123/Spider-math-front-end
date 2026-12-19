@@ -351,11 +351,11 @@ export async function runInsertSelectedQuestionsFlow(host: ExtractionControllerH
     store.currentStep.set('PREVIEW_AND_PAGE');
     host.persistState();
     host.closeModal();
-  } catch (uploadErr: any) {
+  } catch {
     store.errorMessage.set(
       host.isArabic()
-        ? `فشل رفع الصور لـ Cloudinary: ${uploadErr?.message || uploadErr}`
-        : `Failed to upload images: ${uploadErr?.message || uploadErr}`
+        ? 'تعذر رفع الصور حالياً، يرجى التحقق من اتصال الإنترنت والمحاولة مرة أخرى.'
+        : 'Could not upload images right now. Please check your internet connection and try again.'
     );
   } finally {
     store.isInserting.set(false);

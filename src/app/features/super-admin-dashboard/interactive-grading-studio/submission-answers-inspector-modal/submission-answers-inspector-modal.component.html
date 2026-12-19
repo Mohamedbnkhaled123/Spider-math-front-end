@@ -465,50 +465,52 @@
 @if (previewImageUrl(); as previewUrl) {
   <div
     (click)="previewCloseRequested.emit()"
-    class="fixed inset-0 z-layer-image-lightbox z-layer-preview bg-black/35 backdrop-blur-sm flex flex-col items-center justify-center p-4 pt-16 sm:pt-20 animate-fade-in"
+    class="fixed inset-0 z-layer-image-lightbox z-layer-preview bg-black/70 backdrop-blur-sm flex flex-col items-center p-3 sm:p-4 pt-16 sm:pt-20 gap-3 overflow-hidden animate-fade-in"
     role="dialog"
     aria-modal="true"
   >
-    <!-- Floating Action Toolbar -->
+    <!-- Responsive Top Action Toolbar (in flex flow so it never overlaps or clips on mobile) -->
     <div
       (click)="$event.stopPropagation()"
-      class="absolute top-18 sm:top-24 right-4 rtl:right-auto rtl:left-4 flex items-center gap-2 z-20"
+      class="shrink-0 w-full max-w-4xl flex flex-wrap items-center justify-between sm:justify-end gap-2 z-20"
     >
-      <div class="flex items-center gap-1 bg-surface-card/95 border border-surface-border rounded-xl px-2 py-1 text-xs text-text-primary shadow-lg backdrop-blur-sm">
-        <button type="button" (click)="previewZoomOutRequested.emit()" class="p-1 hover:text-brand-primary cursor-pointer font-bold" [title]="langService.isArabic() ? 'تصغير (-)' : 'Zoom Out (-)'">-</button>
-        <span class="px-2 font-numeric font-bold">{{ (previewImageZoom() * 100).toFixed(0) }}%</span>
-        <button type="button" (click)="previewZoomInRequested.emit()" class="p-1 hover:text-brand-primary cursor-pointer font-bold" [title]="langService.isArabic() ? 'تكبير (+)' : 'Zoom In (+)'">+</button>
-      </div>
+      <div class="flex items-center gap-1.5">
+        <div class="flex items-center gap-1 bg-surface-card/95 border border-surface-border rounded-xl px-2 py-1 text-xs text-text-primary shadow-lg backdrop-blur-sm">
+          <button type="button" (click)="previewZoomOutRequested.emit()" class="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-surface-secondary hover:text-brand-primary cursor-pointer font-bold" [title]="langService.isArabic() ? 'تصغير (-)' : 'Zoom Out (-)'">-</button>
+          <span class="px-1.5 font-numeric font-bold min-w-[3rem] text-center">{{ (previewImageZoom() * 100).toFixed(0) }}%</span>
+          <button type="button" (click)="previewZoomInRequested.emit()" class="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-surface-secondary hover:text-brand-primary cursor-pointer font-bold" [title]="langService.isArabic() ? 'تكبير (+)' : 'Zoom In (+)'">+</button>
+        </div>
 
-      <button
-        type="button"
-        (click)="previewRotateRequested.emit()"
-        class="p-2 rounded-xl bg-surface-card/95 border border-surface-border text-text-primary hover:text-brand-primary transition-all cursor-pointer shadow-lg backdrop-blur-sm flex items-center gap-1 text-xs font-bold"
-        [title]="langService.isArabic() ? 'تدوير الصورة 90°' : 'Rotate 90°'"
-      >
-        <app-icon name="rotate-cw" [size]="16" />
-      </button>
+        <button
+          type="button"
+          (click)="previewRotateRequested.emit()"
+          class="h-9 px-2.5 rounded-xl bg-surface-card/95 border border-surface-border text-text-primary hover:text-brand-primary transition-all cursor-pointer shadow-lg backdrop-blur-sm flex items-center justify-center gap-1 text-xs font-bold shrink-0"
+          [title]="langService.isArabic() ? 'تدوير الصورة 90°' : 'Rotate 90°'"
+        >
+          <app-icon name="rotate-cw" [size]="16" />
+        </button>
+      </div>
 
       <!-- Prominent Close / Cancel Button with Icon & Label -->
       <button
         type="button"
         (click)="previewCloseRequested.emit()"
-        class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-bold text-xs flex items-center gap-1.5 shadow-xl transition-all cursor-pointer"
+        class="h-9 px-3 sm:px-3.5 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-bold text-xs flex items-center gap-1.5 shadow-xl transition-all cursor-pointer shrink-0 whitespace-nowrap"
       >
-        <app-icon name="x" [size]="16" />
-        <span>{{ langService.isArabic() ? 'إلغاء / إغلاق' : 'Close / Cancel' }}</span>
+        <app-icon name="x" [size]="15" />
+        <span>{{ langService.isArabic() ? 'إغلاق' : 'Close' }}</span>
       </button>
     </div>
 
     <!-- Image Viewport -->
     <div
       (click)="$event.stopPropagation()"
-      class="max-w-4xl max-h-[calc(100dvh-7.5rem)] sm:max-h-[calc(100dvh-8.5rem)] overflow-auto flex items-center justify-center p-4"
+      class="flex-1 min-h-0 w-full max-w-4xl overflow-auto flex items-center justify-center p-1 sm:p-3"
     >
       <img
         [src]="previewUrl"
         [alt]="langService.isArabic() ? 'معاينة حل الطالب' : 'Student Solution Preview'"
-        class="max-w-full max-h-[calc(100dvh-8rem)] sm:max-h-[calc(100dvh-9rem)] object-contain transition-transform duration-200 rounded-xl shadow-2xl"
+        class="max-w-full max-h-full object-contain transition-transform duration-200 rounded-xl shadow-2xl"
         [style.transform]="'scale(' + previewImageZoom() + ') rotate(' + previewImageRotation() + 'deg)'"
       />
     </div>
