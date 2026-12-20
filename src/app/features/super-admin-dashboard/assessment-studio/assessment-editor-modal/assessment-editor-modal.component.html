@@ -2,34 +2,46 @@
   <div class="fixed inset-0 z-layer-modal bg-black/35 backdrop-blur-sm flex items-center justify-center p-2 sm:p-3 pt-16 sm:pt-20 overflow-hidden overscroll-contain">
     <div class="w-full max-w-5xl h-full max-h-full min-h-0 flex flex-col rounded-2xl sm:rounded-3xl bg-surface-card border border-surface-border shadow-2xl overflow-hidden animate-scale-up">
       <!-- Header -->
-      <div class="px-3 py-1.5 sm:px-4 sm:py-2 bg-gradient-to-r from-brand-primary/10 via-surface-card to-surface-card border-b border-surface-border flex flex-wrap lg:flex-nowrap items-center justify-between gap-1.5 sm:gap-2 shrink-0">
-        <div class="flex items-center gap-2 min-w-0 flex-1">
-          <span class="px-2 py-0.5 rounded-lg text-[10px] font-mono font-bold bg-brand-primary text-white shadow-sm shrink-0">
-            {{ asm.gradeLevel }}
-          </span>
-          @if (asm.assessmentType === 'HOMEWORK') {
-            <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/25 flex items-center gap-1 shrink-0">
-              <app-icon name="edit" [size]="11" />
-              <span>{{ langService.isArabic() ? 'واجب منزلي' : 'Homework' }}</span>
+      <div class="px-3 py-2 sm:px-4 sm:py-2 bg-surface-card border-b border-surface-border flex flex-col lg:flex-row lg:items-center lg:justify-between gap-1.5 sm:gap-2 shrink-0">
+        <div class="flex items-center justify-between gap-2 min-w-0 lg:flex-1">
+          <div class="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
+            <span class="px-2 py-0.5 rounded-lg text-[10px] font-mono font-bold bg-brand-primary text-white shadow-sm shrink-0">
+              {{ asm.gradeLevel }}
             </span>
-          }
-          <h3 class="text-xs sm:text-sm font-black text-text-primary truncate">
-            {{
-              langService.isArabic()
-                ? ((asm.assessmentType === 'HOMEWORK' ? 'تعديل الواجب: ' : 'تعديل الامتحان: ') + asm.titleAr)
-                : ('Edit Assessment: ' + (asm.titleEn || asm.titleAr))
-            }}
-          </h3>
+            @if (asm.assessmentType === 'HOMEWORK') {
+              <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/25 flex items-center gap-1 shrink-0">
+                <app-icon name="edit" [size]="11" />
+                <span>{{ langService.isArabic() ? 'واجب منزلي' : 'Homework' }}</span>
+              </span>
+            }
+            <h3 class="text-xs sm:text-sm font-black text-text-primary truncate min-w-0">
+              {{
+                langService.isArabic()
+                  ? ((asm.assessmentType === 'HOMEWORK' ? 'تعديل الواجب: ' : 'تعديل الامتحان: ') + asm.titleAr)
+                  : ('Edit Assessment: ' + (asm.titleEn || asm.titleAr))
+              }}
+            </h3>
+          </div>
+
+          <button
+            type="button"
+            (click)="store.closeEditor()"
+            class="lg:hidden p-1.5 -me-1 rounded-xl text-text-muted hover:text-text-primary hover:bg-surface-bg cursor-pointer shrink-0"
+            [title]="langService.isArabic() ? 'إغلاق' : 'Close'"
+            [attr.aria-label]="langService.isArabic() ? 'إغلاق' : 'Close'"
+          >
+            <app-icon name="x" [size]="18" />
+          </button>
         </div>
 
-        <div class="flex flex-wrap items-center justify-between lg:justify-end gap-1.5 w-full lg:w-auto shrink-0">
-          <div class="flex flex-wrap items-center gap-1 text-[10px]">
-            <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-surface-bg border border-surface-border font-semibold text-text-secondary shrink-0 whitespace-nowrap">
+        <div class="flex items-center justify-between lg:justify-end gap-1.5 shrink-0 min-w-0">
+          <div class="flex items-center gap-1 sm:gap-1.5 text-[10px] overflow-x-auto no-scrollbar min-w-0">
+            <span class="hidden sm:inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-surface-bg border border-surface-border font-semibold text-text-secondary shrink-0 whitespace-nowrap">
               <app-icon name="book-open" [size]="10" className="text-brand-primary shrink-0" />
               <span>{{ asm.curriculum }}</span>
             </span>
             @if (hasTerms(asm.curriculum)) {
-              <span class="inline-flex items-center px-1.5 py-0.5 rounded-md bg-surface-bg border border-surface-border font-semibold text-text-secondary shrink-0 whitespace-nowrap">
+              <span class="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded-md bg-surface-bg border border-surface-border font-semibold text-text-secondary shrink-0 whitespace-nowrap">
                 {{ langService.isArabic() ? (asm.term === 'TERM_1' ? 'الترم 1' : 'الترم 2') : (asm.term === 'TERM_1' ? 'Term 1' : 'Term 2') }}
               </span>
             }
@@ -38,7 +50,8 @@
               data-testid="editor-header-total-points-badge"
             >
               <app-icon name="award" [size]="11" className="text-amber-500 shrink-0" />
-              <span>
+              <span class="sm:hidden">{{ liveTotalPoints() }} {{ langService.isArabic() ? 'درجة' : 'pts' }}</span>
+              <span class="hidden sm:inline">
                 {{
                   langService.isArabic()
                     ? ('إجمالي الدرجات: ' + liveTotalPoints() + ' درجة')
@@ -48,16 +61,16 @@
             </span>
             <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-surface-bg border border-surface-border font-semibold text-text-secondary shrink-0 whitespace-nowrap">
               <app-icon name="clock" [size]="10" className="text-amber-500 shrink-0" />
-              <span>{{ asm.durationMinutes }} {{ langService.isArabic() ? 'دقيقة' : 'min' }}</span>
+              <span>{{ asm.durationMinutes }} {{ langService.isArabic() ? 'د' : 'min' }}</span>
             </span>
-            <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-surface-bg border border-surface-border font-semibold text-text-secondary shrink-0 whitespace-nowrap">
+            <span class="hidden sm:inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-surface-bg border border-surface-border font-semibold text-text-secondary shrink-0 whitespace-nowrap">
               <app-icon name="check" [size]="10" className="text-emerald-500 shrink-0" />
               <span>{{ langService.isArabic() ? ('النجاح: ' + asm.passPercentage + '%') : ('Pass: ' + asm.passPercentage + '%') }}</span>
             </span>
 
             @if (store.draftService.isAutoSaving() || store.draftService.lastSavedTimestamp()) {
               <div
-                class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold border transition-colors shrink-0"
+                class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold border transition-colors shrink-0 whitespace-nowrap"
                 [class.bg-brand-primary/10]="store.draftService.isAutoSaving()"
                 [class.border-brand-primary/20]="store.draftService.isAutoSaving()"
                 [class.text-brand-primary]="store.draftService.isAutoSaving()"
@@ -78,16 +91,15 @@
             }
           </div>
 
-          <div class="flex items-center gap-1 shrink-0">
-            <button
-              type="button"
-              (click)="store.closeEditor()"
-              class="p-1.5 rounded-xl text-text-muted hover:text-text-primary cursor-pointer shrink-0"
-              [title]="langService.isArabic() ? 'إغلاق' : 'Close'"
-            >
-              <app-icon name="x" [size]="16" />
-            </button>
-          </div>
+          <button
+            type="button"
+            (click)="store.closeEditor()"
+            class="hidden lg:inline-flex p-1.5 rounded-xl text-text-muted hover:text-text-primary hover:bg-surface-bg cursor-pointer shrink-0"
+            [title]="langService.isArabic() ? 'إغلاق' : 'Close'"
+            [attr.aria-label]="langService.isArabic() ? 'إغلاق' : 'Close'"
+          >
+            <app-icon name="x" [size]="16" />
+          </button>
         </div>
       </div>
 
@@ -165,15 +177,15 @@
         <!-- TAB 2: QUESTIONS BANK -->
         @if (store.editorActiveTab() === 'QUESTIONS') {
           <div class="space-y-3 animate-fade-in relative pt-2.5">
-            <!-- Slim Sticky Toolbar -->
-            <div class="sticky top-0 z-30 bg-surface-card/95 backdrop-blur-sm px-2.5 py-1.5 rounded-xl border border-surface-border shadow-sm flex flex-wrap items-center justify-between gap-1.5">
-              <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
-                <div class="inline-flex flex-wrap items-center gap-1 p-0.5 rounded-lg bg-surface-bg border border-surface-border max-w-full" role="group">
+            <!-- Questions Toolbar (solid opaque; non-sticky on mobile to prevent clutter/overlap) -->
+            <div class="sm:sticky sm:top-0 z-30 bg-surface-card px-2.5 py-2 sm:py-1.5 rounded-xl border border-surface-border shadow-sm flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2 sm:gap-1.5">
+              <div class="flex items-center min-w-0 w-full sm:w-auto">
+                <div class="grid grid-cols-3 sm:inline-flex items-center gap-1 p-0.5 rounded-lg bg-surface-bg border border-surface-border w-full sm:w-auto" role="group">
                   @for (qType of ['MCQ', 'INPUT_TEXT', 'ESSAY']; track qType) {
                     <button
                       type="button"
                       (click)="store.newQuestionType.set($any(qType))"
-                      class="px-2 py-1 rounded-md text-[11px] font-bold transition-all cursor-pointer whitespace-nowrap"
+                      class="px-1.5 sm:px-2 py-1 rounded-md text-[10px] sm:text-[11px] font-bold transition-all cursor-pointer whitespace-nowrap truncate text-center"
                       [class.bg-brand-primary]="store.newQuestionType() === qType"
                       [class.text-white]="store.newQuestionType() === qType"
                       [class.text-text-secondary]="store.newQuestionType() !== qType"
@@ -190,9 +202,9 @@
                 </div>
               </div>
 
-              <div class="flex items-center gap-1.5 flex-wrap">
+              <div class="flex items-center justify-between sm:justify-end gap-1.5 w-full sm:w-auto">
                 <span
-                  class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-500/35 text-amber-700 dark:text-amber-300 font-black text-[11px] whitespace-nowrap font-numeric"
+                  class="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-500/35 text-amber-700 dark:text-amber-300 font-black text-[11px] whitespace-nowrap font-numeric"
                   data-testid="questions-toolbar-total-points-badge"
                 >
                   <app-icon name="award" [size]="12" className="text-amber-500 shrink-0" />
@@ -208,7 +220,7 @@
                 <button
                   type="button"
                   (click)="store.isAiExtractionModalOpen.set(true)"
-                  class="px-2.5 sm:px-3 py-1 rounded-lg bg-gradient-to-r from-amber-500 to-brand-primary hover:opacity-95 text-white font-bold transition-all cursor-pointer flex items-center gap-1 shadow-sm text-[11px] whitespace-nowrap"
+                  class="flex-1 sm:flex-initial justify-center px-2.5 sm:px-3 py-1.5 sm:py-1 rounded-lg bg-gradient-to-r from-amber-500 to-brand-primary hover:opacity-95 text-white font-bold transition-all cursor-pointer flex items-center gap-1 shadow-sm text-[11px] whitespace-nowrap"
                 >
                   <app-icon name="sparkles" [size]="13" />
                   <span>{{ langService.isArabic() ? 'استخراج الأسئلة' : 'Extract Questions' }}</span>
@@ -217,7 +229,7 @@
                 <button
                   type="button"
                   (click)="toggleMathKeyboard()"
-                  class="px-2 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1 border"
+                  class="px-2 py-1.5 sm:py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1 border shrink-0"
                   [class.bg-brand-primary]="store.isMathKeyboardOpen()"
                   [class.text-white]="store.isMathKeyboardOpen()"
                   [class.border-brand-primary]="store.isMathKeyboardOpen()"
@@ -229,11 +241,11 @@
                   <span class="hidden sm:inline">{{ langService.isArabic() ? 'لوحة الرموز الرياضية' : 'Math Keyboard' }}</span>
                 </button>
 
-                <div class="relative">
+                <div class="relative shrink-0">
                   <button
                     type="button"
                     (click)="store.isExamOptionsOpen.update(v => !v)"
-                    class="px-2 py-1 rounded-lg text-[11px] font-bold border border-surface-border bg-surface-bg hover:bg-surface-card text-text-primary transition-all cursor-pointer flex items-center gap-1 shadow-sm"
+                    class="px-2 py-1.5 sm:py-1 rounded-lg text-[11px] font-bold border border-surface-border bg-surface-bg hover:bg-surface-card text-text-primary transition-all cursor-pointer flex items-center gap-1 shadow-sm whitespace-nowrap"
                     data-testid="exam-options-dropdown-toggle"
                   >
                     <app-icon name="settings" [size]="13" className="text-brand-primary" />
@@ -342,7 +354,7 @@
       }
 
       <!-- Footer -->
-      <div class="px-3.5 sm:px-4 py-2 bg-surface-bg/95 border-t border-surface-border flex items-center justify-between gap-2.5 sm:gap-4 shrink-0 backdrop-blur-sm">
+      <div class="px-3.5 sm:px-4 py-2 bg-surface-bg border-t border-surface-border flex items-center justify-between gap-2.5 sm:gap-4 shrink-0">
         <button
           type="button"
           (click)="store.closeEditor()"
