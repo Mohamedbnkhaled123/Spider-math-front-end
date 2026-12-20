@@ -309,8 +309,8 @@
 
   <!-- Modal 1: Create / Edit Live Group -->
   @if (isGroupModalOpen()) {
-    <div class="fixed inset-0 z-layer-modal bg-black/60 backdrop-blur-sm flex items-center justify-center p-4" (click)="isGroupModalOpen.set(false)">
-      <div class="w-full max-w-md rounded-3xl bg-surface-card border border-surface-border p-6 shadow-2xl space-y-4" (click)="$event.stopPropagation()">
+    <div class="fixed inset-0 z-layer-modal bg-black/65 backdrop-blur-sm flex items-center justify-center p-4" (click)="isGroupModalOpen.set(false)">
+      <div class="w-full max-w-lg rounded-3xl bg-[var(--surface-bg-modal)] border border-surface-border p-6 shadow-2xl space-y-4" (click)="$event.stopPropagation()">
         <div class="flex items-center justify-between">
           <h3 class="text-base font-black text-text-primary">
             {{
@@ -336,33 +336,14 @@
             />
           </div>
 
-          <div class="grid grid-cols-2 gap-2.5">
-            <div>
-              <label class="block font-bold text-text-secondary mb-1">{{ langService.isArabic() ? 'المنهج' : 'Curriculum' }}</label>
-              <select
-                [ngModel]="groupCurriculum()"
-                (ngModelChange)="onModalCurriculumChange($event)"
-                class="w-full px-3 py-2.5 rounded-xl bg-surface-bg border border-surface-border text-text-primary font-bold"
-              >
-                @for (curr of curriculumOptions(); track curr.code) {
-                  <option [value]="curr.code">{{ langService.isArabic() ? curr.titleAr : curr.titleEn }}</option>
-                }
-              </select>
-            </div>
-
-            <div>
-              <label class="block font-bold text-text-secondary mb-1">{{ langService.isArabic() ? 'الصف الدراسي' : 'Grade Level' }}</label>
-              <select
-                [ngModel]="groupGradeLevel()"
-                (ngModelChange)="groupGradeLevel.set($event)"
-                class="w-full px-3 py-2.5 rounded-xl bg-surface-bg border border-surface-border text-text-primary font-bold"
-              >
-                @for (g of availableGradesForGroupModal(); track g.code) {
-                  <option [value]="g.code">{{ langService.isArabic() ? g.titleAr : g.titleEn }}</option>
-                }
-              </select>
-            </div>
-          </div>
+          <app-admin-curriculum-grade-picker
+            [curriculum]="groupCurriculum()"
+            [gradeLevel]="groupGradeLevel()"
+            [allowAll]="false"
+            testIdPrefix="live-group-modal"
+            (curriculumChange)="onModalCurriculumChange($event)"
+            (gradeLevelChange)="groupGradeLevel.set($event)"
+          />
 
           <div>
             <label class="block font-bold text-text-secondary mb-1">{{ langService.isArabic() ? 'الموعد / التصنيف' : 'Schedule Label' }}</label>
@@ -390,8 +371,8 @@
 
   <!-- Modal 2: Add Student to Live Group -->
   @if (isAddMemberModalOpen()) {
-    <div class="fixed inset-0 z-layer-modal bg-black/60 backdrop-blur-sm flex items-center justify-center p-4" (click)="isAddMemberModalOpen.set(false)">
-      <div class="w-full max-w-md rounded-3xl bg-surface-card border border-surface-border p-6 shadow-2xl space-y-4" (click)="$event.stopPropagation()">
+    <div class="fixed inset-0 z-layer-modal bg-black/65 backdrop-blur-sm flex items-center justify-center p-4" (click)="isAddMemberModalOpen.set(false)">
+      <div class="w-full max-w-md rounded-3xl bg-[var(--surface-bg-modal)] border border-surface-border p-6 shadow-2xl space-y-4" (click)="$event.stopPropagation()">
         <div class="flex items-center justify-between">
           <h3 class="text-base font-black text-text-primary">{{ langService.isArabic() ? 'إضافة طالب إلى المجموعة' : 'Add Student to Group' }}</h3>
           <button type="button" (click)="isAddMemberModalOpen.set(false)" class="p-1.5 rounded-xl text-text-muted cursor-pointer">
@@ -462,8 +443,8 @@
 
   <!-- Modal 3: Quick Renew Subscription Modal -->
   @if (renewingMember(); as member) {
-    <div class="fixed inset-0 z-layer-modal bg-black/60 backdrop-blur-sm flex items-center justify-center p-4" (click)="renewingMember.set(null)">
-      <div class="w-full max-w-md rounded-3xl bg-surface-card border border-surface-border p-6 shadow-2xl space-y-4" (click)="$event.stopPropagation()">
+    <div class="fixed inset-0 z-layer-modal bg-black/65 backdrop-blur-sm flex items-center justify-center p-4" (click)="renewingMember.set(null)">
+      <div class="w-full max-w-md rounded-3xl bg-[var(--surface-bg-modal)] border border-surface-border p-6 shadow-2xl space-y-4" (click)="$event.stopPropagation()">
         <div class="flex items-center justify-between">
           <h3 class="text-base font-black text-text-primary">
             {{ langService.isArabic() ? 'تجديد اشتراك اللايف' : 'Renew Live Subscription' }}
@@ -538,8 +519,8 @@
 
   <!-- Modal 4: 1-Click Transfer Student to Another Live Group -->
   @if (transferringMember(); as member) {
-    <div class="fixed inset-0 z-layer-modal bg-black/60 backdrop-blur-sm flex items-center justify-center p-4" (click)="transferringMember.set(null)">
-      <div class="w-full max-w-md rounded-3xl bg-surface-card border border-surface-border p-6 shadow-2xl space-y-4" (click)="$event.stopPropagation()">
+    <div class="fixed inset-0 z-layer-modal bg-black/65 backdrop-blur-sm flex items-center justify-center p-4" (click)="transferringMember.set(null)">
+      <div class="w-full max-w-md rounded-3xl bg-[var(--surface-bg-modal)] border border-surface-border p-6 shadow-2xl space-y-4" (click)="$event.stopPropagation()">
         <div class="flex items-center justify-between">
           <h3 class="text-base font-black text-text-primary">
             {{ langService.isArabic() ? 'نقل الطالب لمجموعة أخرى' : 'Transfer Student to Group' }}

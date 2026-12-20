@@ -15,6 +15,13 @@ import { FormsModule } from '@angular/forms';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
 import {
+  AdminCurriculumCatalogService,
+  AdminGulfCountryCode,
+  AdminIntlDivisionCode,
+  normalizeCountryCode
+} from '../../shared/admin-curriculum-catalog.service';
+import { AdminCurriculumGradePickerComponent } from '../../shared/admin-curriculum-grade-picker/admin-curriculum-grade-picker.component';
+import {
   GraduationDecision,
   PromoteStudentsResponse,
   PromotionMode,
@@ -32,13 +39,14 @@ import { StudentsAdminApiService } from '../services/students-admin-api.service'
 @Component({
   selector: 'app-student-promotion-modal',
   standalone: true,
-  imports: [CommonModule, FormsModule, AppIconComponent],
+  imports: [CommonModule, FormsModule, AppIconComponent, AdminCurriculumGradePickerComponent],
   templateUrl: './student-promotion-modal.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class StudentPromotionModalComponent {
   readonly langService = inject(LangService);
   private readonly api = inject(StudentsAdminApiService);
+  private readonly curriculumCatalog = inject(AdminCurriculumCatalogService);
 
   readonly isOpen = input<boolean>(false);
   readonly candidates = input.required<StudentAdminSummary[]>();
@@ -53,6 +61,8 @@ export class StudentPromotionModalComponent {
 
   readonly promotionStage = signal<'SELECT' | 'GRADUATION_REVIEW'>('SELECT');
   readonly promotionCurriculumFilter = signal<string>('ALL');
+  readonly promotionGulfCountryFilter = signal<'ALL' | AdminGulfCountryCode>('ALL');
+  readonly promotionIntlDivisionFilter = signal<'ALL' | AdminIntlDivisionCode>('ALL');
   readonly promotionGradeFilter = signal<string>('ALL');
   readonly promotionSearchQuery = signal<string>('');
   readonly graduationDecisions = signal<Record<string, GraduationDecision>>({});
@@ -65,6 +75,8 @@ export class StudentPromotionModalComponent {
         if (open) {
           this.promotionStage.set('SELECT');
           this.promotionCurriculumFilter.set('ALL');
+          this.promotionGulfCountryFilter.set('ALL');
+          this.promotionIntlDivisionFilter.set('ALL');
           this.promotionGradeFilter.set('ALL');
           this.promotionSearchQuery.set('');
           this.graduationDecisions.set({});
@@ -73,30 +85,11 @@ export class StudentPromotionModalComponent {
     });
   }
 
-  readonly promotionGradeFilterOptions = computed(() => {
-    const currFilter = this.promotionCurriculumFilter();
-    const seen = new Set<string>();
-    const options: Array<{ code: string; curriculum: string; label: string }> = [];
-    const isAr = this.langService.isArabic();
-
-    for (const s of this.candidates()) {
-      const effCurr = normalizePromotionCurriculum(s.curriculum, s.gradeLevel);
-      if (currFilter !== 'ALL' && effCurr !== currFilter) continue;
-      const gradeCode = (s.gradeLevel || '').trim().toUpperCase();
-      if (!gradeCode || gradeCode === '—' || seen.has(gradeCode)) continue;
-      seen.add(gradeCode);
-      options.push({
-        code: gradeCode,
-        curriculum: effCurr,
-        label: getGradeDisplayLabel(effCurr, gradeCode, isAr)
-      });
-    }
-    return options;
-  });
-
   readonly promotionRows = computed(() => {
     const mode = this.promotionMode();
     const currFilter = this.promotionCurriculumFilter();
+    const gulfFilter = this.promotionGulfCountryFilter();
+    const intlFilter = this.promotionIntlDivisionFilter();
     const gradeFilter = this.promotionGradeFilter();
     const q = this.promotionSearchQuery().trim().toLowerCase();
 
@@ -104,6 +97,13 @@ export class StudentPromotionModalComponent {
       .filter((s) => {
         const effCurr = normalizePromotionCurriculum(s.curriculum, s.gradeLevel);
         if (currFilter !== 'ALL' && effCurr !== currFilter) return false;
+        if (currFilter === 'GULF' && gulfFilter !== 'ALL') {
+          if (normalizeCountryCode(s.country) !== gulfFilter) return false;
+        }
+        if (currFilter === 'INTERNATIONAL' && intlFilter !== 'ALL') {
+          const detectedDiv = this.curriculumCatalog.detectIntlDivisionForGrade(s.gradeLevel || '');
+          if (detectedDiv && detectedDiv !== intlFilter) return false;
+        }
         const normGrade = (s.gradeLevel || '').trim().toUpperCase();
         if (gradeFilter !== 'ALL' && normGrade !== gradeFilter) return false;
         if (!q) return true;
@@ -191,6 +191,8 @@ export class StudentPromotionModalComponent {
 
   setPromotionCurriculumFilter(curr: string): void {
     this.promotionCurriculumFilter.set(curr);
+    this.promotionGulfCountryFilter.set('ALL');
+    this.promotionIntlDivisionFilter.set('ALL');
     this.promotionGradeFilter.set('ALL');
   }
 

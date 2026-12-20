@@ -1,0 +1,152 @@
+<div
+  class="grid grid-cols-1 gap-2.5"
+  [class.sm:grid-cols-3]="showSubTrackSelector()"
+  [class.sm:grid-cols-2]="!showSubTrackSelector()"
+  [attr.data-testid]="testIdPrefix() + '-wrapper'"
+>
+  <!-- 1. Curriculum Select -->
+  <div class="space-y-1 text-start min-w-0">
+    @if (showLabels()) {
+      <label class="block text-xs font-bold text-text-secondary">
+        {{ langService.isArabic() ? 'المنهج الدراسي' : 'Curriculum' }}
+      </label>
+    }
+    <select
+      [attr.data-testid]="curriculumTestId() || (testIdPrefix() + '-curriculum')"
+      [disabled]="disabled()"
+      [ngModel]="curriculum()"
+      (ngModelChange)="onCurriculumSelect($event)"
+      [class]="'w-full px-3 py-2 rounded-xl border border-surface-border text-text-primary text-xs font-bold focus:outline-none focus:border-brand-primary disabled:opacity-50 ' + selectBgClass()"
+    >
+      @if (allowAll()) {
+        <option value="ALL">{{ langService.isArabic() ? 'كل المناهج' : 'All Curricula' }}</option>
+      }
+      @for (code of curriculumCodes; track code) {
+        <option [value]="code">{{ getCurriculumLabel(code) }}</option>
+      }
+    </select>
+  </div>
+
+  <!-- 2A. Gulf Sub-Track: 4 Gulf Countries -->
+  @if (curriculum() === 'GULF') {
+    <div class="space-y-1 text-start min-w-0">
+      @if (showLabels()) {
+        <label class="block text-xs font-bold text-text-secondary">
+          {{ langService.isArabic() ? 'الدولة الخليجية' : 'Gulf Country' }}
+        </label>
+      }
+      <select
+        [attr.data-testid]="testIdPrefix() + '-gulf-country'"
+        [disabled]="disabled()"
+        [ngModel]="effectiveGulfCountry()"
+        (ngModelChange)="onGulfCountrySelect($event)"
+        [class]="'w-full px-3 py-2 rounded-xl border border-surface-border text-text-primary text-xs font-bold focus:outline-none focus:border-brand-primary disabled:opacity-50 ' + selectBgClass()"
+      >
+        @if (allowAll()) {
+          <option value="ALL">{{ langService.isArabic() ? 'كل دول الخليج' : 'All Gulf Countries' }}</option>
+        }
+        @for (country of catalog.gulfCountries; track country.code) {
+          <option [value]="country.code">
+            {{ langService.isArabic() ? country.shortNameAr : country.shortNameEn }}
+          </option>
+        }
+      </select>
+    </div>
+  }
+
+  <!-- 2B. International Sub-Track: American vs British -->
+  @if (curriculum() === 'INTERNATIONAL') {
+    <div class="space-y-1 text-start min-w-0">
+      @if (showLabels()) {
+        <label class="block text-xs font-bold text-text-secondary">
+          {{ langService.isArabic() ? 'النظام الدولي' : 'International Division' }}
+        </label>
+      }
+      <select
+        [attr.data-testid]="testIdPrefix() + '-intl-division'"
+        [disabled]="disabled()"
+        [ngModel]="effectiveIntlDivision()"
+        (ngModelChange)="onIntlDivisionSelect($event)"
+        [class]="'w-full px-3 py-2 rounded-xl border border-surface-border text-text-primary text-xs font-bold focus:outline-none focus:border-brand-primary disabled:opacity-50 ' + selectBgClass()"
+      >
+        @if (allowAll()) {
+          <option value="ALL">{{ langService.isArabic() ? 'كل الأنظمة الدولية' : 'All Divisions' }}</option>
+        }
+        @for (div of intlDivisions(); track div.code) {
+          <option [value]="div.code">
+            {{ langService.isArabic() ? div.nameAr : div.nameEn }}
+          </option>
+        }
+      </select>
+    </div>
+  }
+
+  <!-- 3. Grade / SAT Section Select -->
+  <div class="space-y-1 text-start min-w-0">
+    @if (showLabels()) {
+      <label class="block text-xs font-bold text-text-secondary">
+        {{ gradeFieldLabel() }}
+      </label>
+    }
+    <select
+      [attr.data-testid]="gradeTestId() || (testIdPrefix() + '-grade')"
+      [disabled]="isGradeSelectDisabled()"
+      [ngModel]="gradeLevel()"
+      (ngModelChange)="onGradeSelect($event)"
+      [class]="'w-full px-3 py-2 rounded-xl border border-surface-border text-text-primary text-xs font-bold focus:outline-none focus:border-brand-primary disabled:opacity-50 ' + selectBgClass()"
+    >
+      @if (allowAll()) {
+        <option [value]="allGradeValue()">
+          {{ langService.isArabic() ? 'كل الصفوف' : 'All Grades' }}
+        </option>
+      }
+
+      @if (curriculum() === 'GULF') {
+        @for (stage of gulfStages(); track stage.code) {
+          <optgroup [label]="langService.isArabic() ? stage.nameAr : stage.nameEn">
+            @for (g of getGradesForGulfStage(stage); track g.code) {
+              <option [value]="g.code">
+                {{ langService.isArabic() ? g.titleAr : (g.titleEn || g.titleAr) }}
+              </option>
+            }
+          </optgroup>
+        }
+        @if (otherGulfGrades().length > 0) {
+          <optgroup [label]="langService.isArabic() ? 'صفوف إضافية' : 'Additional Grades'">
+            @for (g of otherGulfGrades(); track g.code) {
+              <option [value]="g.code">
+                {{ langService.isArabic() ? g.titleAr : (g.titleEn || g.titleAr) }}
+              </option>
+            }
+          </optgroup>
+        }
+      } @else if (curriculum() === 'INTERNATIONAL') {
+        @for (stage of intlStages(); track stage.code) {
+          <optgroup [label]="langService.isArabic() ? stage.nameAr : stage.nameEn">
+            @for (g of getGradesForIntlStage(stage); track g.code) {
+              <option [value]="g.code">
+                {{ langService.isArabic() ? g.titleAr : (g.titleEn || g.titleAr) }}
+              </option>
+            }
+          </optgroup>
+        }
+        @if (otherIntlGrades().length > 0) {
+          <optgroup [label]="langService.isArabic() ? 'صفوف دولية إضافية' : 'Additional Intl Grades'">
+            @for (g of otherIntlGrades(); track g.code) {
+              <option [value]="g.code">
+                {{ langService.isArabic() ? g.titleAr : (g.titleEn || g.titleAr) }}
+              </option>
+            }
+          </optgroup>
+        }
+      } @else {
+        @for (g of gradeOptions(); track g.code) {
+          <option [value]="g.code">
+            {{ langService.isArabic() ? g.titleAr : (g.titleEn || g.titleAr) }}
+          </option>
+        }
+      }
+    </select>
+  </div>
+</div>
+

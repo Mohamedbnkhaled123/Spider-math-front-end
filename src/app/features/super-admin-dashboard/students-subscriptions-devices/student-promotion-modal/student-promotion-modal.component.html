@@ -5,7 +5,7 @@
     (click)="closeModal()"
   >
     <div
-      class="relative w-full max-w-4xl max-h-[calc(100dvh-5.5rem)] min-h-0 flex flex-col rounded-3xl spider-rim-glass-card bg-surface-card shadow-2xl border border-surface-border text-xs"
+      class="relative w-full max-w-4xl max-h-[calc(100dvh-5.5rem)] min-h-0 flex flex-col rounded-3xl bg-[var(--surface-bg-modal)] shadow-2xl border border-surface-border text-xs"
       (click)="$event.stopPropagation()"
     >
       <!-- Modal Header -->
@@ -112,35 +112,25 @@
           </div>
 
           <!-- Filters & Search -->
-          <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 p-3 rounded-2xl bg-surface-bg border border-surface-border">
-            <div class="sm:col-span-4">
-              <select
-                [ngModel]="promotionCurriculumFilter()"
-                (ngModelChange)="setPromotionCurriculumFilter($event)"
-                data-testid="promo-curriculum-filter"
-                class="w-full px-3 py-2 rounded-xl border border-surface-border bg-surface-card text-xs font-bold text-text-primary focus:outline-none focus:border-brand-primary"
-              >
-                <option value="ALL">{{ langService.isArabic() ? 'كل المناهج' : 'All Curricula' }}</option>
-                <option value="EGYPTIAN">{{ langService.isArabic() ? 'المنهج المصري' : 'Egyptian' }}</option>
-                <option value="GULF">{{ langService.isArabic() ? 'المنهج الخليجي' : 'Gulf' }}</option>
-                <option value="INTERNATIONAL">{{ langService.isArabic() ? 'المناهج الدولية' : 'International' }}</option>
-                <option value="AMERICAN">{{ langService.isArabic() ? 'SAT / الدبلومة الأمريكية' : 'SAT / American' }}</option>
-              </select>
-            </div>
-
-            <div class="sm:col-span-4">
-              <select
-                [ngModel]="promotionGradeFilter()"
-                (ngModelChange)="promotionGradeFilter.set($event)"
-                data-testid="promo-grade-filter"
-                class="w-full px-3 py-2 rounded-xl border border-surface-border bg-surface-card text-xs font-bold text-text-primary focus:outline-none focus:border-brand-primary"
-              >
-                <option value="ALL">{{ langService.isArabic() ? 'كل الصفوف الدراسية' : 'All Grades' }}</option>
-                @for (opt of promotionGradeFilterOptions(); track opt.code) {
-                  <option [value]="opt.code">{{ opt.label }}</option>
-                }
-              </select>
-            </div>
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 p-3 rounded-2xl bg-surface-bg border border-surface-border items-center">
+            <app-admin-curriculum-grade-picker
+              class="sm:col-span-8"
+              [curriculum]="promotionCurriculumFilter()"
+              [gradeLevel]="promotionGradeFilter()"
+              [gulfCountry]="promotionGulfCountryFilter()"
+              [intlDivision]="promotionIntlDivisionFilter()"
+              [allowAll]="true"
+              allGradeValue="ALL"
+              [showLabels]="false"
+              selectBgClass="bg-surface-card"
+              curriculumTestId="promo-curriculum-filter"
+              gradeTestId="promo-grade-filter"
+              testIdPrefix="promo-filter"
+              (curriculumChange)="setPromotionCurriculumFilter($event)"
+              (gulfCountryChange)="promotionGulfCountryFilter.set($event)"
+              (intlDivisionChange)="promotionIntlDivisionFilter.set($event)"
+              (gradeLevelChange)="promotionGradeFilter.set($event)"
+            />
 
             <div class="sm:col-span-4">
               <input

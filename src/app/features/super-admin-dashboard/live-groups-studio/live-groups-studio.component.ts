@@ -12,11 +12,9 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.component';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
-import {
-  CANONICAL_CURRICULUM_TREE,
-  CurriculumCode
-} from '../../../core/constants/curriculum-tree.constant';
+import { CurriculumCode } from '../../../core/constants/curriculum-tree.constant';
 import { AdminCurriculumCatalogService } from '../shared/admin-curriculum-catalog.service';
+import { AdminCurriculumGradePickerComponent } from '../shared/admin-curriculum-grade-picker/admin-curriculum-grade-picker.component';
 import { AdminConfirmDialogComponent } from '../shared/admin-confirm-dialog/admin-confirm-dialog.component';
 import { StudentAdminSummary } from '../students-subscriptions-devices/students-subscriptions-devices.models';
 import { LiveGroupsApiService } from './live-groups-api.service';
@@ -38,6 +36,7 @@ import {
     FormsModule,
     AppIconComponent,
     AdminConfirmDialogComponent,
+    AdminCurriculumGradePickerComponent,
     LiveAttendancePanelComponent
   ],
   templateUrl: './live-groups-studio.component.html',
@@ -90,38 +89,6 @@ export class LiveGroupsStudioComponent implements OnInit {
     studentId?: string;
     label: string;
   } | null>(null);
-
-  readonly curriculumOptions = computed(() => {
-    const tracks = this.curriculumCatalog.curriculaTracks();
-    if (tracks && tracks.length > 0) {
-      return tracks.map((t) => ({
-        code: t.code as CurriculumCode,
-        titleAr: t.nameAr,
-        titleEn: t.nameEn || t.nameAr,
-        grades: (t.grades || []).map((g) => ({
-          code: g.code,
-          titleAr: g.titleAr,
-          titleEn: g.titleEn || g.titleAr
-        }))
-      }));
-    }
-    return CANONICAL_CURRICULUM_TREE.map((c) => ({
-      code: c.code,
-      titleAr: c.titleAr,
-      titleEn: c.titleEn,
-      grades: c.grades.map((g) => ({
-        code: g.code,
-        titleAr: g.titleAr,
-        titleEn: g.titleEn || g.titleAr
-      }))
-    }));
-  });
-
-  readonly availableGradesForGroupModal = computed(() => {
-    const curr = this.groupCurriculum();
-    const matched = this.curriculumOptions().find((c) => c.code === curr);
-    return matched?.grades || [];
-  });
 
   readonly selectedGroup = computed<LiveGroupAdminItem | null>(() => {
     const id = this.selectedGroupId();
@@ -212,7 +179,9 @@ export class LiveGroupsStudioComponent implements OnInit {
     this.editingGroupId.set(null);
     this.groupName.set('');
     this.groupCurriculum.set('EGYPTIAN');
-    const firstGrade = this.availableGradesForGroupModal()[0]?.code || 'SEC_3';
+    const firstGrade =
+      this.curriculumCatalog.resolveGradesForCurriculum('EGYPTIAN', 'SA', 'AMERICAN_CURRICULUM')[0]
+        ?.code || 'SEC_3';
     this.groupGradeLevel.set(firstGrade);
     this.groupScheduleLabel.set('');
     this.isGroupModalOpen.set(true);
@@ -227,12 +196,8 @@ export class LiveGroupsStudioComponent implements OnInit {
     this.isGroupModalOpen.set(true);
   }
 
-  onModalCurriculumChange(curr: CurriculumCode): void {
-    this.groupCurriculum.set(curr);
-    const grades = this.availableGradesForGroupModal();
-    if (grades.length > 0 && !grades.some((g) => g.code === this.groupGradeLevel())) {
-      this.groupGradeLevel.set(grades[0].code);
-    }
+  onModalCurriculumChange(curr: string): void {
+    this.groupCurriculum.set((curr as CurriculumCode) || 'EGYPTIAN');
   }
 
   saveGroup(): void {
@@ -499,16 +464,25 @@ export class LiveGroupsStudioComponent implements OnInit {
   }
 
   getCurriculumLabel(code: string): string {
-    const found = this.curriculumOptions().find((c) => c.code === code);
-    if (!found) return code;
-    return this.langService.isArabic() ? found.titleAr : found.titleEn;
+    return (
+      this.curriculumCatalog.getCurriculumLabel(
+        code,
+        this.curriculumCatalog.curriculaTracks(),
+        this.langService.isArabic()
+      ) || code
+    );
   }
 
   getGradeLabel(currCode: string, gradeCode: string): string {
-    const curr = this.curriculumOptions().find((c) => c.code === currCode);
-    const grade = curr?.grades.find((g) => g.code === gradeCode);
-    if (!grade) return gradeCode;
-    return this.langService.isArabic() ? grade.titleAr : grade.titleEn;
+    return (
+      this.curriculumCatalog.getGradeLabel(
+        gradeCode,
+        currCode,
+        undefined,
+        this.curriculumCatalog.curriculaTracks(),
+        this.langService.isArabic()
+      ) || gradeCode
+    );
   }
 
   private emitError(err: any, fallbackAr: string): void {

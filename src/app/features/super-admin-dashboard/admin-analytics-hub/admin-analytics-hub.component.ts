@@ -12,14 +12,16 @@ import {
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { catchError, of } from 'rxjs';
+import { CurriculumCode } from '@core/models';
 import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.component';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
-import { CANONICAL_CURRICULUM_TREE } from '../../../core/constants/curriculum-tree.constant';
 import {
   IAdminAnalyticsHubQuery,
   IAdminAnalyticsHubResponse
 } from '../../../core/services/analytics.models';
 import { AdminTab, AnalyticsSnapshot } from '../super-admin-dashboard.models';
+import { AdminCurriculumCatalogService } from '../shared/admin-curriculum-catalog.service';
+import { AdminCurriculumGradePickerComponent } from '../shared/admin-curriculum-grade-picker/admin-curriculum-grade-picker.component';
 import { AdminAnalyticsHubService } from '../services/admin-analytics-hub.service';
 import { LiveGroupsApiService } from '../live-groups-studio/live-groups-api.service';
 import { LiveGroupAdminItem } from '../live-groups-studio/live-groups.models';
@@ -59,6 +61,7 @@ const USAGE_PANEL_WIDGETS: readonly AnalyticsWidgetKey[] = [
     CommonModule,
     FormsModule,
     AppIconComponent,
+    AdminCurriculumGradePickerComponent,
     AnalyticsCategorySelectorComponent,
     AnalyticsOperationsSummaryComponent,
     AnalyticsHubAcademicPanelComponent,
@@ -73,6 +76,7 @@ export class AdminAnalyticsHubComponent implements OnInit {
   private readonly platformId = inject(PLATFORM_ID);
   private readonly hubService = inject(AdminAnalyticsHubService);
   private readonly liveGroupsApi = inject(LiveGroupsApiService);
+  private readonly curriculumCatalog = inject(AdminCurriculumCatalogService);
   readonly langService = inject(LangService);
 
   readonly snapshot = input<AnalyticsSnapshot | null>(null);
@@ -120,24 +124,14 @@ export class AdminAnalyticsHubComponent implements OnInit {
 
   readonly activeCurriculumLabel = computed(() => {
     const code = this.selectedCurriculum();
-    const match = this.curriculumOptions.find((o) => o.value === code);
-    if (!match) return '';
-    return this.langService.isArabic() ? match.labelAr : match.labelEn;
-  });
-
-  readonly curriculumOptions = [
-    { value: 'ALL', labelAr: 'كل المناهج', labelEn: 'All Curricula' },
-    { value: 'EGYPTIAN', labelAr: 'المنهج المصري', labelEn: 'Egyptian' },
-    { value: 'AMERICAN', labelAr: 'الدبلومة الأمريكية', labelEn: 'American Diploma' },
-    { value: 'INTERNATIONAL', labelAr: 'المناهج الدولية', labelEn: 'International' },
-    { value: 'GULF', labelAr: 'المنهج الخليجي', labelEn: 'Gulf' }
-  ] as const;
-
-  readonly gradeOptions = computed(() => {
-    const curr = this.selectedCurriculum();
-    if (!curr || curr === 'ALL') return [];
-    const node = CANONICAL_CURRICULUM_TREE.find((c) => c.code === curr);
-    return node?.grades ?? [];
+    if (!code || code === 'ALL') {
+      return this.langService.isArabic() ? 'كل المناهج' : 'All Curricula';
+    }
+    return this.curriculumCatalog.getCurriculumTrackName(
+      code as CurriculumCode,
+      this.curriculumCatalog.curriculaTracks(),
+      this.langService.isArabic()
+    );
   });
 
   ngOnInit(): void {

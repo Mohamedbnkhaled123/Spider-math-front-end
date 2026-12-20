@@ -78,41 +78,19 @@
         >
         <!-- Filter Controls Grid -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-          <!-- Curriculum Filter -->
-          <div class="space-y-1 text-start">
-            <label class="block text-xs font-medium text-text-secondary">
-              {{ langService.isArabic() ? 'المنهج الدراسي' : 'Curriculum' }}
-            </label>
-            <select
-              data-testid="hub-filter-curriculum"
-              [ngModel]="selectedCurriculum()"
-              (ngModelChange)="onCurriculumChange($event)"
-              class="w-full px-3 py-2 rounded-xl border border-surface-border bg-surface-bg text-text-primary text-xs focus:outline-none focus:border-brand-primary"
-            >
-              @for (opt of curriculumOptions; track opt.value) {
-                <option [value]="opt.value">{{ langService.isArabic() ? opt.labelAr : opt.labelEn }}</option>
-              }
-            </select>
-          </div>
-
-          <!-- Grade Filter -->
-          <div class="space-y-1 text-start">
-            <label class="block text-xs font-medium text-text-secondary">
-              {{ langService.isArabic() ? 'الصف الدراسي' : 'Grade Level' }}
-            </label>
-            <select
-              data-testid="hub-filter-grade"
-              [ngModel]="selectedGrade()"
-              (ngModelChange)="onGradeChange($event)"
-              [disabled]="gradeOptions().length === 0"
-              class="w-full px-3 py-2 rounded-xl border border-surface-border bg-surface-bg text-text-primary text-xs focus:outline-none focus:border-brand-primary disabled:opacity-50"
-            >
-              <option value="">{{ langService.isArabic() ? 'كل الصفوف' : 'All Grades' }}</option>
-              @for (g of gradeOptions(); track g.code) {
-                <option [value]="g.code">{{ langService.isArabic() ? (g.shortLabelAr || g.titleAr) : (g.shortLabelEn || g.titleEn) }}</option>
-              }
-            </select>
-          </div>
+          <!-- Unified Curriculum + Gulf/Intl Sub-Track + Grade Picker -->
+          <app-admin-curriculum-grade-picker
+            class="sm:col-span-2"
+            [curriculum]="selectedCurriculum()"
+            [gradeLevel]="selectedGrade()"
+            [allowAll]="true"
+            allGradeValue=""
+            curriculumTestId="hub-filter-curriculum"
+            gradeTestId="hub-filter-grade"
+            testIdPrefix="hub-filter"
+            (curriculumChange)="onCurriculumChange($event)"
+            (gradeLevelChange)="onGradeChange($event)"
+          />
 
           <!-- Live Group Filter -->
           <div class="space-y-1 text-start">
