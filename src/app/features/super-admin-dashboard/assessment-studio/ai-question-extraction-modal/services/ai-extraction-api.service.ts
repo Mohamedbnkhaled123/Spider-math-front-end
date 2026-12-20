@@ -145,21 +145,28 @@ export class AiExtractionApiService {
 
     const rawQuestions = res?.data?.questions || [];
     const staged: IStagedQuestion[] = [];
+    const isSmartHybridMode = ctx.extractionMode === 'SMART_HYBRID';
 
     for (let i = 0; i < rawQuestions.length; i++) {
       const rawQ = rawQuestions[i];
       let localCropBlob: Blob | null = null;
       let localCropPreviewUrl: string | null = null;
-      let effectiveBox = isTextOnlyMode ? undefined : rawQ.box_2d;
+      const shouldCropImage =
+        !isTextOnlyMode &&
+        Boolean(rawQ.box_2d) &&
+        (!isSmartHybridMode || Boolean(rawQ.has_geometry_diagram));
+      let effectiveBox = shouldCropImage ? rawQ.box_2d : undefined;
 
       if (
         effectiveBox &&
         ctx.pageCanvas &&
         isPlatformBrowser(this.platformId) &&
-        !isTextOnlyMode
+        shouldCropImage
       ) {
         try {
-          effectiveBox = applyBoundingBoxPadding(effectiveBox, 0.02, 4);
+          effectiveBox = isSmartHybridMode
+            ? applyBoundingBoxPadding(effectiveBox, 0.045, 10)
+            : applyBoundingBoxPadding(effectiveBox, 0.02, 4);
           const cropRes = await cropBoundingBoxToBlob(ctx.pageCanvas, effectiveBox);
           localCropBlob = cropRes.blob;
           localCropPreviewUrl = cropRes.dataUrl;
@@ -179,7 +186,10 @@ export class AiExtractionApiService {
       const resolvedModuleIndex: 1 | 2 =
         ctx.isMultiModule && ctx.targetModuleIndex === 2 ? 2 : 1;
       const resolvedHasDiagram =
-        !isTextOnlyMode && (Boolean(rawQ.has_geometry_diagram) || Boolean(effectiveBox));
+        !isTextOnlyMode &&
+        (isSmartHybridMode
+          ? Boolean(rawQ.has_geometry_diagram) && Boolean(effectiveBox)
+          : Boolean(rawQ.has_geometry_diagram) || Boolean(effectiveBox));
       const resolvedBox2d = isTextOnlyMode
         ? undefined
         : effectiveBox
