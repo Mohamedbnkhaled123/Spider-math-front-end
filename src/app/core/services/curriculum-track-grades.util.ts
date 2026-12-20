@@ -54,27 +54,26 @@ export function resolveAvailableGradesForCurriculum(
     const countryData = findGulfCountry(subFilter || 'SA') || GULF_COUNTRIES_DATA[0];
     const standardCodes = new Set(countryData.grades.map((g) => g.code));
 
-    const countryGrades: IGradeItemData[] = countryData.grades.map((g) => {
-      const configured = track?.grades.find((cg) => cg.code === g.code);
-      return {
-        code: g.code,
-        titleAr: configured?.titleAr || g.titleAr,
-        titleEn: configured?.titleEn || g.titleEn || g.titleAr,
-        shortLabelAr: g.shortLabelAr || g.titleAr,
-        shortLabelEn: g.shortLabelEn || g.titleEn || g.titleAr,
-        stageAr: g.stageAr,
-        stageEn: g.stageEn,
-        countryCode: countryData.code,
-        isCustom: false
-      };
-    });
+    // Canonical Gulf countries share GRADE_1..GRADE_12 codes across SA/QA/AE/KW.
+    // Always preserve each country's own canonical titles/stages so one country's
+    // saved override (e.g. UAE) never leaks into another country (e.g. Saudi Arabia).
+    const countryGrades: IGradeItemData[] = countryData.grades.map((g) => ({
+      code: g.code,
+      titleAr: g.titleAr,
+      titleEn: g.titleEn || g.titleAr,
+      shortLabelAr: g.shortLabelAr || g.titleAr,
+      shortLabelEn: g.shortLabelEn || g.titleEn || g.titleAr,
+      stageAr: g.stageAr,
+      stageEn: g.stageEn,
+      countryCode: countryData.code,
+      isCustom: false
+    }));
 
     const customGrades: IGradeItemData[] = (track?.grades || [])
       .filter((g) => {
         if (standardCodes.has(g.code)) return false;
         const anyG = g as any;
-        if (anyG.countryCode && anyG.countryCode !== countryData.code) return false;
-        return true;
+        return anyG.countryCode === countryData.code;
       })
       .map((g) => ({
         code: g.code,
@@ -99,7 +98,11 @@ export function resolveAvailableGradesForCurriculum(
     const standardCodes = new Set(divData.grades.map((g) => g.code));
 
     const divGrades: IGradeItemData[] = divData.grades.map((g) => {
-      const configured = track?.grades.find((cg) => cg.code === g.code);
+      const configured = track?.grades.find((cg) => {
+        if (cg.code !== g.code) return false;
+        const cgAny = cg as any;
+        return !cgAny.divisionCode || cgAny.divisionCode === divData.code;
+      });
       return {
         code: g.code,
         titleAr: configured?.titleAr || g.titleAr,
@@ -117,8 +120,7 @@ export function resolveAvailableGradesForCurriculum(
       .filter((g) => {
         if (standardCodes.has(g.code)) return false;
         const anyG = g as any;
-        if (anyG.divisionCode && anyG.divisionCode !== divData.code) return false;
-        return true;
+        return anyG.divisionCode === divData.code;
       })
       .map((g) => ({
         code: g.code,

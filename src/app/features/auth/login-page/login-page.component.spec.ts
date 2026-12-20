@@ -84,6 +84,68 @@ describe('LoginPageComponent', () => {
       expect(qodorat).toBeDefined();
       expect(qodorat?.shortLabelAr).toBe('قدرات');
     });
+
+    it('should show ONLY Saudi grades (all 12, active or not) without leaking UAE titles from shared GRADE_x codes', () => {
+      const discoveryService = (component as any).discoveryService;
+      discoveryService.curriculaTracks.set([
+        {
+          code: 'GULF',
+          isActive: true,
+          grades: [
+            {
+              code: 'GRADE_12',
+              titleAr: 'الصف الثاني عشر - الحلقة 3 (الإمارات)',
+              titleEn: 'Grade 12 (Cycle 3 — UAE)',
+              countryCode: 'SA',
+              isCustom: true,
+              isActive: true,
+              isAvailable: true
+            },
+            {
+              code: 'GRADE_9',
+              titleAr: 'الصف التاسع - الحلقة 3 (الإمارات)',
+              titleEn: 'Grade 9 (Cycle 3 — UAE)',
+              countryCode: 'AE',
+              isCustom: true,
+              isActive: true,
+              isAvailable: true
+            },
+            {
+              code: 'SA_CUSTOM_ONLY',
+              titleAr: 'مسار قدرات السعودية',
+              titleEn: 'Saudi GAT',
+              countryCode: 'SA',
+              isCustom: true,
+              isActive: false,
+              isAvailable: false
+            }
+          ]
+        }
+      ]);
+      // Only GRADE_12 is active in CMS; student must still see all 12 SA grades
+      discoveryService.activeGrades.set(['GRADE_12']);
+
+      component.onRegCurriculumChange('GULF');
+      component.onRegGulfCountryChange('SA');
+
+      const saGrades = component.regAvailableGrades();
+      expect(saGrades.some(g => g.code === 'GRADE_1')).toBeTrue();
+      expect(saGrades.some(g => g.code === 'GRADE_12')).toBeTrue();
+      expect(saGrades.some(g => g.code === 'SA_CUSTOM_ONLY')).toBeTrue();
+      expect(saGrades.every(g => !g.titleAr.includes('الإمارات'))).toBeTrue();
+      expect(saGrades.find(g => g.code === 'GRADE_12')?.titleAr).toContain('السعودية');
+
+      // Switching to Kuwait must NOT leak Saudi custom grade
+      component.onRegGulfCountryChange('KW');
+      const kwGrades = component.regAvailableGrades();
+      expect(kwGrades.some(g => g.code === 'SA_CUSTOM_ONLY')).toBeFalse();
+      expect(kwGrades.find(g => g.code === 'GRADE_12')?.titleAr).toContain('الكويت');
+
+      // Switching to UAE must show UAE titles
+      component.onRegGulfCountryChange('AE');
+      const aeGrades = component.regAvailableGrades();
+      expect(aeGrades.find(g => g.code === 'GRADE_12')?.titleAr).toContain('الإمارات');
+    });
   });
 
   describe('Placement Test Return & Attempt Linking Flow', () => {

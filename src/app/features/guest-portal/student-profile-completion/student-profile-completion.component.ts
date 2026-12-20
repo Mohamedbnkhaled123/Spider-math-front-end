@@ -111,7 +111,9 @@ export class StudentProfileCompletionComponent implements OnInit {
     const subFilter = curr === 'GULF'
       ? this.country()
       : (curr === 'INTERNATIONAL' ? this.selectedIntlDivision() : undefined);
-    return this.discoveryService.getAvailableGradesForCurriculum(curr, true, subFilter);
+    // Show all grades belonging strictly to the selected curriculum/country/division
+    // regardless of whether the teacher has toggled them active in CMS.
+    return this.discoveryService.getAvailableGradesForCurriculum(curr, false, subFilter);
   });
 
   ngOnInit(): void {
@@ -186,15 +188,7 @@ export class StudentProfileCompletionComponent implements OnInit {
       this.country.set('EG');
     }
     const grades = this.availableGrades();
-    if (grades.length > 0) {
-      this.gradeLevel.set(grades[0].code);
-    } else {
-      const subFilter = code === 'GULF'
-        ? this.country()
-        : (code === 'INTERNATIONAL' ? this.selectedIntlDivision() : undefined);
-      const fallback = this.discoveryService.getAvailableGradesForCurriculum(code, false, subFilter);
-      this.gradeLevel.set(fallback.length > 0 ? fallback[0].code : '');
-    }
+    this.gradeLevel.set(grades.length > 0 ? grades[0].code : '');
   }
 
   onGulfCountryChange(countryCode: string): void {

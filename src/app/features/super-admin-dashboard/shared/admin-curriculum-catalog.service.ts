@@ -298,8 +298,12 @@ export class AdminCurriculumCatalogService {
       if (gulfCountry !== 'ALL') {
         const countryData = findGulfCountry(gulfCountry);
         if (countryData) {
+          const standardCodes = new Set(countryData.grades.map((g) => g.code));
           const customForCountry = (track?.grades || []).filter(
-            (g) => g.isCustom && (!g.countryCode || g.countryCode === countryData.code)
+            (g) =>
+              g.isCustom &&
+              !standardCodes.has(g.code) &&
+              g.countryCode === countryData.code
           );
           return [
             ...countryData.grades.map((g) => ({
@@ -321,7 +325,7 @@ export class AdminCurriculumCatalogService {
         if (divData) {
           const divCodes = new Set(divData.stages.flatMap((s) => s.gradeCodes));
           const customForDiv = (track?.grades || []).filter(
-            (g) => g.isCustom && (!g.divisionCode || g.divisionCode === intlDiv)
+            (g) => g.isCustom && !divCodes.has(g.code) && g.divisionCode === intlDiv
           );
           if (track) {
             const filtered = track.grades.filter((g) => divCodes.has(g.code));

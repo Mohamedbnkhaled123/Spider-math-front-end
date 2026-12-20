@@ -104,7 +104,9 @@ export class LoginPageComponent implements OnInit, OnDestroy {
   readonly regAvailableGrades = computed(() => {
     const curr = this.regCurriculum();
     const subFilter = curr === 'GULF' ? this.regCountry() : (curr === 'INTERNATIONAL' ? this.regSelectedIntlDivision() : undefined);
-    return this.discoveryService.getAvailableGradesForCurriculum(curr, true, subFilter);
+    // Show all grades belonging strictly to the selected curriculum/country/division
+    // regardless of whether the teacher has toggled them active in CMS.
+    return this.discoveryService.getAvailableGradesForCurriculum(curr, false, subFilter);
   });
 
   constructor() {
@@ -248,15 +250,7 @@ export class LoginPageComponent implements OnInit, OnDestroy {
       this.regCountry.set('EG');
     }
     const grades = this.regAvailableGrades();
-    if (grades.length > 0) {
-      this.regGradeLevel.set(grades[0].code);
-    } else {
-      const subFilter = code === 'GULF'
-        ? this.regCountry()
-        : (code === 'INTERNATIONAL' ? this.regSelectedIntlDivision() : undefined);
-      const fallback = this.discoveryService.getAvailableGradesForCurriculum(code, false, subFilter);
-      this.regGradeLevel.set(fallback.length > 0 ? fallback[0].code : '');
-    }
+    this.regGradeLevel.set(grades.length > 0 ? grades[0].code : '');
   }
 
   onRegGulfCountryChange(countryCode: string): void {
