@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
 import { IAdminAnalyticsHubResponse } from '../../../../core/services/analytics.models';
+import { AnalyticsSnapshot } from '../../super-admin-dashboard.models';
 import {
   ALL_ANALYTICS_WIDGET_KEYS,
   ANALYTICS_CATEGORIES,
@@ -145,6 +146,7 @@ export class AnalyticsCategorySelectorComponent {
 
   readonly selectedWidgets = input.required<ReadonlySet<AnalyticsWidgetKey>>();
   readonly hubData = input<IAdminAnalyticsHubResponse | null>(null);
+  readonly snapshot = input<AnalyticsSnapshot | null>(null);
 
   readonly widgetToggled = output<AnalyticsWidgetKey>();
   readonly categoryToggled = output<AnalyticsCategoryKey>();
@@ -175,6 +177,6 @@ export class AnalyticsCategorySelectorComponent {
   }
 
   getBadge(key: AnalyticsWidgetKey): number | null {
-    return getAnalyticsWidgetBadgeCount(key, this.hubData());
+    return getAnalyticsWidgetBadgeCount(key, this.hubData(), this.snapshot());
   }
 }

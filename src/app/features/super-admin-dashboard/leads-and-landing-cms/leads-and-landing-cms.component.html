@@ -166,6 +166,22 @@
         <app-icon name="sparkles" [size]="14" />
         <span>{{ langService.isArabic() ? 'التحفيز والثقة' : 'Daily Messages & Social' }}</span>
       </button>
+
+      <button
+        type="button"
+        data-testid="cms-tab-certificates"
+        (click)="activeCmsTab.set('CERTIFICATES')"
+        class="px-4 py-2.5 rounded-xl font-black text-xs transition-colors cursor-pointer flex items-center gap-2"
+        [class.bg-brand-primary]="activeCmsTab() === 'CERTIFICATES'"
+        [class.text-white]="activeCmsTab() === 'CERTIFICATES'"
+        [class.shadow-md]="activeCmsTab() === 'CERTIFICATES'"
+        [class.bg-surface-bg]="activeCmsTab() !== 'CERTIFICATES'"
+        [class.text-text-secondary]="activeCmsTab() !== 'CERTIFICATES'"
+        [class.hover:bg-surface-card]="activeCmsTab() !== 'CERTIFICATES'"
+      >
+        <app-icon name="award" [size]="14" />
+        <span>{{ langService.isArabic() ? 'شهادات التفوق' : 'Certificates' }}</span>
+      </button>
     </div>
 
     <!-- TAB 1: ARABIC CONTENT -->
@@ -398,6 +414,13 @@
       <app-cms-analytics-social-tab
         [cms]="editableCms()"
         (cmsChanged)="editableCms.set($event)"
+      />
+    }
+
+    <!-- TAB 8: VERIFIABLE CERTIFICATES & QR -->
+    @if (activeCmsTab() === 'CERTIFICATES') {
+      <app-cms-certificates-tab
+        (toastTriggered)="toastTriggered.emit($event)"
       />
     }
 

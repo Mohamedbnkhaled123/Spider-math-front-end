@@ -143,6 +143,12 @@ describe('AdminAnalyticsHubComponent', () => {
 
     fixture = TestBed.createComponent(AdminAnalyticsHubComponent);
     component = fixture.componentInstance;
+    fixture.componentRef.setInput('snapshot', {
+      pendingDevicesCount: 2,
+      pendingGradingCount: 3,
+      registeredStudents: 34,
+      newLeadsCount: 5
+    });
     httpMock = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
 
@@ -158,8 +164,25 @@ describe('AdminAnalyticsHubComponent', () => {
     httpMock.verify();
   });
 
-  it('should render all 6 analytics hub sections without repeat-access alerts', () => {
+  it('should collapse filters by default, open on click, and render operations summary + all hub sections', () => {
     const el = fixture.nativeElement as HTMLElement;
+
+    // Filters drawer starts collapsed for a clutter-free initial view
+    expect(el.querySelector('[data-testid="hub-filters-drawer"]')).toBeNull();
+    expect(el.querySelector('[data-testid="hub-filters-toggle"]')).toBeTruthy();
+
+    // Operations summary (formerly top 4 cards) renders inside the hub and navigates on click
+    const opsSummary = el.querySelector('[data-testid="hub-operations-summary"]');
+    expect(opsSummary?.textContent).toContain('34');
+    expect(opsSummary?.textContent).toContain('3');
+    const emittedTabs: string[] = [];
+    component.tabRequested.subscribe((t) => emittedTabs.push(t));
+    (el.querySelector('[data-testid="ops-card-pending-grading"]') as HTMLButtonElement).click();
+    expect(emittedTabs).toEqual(['grading']);
+
+    // Open collapsible filters drawer
+    (el.querySelector('[data-testid="hub-filters-toggle"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
 
     expect(el.querySelector('[data-testid="hub-filter-curriculum"]')).toBeTruthy();
     expect(el.querySelector('[data-testid="hub-filter-grade"]')).toBeTruthy();
@@ -210,6 +233,9 @@ describe('AdminAnalyticsHubComponent', () => {
     const emitted: boolean[] = [];
     component.socialProofToggled.subscribe((val) => emitted.push(val));
 
+    (fixture.nativeElement.querySelector('[data-testid="hub-filters-toggle"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
     const toggleBtn = fixture.nativeElement.querySelector('[data-testid="social-proof-toggle"]') as HTMLButtonElement;
     expect(toggleBtn.getAttribute('aria-checked')).toBe('true');
 
@@ -241,6 +267,8 @@ describe('AdminAnalyticsHubComponent', () => {
 
   it('should filter analytics sections by category toggle and multi-select checkboxes with empty recovery', () => {
     const el = fixture.nativeElement as HTMLElement;
+    (el.querySelector('[data-testid="hub-filters-toggle"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
     expect(el.querySelector('[data-testid="analytics-category-selector"]')).toBeTruthy();
 
     // Deselect entire GROWTH category (3 widgets) -> hides curriculum, funnel, bounce

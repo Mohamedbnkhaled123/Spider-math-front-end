@@ -1,0 +1,286 @@
+<div class="space-y-6" data-testid="cms-certificates-tab">
+  <!-- 1. Template Image Upload & Preview -->
+  <div class="p-5 rounded-2xl border border-surface-border bg-surface-bg/60 space-y-4">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="text-start space-y-0.5">
+        <h4 class="text-sm font-semibold text-text-primary flex items-center gap-2">
+          <app-icon name="image" [size]="16" className="text-brand-primary dark:text-brand-accent" />
+          <span>{{ langService.isArabic() ? 'قالب الشهادة الرسمي' : 'Official Certificate Template' }}</span>
+        </h4>
+        <p class="text-xs text-text-secondary">
+          {{ langService.isArabic()
+            ? 'ارفعي صورة تصميم الشهادة الخاص بك ليتم طباعة اسم الطالب والدرجة والرقم التسلسلي ورمز QR عليها تلقائياً.'
+            : 'Upload your custom certificate frame image; student name, score, serial, and QR code are placed automatically.' }}
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 shrink-0">
+        <input
+          #tplInput
+          type="file"
+          accept="image/*"
+          class="hidden"
+          (change)="onTemplateFileSelected($event)"
+        />
+        <button
+          type="button"
+          data-testid="upload-cert-template-btn"
+          [disabled]="isUploadingTemplate()"
+          (click)="tplInput.click()"
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-brand-primary text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+        >
+          <app-icon [name]="isUploadingTemplate() ? 'loader' : 'upload-cloud'" [size]="14" [className]="isUploadingTemplate() ? 'animate-spin' : ''" />
+          <span>{{ langService.isArabic() ? 'رفع صورة قالب جديدة' : 'Upload Template Image' }}</span>
+        </button>
+
+        @if (templateUrl()) {
+          <button
+            type="button"
+            [disabled]="isUploadingTemplate()"
+            (click)="resetTemplateToDefault()"
+            class="px-3 py-2 rounded-xl border border-surface-border bg-surface-card hover:border-rose-500/40 text-xs font-medium text-text-secondary hover:text-rose-500 transition-colors cursor-pointer"
+          >
+            {{ langService.isArabic() ? 'استعادة التصميم الافتراضي' : 'Reset to Default' }}
+          </button>
+        }
+      </div>
+    </div>
+
+    @if (templateUrl(); as url) {
+      <div class="flex items-center gap-4 p-3 rounded-xl border border-emerald-500/25 bg-emerald-500/5">
+        <img
+          [src]="url"
+          alt="Certificate template preview"
+          class="w-28 h-20 object-cover rounded-lg border border-surface-border shrink-0"
+        />
+        <div class="text-start space-y-0.5 text-xs">
+          <span class="font-semibold text-emerald-600 dark:text-emerald-400 block">
+            {{ langService.isArabic() ? 'قالب مخصص مفعّل حالياً' : 'Custom template active' }}
+          </span>
+          <span class="text-text-muted block">
+            {{ langService.isArabic() ? 'سيتم استخدام هذا التصميم عند إصدار وتنزيل الشهادات.' : 'This frame will be applied to issued certificates.' }}
+          </span>
+        </div>
+      </div>
+    } @else {
+      <div class="px-3.5 py-2.5 rounded-xl border border-dashed border-surface-border bg-surface-card text-xs text-text-muted text-start">
+        {{ langService.isArabic()
+          ? 'يُستخدم حالياً التصميم الأكاديمي الافتراضي لمنصة سبايدر ماث (يمكنك رفع صورتك المخصصة في أي وقت).'
+          : 'Using Spider Math built-in academic certificate frame (upload your custom template anytime).' }}
+      </div>
+    }
+  </div>
+
+  <!-- 2. Issue New Certificate Form (Manual Issuance) -->
+  <div class="p-5 rounded-2xl border border-surface-border bg-surface-bg/60 space-y-4">
+    <div class="text-start space-y-0.5">
+      <h4 class="text-sm font-semibold text-text-primary flex items-center gap-2">
+        <app-icon name="award" [size]="16" className="text-brand-primary dark:text-brand-accent" />
+        <span>{{ langService.isArabic() ? 'إصدار شهادة تفوق جديدة لطالب' : 'Issue New Verified Certificate' }}</span>
+      </h4>
+      <p class="text-xs text-text-secondary">
+        {{ langService.isArabic()
+          ? 'يتم إنشاء رقم تسلسلي فريد ورمز QR للتحقق تلقائياً مع إرسال إشعار فوري للطالب وولي الأمر.'
+          : 'Automatically generates a unique serial number and QR code, and notifies the student and parent.' }}
+      </p>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5 text-xs">
+      <!-- Student Search & Select -->
+      <div class="space-y-1.5 text-start md:col-span-2">
+        <label class="block font-medium text-text-secondary">
+          {{ langService.isArabic() ? 'اختيار الطالب *' : 'Select Student *' }}
+        </label>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <input
+            type="text"
+            [ngModel]="studentSearch()"
+            (ngModelChange)="studentSearch.set($event)"
+            [placeholder]="langService.isArabic() ? 'ابحثي بالاسم أو كود الطالب...' : 'Search by name or code...'"
+            class="w-full px-3 py-2 rounded-xl border border-surface-border bg-surface-card text-text-primary focus:outline-none focus:border-brand-primary"
+          />
+          <select
+            data-testid="cert-student-select"
+            [ngModel]="selectedStudentId()"
+            (ngModelChange)="selectedStudentId.set($event)"
+            class="w-full px-3 py-2 rounded-xl border border-surface-border bg-surface-card text-text-primary focus:outline-none focus:border-brand-primary"
+          >
+            <option value="">{{ langService.isArabic() ? '— اختاري الطالب —' : '— Choose Student —' }}</option>
+            @for (st of filteredStudents(); track st.id) {
+              <option [value]="st.id">{{ st.fullName }} ({{ st.haCode }})</option>
+            }
+          </select>
+        </div>
+      </div>
+
+      <div class="space-y-1 text-start">
+        <label class="block font-medium text-text-secondary">
+          {{ langService.isArabic() ? 'عنوان الشهادة (عربي) *' : 'Certificate Title (Arabic) *' }}
+        </label>
+        <input
+          type="text"
+          data-testid="cert-title-ar-input"
+          [ngModel]="titleAr()"
+          (ngModelChange)="titleAr.set($event)"
+          class="w-full px-3 py-2 rounded-xl border border-surface-border bg-surface-card text-text-primary focus:outline-none focus:border-brand-primary"
+        />
+      </div>
+
+      <div class="space-y-1 text-start">
+        <label class="block font-medium text-text-secondary">
+          {{ langService.isArabic() ? 'عنوان الشهادة (إنجليزي — اختياري)' : 'Certificate Title (English)' }}
+        </label>
+        <input
+          type="text"
+          [ngModel]="titleEn()"
+          (ngModelChange)="titleEn.set($event)"
+          class="w-full px-3 py-2 rounded-xl border border-surface-border bg-surface-card text-text-primary focus:outline-none focus:border-brand-primary"
+        />
+      </div>
+
+      <div class="space-y-1 text-start">
+        <label class="block font-medium text-text-secondary">
+          {{ langService.isArabic() ? 'سبب المنح / الامتحان / الوحدة *' : 'Achievement / Exam / Unit *' }}
+        </label>
+        <input
+          type="text"
+          data-testid="cert-reason-input"
+          [ngModel]="reasonLabel()"
+          (ngModelChange)="reasonLabel.set($event)"
+          [placeholder]="langService.isArabic() ? 'مثال: التفوق في اختبار شهر نوفمبر' : 'e.g. Excellence in November Monthly Exam'"
+          class="w-full px-3 py-2 rounded-xl border border-surface-border bg-surface-card text-text-primary focus:outline-none focus:border-brand-primary"
+        />
+      </div>
+
+      <div class="space-y-1 text-start">
+        <label class="block font-medium text-text-secondary">
+          {{ langService.isArabic() ? 'الدرجة أو التقدير (اختياري)' : 'Score Display (Optional)' }}
+        </label>
+        <input
+          type="text"
+          data-testid="cert-score-input"
+          [ngModel]="scoreDisplay()"
+          (ngModelChange)="scoreDisplay.set($event)"
+          [placeholder]="langService.isArabic() ? 'مثال: 98% أو 20 / 20' : 'e.g. 98% or 20 / 20'"
+          class="w-full px-3 py-2 rounded-xl border border-surface-border bg-surface-card text-text-primary focus:outline-none focus:border-brand-primary"
+        />
+      </div>
+    </div>
+
+    <div class="flex justify-end">
+      <button
+        type="button"
+        data-testid="issue-cert-submit-btn"
+        [disabled]="isIssuing()"
+        (click)="onIssueCertificate()"
+        class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-brand-primary text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+      >
+        <app-icon [name]="isIssuing() ? 'loader' : 'award'" [size]="15" [className]="isIssuing() ? 'animate-spin' : ''" />
+        <span>{{ langService.isArabic() ? 'إصدار الشهادة وإرسال الإشعار' : 'Issue Certificate & Notify' }}</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- 3. Issued Certificates Log -->
+  <div class="p-5 rounded-2xl border border-surface-border bg-surface-bg/60 space-y-4">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <h4 class="text-sm font-semibold text-text-primary">
+        {{ langService.isArabic() ? 'سجل الشهادات الصادرة' : 'Issued Certificates Log' }}
+        <span class="font-numeric text-text-muted ms-1">({{ certificates().length }})</span>
+      </h4>
+
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <input
+          type="text"
+          [ngModel]="listSearch()"
+          (ngModelChange)="listSearch.set($event)"
+          (keyup.enter)="loadCertificates()"
+          [placeholder]="langService.isArabic() ? 'بحث بالرقم التسلسلي أو الاسم...' : 'Search serial or student...'"
+          class="px-3 py-1.5 rounded-xl border border-surface-border bg-surface-card text-text-primary focus:outline-none focus:border-brand-primary"
+        />
+        <label class="inline-flex items-center gap-1.5 text-text-secondary cursor-pointer">
+          <input
+            type="checkbox"
+            [ngModel]="includeRevoked()"
+            (ngModelChange)="includeRevoked.set(!!$event); loadCertificates()"
+            class="accent-brand-primary"
+          />
+          <span>{{ langService.isArabic() ? 'إظهار الملغاة' : 'Show revoked' }}</span>
+        </label>
+        <button
+          type="button"
+          (click)="loadCertificates()"
+          class="px-3 py-1.5 rounded-xl border border-surface-border bg-surface-card hover:border-brand-primary text-text-primary font-medium cursor-pointer"
+        >
+          {{ langService.isArabic() ? 'بحث' : 'Search' }}
+        </button>
+      </div>
+    </div>
+
+    @if (isLoading()) {
+      <div class="h-32 rounded-xl bg-surface-card skeleton-shimmer"></div>
+    } @else if (certificates().length === 0) {
+      <div class="p-8 rounded-xl border border-dashed border-surface-border bg-surface-card text-center text-xs text-text-muted">
+        {{ langService.isArabic() ? 'لم يتم إصدار أي شهادات حتى الآن' : 'No certificates issued yet' }}
+      </div>
+    } @else {
+      <div class="divide-y divide-surface-border/70 rounded-xl border border-surface-border bg-surface-card overflow-hidden">
+        @for (cert of certificates(); track cert.id) {
+          <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+            <div class="min-w-0 text-start space-y-1">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="font-semibold text-text-primary">{{ cert.studentName }}</span>
+                <span class="font-mono px-2 py-0.5 rounded-md border border-surface-border bg-surface-bg text-text-secondary">
+                  <bdi dir="ltr">{{ cert.serialNumber }}</bdi>
+                </span>
+                @if (cert.scoreDisplay) {
+                  <span class="px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-numeric font-semibold">
+                    {{ cert.scoreDisplay }}
+                  </span>
+                }
+                @if (cert.isRevoked) {
+                  <span class="px-2 py-0.5 rounded-md bg-rose-500/10 text-rose-600 dark:text-rose-400 font-semibold">
+                    {{ langService.isArabic() ? 'ملغاة' : 'Revoked' }}
+                  </span>
+                }
+              </div>
+              <p class="text-text-secondary">
+                {{ cert.titleAr }} — {{ cert.reasonLabel }}
+              </p>
+              <span class="text-text-muted block">{{ formatDate(cert.issuedAt) }}</span>
+            </div>
+
+            <div class="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                (click)="previewCert.set(cert)"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-surface-border bg-surface-bg hover:border-brand-primary text-text-primary font-medium transition-colors cursor-pointer"
+              >
+                <app-icon name="eye" [size]="13" />
+                <span>{{ langService.isArabic() ? 'معاينة وتحميل' : 'Preview' }}</span>
+              </button>
+
+              @if (!cert.isRevoked) {
+                <button
+                  type="button"
+                  [disabled]="revokingId() === cert.id"
+                  (click)="onRevokeCertificate(cert)"
+                  class="px-3 py-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 font-medium transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  {{ langService.isArabic() ? 'إلغاء' : 'Revoke' }}
+                </button>
+              }
+            </div>
+          </div>
+        }
+      </div>
+    }
+  </div>
+</div>
+
+<app-certificate-preview-modal
+  [certificate]="previewCert()"
+  [templateUrl]="templateUrl()"
+  [layout]="templateLayout()"
+  (closed)="previewCert.set(null)"
+/>

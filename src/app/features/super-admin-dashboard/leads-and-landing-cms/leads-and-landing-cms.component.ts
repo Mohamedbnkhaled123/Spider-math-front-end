@@ -30,6 +30,7 @@ import { CmsShowcasedUnitsTabComponent } from './cms-showcased-units-tab/cms-sho
 import { CmsTestimonialsTabComponent } from './cms-testimonials-tab/cms-testimonials-tab.component';
 import { CmsHonorBoardTabComponent } from './cms-honor-board-tab/cms-honor-board-tab.component';
 import { CmsAnalyticsSocialTabComponent } from './cms-analytics-social-tab/cms-analytics-social-tab.component';
+import { CmsCertificatesTabComponent } from './cms-certificates-tab/cms-certificates-tab.component';
 import { readSessionUiState, writeSessionUiState } from '../../../core/utils/session-ui-state.util';
 
 /**
@@ -48,7 +49,8 @@ import { readSessionUiState, writeSessionUiState } from '../../../core/utils/ses
     CmsShowcasedUnitsTabComponent,
     CmsTestimonialsTabComponent,
     CmsHonorBoardTabComponent,
-    CmsAnalyticsSocialTabComponent
+    CmsAnalyticsSocialTabComponent,
+    CmsCertificatesTabComponent
   ],
   templateUrl: './leads-and-landing-cms.component.html',
   styleUrl: './leads-and-landing-cms.component.scss',
@@ -73,8 +75,8 @@ export class LeadsAndLandingCmsComponent implements OnInit {
   readonly toastTriggered = output<{ text: string; type: 'success' | 'warning' | 'error' }>();
 
   // Active CMS Tab
-  readonly activeCmsTab = signal<'AR' | 'EN' | 'GENERAL' | 'UNITS' | 'TESTIMONIALS' | 'HONOR_BOARD' | 'ANALYTICS_SOCIAL'>(
-    readSessionUiState<'AR' | 'EN' | 'GENERAL' | 'UNITS' | 'TESTIMONIALS' | 'HONOR_BOARD' | 'ANALYTICS_SOCIAL'>('spider_admin_cms_tab_v1') || 'AR'
+  readonly activeCmsTab = signal<'AR' | 'EN' | 'GENERAL' | 'UNITS' | 'TESTIMONIALS' | 'HONOR_BOARD' | 'ANALYTICS_SOCIAL' | 'CERTIFICATES'>(
+    readSessionUiState<'AR' | 'EN' | 'GENERAL' | 'UNITS' | 'TESTIMONIALS' | 'HONOR_BOARD' | 'ANALYTICS_SOCIAL' | 'CERTIFICATES'>('spider_admin_cms_tab_v1') || 'AR'
   );
   private readonly _persistCmsTab = effect(() => writeSessionUiState('spider_admin_cms_tab_v1', this.activeCmsTab()));
 

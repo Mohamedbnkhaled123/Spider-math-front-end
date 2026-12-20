@@ -81,15 +81,12 @@
 
       @switch (activeTab()) {
 
-        <!-- TAB 1: Analytics & Urgent Operations -->
+        <!-- TAB 1: Analytics Hub -->
         @case ('analytics') {
           <app-admin-analytics-overview
             [snapshot]="analyticsSnapshot()"
-            [pendingDevices]="pendingDevices()"
             [isLoading]="isLoading()"
             (tabRequested)="setTab($event)"
-            (deviceApproved)="onDeviceApproved($event)"
-            (deviceRejected)="onDeviceRejected($event)"
             (socialProofToggled)="onSocialProofToggled($event)"
           />
         }

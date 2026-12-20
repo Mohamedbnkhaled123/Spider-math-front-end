@@ -5,3 +5,24 @@
 .font-numeric {
   font-variant-numeric: tabular-nums;
 }
+
+.hub-filters-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 500ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 500ms ease;
+  pointer-events: none;
+}
+
+.hub-filters-collapse.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.hub-filters-collapse-inner {
+  overflow: hidden;
+  min-height: 0;
+}

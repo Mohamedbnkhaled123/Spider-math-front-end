@@ -5,6 +5,7 @@ import {
   PLATFORM_ID,
   computed,
   inject,
+  input,
   output,
   signal
 } from '@angular/core';
@@ -18,12 +19,14 @@ import {
   IAdminAnalyticsHubQuery,
   IAdminAnalyticsHubResponse
 } from '../../../core/services/analytics.models';
+import { AdminTab, AnalyticsSnapshot } from '../super-admin-dashboard.models';
 import { AdminAnalyticsHubService } from '../services/admin-analytics-hub.service';
 import { LiveGroupsApiService } from '../live-groups-studio/live-groups-api.service';
 import { LiveGroupAdminItem } from '../live-groups-studio/live-groups.models';
 import { AnalyticsHubAcademicPanelComponent } from './analytics-hub-academic-panel/analytics-hub-academic-panel.component';
 import { AnalyticsHubUsagePanelComponent } from './analytics-hub-usage-panel/analytics-hub-usage-panel.component';
 import { AnalyticsCategorySelectorComponent } from './charts/analytics-category-selector.component';
+import { AnalyticsOperationsSummaryComponent } from './charts/analytics-operations-summary.component';
 import {
   ALL_ANALYTICS_WIDGET_KEYS,
   AnalyticsCategoryKey,
@@ -57,6 +60,7 @@ const USAGE_PANEL_WIDGETS: readonly AnalyticsWidgetKey[] = [
     FormsModule,
     AppIconComponent,
     AnalyticsCategorySelectorComponent,
+    AnalyticsOperationsSummaryComponent,
     AnalyticsHubAcademicPanelComponent,
     AnalyticsHubUsagePanelComponent
   ],
@@ -71,8 +75,13 @@ export class AdminAnalyticsHubComponent implements OnInit {
   private readonly liveGroupsApi = inject(LiveGroupsApiService);
   readonly langService = inject(LangService);
 
+  readonly snapshot = input<AnalyticsSnapshot | null>(null);
+  readonly isSnapshotLoading = input<boolean>(false);
+
+  readonly tabRequested = output<AdminTab>();
   readonly socialProofToggled = output<boolean>();
 
+  readonly isFiltersOpen = signal<boolean>(false);
   readonly selectedCurriculum = signal<string>('ALL');
   readonly selectedGrade = signal<string>('');
   readonly selectedGroupId = signal<string>('');
@@ -87,12 +96,34 @@ export class AdminAnalyticsHubComponent implements OnInit {
   readonly showPublicSocialProof = signal<boolean>(true);
   readonly isTogglingSocialProof = signal<boolean>(false);
 
+  readonly totalWidgetsCount = ALL_ANALYTICS_WIDGET_KEYS.length;
+
+  readonly showOperationsSummary = computed(
+    () => this.selectedWidgets().has('OPERATIONS_SUMMARY') && this.snapshot() !== null
+  );
   readonly hasAcademicPanelVisible = computed(() =>
     hasAnyWidgetVisible(this.selectedWidgets(), ACADEMIC_PANEL_WIDGETS)
   );
   readonly hasUsagePanelVisible = computed(() =>
     hasAnyWidgetVisible(this.selectedWidgets(), USAGE_PANEL_WIDGETS)
   );
+
+  readonly activeFiltersCount = computed(() => {
+    let count = 0;
+    if (this.selectedCurriculum() !== 'ALL') count++;
+    if (this.selectedGrade()) count++;
+    if (this.selectedGroupId()) count++;
+    if (this.selectedDays() !== 30) count++;
+    if (this.selectedWidgets().size !== this.totalWidgetsCount) count++;
+    return count;
+  });
+
+  readonly activeCurriculumLabel = computed(() => {
+    const code = this.selectedCurriculum();
+    const match = this.curriculumOptions.find((o) => o.value === code);
+    if (!match) return '';
+    return this.langService.isArabic() ? match.labelAr : match.labelEn;
+  });
 
   readonly curriculumOptions = [
     { value: 'ALL', labelAr: 'كل المناهج', labelEn: 'All Curricula' },
@@ -117,6 +148,10 @@ export class AdminAnalyticsHubComponent implements OnInit {
     this.selectedWidgets.set(loadSavedAnalyticsSelection());
     this.loadLiveGroups();
     this.loadHub();
+  }
+
+  toggleFiltersPanel(): void {
+    this.isFiltersOpen.update((v) => !v);
   }
 
   private persistSelection(next: Set<AnalyticsWidgetKey>): void {

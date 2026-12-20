@@ -67,6 +67,16 @@
             <app-icon name="bar-chart-2" [size]="13" className="text-brand-primary dark:text-brand-accent" />
             <span>{{ langService.isArabic() ? 'تحليل الأداء' : 'Analytics' }}</span>
           </a>
+
+          <a
+            routerLink="/student/certificates"
+            data-testid="overview-certificates-link"
+            class="px-2.5 py-1 rounded-full text-xs font-bold bg-surface-card hover:bg-surface-bg border border-surface-border hover:border-brand-primary/40 text-text-primary transition-colors flex items-center gap-1.5 cursor-pointer"
+            [title]="langService.isArabic() ? 'شهادات التفوق المعتمدة' : 'Verified certificates'"
+          >
+            <app-icon name="award" [size]="13" className="text-brand-primary dark:text-brand-accent" />
+            <span>{{ langService.isArabic() ? 'شهاداتي' : 'Certificates' }}</span>
+          </a>
         </div>
 
         <h1 class="text-2xl sm:text-3xl font-black text-text-primary tracking-tight font-academic-serif">

@@ -240,6 +240,26 @@
           </div>
         </a>
 
+        <a
+          routerLink="/student/certificates"
+          routerLinkActive="aside-nav-link-active"
+          (click)="closed.emit()"
+          data-testid="aside-student-certificates-link"
+          class="aside-nav-link flex items-center gap-3 p-3 rounded-2xl border border-surface-border bg-surface-bg hover:border-brand-gold transition-all"
+        >
+          <span class="w-9 h-9 rounded-xl bg-amber-500/10 text-amber-500 flex items-center justify-center shrink-0">
+            <app-icon name="award" [size]="17" />
+          </span>
+          <div class="min-w-0 flex-1">
+            <span class="block text-xs sm:text-sm font-extrabold text-text-primary truncate">
+              {{ langService.isArabic() ? 'شهادات التفوق المعتمدة' : 'Verified Certificates' }}
+            </span>
+            <span class="block text-[11px] text-text-muted truncate">
+              {{ langService.isArabic() ? 'عرض وتحميل شهاداتك برمز التحقق' : 'View & download QR-verified certificates' }}
+            </span>
+          </div>
+        </a>
+
         <div class="pt-2 mt-2 border-t border-surface-border/60">
           <a
             [routerLink]="['/']"

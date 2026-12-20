@@ -48,6 +48,14 @@ export const routes: Routes = [
     title: 'Placement Assessment | امتحان تحديد المستوى التفاعلي'
   },
   {
+    path: 'verify/:serial',
+    loadComponent: () =>
+      import(
+        './features/guest-portal/certificate-verify-page/certificate-verify-page.component'
+      ).then(m => m.CertificateVerifyPageComponent),
+    title: 'Certificate Verification | التحقق الرسمي من الشهادات — سبايدر ماث'
+  },
+  {
     path: 'complete-profile',
     loadComponent: () =>
       import(

@@ -42,6 +42,14 @@ export const STUDENT_ROUTES: Routes = [
     title: 'Performance Analytics | تحليل الأداء — سبايدر ماث'
   },
   {
+    path: 'certificates',
+    loadComponent: () =>
+      import('./student-certificates-page/student-certificates-page.component').then(
+        m => m.StudentCertificatesPageComponent
+      ),
+    title: 'Verified Certificates | شهادات التفوق المعتمدة — سبايدر ماث'
+  },
+  {
     path: 'units/:id',
     loadComponent: () =>
       import('./unit-study-workspace/unit-study-workspace.component').then(

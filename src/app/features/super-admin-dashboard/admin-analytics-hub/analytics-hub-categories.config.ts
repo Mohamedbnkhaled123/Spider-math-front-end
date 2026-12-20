@@ -1,9 +1,11 @@
 import { AppIconName } from '../../../shared/components/app-icon/app-icon.component';
 import { IAdminAnalyticsHubResponse } from '../../../core/services/analytics.models';
+import { AnalyticsSnapshot } from '../super-admin-dashboard.models';
 
 export type AnalyticsCategoryKey = 'ACADEMIC' | 'CONTENT' | 'GROWTH';
 
 export type AnalyticsWidgetKey =
+  | 'OPERATIONS_SUMMARY'
   | 'TOP_MISTAKES'
   | 'AT_RISK'
   | 'EXAM_INTEGRITY'
@@ -39,8 +41,8 @@ export const ANALYTICS_CATEGORIES: readonly IAnalyticsCategoryDef[] = [
   },
   {
     key: 'CONTENT',
-    labelAr: 'المحتوى والتفاعل',
-    labelEn: 'Content & Engagement',
+    labelAr: 'المحتوى والعمليات',
+    labelEn: 'Content & Operations',
     icon: 'book-open'
   },
   {
@@ -72,6 +74,13 @@ export const ANALYTICS_WIDGETS: readonly IAnalyticsWidgetDef[] = [
     labelAr: 'نزاهة الاختبارات',
     labelEn: 'Exam Integrity',
     icon: 'shield'
+  },
+  {
+    key: 'OPERATIONS_SUMMARY',
+    category: 'CONTENT',
+    labelAr: 'ملخص المهام والعمليات',
+    labelEn: 'Operations Overview',
+    icon: 'activity'
   },
   {
     key: 'CONTENT_TRACKER',
@@ -177,8 +186,13 @@ export function resolveTwoColumnSpan(
 
 export function getAnalyticsWidgetBadgeCount(
   key: AnalyticsWidgetKey,
-  hub: IAdminAnalyticsHubResponse | null
+  hub: IAdminAnalyticsHubResponse | null,
+  snapshot: AnalyticsSnapshot | null = null
 ): number | null {
+  if (key === 'OPERATIONS_SUMMARY') {
+    if (!snapshot) return null;
+    return (snapshot.pendingDevicesCount || 0) + (snapshot.pendingGradingCount || 0);
+  }
   if (!hub) return null;
   switch (key) {
     case 'TOP_MISTAKES':

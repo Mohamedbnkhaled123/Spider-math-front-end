@@ -1,61 +1,62 @@
 <section class="admin-analytics-hub space-y-6" data-testid="admin-analytics-hub">
-  <!-- Filters & Public Social Proof Bar -->
+  <!-- Compact Command Bar + Collapsible Filters & Categories Drawer -->
   <div class="rounded-2xl border border-surface-border bg-surface-card p-4 sm:p-5 space-y-4">
-    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-      <div class="text-start space-y-0.5">
-        <h3 class="text-base sm:text-lg font-semibold text-text-primary flex items-center gap-2">
-          <app-icon name="bar-chart-2" [size]="18" [strokeWidth]="1.75" className="text-brand-primary dark:text-brand-accent" />
-          <span>{{ langService.isArabic() ? 'تحليلات الأداء والمحتوى والتحويل' : 'Academic, Content & Funnel Analytics' }}</span>
-        </h3>
-        <p class="text-xs text-text-secondary">
-          {{ langService.isArabic()
-            ? 'متابعة أخطاء المجموعات، اكتمال المحتوى، نزاهة الاختبارات، ومعدلات التفاعل'
-            : 'Monitor group mistakes, content completeness, exam integrity, and conversion funnels' }}
-        </p>
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <!-- Title & Compact Active Summary Chips -->
+      <div class="text-start space-y-1.5 min-w-0">
+        <h2 class="text-base sm:text-lg font-semibold text-text-primary flex items-center gap-2">
+          <app-icon name="bar-chart-2" [size]="18" [strokeWidth]="1.75" className="text-brand-primary dark:text-brand-accent shrink-0" />
+          <span class="truncate">{{ langService.isArabic() ? 'لوحة التحليلات المركزية' : 'Central Analytics Hub' }}</span>
+        </h2>
+
+        <div class="flex flex-wrap items-center gap-1.5 text-xs text-text-secondary">
+          <span class="px-2 py-0.5 rounded-md border border-surface-border bg-surface-bg font-medium">
+            {{ activeCurriculumLabel() }}
+          </span>
+          <span class="px-2 py-0.5 rounded-md border border-surface-border bg-surface-bg font-numeric">
+            @if (langService.isArabic()) {
+              {{ selectedDays() }} يوم
+            } @else {
+              {{ selectedDays() }}d
+            }
+          </span>
+          <span class="px-2 py-0.5 rounded-md border border-surface-border bg-surface-bg font-numeric text-text-muted">
+            {{ selectedWidgets().size }}/{{ totalWidgetsCount }}
+            {{ langService.isArabic() ? 'تحليلات' : 'panels' }}
+          </span>
+        </div>
       </div>
 
-      <!-- Public Social Proof Switch -->
-      <div class="flex items-center gap-3 flex-wrap">
-        <div class="flex items-center gap-3 px-4 py-2 rounded-xl border border-surface-border bg-surface-bg">
-          <div class="text-start">
-            <span class="text-xs font-semibold text-text-primary block">
-              {{ langService.isArabic() ? 'إظهار عدادات الثقة للزوار' : 'Public Social Proof Bar' }}
+      <!-- Compact Action Buttons -->
+      <div class="flex items-center gap-2 shrink-0 flex-wrap">
+        <button
+          type="button"
+          data-testid="hub-filters-toggle"
+          [attr.aria-expanded]="isFiltersOpen()"
+          (click)="toggleFiltersPanel()"
+          class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border text-xs font-semibold transition-colors cursor-pointer"
+          [class.border-brand-primary]="isFiltersOpen() || activeFiltersCount() > 0"
+          [class.bg-brand-primary/10]="isFiltersOpen()"
+          [class.bg-surface-bg]="!isFiltersOpen()"
+          [class.border-surface-border]="!isFiltersOpen() && activeFiltersCount() === 0"
+          [class.text-text-primary]="true"
+        >
+          <app-icon name="sliders" [size]="14" [strokeWidth]="1.75" className="text-brand-primary dark:text-brand-accent" />
+          <span>{{ langService.isArabic() ? 'الفلاتر وتخصيص العرض' : 'Filters & View' }}</span>
+          @if (activeFiltersCount() > 0) {
+            <span class="px-1.5 py-0.5 rounded-md bg-brand-primary text-white font-numeric text-[11px] leading-none">
+              {{ activeFiltersCount() }}
             </span>
-            <span class="text-xs text-text-muted block">
-              {{ showPublicSocialProof()
-                ? (langService.isArabic() ? 'ظاهر في الصفحة الرئيسية' : 'Visible on landing page')
-                : (langService.isArabic() ? 'مخفي عن الزوار' : 'Hidden from visitors') }}
-            </span>
-          </div>
-
-          <button
-            type="button"
-            role="switch"
-            data-testid="social-proof-toggle"
-            [attr.aria-checked]="showPublicSocialProof()"
-            [attr.aria-label]="langService.isArabic() ? 'تبديل إظهار عدادات الثقة للزوار' : 'Toggle public social proof'"
-            [disabled]="isTogglingSocialProof()"
-            (click)="onToggleSocialProof()"
-            class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border border-surface-border transition-colors cursor-pointer disabled:opacity-50"
-            [class.bg-brand-primary]="showPublicSocialProof()"
-            [class.bg-surface-card]="!showPublicSocialProof()"
-          >
-            <span
-              class="inline-block h-4 w-4 rounded-full bg-white shadow-sm transition-transform"
-              [class.translate-x-5]="showPublicSocialProof() && !langService.isArabic()"
-              [class.translate-x-1]="!showPublicSocialProof() && !langService.isArabic()"
-              [class.-translate-x-5]="showPublicSocialProof() && langService.isArabic()"
-              [class.-translate-x-1]="!showPublicSocialProof() && langService.isArabic()"
-            ></span>
-          </button>
-        </div>
+          }
+          <app-icon [name]="isFiltersOpen() ? 'chevron-up' : 'chevron-down'" [size]="14" [strokeWidth]="1.75" className="text-text-muted" />
+        </button>
 
         <button
           type="button"
           data-testid="hub-refresh-btn"
           (click)="loadHub()"
           [disabled]="isLoading()"
-          class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-surface-border bg-surface-bg hover:border-brand-primary text-xs font-medium text-text-primary transition-colors cursor-pointer disabled:opacity-50"
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-surface-border bg-surface-bg hover:border-brand-primary text-xs font-medium text-text-primary transition-colors cursor-pointer disabled:opacity-50"
         >
           <app-icon name="refresh" [size]="14" [strokeWidth]="1.75" [className]="isLoading() ? 'animate-spin' : ''" />
           <span>{{ langService.isArabic() ? 'تحديث' : 'Refresh' }}</span>
@@ -63,101 +64,162 @@
       </div>
     </div>
 
-    <!-- Filter Controls Grid -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-3 border-t border-surface-border/70 text-xs">
-      <!-- Curriculum Filter -->
-      <div class="space-y-1 text-start">
-        <label class="block text-xs font-medium text-text-secondary">
-          {{ langService.isArabic() ? 'المنهج الدراسي' : 'Curriculum' }}
-        </label>
-        <select
-          data-testid="hub-filter-curriculum"
-          [ngModel]="selectedCurriculum()"
-          (ngModelChange)="onCurriculumChange($event)"
-          class="w-full px-3 py-2 rounded-xl border border-surface-border bg-surface-bg text-text-primary text-xs focus:outline-none focus:border-brand-primary"
+    <!-- Collapsible Filters, Categories Multi-Select & Social Proof Controls (0.5s smooth transition) -->
+    <div
+      class="hub-filters-collapse"
+      [class.is-open]="isFiltersOpen()"
+      [attr.aria-hidden]="!isFiltersOpen()"
+      [attr.inert]="!isFiltersOpen() ? '' : null"
+    >
+      <div class="hub-filters-collapse-inner">
+        <div
+          [attr.data-testid]="isFiltersOpen() ? 'hub-filters-drawer' : null"
+          class="space-y-4 pt-3 border-t border-surface-border/70"
         >
-          @for (opt of curriculumOptions; track opt.value) {
-            <option [value]="opt.value">{{ langService.isArabic() ? opt.labelAr : opt.labelEn }}</option>
-          }
-        </select>
-      </div>
+        <!-- Filter Controls Grid -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+          <!-- Curriculum Filter -->
+          <div class="space-y-1 text-start">
+            <label class="block text-xs font-medium text-text-secondary">
+              {{ langService.isArabic() ? 'المنهج الدراسي' : 'Curriculum' }}
+            </label>
+            <select
+              data-testid="hub-filter-curriculum"
+              [ngModel]="selectedCurriculum()"
+              (ngModelChange)="onCurriculumChange($event)"
+              class="w-full px-3 py-2 rounded-xl border border-surface-border bg-surface-bg text-text-primary text-xs focus:outline-none focus:border-brand-primary"
+            >
+              @for (opt of curriculumOptions; track opt.value) {
+                <option [value]="opt.value">{{ langService.isArabic() ? opt.labelAr : opt.labelEn }}</option>
+              }
+            </select>
+          </div>
 
-      <!-- Grade Filter -->
-      <div class="space-y-1 text-start">
-        <label class="block text-xs font-medium text-text-secondary">
-          {{ langService.isArabic() ? 'الصف الدراسي' : 'Grade Level' }}
-        </label>
-        <select
-          data-testid="hub-filter-grade"
-          [ngModel]="selectedGrade()"
-          (ngModelChange)="onGradeChange($event)"
-          [disabled]="gradeOptions().length === 0"
-          class="w-full px-3 py-2 rounded-xl border border-surface-border bg-surface-bg text-text-primary text-xs focus:outline-none focus:border-brand-primary disabled:opacity-50"
-        >
-          <option value="">{{ langService.isArabic() ? 'كل الصفوف' : 'All Grades' }}</option>
-          @for (g of gradeOptions(); track g.code) {
-            <option [value]="g.code">{{ langService.isArabic() ? (g.shortLabelAr || g.titleAr) : (g.shortLabelEn || g.titleEn) }}</option>
-          }
-        </select>
-      </div>
+          <!-- Grade Filter -->
+          <div class="space-y-1 text-start">
+            <label class="block text-xs font-medium text-text-secondary">
+              {{ langService.isArabic() ? 'الصف الدراسي' : 'Grade Level' }}
+            </label>
+            <select
+              data-testid="hub-filter-grade"
+              [ngModel]="selectedGrade()"
+              (ngModelChange)="onGradeChange($event)"
+              [disabled]="gradeOptions().length === 0"
+              class="w-full px-3 py-2 rounded-xl border border-surface-border bg-surface-bg text-text-primary text-xs focus:outline-none focus:border-brand-primary disabled:opacity-50"
+            >
+              <option value="">{{ langService.isArabic() ? 'كل الصفوف' : 'All Grades' }}</option>
+              @for (g of gradeOptions(); track g.code) {
+                <option [value]="g.code">{{ langService.isArabic() ? (g.shortLabelAr || g.titleAr) : (g.shortLabelEn || g.titleEn) }}</option>
+              }
+            </select>
+          </div>
 
-      <!-- Live Group Filter -->
-      <div class="space-y-1 text-start">
-        <label class="block text-xs font-medium text-text-secondary">
-          {{ langService.isArabic() ? 'مجموعة اللايف' : 'Live Group' }}
-        </label>
-        <select
-          data-testid="hub-filter-group"
-          [ngModel]="selectedGroupId()"
-          (ngModelChange)="onGroupChange($event)"
-          class="w-full px-3 py-2 rounded-xl border border-surface-border bg-surface-bg text-text-primary text-xs focus:outline-none focus:border-brand-primary"
-        >
-          <option value="">{{ langService.isArabic() ? 'كل المجموعات' : 'All Groups' }}</option>
-          @for (grp of liveGroups(); track grp.id) {
-            <option [value]="grp.id">{{ grp.name }}</option>
-          }
-        </select>
-      </div>
+          <!-- Live Group Filter -->
+          <div class="space-y-1 text-start">
+            <label class="block text-xs font-medium text-text-secondary">
+              {{ langService.isArabic() ? 'مجموعة اللايف' : 'Live Group' }}
+            </label>
+            <select
+              data-testid="hub-filter-group"
+              [ngModel]="selectedGroupId()"
+              (ngModelChange)="onGroupChange($event)"
+              class="w-full px-3 py-2 rounded-xl border border-surface-border bg-surface-bg text-text-primary text-xs focus:outline-none focus:border-brand-primary"
+            >
+              <option value="">{{ langService.isArabic() ? 'كل المجموعات' : 'All Groups' }}</option>
+              @for (grp of liveGroups(); track grp.id) {
+                <option [value]="grp.id">{{ grp.name }}</option>
+              }
+            </select>
+          </div>
 
-      <!-- Days Window -->
-      <div class="space-y-1 text-start">
-        <label class="block text-xs font-medium text-text-secondary">
-          {{ langService.isArabic() ? 'الفترة الزمنية' : 'Time Window' }}
-        </label>
-        <div class="grid grid-cols-3 gap-2" role="group">
-          @for (d of [7, 30, 90]; track d) {
+          <!-- Days Window -->
+          <div class="space-y-1 text-start">
+            <label class="block text-xs font-medium text-text-secondary">
+              {{ langService.isArabic() ? 'الفترة الزمنية' : 'Time Window' }}
+            </label>
+            <div class="grid grid-cols-3 gap-2" role="group">
+              @for (d of [7, 30, 90]; track d) {
+                <button
+                  type="button"
+                  [attr.data-testid]="'hub-days-' + d"
+                  (click)="onDaysChange($any(d))"
+                  class="py-2 px-2 rounded-xl border text-xs font-semibold transition-colors cursor-pointer"
+                  [class.border-brand-primary]="selectedDays() === d"
+                  [class.bg-brand-primary]="selectedDays() === d"
+                  [class.text-white]="selectedDays() === d"
+                  [class.border-surface-border]="selectedDays() !== d"
+                  [class.bg-surface-bg]="selectedDays() !== d"
+                  [class.text-text-secondary]="selectedDays() !== d"
+                >
+                  @if (langService.isArabic()) {
+                    <span class="font-numeric">{{ d }}</span> يوم
+                  } @else {
+                    <span class="font-numeric">{{ d }}d</span>
+                  }
+                </button>
+              }
+            </div>
+          </div>
+        </div>
+
+        <!-- Multi-Select Analytics Categories & Widgets -->
+        <app-analytics-category-selector
+          [selectedWidgets]="selectedWidgets()"
+          [hubData]="hubData()"
+          [snapshot]="snapshot()"
+          (widgetToggled)="onToggleWidget($event)"
+          (categoryToggled)="onToggleCategory($event)"
+          (selectAllRequested)="onSelectAllWidgets()"
+          (clearAllRequested)="onClearAllWidgets()"
+        />
+
+        <!-- Public Social Proof Switch + Close Drawer -->
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-surface-border/70">
+          <div class="flex items-center gap-3 px-3.5 py-2 rounded-xl border border-surface-border bg-surface-bg">
+            <div class="text-start">
+              <span class="text-xs font-semibold text-text-primary block">
+                {{ langService.isArabic() ? 'إظهار عدادات الثقة للزوار' : 'Public Social Proof Bar' }}
+              </span>
+              <span class="text-xs text-text-muted block">
+                {{ showPublicSocialProof()
+                  ? (langService.isArabic() ? 'ظاهر في الصفحة الرئيسية' : 'Visible on landing page')
+                  : (langService.isArabic() ? 'مخفي عن الزوار' : 'Hidden from visitors') }}
+              </span>
+            </div>
+
             <button
               type="button"
-              [attr.data-testid]="'hub-days-' + d"
-              (click)="onDaysChange($any(d))"
-              class="py-2 px-2 rounded-xl border text-xs font-semibold transition-colors cursor-pointer"
-              [class.border-brand-primary]="selectedDays() === d"
-              [class.bg-brand-primary]="selectedDays() === d"
-              [class.text-white]="selectedDays() === d"
-              [class.border-surface-border]="selectedDays() !== d"
-              [class.bg-surface-bg]="selectedDays() !== d"
-              [class.text-text-secondary]="selectedDays() !== d"
+              role="switch"
+              data-testid="social-proof-toggle"
+              [attr.aria-checked]="showPublicSocialProof()"
+              [attr.aria-label]="langService.isArabic() ? 'تبديل إظهار عدادات الثقة للزوار' : 'Toggle public social proof'"
+              [disabled]="isTogglingSocialProof()"
+              (click)="onToggleSocialProof()"
+              class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border border-surface-border transition-colors cursor-pointer disabled:opacity-50"
+              [class.bg-brand-primary]="showPublicSocialProof()"
+              [class.bg-surface-card]="!showPublicSocialProof()"
             >
-              @if (langService.isArabic()) {
-                <span class="font-numeric">{{ d }}</span> يوم
-              } @else {
-                <span class="font-numeric">{{ d }}d</span>
-              }
+              <span
+                class="inline-block h-4 w-4 rounded-full bg-white shadow-sm transition-transform"
+                [class.translate-x-5]="showPublicSocialProof() && !langService.isArabic()"
+                [class.translate-x-1]="!showPublicSocialProof() && !langService.isArabic()"
+                [class.-translate-x-5]="showPublicSocialProof() && langService.isArabic()"
+                [class.-translate-x-1]="!showPublicSocialProof() && langService.isArabic()"
+              ></span>
             </button>
-          }
+          </div>
+
+          <button
+            type="button"
+            (click)="isFiltersOpen.set(false)"
+            class="px-3.5 py-2 rounded-xl border border-surface-border bg-surface-bg hover:border-brand-primary text-xs font-medium text-text-secondary hover:text-text-primary transition-colors cursor-pointer"
+          >
+            {{ langService.isArabic() ? 'إغلاق الفلاتر' : 'Done' }}
+          </button>
+        </div>
         </div>
       </div>
     </div>
-
-    <!-- Multi-Select Analytics Categories & Widgets -->
-    <app-analytics-category-selector
-      [selectedWidgets]="selectedWidgets()"
-      [hubData]="hubData()"
-      (widgetToggled)="onToggleWidget($event)"
-      (categoryToggled)="onToggleCategory($event)"
-      (selectAllRequested)="onSelectAllWidgets()"
-      (clearAllRequested)="onClearAllWidgets()"
-    />
   </div>
 
   <!-- Loading / Error / Content -->
@@ -195,7 +257,7 @@
           {{ langService.isArabic() ? 'لم يتم اختيار أي تحليلات للعرض حالياً' : 'No analytics panels selected' }}
         </p>
         <p class="text-xs text-text-secondary">
-          {{ langService.isArabic() ? 'اختاري تصنيفاً أو أكثر من الأعلى لعرض الرسوم البيانية الخاصة به' : 'Pick one or more categories above to display their charts' }}
+          {{ langService.isArabic() ? 'افتحي الفلاتر من الأعلى واختاري التصنيفات المطلوبة' : 'Open Filters & View above to select the panels you need' }}
         </p>
         <button
           type="button"
@@ -207,6 +269,14 @@
         </button>
       </div>
     } @else {
+      @if (showOperationsSummary() && snapshot(); as snap) {
+        <app-analytics-operations-summary
+          [snapshot]="snap"
+          [isLoading]="isSnapshotLoading()"
+          (tabRequested)="tabRequested.emit($event)"
+        />
+      }
+
       @if (hasAcademicPanelVisible()) {
         <app-analytics-hub-academic-panel
           [topGroupMistakes]="hub.topGroupMistakes"
