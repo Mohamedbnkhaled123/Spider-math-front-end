@@ -251,7 +251,7 @@ export class ImageCompressorUploaderComponent implements OnDestroy {
     }
 
     if (files.some((file) => !isAllowedRasterImageFile(file))) {
-      this.errorMessage.set('صيغة الملف غير مدعومة. يرجى اختيار صورة صالحة (JPG / PNG / WebP).');
+      this.errorMessage.set('صيغة الملف غير مدعومة. يرجى اختيار صورة صالحة.');
       return;
     }
 
@@ -423,7 +423,7 @@ export class ImageCompressorUploaderComponent implements OnDestroy {
     if (list.length === 0) return;
 
     if (list.some((item) => !isAllowedRasterImageFile(item.originalFile))) {
-      this.errorMessage.set('صيغة الملف غير مدعومة. يرجى اختيار صورة صالحة (JPG / PNG / WebP).');
+      this.errorMessage.set('صيغة الملف غير مدعومة. يرجى اختيار صورة صالحة.');
       return;
     }
 

@@ -44,6 +44,7 @@ export class AiExtractionApiService {
   clearAnswerKey(): void {
     this.answerKeyImageBase64.set(null);
     this.answerKeyFileName.set(null);
+    this.includeStepByStepSolutions.set(false);
   }
 
   /**
@@ -53,8 +54,8 @@ export class AiExtractionApiService {
   getOptimizedAiBase64(
     canvas: HTMLCanvasElement | null,
     fallbackDataUrl: string | null,
-    maxDim = 1400,
-    quality = 0.8
+    maxDim = 1800,
+    quality = 0.9
   ): string {
     if (
       !canvas ||
@@ -264,7 +265,13 @@ export class AiExtractionApiService {
         id: `q_ai_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
         order: 0,
         type: q.type,
-        textAr: q.question_text.trim() || (finalImageUrl ? 'سؤال مصور من الملف' : ''),
+        textAr:
+          q.question_text.trim() ||
+          (finalImageUrl
+            ? isArabic
+              ? 'حل المسألة الآتية'
+              : 'Solve the following problem'
+            : ''),
         questionImageUrl: finalImageUrl,
         options: sanitizedMcq.options,
         correctOptionIndex: sanitizedMcq.correctIndex,

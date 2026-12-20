@@ -260,8 +260,8 @@ export class AiQuestionExtractionModalComponent implements OnDestroy {
   getOptimizedAiBase64 = (
     canvas: HTMLCanvasElement | null,
     fallbackDataUrl: string | null,
-    maxDim = 1400,
-    quality = 0.8
+    maxDim = 1800,
+    quality = 0.9
   ) => this.extractionApi.getOptimizedAiBase64(canvas, fallbackDataUrl, maxDim, quality);
 
   async hydrateRemoteExtractionSource(session?: ICachedFileSession | null): Promise<void> {

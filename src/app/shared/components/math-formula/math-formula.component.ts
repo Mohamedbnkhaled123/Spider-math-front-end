@@ -13,7 +13,8 @@ import {
   parseMathTokens,
   normalizeForKaTeX,
   ensureKatexStylesLoaded,
-  sanitizeKatexRenderedHtml
+  sanitizeKatexRenderedHtml,
+  resolveMathTextDirection
 } from './math-formula.models';
 import {
   buildSpiderMathClipboardHtml,
@@ -43,6 +44,7 @@ export class MathFormulaComponent {
   readonly text = input<string>('');
   readonly inline = input<boolean>(true);
   readonly dir = input<'auto' | 'ltr' | 'rtl'>('auto');
+  readonly resolvedDir = computed(() => resolveMathTextDirection(this.text(), this.dir()));
 
   // Computed parsed & rendered tokens
   readonly safeTokens = computed<ISafeMathToken[]>(() => {

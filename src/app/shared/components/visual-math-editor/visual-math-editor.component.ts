@@ -5,6 +5,7 @@ import {
   input,
   output,
   signal,
+  computed,
   viewChild,
   ElementRef,
   effect
@@ -17,7 +18,8 @@ import {
 } from '../math-virtual-keyboard/math-virtual-keyboard.models';
 import {
   normalizeForKaTeX,
-  parseMathTokens
+  parseMathTokens,
+  resolveMathTextDirection
 } from '../math-formula/math-formula.models';
 import { extractSpiderMathPayloadFromHtml } from '../../utils/question-copy.util';
 import {
@@ -74,8 +76,14 @@ export class VisualMathEditorComponent implements IVisualMathEditorTarget {
   readonly activeAtomId = signal<string | null>(null);
 
   private readonly atomLatexMap = new Map<string, string>();
+  private readonly liveRawText = signal<string>('');
   private lastSyncedRawValue: string | null = null;
   private savedRange: Range | null = null;
+
+  readonly resolvedDir = computed<'auto' | 'rtl' | 'ltr'>(() => {
+    const raw = this.liveRawText() || this.value() || '';
+    return raw.trim() ? resolveMathTextDirection(raw, 'auto') : 'auto';
+  });
 
   get isConnected(): boolean {
     return this.surfaceEl()?.nativeElement?.isConnected ?? false;
@@ -87,6 +95,7 @@ export class VisualMathEditorComponent implements IVisualMathEditorTarget {
       const surface = this.surfaceEl()?.nativeElement;
       if (!surface || incoming === this.lastSyncedRawValue) return;
       renderRawValueIntoSurface(surface, incoming, this.atomLatexMap, this.activeAtomId());
+      this.liveRawText.set(incoming);
       this.lastSyncedRawValue = incoming;
     });
 
@@ -108,6 +117,7 @@ export class VisualMathEditorComponent implements IVisualMathEditorTarget {
     const surface = this.surfaceEl()?.nativeElement;
     if (!surface) return;
     const raw = serializeSurfaceToLatex(surface, this.atomLatexMap);
+    this.liveRawText.set(raw);
     this.lastSyncedRawValue = raw;
     this.valueChange.emit(raw);
   }

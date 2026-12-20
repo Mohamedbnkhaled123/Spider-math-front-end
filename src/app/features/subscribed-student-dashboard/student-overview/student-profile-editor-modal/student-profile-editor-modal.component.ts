@@ -97,7 +97,7 @@ export class StudentProfileEditorModalComponent {
 
     if (!file.type.startsWith('image/')) {
       this.profileErrorMessage.set(
-        this.langService.isArabic() ? 'اختر صورة صالحة' : 'Choose a valid image (JPG, PNG, WebP)'
+        this.langService.isArabic() ? 'اختر صورة صالحة' : 'Choose a valid image'
       );
       return;
     }

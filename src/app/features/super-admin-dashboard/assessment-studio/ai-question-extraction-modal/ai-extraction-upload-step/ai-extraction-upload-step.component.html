@@ -28,7 +28,7 @@
         {{ langService.isArabic() ? 'اسحب ملف الامتحان هنا، أو انقر للتصفح' : 'Drag & drop exam file, or click to browse' }}
       </h4>
       <p class="text-text-muted text-[11px]">
-        {{ langService.isArabic() ? 'يدعم ملفات PDF متعددة الصفحات وصور JPG, PNG, WebP' : 'Supports multi-page PDF and JPG, PNG, WebP' }}
+        {{ langService.isArabic() ? 'يدعم ملفات PDF متعددة الصفحات والصور' : 'Supports multi-page PDF files and images' }}
       </p>
     </div>
 
@@ -85,29 +85,17 @@
   <!-- R2: Optional Answer Key Image & Step-by-Step Solutions -->
   @if (store.extractionMode() !== 'MANUAL_CROP') {
     <div class="p-3.5 bg-surface-card border border-surface-border rounded-2xl space-y-3">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <span class="text-xs font-black text-text-primary block">
-            {{ langService.isArabic() ? 'ملف نموذج الإجابة والحلول بالخطوات (اختياري):' : 'Answer Key & Step-by-Step Solutions (Optional):' }}
-          </span>
-          <span class="text-[11px] text-text-muted">
-            {{
-              langService.isArabic()
-                ? 'ارفعي صورة نموذج الإجابة ليقوم الذكاء الاصطناعي بمطابقة واستخراج الحل بالخطوات (نص + LaTeX فقط).'
-                : 'Attach an answer key image so AI extracts and aligns text+LaTeX step-by-step solutions.'
-            }}
-          </span>
-        </div>
-
-        <label class="inline-flex items-center gap-1.5 cursor-pointer text-xs font-bold text-text-secondary">
-          <input
-            type="checkbox"
-            [ngModel]="extractionApi.includeStepByStepSolutions()"
-            (ngModelChange)="extractionApi.includeStepByStepSolutions.set(!!$event)"
-            class="accent-brand-primary w-4 h-4 cursor-pointer"
-          />
-          <span>{{ langService.isArabic() ? 'توليد حل بالخطوات' : 'Generate Solutions' }}</span>
-        </label>
+      <div>
+        <span class="text-xs font-black text-text-primary block">
+          {{ langService.isArabic() ? 'نموذج الإجابة والحلول بالخطوات (اختياري):' : 'Answer Key & Step-by-Step Solutions (Optional):' }}
+        </span>
+        <span class="text-[11px] text-text-muted">
+          {{
+            langService.isArabic()
+              ? 'ارفعي صورة نموذج الإجابة ليقوم الذكاء الاصطناعي بمطابقة واستخراج الحل بالخطوات، أو اختاري الحل التلقائي بدون نموذج إجابة.'
+              : 'Attach an answer key image to align step-by-step solutions, or choose automatic solving below.'
+          }}
+        </span>
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
@@ -142,6 +130,90 @@
           </span>
         }
       </div>
+
+      @if (extractionApi.answerKeyFileName()) {
+        <div class="px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-emerald-600 dark:text-emerald-400 text-[11px] font-bold flex items-center gap-2">
+          <app-icon name="check-circle" [size]="14" />
+          <span>
+            {{
+              langService.isArabic()
+                ? 'سيتم استخراج الحلول بالخطوات تلقائياً من نموذج الإجابة المرفق.'
+                : 'Step-by-step solutions will be extracted automatically from the attached answer key.'
+            }}
+          </span>
+        </div>
+      } @else {
+        <div
+          class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1"
+          role="radiogroup"
+          [attr.aria-label]="langService.isArabic() ? 'خيار الحل بالخطوات بدون نموذج إجابة' : 'Step-by-step solving option without answer key'"
+        >
+          <label
+            class="flex items-start gap-2.5 p-2.5 rounded-xl border transition-all cursor-pointer"
+            [ngClass]="
+              !extractionApi.includeStepByStepSolutions()
+                ? 'border-brand-primary bg-brand-primary/10 ring-1 ring-brand-primary/20'
+                : 'border-surface-border bg-surface-bg/50 hover:bg-surface-bg'
+            "
+          >
+            <input
+              type="radio"
+              name="aiStepByStepWithoutKey"
+              [checked]="!extractionApi.includeStepByStepSolutions()"
+              (change)="extractionApi.includeStepByStepSolutions.set(false)"
+              class="mt-0.5 accent-brand-primary w-4 h-4 cursor-pointer shrink-0"
+              data-testid="radio-extract-only"
+            />
+            <div class="space-y-0.5 min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-xs font-bold text-text-primary">
+                  {{ langService.isArabic() ? 'استخراج الأسئلة فقط' : 'Extract questions only' }}
+                </span>
+                <span class="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-surface-border/70 text-text-secondary">
+                  {{ langService.isArabic() ? 'افتراضي' : 'Default' }}
+                </span>
+              </div>
+              <p class="text-[10px] text-text-muted leading-relaxed">
+                {{
+                  langService.isArabic()
+                    ? 'الأسرع عند عدم وجود نموذج إجابة (بدون كتابة خطوات الحل).'
+                    : 'Faster when no answer key is uploaded (no worked steps generated).'
+                }}
+              </p>
+            </div>
+          </label>
+
+          <label
+            class="flex items-start gap-2.5 p-2.5 rounded-xl border transition-all cursor-pointer"
+            [ngClass]="
+              extractionApi.includeStepByStepSolutions()
+                ? 'border-amber-500 bg-amber-500/10 ring-1 ring-amber-500/20'
+                : 'border-surface-border bg-surface-bg/50 hover:bg-surface-bg'
+            "
+          >
+            <input
+              type="radio"
+              name="aiStepByStepWithoutKey"
+              [checked]="extractionApi.includeStepByStepSolutions()"
+              (change)="extractionApi.includeStepByStepSolutions.set(true)"
+              class="mt-0.5 accent-amber-500 w-4 h-4 cursor-pointer shrink-0"
+              data-testid="radio-solve-without-key"
+            />
+            <div class="space-y-0.5 min-w-0">
+              <span class="text-xs font-bold text-text-primary block">
+                {{ langService.isArabic() ? 'حل الأسئلة بالخطوات تلقائياً بدون نموذج إجابة' : 'Solve step-by-step automatically without answer key' }}
+              </span>
+              <p class="text-[10px] text-text-muted leading-relaxed">
+                {{
+                  langService.isArabic()
+                    ? 'يقوم الذكاء الاصطناعي بحل كل سؤال وكتابة خطوات الحل بنفسه.'
+                    : 'AI solves each question and writes full step-by-step solutions on its own.'
+                }}
+              </p>
+            </div>
+          </label>
+        </div>
+      }
     </div>
   }
 

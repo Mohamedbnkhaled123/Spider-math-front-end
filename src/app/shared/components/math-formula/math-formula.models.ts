@@ -285,6 +285,21 @@ export function getMathModeAtCursor(text: string, cursorPos: number): MathMode {
 }
 
 /**
+ * Resolves the base text direction deterministically so Arabic questions starting
+ * with Latin variables or LaTeX expressions (e.g. "$ABCD$ مستطيل...") remain RTL
+ * instead of being flipped to LTR by browser dir="auto" first-strong-character rules.
+ */
+export function resolveMathTextDirection(
+  text: string | null | undefined,
+  requestedDir: 'auto' | 'ltr' | 'rtl' = 'auto'
+): 'rtl' | 'ltr' {
+  if (requestedDir === 'rtl' || requestedDir === 'ltr') {
+    return requestedDir;
+  }
+  return /[\u0600-\u06FF]/.test(text || '') ? 'rtl' : 'ltr';
+}
+
+/**
  * Parses mixed Arabic/English text and LaTeX expressions ($...$ and $$...$$, or unwrapped LaTeX) into tokens.
  * Accurately respects escaped dollars (\$), preventing false positives.
  * Allows LaTeX commands (e.g. \frac{1}{2}, \sqrt{x}, \pi) to render visually even without dollar signs,

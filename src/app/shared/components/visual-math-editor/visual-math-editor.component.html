@@ -9,7 +9,7 @@
     [class.vme-multiline]="multiline()"
     [class.vme-inline]="!multiline()"
     contenteditable="true"
-    dir="auto"
+    [attr.dir]="resolvedDir()"
     role="textbox"
     [attr.aria-multiline]="multiline()"
     [attr.aria-label]="ariaLabel() || placeholder()"

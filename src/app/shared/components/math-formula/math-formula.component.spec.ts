@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MathFormulaComponent } from './math-formula.component';
-import { parseMathTokens, isPureLatex, getMathModeAtCursor, normalizeForKaTeX } from './math-formula.models';
+import { parseMathTokens, isPureLatex, getMathModeAtCursor, normalizeForKaTeX, resolveMathTextDirection } from './math-formula.models';
 import { extractSpiderMathPayloadFromHtml } from '../../utils/question-copy.util';
 
 describe('MathFormulaComponent', () => {
@@ -307,6 +307,28 @@ describe('MathFormulaComponent', () => {
       expect(cohesiveTokens.some((t) => t.type === 'INLINE_MATH' && t.raw === 'sin⁻¹(0.5)')).toBeTrue();
       expect(cohesiveTokens.some((t) => t.type === 'INLINE_MATH' && t.raw === "f''(x)")).toBeTrue();
       expect(cohesiveTokens.some((t) => t.type === 'INLINE_MATH' && t.raw === '45°30′15″')).toBeTrue();
+    });
+
+    it('should resolve dir="rtl" for Arabic questions starting with Latin/LaTeX math and dir="ltr" for English', () => {
+      const arabicLeadingMath = '$ABCD$ مستطيل فيه $\\angle M = 30^\\circ$ أوجد $\\angle K$';
+      const englishMath = 'Find $x$ if $2x - 5 = 9$';
+
+      expect(resolveMathTextDirection(arabicLeadingMath, 'auto')).toBe('rtl');
+      expect(resolveMathTextDirection(englishMath, 'auto')).toBe('ltr');
+      expect(resolveMathTextDirection(arabicLeadingMath, 'ltr')).toBe('ltr');
+      expect(resolveMathTextDirection(englishMath, 'rtl')).toBe('rtl');
+
+      fixture.componentRef.setInput('text', arabicLeadingMath);
+      fixture.detectChanges();
+      const hostEl = fixture.nativeElement.querySelector('.math-formula-host') as HTMLElement;
+      expect(hostEl.getAttribute('dir')).toBe('rtl');
+      fixture.nativeElement.querySelectorAll('.math-katex-wrap').forEach((wrap: Element) => {
+        expect(wrap.getAttribute('dir')).toBe('ltr');
+      });
+
+      fixture.componentRef.setInput('text', englishMath);
+      fixture.detectChanges();
+      expect(hostEl.getAttribute('dir')).toBe('ltr');
     });
   });
 });

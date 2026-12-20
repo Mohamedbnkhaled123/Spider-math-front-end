@@ -130,6 +130,12 @@ function consumeScriptSuffix(src: string, startIdx: number): number {
         i = grp.endIndex;
         continue;
       }
+    } else if (afterOp < src.length && src[afterOp] === '\\') {
+      const cmdMatch = /^\\[a-zA-Z]+/.exec(src.slice(afterOp));
+      if (cmdMatch) {
+        i = afterOp + cmdMatch[0].length;
+        continue;
+      }
     } else if (afterOp < src.length) {
       i = afterOp + 1;
       continue;
@@ -433,8 +439,8 @@ export function parseVisualEditorNodes(rawValue: string | null | undefined): Vis
     }
 
     if (parts.length === 1 && parts[0].kind === 'TEXT') {
-      // Single plain math expression (e.g. "x + 5 = 10" or "4x"): keep LTR run if it has operators
-      if (/[=<>+\-*/]/.test(parts[0].text)) {
+      // Single plain math expression (e.g. "x + 5 = 10", "-5", "∠K", or "M"): keep LTR run isolated
+      if (/[=<>+\-*/∠∡△°±×÷≤≥≠≈]|[a-zA-Z]/.test(parts[0].text)) {
         nodes.push({ kind: 'MATH_RUN', children: parts });
       } else {
         const last = nodes[nodes.length - 1];

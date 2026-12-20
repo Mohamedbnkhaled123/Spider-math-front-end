@@ -87,7 +87,7 @@ export class CmsHonoreeModalComponent implements OnDestroy {
     if (!inputEl.files || inputEl.files.length === 0) return;
     const file = inputEl.files[0];
     if (!file.type.startsWith('image/')) {
-      this.toastTriggered.emit({ text: 'اختر صورة (PNG, JPEG, WebP)', type: 'warning' });
+      this.toastTriggered.emit({ text: 'يرجى اختيار ملف صورة صالح', type: 'warning' });
       return;
     }
     if (file.size > 8 * 1024 * 1024) {

@@ -351,11 +351,11 @@
     </div>
   }
 
-  <!-- R2: Editable Step-by-Step Model Answer (Text + LaTeX Only) -->
+  <!-- R2: Editable Step-by-Step Model Answer (Visual Math Editor) -->
   <div class="space-y-1.5 pt-1.5 border-t border-surface-border">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <label class="block font-bold text-text-secondary text-xs">
-        {{ langService.isArabic() ? 'الحل النموذجي بالخطوات (نص + LaTeX فقط):' : 'Step-by-Step Model Solution (Text + LaTeX):' }}
+        {{ langService.isArabic() ? 'الحل النموذجي بالخطوات:' : 'Step-by-Step Model Solution:' }}
       </label>
       <button
         type="button"
@@ -374,18 +374,26 @@
         </span>
       </button>
     </div>
-    <textarea
-      rows="3"
-      [ngModel]="draft().modelAnswerText || ''"
-      (ngModelChange)="updateField('modelAnswerText', $event)"
-      [placeholder]="
-        langService.isArabic()
-          ? 'اكتبي خطوات الحل النموذجي هنا (يدعم صيغ LaTeX مثل $x = 5$) ويمكن تعديله يدوياً في أي وقت...'
-          : 'Write step-by-step model solution here (supports LaTeX e.g. $x = 5$)...'
-      "
-      class="w-full px-3 py-2 rounded-xl border border-surface-border bg-surface-bg text-text-primary text-xs leading-relaxed focus:border-brand-primary outline-none resize-y"
+    <div
+      class="rounded-xl border border-surface-border bg-surface-bg focus-within:border-brand-primary transition-all p-2.5"
       data-testid="composer-model-answer-textarea"
-    ></textarea>
+    >
+      <app-visual-math-editor
+        [multiline]="true"
+        [showKeyboardButton]="true"
+        [keyboardButtonTitle]="langService.isArabic() ? 'فتح الكيبورد الرياضي' : 'Open math keyboard'"
+        [value]="draft().modelAnswerText || ''"
+        [placeholder]="
+          langService.isArabic()
+            ? 'اكتبي خطوات الحل النموذجي هنا باستخدام الرموز الرياضية، ويمكن تعديله يدوياً في أي وقت...'
+            : 'Write step-by-step model solution here using math symbols...'
+        "
+        (valueChange)="updateField('modelAnswerText', $event)"
+        (editorFocused)="editorFocused.emit($event)"
+        (keyboardRequested)="keyboardRequested.emit($event)"
+        (atomEditRequested)="atomEditRequested.emit($event)"
+      />
+    </div>
   </div>
 
   <!-- YouTube Solution URL (hidden cleanly via display: none when hideYoutubeSolutionInput is enabled) -->

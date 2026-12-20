@@ -1,4 +1,4 @@
-<span class="math-formula-host" [attr.dir]="dir()" (copy)="onCopy($event)">
+<span class="math-formula-host" [attr.dir]="resolvedDir()" (copy)="onCopy($event)">
   @for (token of safeTokens(); track $index) {
     @if (token.type === 'TEXT') {
       <span class="math-plain-text">{{ token.raw }}</span>

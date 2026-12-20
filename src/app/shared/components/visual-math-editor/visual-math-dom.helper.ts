@@ -107,7 +107,7 @@ function serializeNode(node: Node, atomLatexMap: Map<string, string>): string {
     if (!combined) return '';
     const hasAtom = !!el.querySelector('.vme-math-atom');
     const atomCount = el.querySelectorAll('.vme-math-atom').length;
-    if (!hasAtom && !/[\\^_{}=+\-*/<>]/.test(combined)) {
+    if (!hasAtom && !/[\\^_{}=+\-*/<>∠∡△°±×÷≤≥≠≈]|[a-zA-Z]/.test(combined)) {
       return combined;
     }
     if (atomCount === 1 && pieces.length === 1) {

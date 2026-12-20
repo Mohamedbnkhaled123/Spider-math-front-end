@@ -189,7 +189,7 @@ export function buildServerCspDirectives(requestPath: string, isProduction: bool
 
   const devConnectOrigins = isProduction
     ? ''
-    : ' http://localhost:5000 http://localhost:4000 http://localhost:4200';
+    : ' http://localhost:5000 http://localhost:4000 http://localhost:4200 ws://localhost:4200';
 
   return [
     "default-src 'none'",

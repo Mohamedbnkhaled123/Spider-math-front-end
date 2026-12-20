@@ -291,4 +291,27 @@ describe('VisualMathEditorComponent', () => {
     expect(surface.querySelectorAll('.vme-math-atom').length).toBe(5);
     expect(surface.querySelectorAll('.katex-error').length).toBe(0);
   });
+
+  it('should keep dir="rtl" for Arabic questions starting with $ABCD$ and isolate degrees, negatives, and angle variables', () => {
+    const raw = '$ABCD$ مستطيل فيه $\\angle M = 30^\\circ$ وإذا كان الناتج $-5$ أوجد $\\angle K$';
+    fixture.componentRef.setInput('value', raw);
+    fixture.detectChanges();
+
+    const surface = fixture.nativeElement.querySelector('[data-testid="visual-math-editor"]') as HTMLElement;
+    expect(surface.getAttribute('dir')).toBe('rtl');
+    expect(surface.textContent).not.toContain('circ');
+    expect(surface.querySelectorAll('.katex-error').length).toBe(0);
+
+    const mathRuns = Array.from(surface.querySelectorAll('.vme-math-run')) as HTMLElement[];
+    expect(mathRuns.length).toBeGreaterThanOrEqual(4);
+    mathRuns.forEach((run) => {
+      expect(run.getAttribute('dir')).toBe('ltr');
+    });
+
+    const serialized = component.getRawValue();
+    expect(serialized).toContain('$ABCD$');
+    expect(serialized).toContain('$∠ M = 30^\\circ$');
+    expect(serialized).toContain('$-5$');
+    expect(serialized).toContain('$∠ K$');
+  });
 });

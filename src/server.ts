@@ -168,17 +168,56 @@ app.use(
 );
 
 /**
+ * Dev-server safeguard for Windows symlinked workspaces where `@angular/build`
+ * can omit `styles.css`, `polyfills.js`, and `main.js` from Vite SSR HTML responses.
+ * Strictly guarded to non-production Vite dev responses (`/@vite/client`).
+ */
+function ensureDevServerBundlesInjected(html: string): string {
+  if (!html.includes('/@vite/client')) return html;
+  let updated = html;
+  if (!/<link\b[^>]*href=["']\/?styles(?:-[A-Za-z0-9_-]+)?\.css["']/i.test(updated)) {
+    updated = updated.replace('</head>', '  <link rel="stylesheet" href="/styles.css">\n</head>');
+  }
+  const scripts: string[] = [];
+  if (!/<script\b[^>]*src=["']\/?polyfills(?:-[A-Za-z0-9_-]+)?\.js["']/i.test(updated)) {
+    scripts.push('  <script type="module" src="/polyfills.js"></script>');
+  }
+  if (!/<script\b[^>]*src=["']\/?main(?:-[A-Za-z0-9_-]+)?\.js["']/i.test(updated)) {
+    scripts.push('  <script type="module" src="/main.js"></script>');
+  }
+  if (scripts.length > 0) {
+    updated = updated.replace('</body>', `\n${scripts.join('\n')}\n</body>`);
+  }
+  return updated;
+}
+
+/**
  * Handle all other requests by rendering the Angular application.
  */
 app.use('/**', (req, res, next) => {
   angularApp
     .handle(req)
-    .then((response) => {
+    .then(async (response) => {
       if (!response) return next();
       const contentType = response.headers.get('content-type') || '';
-      if (contentType.includes('text/html') && !response.headers.has('cache-control')) {
+      if (contentType.includes('text/html')) {
         const headers = new Headers(response.headers);
-        headers.set('Cache-Control', 'private, no-cache');
+        if (!headers.has('cache-control')) {
+          headers.set('Cache-Control', 'private, no-cache');
+        }
+        if (!isProduction) {
+          const rawHtml = await response.text();
+          const patchedHtml = ensureDevServerBundlesInjected(rawHtml);
+          if (patchedHtml !== rawHtml) {
+            headers.delete('content-length');
+          }
+          const patched = new Response(patchedHtml, {
+            status: response.status,
+            statusText: response.statusText,
+            headers,
+          });
+          return writeResponseToNodeResponse(patched, res);
+        }
         const revalidated = new Response(response.body, {
           status: response.status,
           statusText: response.statusText,

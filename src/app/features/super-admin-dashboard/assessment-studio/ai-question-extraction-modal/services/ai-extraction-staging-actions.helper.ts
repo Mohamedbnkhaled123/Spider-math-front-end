@@ -166,8 +166,8 @@ export function handleSingleSelectedFile(host: IngestionHost, file: File): void 
   } else {
     store.errorMessage.set(
       host.isArabic()
-        ? 'صيغة غير مدعومة. اختر PDF أو صورة (PNG, JPG, WebP).'
-        : 'Unsupported format. Choose PDF or image (PNG, JPG, WebP).'
+        ? 'صيغة غير مدعومة. اختر ملف PDF أو صورة صالحة.'
+        : 'Unsupported format. Choose a PDF file or a valid image.'
     );
   }
 }
