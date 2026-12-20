@@ -1,0 +1,591 @@
+<div data-testid="live-groups-studio" class="space-y-6 animate-fade-in">
+  <!-- Header & Sub-View Switcher -->
+  <div class="spider-rim-glass-card rounded-3xl p-5 sm:p-6 bg-surface-card border border-surface-border flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+    <div>
+      <div class="flex items-center gap-2 mb-1">
+        <span class="p-2 rounded-xl bg-brand-primary/15 text-brand-primary dark:text-brand-accent">
+          <app-icon name="video" [size]="18" />
+        </span>
+        <h2 class="text-lg sm:text-xl font-black text-text-primary font-academic-serif">
+          {{ langService.isArabic() ? 'مجموعات اللايف والحضور السريع' : 'Live Groups & Fast Attendance' }}
+        </h2>
+      </div>
+      <p class="text-xs text-text-secondary">
+        {{
+          langService.isArabic()
+            ? 'إدارة مجموعات اللايف ومواعيد تجديد الاشتراكات وتسجيل الحضور في أقل من 15 ثانية.'
+            : 'Manage live groups, per-student renewal dates, and 15-second session attendance.'
+        }}
+      </p>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      @if (totalDueAcrossGroups() > 0) {
+        <span class="px-3 py-1.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs font-black">
+          {{ langService.isArabic() ? ('مطلوب تجديد: ' + totalDueAcrossGroups()) : ('Renewal due: ' + totalDueAcrossGroups()) }}
+        </span>
+      }
+      @if (totalExpiringSoonAcrossGroups() > 0) {
+        <span class="px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-600 dark:text-amber-400 text-xs font-black">
+          {{ langService.isArabic() ? ('قريب التجديد: ' + totalExpiringSoonAcrossGroups()) : ('Renewing soon: ' + totalExpiringSoonAcrossGroups()) }}
+        </span>
+      }
+
+      <div class="inline-flex rounded-xl p-1 bg-surface-bg border border-surface-border text-xs font-bold">
+        <button
+          type="button"
+          data-testid="live-subtab-groups"
+          (click)="activeView.set('groups')"
+          class="px-3.5 py-2 rounded-lg transition-all cursor-pointer flex items-center gap-1.5"
+          [class.btn-gold-metallic]="activeView() === 'groups'"
+          [class.text-slate-950]="activeView() === 'groups'"
+          [class.text-text-secondary]="activeView() !== 'groups'"
+        >
+          <app-icon name="user" [size]="14" />
+          <span>{{ langService.isArabic() ? 'المجموعات والاشتراكات' : 'Groups & Renewals' }}</span>
+        </button>
+
+        <button
+          type="button"
+          data-testid="live-subtab-attendance"
+          (click)="activeView.set('attendance')"
+          class="px-3.5 py-2 rounded-lg transition-all cursor-pointer flex items-center gap-1.5"
+          [class.btn-gold-metallic]="activeView() === 'attendance'"
+          [class.text-slate-950]="activeView() === 'attendance'"
+          [class.text-text-secondary]="activeView() !== 'attendance'"
+        >
+          <app-icon name="check-circle" [size]="14" />
+          <span>{{ langService.isArabic() ? 'تسجيل الحضور (15 ثانية)' : '15-Sec Attendance' }}</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sub-View 1: Live Groups & Student Renewal Roster -->
+  @if (activeView() === 'groups') {
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <!-- Left: Groups Sidebar List -->
+      <div class="lg:col-span-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-black text-text-primary">
+            {{ langService.isArabic() ? ('المجموعات (' + groups().length + ')') : ('Groups (' + groups().length + ')') }}
+          </h3>
+          <button
+            type="button"
+            data-testid="create-live-group-btn"
+            (click)="openCreateGroupModal()"
+            class="btn-gold-metallic px-3.5 py-2 rounded-xl text-slate-950 text-xs font-black flex items-center gap-1.5 cursor-pointer"
+          >
+            <app-icon name="plus" [size]="14" />
+            <span>{{ langService.isArabic() ? 'مجموعة جديدة' : 'New Group' }}</span>
+          </button>
+        </div>
+
+        @if (isLoading() && groups().length === 0) {
+          <div class="p-8 rounded-2xl border border-surface-border bg-surface-card flex items-center justify-center">
+            <div class="w-7 h-7 rounded-full border-2 border-brand-primary border-t-transparent animate-spin"></div>
+          </div>
+        } @else if (groups().length === 0) {
+          <div class="p-8 rounded-2xl border border-surface-border bg-surface-card text-center space-y-3">
+            <p class="text-xs font-bold text-text-muted">
+              {{ langService.isArabic() ? 'لا توجد مجموعات لايف حتى الآن.' : 'No live groups created yet.' }}
+            </p>
+            <button
+              type="button"
+              (click)="openCreateGroupModal()"
+              class="btn-gold-metallic px-4 py-2 rounded-xl text-slate-950 text-xs font-black cursor-pointer"
+            >
+              {{ langService.isArabic() ? 'إنشاء أول مجموعة لايف' : 'Create First Live Group' }}
+            </button>
+          </div>
+        } @else {
+          <div class="space-y-2.5">
+            @for (group of groups(); track group.id) {
+              <div
+                (click)="selectGroup(group.id)"
+                class="p-4 rounded-2xl border transition-all cursor-pointer bg-surface-card hover:border-brand-primary/50"
+                [class.border-brand-primary]="selectedGroup()?.id === group.id"
+                [class.ring-2]="selectedGroup()?.id === group.id"
+                [class.ring-brand-primary/20]="selectedGroup()?.id === group.id"
+                [class.border-surface-border]="selectedGroup()?.id !== group.id"
+              >
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0">
+                    <h4 class="text-sm font-black text-text-primary truncate">{{ group.name }}</h4>
+                    <p class="text-[11px] text-text-secondary mt-0.5 truncate">
+                      {{ getCurriculumLabel(group.curriculum) }} • {{ getGradeLabel(group.curriculum, group.gradeLevel) }}
+                    </p>
+                    <p class="text-[11px] font-bold text-brand-primary dark:text-brand-accent mt-1">
+                      {{ group.scheduleLabel }}
+                    </p>
+                  </div>
+
+                  <div class="flex items-center gap-1 shrink-0" (click)="$event.stopPropagation()">
+                    <button
+                      type="button"
+                      (click)="openEditGroupModal(group)"
+                      class="p-1.5 rounded-lg border border-surface-border bg-surface-bg text-text-muted hover:text-brand-primary cursor-pointer"
+                      [title]="langService.isArabic() ? 'تعديل' : 'Edit'"
+                    >
+                      <app-icon name="edit" [size]="13" />
+                    </button>
+                    <button
+                      type="button"
+                      (click)="requestDeleteGroup(group)"
+                      class="p-1.5 rounded-lg border border-rose-500/25 bg-rose-500/5 text-rose-500 hover:bg-rose-500/15 cursor-pointer"
+                      [title]="langService.isArabic() ? 'حذف' : 'Delete'"
+                    >
+                      <app-icon name="trash" [size]="13" />
+                    </button>
+                  </div>
+                </div>
+
+                <div class="mt-3 pt-2.5 border-t border-surface-border/70 flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
+                  <span class="px-2 py-0.5 rounded-full bg-surface-bg border border-surface-border text-text-secondary">
+                    {{ group.membersCount }} {{ langService.isArabic() ? 'طالب' : 'students' }}
+                  </span>
+                  @if (group.renewalDueCount > 0) {
+                    <span class="px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-600 dark:text-rose-400">
+                      {{ group.renewalDueCount }} {{ langService.isArabic() ? 'مطلوب تجديد' : 'due' }}
+                    </span>
+                  }
+                  @if (group.expiringSoonCount > 0) {
+                    <span class="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400">
+                      {{ group.expiringSoonCount }} {{ langService.isArabic() ? 'قريب' : 'soon' }}
+                    </span>
+                  }
+                </div>
+              </div>
+            }
+          </div>
+        }
+      </div>
+
+      <!-- Right: Selected Group Student Roster & Renewal Controls -->
+      <div class="lg:col-span-8">
+        @if (selectedGroup(); as group) {
+          <div class="spider-rim-glass-card rounded-3xl p-5 bg-surface-card border border-surface-border space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-surface-border">
+              <div>
+                <h3 class="text-base sm:text-lg font-black text-text-primary">{{ group.name }}</h3>
+                <p class="text-xs text-text-secondary mt-0.5">
+                  {{ getCurriculumLabel(group.curriculum) }} • {{ getGradeLabel(group.curriculum, group.gradeLevel) }} • {{ group.scheduleLabel }}
+                </p>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  (click)="activeView.set('attendance')"
+                  class="px-3.5 py-2 rounded-xl border border-brand-primary/35 bg-brand-primary/10 text-brand-primary text-xs font-black flex items-center gap-1.5 cursor-pointer"
+                >
+                  <app-icon name="check-circle" [size]="14" />
+                  <span>{{ langService.isArabic() ? 'تسجيل حضور اليوم' : 'Take Today Attendance' }}</span>
+                </button>
+
+                <button
+                  type="button"
+                  data-testid="add-live-member-btn"
+                  (click)="openAddMemberModal()"
+                  class="btn-gold-metallic px-3.5 py-2 rounded-xl text-slate-950 text-xs font-black flex items-center gap-1.5 cursor-pointer"
+                >
+                  <app-icon name="user-plus" [size]="14" />
+                  <span>{{ langService.isArabic() ? 'إضافة طالب' : 'Add Student' }}</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Search within Roster -->
+            @if (group.members.length > 0) {
+              <div class="relative">
+                <input
+                  type="text"
+                  [ngModel]="memberSearchQuery()"
+                  (ngModelChange)="memberSearchQuery.set($event)"
+                  [placeholder]="langService.isArabic() ? 'بحث بالاسم أو الكود (HA) أو الهاتف...' : 'Search by name, code, or phone...'"
+                  class="w-full px-4 py-2.5 rounded-xl bg-surface-bg border border-surface-border text-xs font-bold text-text-primary focus:outline-none focus:border-brand-primary"
+                />
+              </div>
+            }
+
+            <!-- Roster Cards -->
+            @if (filteredGroupMembers().length === 0) {
+              <div class="p-8 rounded-2xl border border-dashed border-surface-border text-center space-y-2">
+                <p class="text-sm font-bold text-text-muted">
+                  {{ langService.isArabic() ? 'لا يوجد طلاب في هذه المجموعة بعد.' : 'No students in this group yet.' }}
+                </p>
+              </div>
+            } @else {
+              <div class="space-y-2.5">
+                @for (member of filteredGroupMembers(); track member.id) {
+                  <div
+                    data-testid="live-member-row"
+                    class="p-4 rounded-2xl border border-surface-border bg-surface-bg/60 flex flex-col md:flex-row md:items-center justify-between gap-3"
+                  >
+                    <div class="space-y-1 min-w-0">
+                      <div class="flex flex-wrap items-center gap-2">
+                        <span class="text-sm font-black text-text-primary">{{ member.fullName }}</span>
+                        @if (member.studentCode) {
+                          <span class="px-2 py-0.5 rounded-lg bg-surface-card border border-surface-border text-[11px] font-mono font-bold text-brand-secondary">
+                            {{ member.studentCode }}
+                          </span>
+                        }
+                        <span
+                          data-testid="member-renewal-badge"
+                          class="px-2.5 py-0.5 rounded-full text-[11px] font-black border"
+                          [class.bg-emerald-500/15]="member.renewalStatus === 'ACTIVE'"
+                          [class.border-emerald-500/30]="member.renewalStatus === 'ACTIVE'"
+                          [class.text-emerald-600]="member.renewalStatus === 'ACTIVE'"
+                          [class.dark:text-emerald-400]="member.renewalStatus === 'ACTIVE'"
+                          [class.bg-amber-500/15]="member.renewalStatus === 'EXPIRING_SOON'"
+                          [class.border-amber-500/30]="member.renewalStatus === 'EXPIRING_SOON'"
+                          [class.text-amber-600]="member.renewalStatus === 'EXPIRING_SOON'"
+                          [class.dark:text-amber-400]="member.renewalStatus === 'EXPIRING_SOON'"
+                          [class.bg-rose-500/15]="member.renewalStatus === 'RENEWAL_DUE'"
+                          [class.border-rose-500/35]="member.renewalStatus === 'RENEWAL_DUE'"
+                          [class.text-rose-600]="member.renewalStatus === 'RENEWAL_DUE'"
+                          [class.dark:text-rose-400]="member.renewalStatus === 'RENEWAL_DUE'"
+                        >
+                          {{ renewalBadgeText(member) }}
+                        </span>
+                      </div>
+                      <div class="text-[11px] text-text-muted flex flex-wrap items-center gap-3">
+                        <span>{{ langService.isArabic() ? 'بداية:' : 'Start:' }} <strong class="font-mono text-text-secondary">{{ formatDate(member.subscriptionStartDate) }}</strong></span>
+                        <span>{{ langService.isArabic() ? 'تجديد:' : 'Renewal:' }} <strong class="font-mono text-text-primary">{{ formatDate(member.subscriptionRenewalDate) }}</strong></span>
+                        <span>({{ member.subscriptionDurationDays }} {{ langService.isArabic() ? 'يوم' : 'days' }})</span>
+                      </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        data-testid="renew-member-btn"
+                        (click)="openRenewModal(member)"
+                        class="px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs font-black cursor-pointer"
+                      >
+                        {{ langService.isArabic() ? 'تجديد الاشتراك' : 'Renew' }}
+                      </button>
+
+                      <button
+                        type="button"
+                        data-testid="transfer-member-btn"
+                        (click)="openTransferModal(member)"
+                        class="px-3 py-1.5 rounded-xl bg-brand-primary/10 hover:bg-brand-primary/20 border border-brand-primary/30 text-brand-primary text-xs font-black cursor-pointer"
+                      >
+                        {{ langService.isArabic() ? 'نقل لمجموعة أخرى' : 'Transfer' }}
+                      </button>
+
+                      <button
+                        type="button"
+                        (click)="requestRemoveMember(member)"
+                        class="p-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/25 text-rose-500 cursor-pointer"
+                        [title]="langService.isArabic() ? 'إزالة من المجموعة' : 'Remove from group'"
+                      >
+                        <app-icon name="trash" [size]="14" />
+                      </button>
+                    </div>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        } @else {
+          <div class="p-10 rounded-3xl border border-surface-border bg-surface-card text-center text-sm text-text-muted font-bold">
+            {{ langService.isArabic() ? 'اختر مجموعة لايف من القائمة لعرض طلابها وإدارة مواعيد التجديد.' : 'Select a live group to manage its roster and renewal dates.' }}
+          </div>
+        }
+      </div>
+    </div>
+  }
+
+  <!-- Sub-View 2: 15-Second Attendance Screen -->
+  @if (activeView() === 'attendance') {
+    <app-live-attendance-panel
+      [groups]="groups()"
+      [initialGroupId]="selectedGroup()?.id || ''"
+      (toastTriggered)="toastTriggered.emit($event)"
+    />
+  }
+
+  <!-- Modal 1: Create / Edit Live Group -->
+  @if (isGroupModalOpen()) {
+    <div class="fixed inset-0 z-layer-modal bg-black/60 backdrop-blur-sm flex items-center justify-center p-4" (click)="isGroupModalOpen.set(false)">
+      <div class="w-full max-w-md rounded-3xl bg-surface-card border border-surface-border p-6 shadow-2xl space-y-4" (click)="$event.stopPropagation()">
+        <div class="flex items-center justify-between">
+          <h3 class="text-base font-black text-text-primary">
+            {{
+              editingGroupId()
+                ? (langService.isArabic() ? 'تعديل مجموعة اللايف' : 'Edit Live Group')
+                : (langService.isArabic() ? 'إنشاء مجموعة لايف جديدة' : 'Create Live Group')
+            }}
+          </h3>
+          <button type="button" (click)="isGroupModalOpen.set(false)" class="p-1.5 rounded-xl text-text-muted hover:text-text-primary cursor-pointer">
+            <app-icon name="x" [size]="16" />
+          </button>
+        </div>
+
+        <div class="space-y-3 text-xs">
+          <div>
+            <label class="block font-bold text-text-secondary mb-1">{{ langService.isArabic() ? 'اسم المجموعة' : 'Group Name' }}</label>
+            <input
+              type="text"
+              [ngModel]="groupName()"
+              (ngModelChange)="groupName.set($event)"
+              [placeholder]="langService.isArabic() ? 'مثال: مجموعة 3 ثانوي - مجموعة أ' : 'e.g. Grade 12 Group A'"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-surface-bg border border-surface-border text-text-primary font-bold"
+            />
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block font-bold text-text-secondary mb-1">{{ langService.isArabic() ? 'المنهج' : 'Curriculum' }}</label>
+              <select
+                [ngModel]="groupCurriculum()"
+                (ngModelChange)="onModalCurriculumChange($event)"
+                class="w-full px-3 py-2.5 rounded-xl bg-surface-bg border border-surface-border text-text-primary font-bold"
+              >
+                @for (curr of curriculumOptions(); track curr.code) {
+                  <option [value]="curr.code">{{ langService.isArabic() ? curr.titleAr : curr.titleEn }}</option>
+                }
+              </select>
+            </div>
+
+            <div>
+              <label class="block font-bold text-text-secondary mb-1">{{ langService.isArabic() ? 'الصف الدراسي' : 'Grade Level' }}</label>
+              <select
+                [ngModel]="groupGradeLevel()"
+                (ngModelChange)="groupGradeLevel.set($event)"
+                class="w-full px-3 py-2.5 rounded-xl bg-surface-bg border border-surface-border text-text-primary font-bold"
+              >
+                @for (g of availableGradesForGroupModal(); track g.code) {
+                  <option [value]="g.code">{{ langService.isArabic() ? g.titleAr : g.titleEn }}</option>
+                }
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label class="block font-bold text-text-secondary mb-1">{{ langService.isArabic() ? 'الموعد / التصنيف' : 'Schedule Label' }}</label>
+            <input
+              type="text"
+              [ngModel]="groupScheduleLabel()"
+              (ngModelChange)="groupScheduleLabel.set($event)"
+              [placeholder]="langService.isArabic() ? 'مثال: سبت وثلاثاء 6م أو Private' : 'e.g. Sat & Tue 6PM or Private'"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-surface-bg border border-surface-border text-text-primary font-bold"
+            />
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" (click)="isGroupModalOpen.set(false)" class="px-4 py-2 rounded-xl border border-surface-border text-xs font-bold text-text-secondary cursor-pointer">
+            {{ langService.isArabic() ? 'إلغاء' : 'Cancel' }}
+          </button>
+          <button type="button" [disabled]="isBusy()" (click)="saveGroup()" class="btn-gold-metallic px-5 py-2 rounded-xl text-slate-950 text-xs font-black cursor-pointer disabled:opacity-50">
+            {{ isBusy() ? (langService.isArabic() ? 'جاري الحفظ...' : 'Saving...') : (langService.isArabic() ? 'حفظ' : 'Save') }}
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- Modal 2: Add Student to Live Group -->
+  @if (isAddMemberModalOpen()) {
+    <div class="fixed inset-0 z-layer-modal bg-black/60 backdrop-blur-sm flex items-center justify-center p-4" (click)="isAddMemberModalOpen.set(false)">
+      <div class="w-full max-w-md rounded-3xl bg-surface-card border border-surface-border p-6 shadow-2xl space-y-4" (click)="$event.stopPropagation()">
+        <div class="flex items-center justify-between">
+          <h3 class="text-base font-black text-text-primary">{{ langService.isArabic() ? 'إضافة طالب إلى المجموعة' : 'Add Student to Group' }}</h3>
+          <button type="button" (click)="isAddMemberModalOpen.set(false)" class="p-1.5 rounded-xl text-text-muted cursor-pointer">
+            <app-icon name="x" [size]="16" />
+          </button>
+        </div>
+
+        <div class="space-y-3 text-xs">
+          <input
+            type="text"
+            [ngModel]="addMemberSearch()"
+            (ngModelChange)="addMemberSearch.set($event)"
+            [placeholder]="langService.isArabic() ? 'ابحث باسم الطالب أو كود HA...' : 'Search student name or HA code...'"
+            class="w-full px-3.5 py-2 rounded-xl bg-surface-bg border border-surface-border text-text-primary font-bold"
+          />
+
+          <select
+            [ngModel]="addMemberStudentId()"
+            (ngModelChange)="addMemberStudentId.set($event)"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-surface-bg border border-surface-border text-text-primary font-bold"
+          >
+            <option value="">{{ langService.isArabic() ? '-- اختر الطالب --' : '-- Select Student --' }}</option>
+            @for (st of eligibleStudentsToAdd(); track st.id) {
+              <option [value]="st.id">{{ st.name }} ({{ st.haCode || st.phone || '—' }})</option>
+            }
+          </select>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block font-bold text-text-secondary mb-1">{{ langService.isArabic() ? 'تاريخ بداية الاشتراك' : 'Start Date' }}</label>
+              <input
+                type="date"
+                [ngModel]="addMemberStartDate()"
+                (ngModelChange)="addMemberStartDate.set($event)"
+                class="w-full px-3 py-2 rounded-xl bg-surface-bg border border-surface-border text-text-primary font-bold"
+              />
+            </div>
+            <div>
+              <label class="block font-bold text-text-secondary mb-1">{{ langService.isArabic() ? 'المدة (بالأيام)' : 'Duration (days)' }}</label>
+              <input
+                type="number"
+                min="1"
+                max="3650"
+                [ngModel]="addMemberDurationDays()"
+                (ngModelChange)="addMemberDurationDays.set($event)"
+                class="w-full px-3 py-2 rounded-xl bg-surface-bg border border-surface-border text-text-primary font-bold"
+              />
+            </div>
+          </div>
+
+          <div class="p-2.5 rounded-xl bg-brand-primary/10 border border-brand-primary/25 text-brand-primary font-bold">
+            {{ langService.isArabic() ? 'موعد التجديد المحسوب:' : 'Computed Renewal Date:' }}
+            <span class="font-mono">{{ addRenewalPreview() }}</span>
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" (click)="isAddMemberModalOpen.set(false)" class="px-4 py-2 rounded-xl border border-surface-border text-xs font-bold text-text-secondary cursor-pointer">
+            {{ langService.isArabic() ? 'إلغاء' : 'Cancel' }}
+          </button>
+          <button type="button" [disabled]="isBusy() || !addMemberStudentId()" (click)="submitAddMember()" class="btn-gold-metallic px-5 py-2 rounded-xl text-slate-950 text-xs font-black cursor-pointer disabled:opacity-50">
+            {{ langService.isArabic() ? 'إضافة الطالب' : 'Add Student' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- Modal 3: Quick Renew Subscription Modal -->
+  @if (renewingMember(); as member) {
+    <div class="fixed inset-0 z-layer-modal bg-black/60 backdrop-blur-sm flex items-center justify-center p-4" (click)="renewingMember.set(null)">
+      <div class="w-full max-w-md rounded-3xl bg-surface-card border border-surface-border p-6 shadow-2xl space-y-4" (click)="$event.stopPropagation()">
+        <div class="flex items-center justify-between">
+          <h3 class="text-base font-black text-text-primary">
+            {{ langService.isArabic() ? 'تجديد اشتراك اللايف' : 'Renew Live Subscription' }}
+          </h3>
+          <button type="button" (click)="renewingMember.set(null)" class="p-1.5 rounded-xl text-text-muted cursor-pointer">
+            <app-icon name="x" [size]="16" />
+          </button>
+        </div>
+
+        <p class="text-xs font-bold text-text-secondary">
+          {{ member.fullName }} <span class="font-mono text-brand-primary">({{ member.studentCode }})</span>
+        </p>
+
+        <div class="space-y-3 text-xs">
+          <div class="flex items-center gap-2">
+            @for (preset of [30, 60, 90]; track preset) {
+              <button
+                type="button"
+                (click)="renewDurationDays.set(preset)"
+                class="flex-1 py-2 rounded-xl border font-black cursor-pointer"
+                [class.border-brand-primary]="renewDurationDays() === preset"
+                [class.bg-brand-primary/15]="renewDurationDays() === preset"
+                [class.text-brand-primary]="renewDurationDays() === preset"
+                [class.border-surface-border]="renewDurationDays() !== preset"
+                [class.text-text-secondary]="renewDurationDays() !== preset"
+              >
+                {{ preset }} {{ langService.isArabic() ? 'يوم' : 'days' }}
+              </button>
+            }
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block font-bold text-text-secondary mb-1">{{ langService.isArabic() ? 'تاريخ البداية' : 'Start Date' }}</label>
+              <input
+                type="date"
+                [ngModel]="renewStartDate()"
+                (ngModelChange)="renewStartDate.set($event)"
+                class="w-full px-3 py-2 rounded-xl bg-surface-bg border border-surface-border text-text-primary font-bold"
+              />
+            </div>
+            <div>
+              <label class="block font-bold text-text-secondary mb-1">{{ langService.isArabic() ? 'المدة (بالأيام)' : 'Duration (days)' }}</label>
+              <input
+                type="number"
+                min="1"
+                max="3650"
+                [ngModel]="renewDurationDays()"
+                (ngModelChange)="renewDurationDays.set($event)"
+                class="w-full px-3 py-2 rounded-xl bg-surface-bg border border-surface-border text-text-primary font-bold"
+              />
+            </div>
+          </div>
+
+          <div class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-emerald-600 dark:text-emerald-400 font-bold">
+            {{ langService.isArabic() ? 'تاريخ التجديد القادم:' : 'Next Renewal Date:' }}
+            <span class="font-mono">{{ renewDatePreview() }}</span>
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" (click)="renewingMember.set(null)" class="px-4 py-2 rounded-xl border border-surface-border text-xs font-bold text-text-secondary cursor-pointer">
+            {{ langService.isArabic() ? 'إلغاء' : 'Cancel' }}
+          </button>
+          <button type="button" [disabled]="isBusy()" (click)="submitRenewMember()" class="btn-gold-metallic px-5 py-2 rounded-xl text-slate-950 text-xs font-black cursor-pointer disabled:opacity-50">
+            {{ langService.isArabic() ? 'تأكيد التجديد' : 'Confirm Renewal' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- Modal 4: 1-Click Transfer Student to Another Live Group -->
+  @if (transferringMember(); as member) {
+    <div class="fixed inset-0 z-layer-modal bg-black/60 backdrop-blur-sm flex items-center justify-center p-4" (click)="transferringMember.set(null)">
+      <div class="w-full max-w-md rounded-3xl bg-surface-card border border-surface-border p-6 shadow-2xl space-y-4" (click)="$event.stopPropagation()">
+        <div class="flex items-center justify-between">
+          <h3 class="text-base font-black text-text-primary">
+            {{ langService.isArabic() ? 'نقل الطالب لمجموعة أخرى' : 'Transfer Student to Group' }}
+          </h3>
+          <button type="button" (click)="transferringMember.set(null)" class="p-1.5 rounded-xl text-text-muted cursor-pointer">
+            <app-icon name="x" [size]="16" />
+          </button>
+        </div>
+
+        <p class="text-xs font-bold text-text-secondary">
+          {{ langService.isArabic() ? 'سيتم نقل الطالب مع الاحتفاظ بتاريخ تجديد اشتراكه الحالي:' : 'Student will be transferred preserving current renewal dates:' }}
+          <strong class="text-text-primary">{{ member.fullName }}</strong>
+        </p>
+
+        <select
+          [ngModel]="transferTargetGroupId()"
+          (ngModelChange)="transferTargetGroupId.set($event)"
+          class="w-full px-3.5 py-2.5 rounded-xl bg-surface-bg border border-surface-border text-xs font-bold text-text-primary"
+        >
+          @for (target of transferTargetGroups(); track target.id) {
+            <option [value]="target.id">{{ target.name }} — {{ target.scheduleLabel }}</option>
+          }
+        </select>
+
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" (click)="transferringMember.set(null)" class="px-4 py-2 rounded-xl border border-surface-border text-xs font-bold text-text-secondary cursor-pointer">
+            {{ langService.isArabic() ? 'إلغاء' : 'Cancel' }}
+          </button>
+          <button type="button" [disabled]="isBusy() || !transferTargetGroupId()" (click)="submitTransferMember()" class="btn-gold-metallic px-5 py-2 rounded-xl text-slate-950 text-xs font-black cursor-pointer disabled:opacity-50">
+            {{ langService.isArabic() ? 'تأكيد النقل' : 'Confirm Transfer' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- Shared Confirm Dialog -->
+  <app-admin-confirm-dialog
+    [isOpen]="!!pendingConfirm()"
+    [tone]="'danger'"
+    [icon]="'trash'"
+    [title]="pendingConfirm()?.kind === 'DELETE_GROUP' ? (langService.isArabic() ? 'حذف مجموعة اللايف' : 'Delete Live Group') : (langService.isArabic() ? 'إزالة الطالب من المجموعة' : 'Remove Student')"
+    [message]="pendingConfirm()?.label || ''"
+    [confirmLabel]="langService.isArabic() ? 'تأكيد' : 'Confirm'"
+    [isBusy]="isBusy()"
+    (confirmed)="confirmPendingAction()"
+    (cancelled)="pendingConfirm.set(null)"
+  />
+</div>

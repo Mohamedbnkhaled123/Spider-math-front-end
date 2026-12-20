@@ -115,6 +115,7 @@
             [formattedTime]="formattedTime()"
             [urgencyState]="timerUrgencyState()"
             [isVisible]="isTimerVisible()"
+            [allowToggle]="true"
             (visibilityToggled)="isTimerVisible.set($event)"
           />
         </div>
@@ -238,6 +239,10 @@
         </span>
       </div>
 
+      <div class="mb-4 flex justify-start">
+        <app-placement-social-proof-chip [compact]="true" />
+      </div>
+
       <!-- Current Question Card (Shared ExamQuestionCardComponent) -->
       @if (currentQuestion(); as q) {
         <div #questionCardAnchor class="mb-8 scroll-mt-20 sm:scroll-mt-24">
@@ -255,6 +260,7 @@
               [textAnswer]="getTextAnswer(activeQ.question_id)"
               [uploadedImageUrls]="getQuestionImages(activeQ.question_id)"
               [allowEssayTextNote]="true"
+              [attemptToolsKey]="placementAttemptToolsKey()"
               [uploadSignatureUrl]="isStudentLoggedIn() ? null : '/api/v1/public/placement-test/upload-signature'"
               testIdPrefix="placement"
               (optionSelected)="selectOption($event)"

@@ -99,6 +99,12 @@
     </div>
   </section>
 
+  <!-- 1.5 Public Social Proof Metrics Bar (Shown only when enabled and stats exist) -->
+  <app-landing-social-proof-bar
+    [showPublicSocialProof]="landingData()?.showPublicSocialProof !== false"
+    [initialSocialProof]="landingData()?.publicSocialProof ?? null"
+  />
+
   <!-- 2. Interactive Video Showcase & Concept-First Learning -->
   <section id="about-section" class="landing-below-fold-section w-full min-w-0 max-w-full py-16 sm:py-24 border-b border-surface-border relative overflow-hidden">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-layer-content">
@@ -188,6 +194,8 @@
     <app-landing-placement-section
       [sectionCopy]="placementSection()"
       [features]="placementFeatures()"
+      [showPublicSocialProof]="landingData()?.showPublicSocialProof !== false"
+      [socialProof]="landingData()?.publicSocialProof ?? null"
       (openPlacement)="openPlacementModal()"
     />
   } @placeholder {

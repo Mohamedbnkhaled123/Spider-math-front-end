@@ -1,0 +1,48 @@
+@if (!authService.isLoggingOut()) {
+<div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6" data-testid="student-analytics-page">
+  <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-surface-border">
+    <div class="space-y-1.5 min-w-0 text-start">
+      <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-brand-primary/10 text-brand-primary dark:text-brand-accent border border-brand-primary/25 text-xs font-medium">
+        <app-icon name="bar-chart-2" [size]="14" [strokeWidth]="1.75" />
+        <span>{{ langService.isArabic() ? 'مؤشرات التقدم والإتقان' : 'Progress & Mastery Metrics' }}</span>
+      </div>
+      <h1 class="text-xl sm:text-3xl font-semibold text-text-primary tracking-normal font-academic-serif">
+        {{ langService.isArabic() ? 'تحليل الأداء الأكاديمي' : 'Academic Performance Analytics' }}
+      </h1>
+      <p class="text-xs sm:text-sm text-text-secondary">
+        {{ langService.isArabic()
+          ? 'نظرة دقيقة على إتقان الفروع، سرعة الحل، استقرار الدرجات، والخطوة التالية الموصى بها'
+          : 'A focused breakdown of topic mastery, solving pace, score consistency, and your next step' }}
+      </p>
+    </div>
+
+    <div class="flex items-center gap-2 shrink-0 self-start sm:self-center">
+      <button
+        type="button"
+        (click)="loadAnalytics()"
+        [disabled]="isLoading()"
+        class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl border border-surface-border bg-surface-card hover:border-brand-primary text-xs font-medium text-text-primary transition-colors cursor-pointer disabled:opacity-50"
+      >
+        <app-icon name="refresh" [size]="14" [strokeWidth]="1.75" [className]="isLoading() ? 'animate-spin' : ''" />
+        <span>{{ langService.isArabic() ? 'تحديث' : 'Refresh' }}</span>
+      </button>
+
+      <a
+        routerLink="/student"
+        class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl border border-surface-border bg-surface-card hover:border-brand-primary text-xs font-medium text-text-primary transition-colors"
+      >
+        <app-icon [name]="langService.isArabic() ? 'arrow-right' : 'arrow-left'" [size]="14" [strokeWidth]="1.75" className="text-brand-primary dark:text-brand-accent" />
+        <span>{{ langService.isArabic() ? 'لوحة المذاكرة' : 'Dashboard' }}</span>
+      </a>
+    </div>
+  </header>
+
+  <app-student-analytics-view
+    [report]="report()"
+    [isLoading]="isLoading()"
+    [errorMessage]="errorMessage()"
+    viewerRole="STUDENT"
+    (retryRequested)="loadAnalytics()"
+  />
+</div>
+}

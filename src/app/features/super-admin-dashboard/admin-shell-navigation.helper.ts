@@ -19,6 +19,7 @@ export const VALID_ADMIN_TABS: readonly AdminTab[] = [
   'assessments',
   'grading',
   'students',
+  'live_groups',
   'leads_cms'
 ];
 
@@ -78,6 +79,11 @@ export function mapAdminBatchedNotifications(
       curriculum = isAr ? 'تصحيح الواجبات' : 'Submissions';
     } else if (n.alert_category === 'ADMIN_NEW_LEAD_INSTANT') {
       curriculum = isAr ? 'عملاء جدد' : 'New Leads';
+    } else if (
+      n.alert_category === 'LIVE_SUBSCRIPTION_RENEWAL_SOON' ||
+      n.alert_category === 'LIVE_SUBSCRIPTION_RENEWAL_DUE'
+    ) {
+      curriculum = isAr ? 'مجموعات اللايف' : 'Live Groups';
     }
 
     return {

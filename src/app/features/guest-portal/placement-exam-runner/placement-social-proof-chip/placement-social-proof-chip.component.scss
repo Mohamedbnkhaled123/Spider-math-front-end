@@ -1,0 +1,7 @@
+.placement-social-proof-chip {
+  letter-spacing: 0;
+}
+
+:host-context([dir='rtl']) .placement-social-proof-chip {
+  line-height: 1.5;
+}

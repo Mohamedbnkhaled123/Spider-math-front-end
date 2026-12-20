@@ -8,6 +8,7 @@ import {
   effect,
   viewChild,
   OnInit,
+  OnDestroy,
   PLATFORM_ID
 } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
@@ -27,6 +28,8 @@ import { LangService } from '../../../core/seo-theme-i18n/lang.service';
 import { ConfirmDialogService } from '../../../core/services/confirm-dialog.service';
 import { IStudentAssessmentQuestion } from '@core/models';
 import { AssessmentAttemptBundle } from './assessment-attempt-view.models';
+import { ExamTelemetryTracker } from '../../../shared/utils/exam-telemetry-tracker.util';
+import { clearExamStudyToolsState } from '../../../shared/utils/exam-study-tools.util';
 import {
   buildAssessmentSubmissionPayload,
   clearSavedExamQuestionIndex,
@@ -64,7 +67,7 @@ import {
   styleUrls: ['./assessment-attempt-view.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class AssessmentAttemptViewComponent implements OnInit {
+export class AssessmentAttemptViewComponent implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly http = inject(HttpClient);
@@ -73,6 +76,7 @@ export class AssessmentAttemptViewComponent implements OnInit {
   readonly syncQueue = inject(OfflineSyncQueueService);
   readonly langService = inject(LangService);
   readonly confirmDialogService = inject(ConfirmDialogService);
+  readonly telemetryTracker = new ExamTelemetryTracker();
 
   readonly questionCardAnchor = viewChild<ElementRef<HTMLElement>>('questionCardAnchor');
 
@@ -110,6 +114,19 @@ export class AssessmentAttemptViewComponent implements OnInit {
         }
       }
     });
+
+    effect(() => {
+      const curr = this.currentQuestion();
+      const assessmentId = this.bundle().assessmentId;
+      const completed = this.isSubmissionCompleted();
+      if (!assessmentId || completed) return;
+      this.telemetryTracker.start(`assessment_${assessmentId}`, curr?.id ?? null);
+      this.telemetryTracker.setActiveQuestion(curr?.id ?? null);
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.telemetryTracker.stop(false);
   }
 
   // Bundle Data
@@ -475,8 +492,9 @@ export class AssessmentAttemptViewComponent implements OnInit {
     try {
       const active = this.quizCache.activeQuiz();
       const idempotencyKey = active?.idempotencyKey || this.syncQueue.generateUUIDv4();
+      const telemetrySnapshot = this.telemetryTracker.getSnapshot();
       const record = await this.quizCache.completeQuizLocally();
-      const built = buildAssessmentSubmissionPayload(record, idempotencyKey, isAutoSubmit);
+      const built = buildAssessmentSubmissionPayload(record, idempotencyKey, isAutoSubmit, telemetrySnapshot);
       const returnToHome = this.route.snapshot.queryParamMap.get('returnToHome') === 'true';
       const navExtras = returnToHome ? { queryParams: { returnToHome: 'true' } } : undefined;
 
@@ -490,6 +508,8 @@ export class AssessmentAttemptViewComponent implements OnInit {
           );
           await this.quizCache.clearQuiz(this.bundle().assessmentId);
           clearSavedExamQuestionIndex(this.bundle().assessmentId);
+          clearExamStudyToolsState(`assessment_${this.bundle().assessmentId}`);
+          this.telemetryTracker.stop(true);
           this.isSubmissionCompleted.set(true);
           const subId = res?.data?.submissionId || this.bundle().assessmentId;
           this.router.navigate(['/student/submissions', subId, 'feedback'], navExtras);
@@ -506,10 +526,13 @@ export class AssessmentAttemptViewComponent implements OnInit {
         built.clientStartedAt,
         built.totalElapsedSec,
         idempotencyKey,
-        built.textAnswers
+        built.textAnswers,
+        telemetrySnapshot
       );
       await this.quizCache.clearQuiz(this.bundle().assessmentId);
       clearSavedExamQuestionIndex(this.bundle().assessmentId);
+      clearExamStudyToolsState(`assessment_${this.bundle().assessmentId}`);
+      this.telemetryTracker.stop(true);
 
       this.isSubmissionCompleted.set(true);
       this.router.navigate(['/student/submissions', this.bundle().assessmentId, 'feedback'], navExtras);

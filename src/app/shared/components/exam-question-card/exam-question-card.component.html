@@ -49,10 +49,16 @@
       </span>
     </div>
 
-    <!-- Question Prompt Text -->
-    <h3 data-testid="exam-question-text" class="text-base sm:text-xl font-bold text-text-primary leading-relaxed mb-6">
-      <app-math-formula [text]="questionText()" />
-    </h3>
+    <!-- Question Prompt Text with Bluebook SAT-Style Highlighter -->
+    <div class="mb-6">
+      <app-question-stem-highlighter
+        [text]="questionText()"
+        [enabled]="enableStudyTools()"
+        [highlightedIndices]="highlightedTokenIndices()"
+        (highlightsChanged)="onHighlightsChanged($event)"
+        (highlightsCleared)="onHighlightsCleared()"
+      />
+    </div>
 
     <!-- Optional Question Illustration -->
     @if (questionImageUrl(); as imgUrl) {
@@ -113,32 +119,67 @@
     @if (normalizedType() === 'MCQ') {
       <div data-testid="exam-mcq-section" class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-6">
         @for (opt of options(); track opt.optionIndex) {
+          @let isCrossed = isOptionCrossedOut(opt.optionIndex);
           <div
             data-testid="exam-mcq-option"
+            [attr.data-crossed-out]="isCrossed ? 'true' : 'false'"
             (click)="onSelectOption(opt.optionIndex)"
-            class="mcq-option-card p-4 rounded-2xl border-[3px] transition-all duration-200 cursor-pointer flex items-center gap-3 select-none"
+            class="mcq-option-card p-4 rounded-2xl border-[3px] transition-all duration-200 cursor-pointer flex items-center justify-between gap-3 select-none"
             [class.border-brand-gold]="isOptionSelected(opt.optionIndex)"
             [class.bg-brand-gold/10]="isOptionSelected(opt.optionIndex)"
             [class.shadow-gold-glow]="isOptionSelected(opt.optionIndex)"
             [class.ring-2]="isOptionSelected(opt.optionIndex)"
             [class.ring-brand-gold/30]="isOptionSelected(opt.optionIndex)"
             [class.border-surface-border]="!isOptionSelected(opt.optionIndex)"
-            [class.hover:border-brand-accent/60]="!isOptionSelected(opt.optionIndex)"
+            [class.hover:border-brand-accent/60]="!isOptionSelected(opt.optionIndex) && !isCrossed"
+            [class.opacity-50]="isCrossed"
+            [class.bg-surface-bg/40]="isCrossed && !isOptionSelected(opt.optionIndex)"
           >
-            <div
-              class="w-7 h-7 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors font-mono text-xs font-black lowercase"
-              [class.border-brand-gold]="isOptionSelected(opt.optionIndex)"
-              [class.bg-brand-gold]="isOptionSelected(opt.optionIndex)"
-              [class.text-slate-950]="isOptionSelected(opt.optionIndex)"
-              [class.border-surface-border]="!isOptionSelected(opt.optionIndex)"
-              [class.text-text-muted]="!isOptionSelected(opt.optionIndex)"
-            >
-              {{ getOptionBadgeLabel(opt.optionIndex) }}
+            <div class="flex items-center gap-3 min-w-0 flex-1">
+              <div
+                class="w-7 h-7 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors font-mono text-xs font-black lowercase"
+                [class.border-brand-gold]="isOptionSelected(opt.optionIndex)"
+                [class.bg-brand-gold]="isOptionSelected(opt.optionIndex)"
+                [class.text-slate-950]="isOptionSelected(opt.optionIndex)"
+                [class.border-surface-border]="!isOptionSelected(opt.optionIndex)"
+                [class.text-text-muted]="!isOptionSelected(opt.optionIndex)"
+                [class.line-through]="isCrossed"
+              >
+                {{ getOptionBadgeLabel(opt.optionIndex) }}
+              </div>
+
+              <span
+                class="text-xs sm:text-sm font-bold text-text-primary min-w-0 break-words"
+                [class.line-through]="isCrossed"
+                [class.decoration-2]="isCrossed"
+                [class.decoration-rose-500/80]="isCrossed"
+                [class.text-text-muted]="isCrossed"
+              >
+                <app-math-formula [text]="opt.text" />
+              </span>
             </div>
 
-            <span class="text-xs sm:text-sm font-bold text-text-primary">
-              <app-math-formula [text]="opt.text" />
-            </span>
+            @if (enableStudyTools()) {
+              <button
+                type="button"
+                data-testid="exam-mcq-crossout-btn"
+                (click)="onToggleCrossOut(opt.optionIndex, $event)"
+                class="w-7 h-7 rounded-lg border flex items-center justify-center shrink-0 text-[11px] font-black transition-all cursor-pointer"
+                [class.border-rose-500/50]="isCrossed"
+                [class.bg-rose-500/15]="isCrossed"
+                [class.text-rose-500]="isCrossed"
+                [class.border-surface-border]="!isCrossed"
+                [class.bg-surface-card]="!isCrossed"
+                [class.text-text-muted]="!isCrossed"
+                [class.hover:border-rose-400/60]="!isCrossed"
+                [class.hover:text-rose-500]="!isCrossed"
+                [attr.aria-pressed]="isCrossed"
+                [attr.aria-label]="isCrossed ? (langService.isArabic() ? 'إلغاء استبعاد الخيار' : 'Undo eliminate option') : (langService.isArabic() ? 'استبعاد الخيار' : 'Eliminate option')"
+                [title]="isCrossed ? (langService.isArabic() ? 'إلغاء الاستبعاد' : 'Undo eliminate') : (langService.isArabic() ? 'استبعاد الخيار' : 'Eliminate option')"
+              >
+                <span class="line-through leading-none">{{ getOptionBadgeLabel(opt.optionIndex).toUpperCase() }}</span>
+              </button>
+            }
           </div>
         }
       </div>

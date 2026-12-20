@@ -1,0 +1,7 @@
+.parent-insights-panel {
+  letter-spacing: 0;
+}
+
+:host-context([dir='rtl']) .parent-insights-panel {
+  line-height: 1.6;
+}

@@ -226,5 +226,42 @@ export const APP_ICON_UI_REGISTRY = {
     polylines: ['6 9 6 2 18 2 18 9'],
     paths: [{ d: 'M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2' }],
     rects: [{ width: 12, height: 8, x: 6, y: 14 }]
+  },
+  'trending-up': {
+    polylines: ['22 7 13.5 15.5 8.5 10.5 2 17', '16 7 22 7 22 13']
+  },
+  'trending-down': {
+    polylines: ['22 17 13.5 8.5 8.5 13.5 2 7', '16 17 22 17 22 11']
+  },
+  'bar-chart-2': {
+    lines: [
+      { x1: 18, x2: 18, y1: 20, y2: 10 },
+      { x1: 12, x2: 12, y1: 20, y2: 4 },
+      { x1: 6, x2: 6, y1: 20, y2: 14 }
+    ]
+  },
+  'share-2': {
+    circles: [
+      { cx: 18, cy: 5, r: 3 },
+      { cx: 6, cy: 12, r: 3 },
+      { cx: 18, cy: 19, r: 3 }
+    ],
+    lines: [
+      { x1: 8.59, x2: 15.42, y1: 13.51, y2: 17.49 },
+      { x1: 15.41, x2: 8.59, y1: 6.51, y2: 10.49 }
+    ]
+  },
+  'download': {
+    paths: [{ d: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4' }],
+    polylines: ['7 10 12 15 17 10'],
+    lines: [{ x1: 12, x2: 12, y1: 15, y2: 3 }]
+  },
+  'users': {
+    paths: [
+      { d: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2' },
+      { d: 'M22 21v-2a4 4 0 0 0-3-3.87' },
+      { d: 'M16 3.13a4 4 0 0 1 0 7.75' }
+    ],
+    circles: [{ cx: 9, cy: 7, r: 4 }]
   }
 } as const satisfies Record<string, AppIconDefinition>;

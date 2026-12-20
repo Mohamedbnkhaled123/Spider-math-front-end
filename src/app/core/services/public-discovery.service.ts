@@ -16,6 +16,7 @@ import {
   ICurriculumTrackItemData,
   IGradeItemData
 } from './public-discovery.models';
+import { IPublicSocialProofResponse } from './analytics.models';
 import { CurriculumCode, AcademicTermCode } from '../constants/curriculum-tree.constant';
 import { SwrCacheService } from './swr-cache.service';
 import {
@@ -160,6 +161,18 @@ export class PublicDiscoveryService {
         );
     }
     return this.landingData$;
+  }
+
+  /**
+   * Fetches live social proof counts (non-cached so admin toggles reflect immediately).
+   */
+  getSocialProof(): Observable<IPublicSocialProofResponse> {
+    return this.http
+      .get<{ success: boolean; data: IPublicSocialProofResponse }>(`${this.apiBase}/public/social-proof`)
+      .pipe(
+        map((res) => res?.data ?? { enabled: false, stats: null }),
+        catchError(() => of({ enabled: false, stats: null }))
+      );
   }
 
   /**

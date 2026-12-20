@@ -150,6 +150,22 @@
           }}
         </span>
       </button>
+
+      <button
+        type="button"
+        data-testid="cms-tab-analytics-social"
+        (click)="activeCmsTab.set('ANALYTICS_SOCIAL')"
+        class="px-4 py-2.5 rounded-xl font-black text-xs transition-all cursor-pointer flex items-center gap-2"
+        [class.bg-brand-primary]="activeCmsTab() === 'ANALYTICS_SOCIAL'"
+        [class.text-white]="activeCmsTab() === 'ANALYTICS_SOCIAL'"
+        [class.shadow-md]="activeCmsTab() === 'ANALYTICS_SOCIAL'"
+        [class.bg-surface-bg]="activeCmsTab() !== 'ANALYTICS_SOCIAL'"
+        [class.text-text-secondary]="activeCmsTab() !== 'ANALYTICS_SOCIAL'"
+        [class.hover:bg-surface-card]="activeCmsTab() !== 'ANALYTICS_SOCIAL'"
+      >
+        <app-icon name="sparkles" [size]="14" />
+        <span>{{ langService.isArabic() ? 'التحفيز والثقة' : 'Daily Messages & Social' }}</span>
+      </button>
     </div>
 
     <!-- TAB 1: ARABIC CONTENT -->
@@ -374,6 +390,14 @@
         [cms]="editableCms()"
         (cmsChanged)="editableCms.set($event)"
         (toastTriggered)="toastTriggered.emit($event)"
+      />
+    }
+
+    <!-- TAB 7: DAILY MOTIVATIONAL MESSAGES & SOCIAL PROOF -->
+    @if (activeCmsTab() === 'ANALYTICS_SOCIAL') {
+      <app-cms-analytics-social-tab
+        [cms]="editableCms()"
+        (cmsChanged)="editableCms.set($event)"
       />
     }
 

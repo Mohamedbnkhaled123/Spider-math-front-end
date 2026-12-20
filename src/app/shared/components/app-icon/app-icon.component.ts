@@ -104,7 +104,13 @@ export type AppIconName =
   | 'volume-2'
   | 'volume-x'
   | 'printer'
-  | 'search';
+  | 'search'
+  | 'trending-up'
+  | 'trending-down'
+  | 'bar-chart-2'
+  | 'share-2'
+  | 'download'
+  | 'users';
 
 @Component({
   selector: 'app-icon',

@@ -207,6 +207,7 @@
           [moduleLabel]="currentModuleLabel()"
           [answeredCount]="answeredCount()"
           [allowEssayTextNote]="false"
+          [attemptToolsKey]="'assessment_' + bundle().assessmentId"
           [warningMessage]="submissionWarning() || null"
           (optionSelected)="selectOption($event)"
           (optionCleared)="clearOption()"

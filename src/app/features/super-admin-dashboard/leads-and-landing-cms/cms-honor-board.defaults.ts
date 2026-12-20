@@ -1,4 +1,5 @@
 import { IHonorBoardEntry } from '@core/models';
+import { DEFAULT_DAILY_MOTIVATIONAL_MESSAGES } from '../../../core/services/public-discovery.defaults';
 import { CmsConfigAdminItem } from './leads-and-landing-cms.models';
 
 export const DEFAULT_HONOR_BOARD_TEMPLATE: IHonorBoardEntry[] = [
@@ -189,6 +190,8 @@ export function createDefaultEditableCms(): CmsConfigAdminItem {
     youtubeUrl: '',
     activeAcademicYear: '2026 / 2027',
     activeAcademicTerm: 'TERM_1',
-    landingUnitIds: []
+    landingUnitIds: [],
+    showPublicSocialProof: true,
+    dailyMotivationalMessages: DEFAULT_DAILY_MOTIVATIONAL_MESSAGES.map((m) => ({ ...m }))
   };
 }

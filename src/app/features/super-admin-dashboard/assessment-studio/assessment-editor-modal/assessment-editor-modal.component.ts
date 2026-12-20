@@ -16,6 +16,7 @@ import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
 import { MathTopicsService } from '../../../../core/services/math-topics.service';
 import { ViewTransitionService } from '../../../../core/services/view-transition.service';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
+import { MathFormulaComponent } from '../../../../shared/components/math-formula/math-formula.component';
 import { MathVirtualKeyboardComponent } from '../../../../shared/components/math-virtual-keyboard/math-virtual-keyboard.component';
 import { IVisualMathEditorTarget } from '../../../../shared/components/math-virtual-keyboard/math-virtual-keyboard.models';
 import {
@@ -50,6 +51,7 @@ import { AssessmentQuestionsListComponent } from './assessment-questions-list/as
   imports: [
     CommonModule,
     AppIconComponent,
+    MathFormulaComponent,
     MathVirtualKeyboardComponent,
     ManualImageSlicerModalComponent,
     ImageLightboxModalComponent,

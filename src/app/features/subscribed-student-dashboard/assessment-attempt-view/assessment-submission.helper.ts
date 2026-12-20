@@ -1,6 +1,7 @@
 import { ISolutionImageItem, IStudentAssessmentQuestion, StudentQuestionType } from '@core/models';
 import { ActiveQuizRecord } from '../../../core/offline-db/quiz-cache.models';
 import { normalizeCachedQuestion, resolveCanonicalQuestionType } from '../../../core/utils/quiz-question-normalizer.util';
+import { IExamTelemetrySnapshot, IQuestionTimingEntry } from '../../../shared/utils/exam-telemetry-tracker.util';
 
 export interface IBuiltAssessmentSubmission {
   readonly mcqAnswers: Array<{ question_id: string; selected_option_index: number }>;
@@ -26,6 +27,9 @@ export interface IBuiltAssessmentSubmission {
     client_started_at: string;
     client_submitted_at: string;
     elapsed_time_sec: number;
+    question_timings: IQuestionTimingEntry[];
+    tab_switch_count: number;
+    last_tab_switch_at: string | null;
     is_auto_submit: boolean;
     is_offline_cached: boolean;
     offline_disconnect_count: number;
@@ -104,7 +108,8 @@ export function mergeUploadedQuestionImages(
 export function buildAssessmentSubmissionPayload(
   record: ActiveQuizRecord | null | undefined,
   idempotencyKey: string,
-  isAutoSubmit: boolean
+  isAutoSubmit: boolean,
+  telemetry?: IExamTelemetrySnapshot
 ): IBuiltAssessmentSubmission {
   const mcqAnswers = Object.entries(record?.selectedAnswers ?? {}).map(
     ([question_id, selected_option_index]) => ({
@@ -144,6 +149,9 @@ export function buildAssessmentSubmissionPayload(
       client_started_at: clientStartedAt,
       client_submitted_at: new Date().toISOString(),
       elapsed_time_sec: totalElapsedSec || 120,
+      question_timings: telemetry?.question_timings ?? [],
+      tab_switch_count: telemetry?.tab_switch_count ?? 0,
+      last_tab_switch_at: telemetry?.last_tab_switch_at ?? null,
       is_auto_submit: isAutoSubmit,
       is_offline_cached: false,
       offline_disconnect_count: 0

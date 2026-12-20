@@ -21,13 +21,18 @@ import {
 } from '../../../core/constants/curriculum-tree.constant';
 import { AuthService } from '../../../core/auth/auth.service';
 import { isUnitContentEmpty } from '../../../core/utils/unit-math-art.util';
-import { buildWhatsAppLink } from '../../../core/utils/whatsapp-link.util';
 import { TestimonialsService, TestimonialItem } from '../../../core/services/testimonials.service';
+import { PublicTelemetryService } from '../../../core/services/public-telemetry.service';
 import { SwrCacheService } from '../../../core/services/swr-cache.service';
 import { ViewTransitionService } from '../../../core/services/view-transition.service';
 import { UiReloadStateService } from '../../../core/services/ui-reload-state.service';
 import { ScrollRestorationService } from '../../../core/services/scroll-restoration.service';
-import { DEFAULT_TOP_THREE, DEFAULT_HONOR_LIST } from './landing-honor-board.defaults';
+import {
+  buildLandingWhatsAppSupportUrl,
+  persistLandingUiState,
+  readSavedLandingUiState,
+  resolveActiveHonorBoardList
+} from './landing-home.helper';
 import {
   splitHeadlineLines, resolveAnnouncementCopy, resolveTeacherProfileCopy,
   resolveCurriculumSectionCopy, resolvePlacementSectionCopy, resolveScheduleSectionCopy,
@@ -40,6 +45,7 @@ import { LandingHallOfFameComponent } from './landing-hall-of-fame/landing-hall-
 import { LandingTestimonialsComponent } from './landing-testimonials/landing-testimonials.component';
 import { LandingStudentUnitsComponent } from './landing-student-units/landing-student-units.component';
 import { LandingSchedulePricingComponent } from './landing-schedule-pricing/landing-schedule-pricing.component';
+import { LandingSocialProofBarComponent } from './landing-social-proof-bar/landing-social-proof-bar.component';
 import {
   CURRICULUM_LQIP_PLACEHOLDER_CARDS,
   HERO_VIDEO_POSTER_LQIP,
@@ -53,7 +59,7 @@ import {
     RouterLink, AppIconComponent, CurriculumSelectorCardsComponent,
     ProtectedYoutubePlayerComponent, ComingSoonModalComponent, LandingPlacementSectionComponent,
     LandingPlacementModalComponent, LandingHallOfFameComponent, LandingTestimonialsComponent,
-    LandingStudentUnitsComponent, LandingSchedulePricingComponent
+    LandingStudentUnitsComponent, LandingSchedulePricingComponent, LandingSocialProofBarComponent
   ],
   templateUrl: './landing-home.component.html',
   styleUrl: './landing-home.component.scss',
@@ -69,6 +75,7 @@ export class LandingHomeComponent implements OnInit, AfterViewInit, OnDestroy {
   readonly themeService = inject(ThemeService);
   readonly authService = inject(AuthService);
   private readonly testimonialsService = inject(TestimonialsService);
+  private readonly publicTelemetry = inject(PublicTelemetryService);
   private readonly swrCache = inject(SwrCacheService);
   private readonly viewTransition = inject(ViewTransitionService);
   private readonly reloadState = inject(UiReloadStateService);
@@ -203,16 +210,9 @@ export class LandingHomeComponent implements OnInit, AfterViewInit, OnDestroy {
   });
 
   // Honor Board (CMS with fallback defaults)
-  readonly activeHonorBoard = computed<IHonorBoardItem[]>(() => {
-    const list = this.landingData()?.honorBoardList;
-    if (Array.isArray(list) && list.length > 0) {
-      const activeOnly = list.filter((item) => item.is_active !== false);
-      if (activeOnly.length > 0) {
-        return [...activeOnly].sort((a, b) => (Number(a.rank) || 999) - (Number(b.rank) || 999));
-      }
-    }
-    return [...DEFAULT_TOP_THREE, ...DEFAULT_HONOR_LIST];
-  });
+  readonly activeHonorBoard = computed<IHonorBoardItem[]>(() =>
+    resolveActiveHonorBoardList(this.landingData()?.honorBoardList)
+  );
   readonly topThree = computed<IHonorBoardItem[]>(() => this.activeHonorBoard().slice(0, 3));
   readonly honorsList = computed<IHonorBoardItem[]>(() => this.activeHonorBoard().slice(3));
   readonly hallOfFameSection = computed(() => resolveHallOfFameCopy(this.landingData(), this.langService.isArabic()));
@@ -237,7 +237,7 @@ export class LandingHomeComponent implements OnInit, AfterViewInit, OnDestroy {
       const grade = this.placementGrade();
       const explorer = this.showFullCurriculumExplorer();
       if (!this.hasInitializedReloadSync) return;
-      this.reloadState.saveViewState('landing_home_ui', {
+      persistLandingUiState(this.reloadState, {
         isPlacementModalOpen: open,
         placementCurriculum: curr,
         placementGulfCountry: gulf,
@@ -277,14 +277,7 @@ export class LandingHomeComponent implements OnInit, AfterViewInit, OnDestroy {
       this.loadStudentUnits();
     }
 
-    const savedLanding = this.reloadState.readReloadViewState<{
-      isPlacementModalOpen?: boolean;
-      placementCurriculum?: CurriculumCode;
-      placementGulfCountry?: PlacementGulfCode;
-      placementIntlDivision?: PlacementIntlDivisionCode;
-      placementGrade?: string;
-      showFullCurriculumExplorer?: boolean;
-    }>('landing_home_ui');
+    const savedLanding = readSavedLandingUiState(this.reloadState);
     if (savedLanding) {
       if (savedLanding.showFullCurriculumExplorer) this.showFullCurriculumExplorer.set(true);
       if (savedLanding.placementCurriculum) this.placementCurriculum.set(savedLanding.placementCurriculum);
@@ -301,6 +294,7 @@ export class LandingHomeComponent implements OnInit, AfterViewInit, OnDestroy {
     if (!isPlatformBrowser(this.platformId)) {
       this.isLoading.set(false);
     } else {
+      this.publicTelemetry.recordLandingViewOnce();
       const schedulePostLoadWork = () => {
         this.ngZone.run(() => {
           this.discoveryService.getLandingData().subscribe({
@@ -421,6 +415,7 @@ export class LandingHomeComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   openPlacementModal(): void {
+    this.publicTelemetry.recordLandingEngagedClickOnce();
     this.viewTransition.run(() => {
       this.isPlacementModalOpen.set(true);
       this.syncPlacementGradeSelection();
@@ -433,6 +428,7 @@ export class LandingHomeComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   startPlacementExam(): void {
+    this.publicTelemetry.recordLandingEngagedClickOnce();
     this.isPlacementModalOpen.set(false);
     const curr = this.placementCurriculum();
     const queryParams: Record<string, string> = { curriculum: curr, gradeLevel: this.placementGrade() };
@@ -499,12 +495,16 @@ export class LandingHomeComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   onCurriculumSelectionChanged(selection: ICurriculumSelection): void {
+    if (this.hasInitializedReloadSync) {
+      this.publicTelemetry.recordLandingEngagedClickOnce();
+    }
     this.selectedCurriculum.set(selection.curriculum);
     this.selectedGradeLevel.set(selection.gradeLevel);
     this.selectedTerm.set(selection.academicTerm);
   }
 
   scrollToSection(sectionId: string): void {
+    this.publicTelemetry.recordLandingEngagedClickOnce();
     if (!isPlatformBrowser(this.platformId)) return;
     const targetId = sectionId === 'curricula-section' ? 'curriculum-section' : sectionId;
     const el = document.getElementById(targetId) || document.getElementById(sectionId);
@@ -513,10 +513,8 @@ export class LandingHomeComponent implements OnInit, AfterViewInit, OnDestroy {
 
   openWhatsAppSupport(): void {
     if (!isPlatformBrowser(this.platformId)) return;
-    const message = this.langService.isArabic()
-      ? 'مرحباً، أرغب بالاستفسار عن اشتراكات منصة Spider Math والدروس المتاحة.'
-      : 'Hello, I would like to inquire about Spider Math platform subscriptions and courses.';
-    const url = buildWhatsAppLink(this.landingData()?.whatsappSupportNumber, message, '+201000000000');
+    this.publicTelemetry.recordLandingEngagedClickOnce();
+    const url = buildLandingWhatsAppSupportUrl(this.landingData()?.whatsappSupportNumber, this.langService.isArabic());
     window.open(url, '_blank', 'noopener,noreferrer');
   }
 

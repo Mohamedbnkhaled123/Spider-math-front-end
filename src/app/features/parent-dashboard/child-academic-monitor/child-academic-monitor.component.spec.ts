@@ -59,4 +59,43 @@ describe('ChildAcademicMonitorComponent', () => {
     expect(rep?.units.length).toBeGreaterThan(0);
     expect(rep?.submissions.length).toBeGreaterThan(0);
   });
+
+  it('should hide the Live Attendance card when child is not an active Live Group member', () => {
+    const el: HTMLElement = fixture.nativeElement;
+    expect(component.report()?.liveAttendance).toBeNull();
+    expect(el.querySelector('[data-testid="live-attendance-card"]')).toBeNull();
+  });
+
+  it('should render the Live Attendance card when child is an active Live Group member', () => {
+    const current = component.report()!;
+    component.report.set({
+      ...current,
+      liveAttendance: {
+        isLiveMember: true,
+        groups: [
+          {
+            groupId: 'grp_parent_1',
+            name: 'مجموعة 3 ثانوي',
+            scheduleLabel: 'سبت وثلاثاء 6م',
+            subscriptionRenewalDate: '2026-06-25T00:00:00.000Z',
+            renewalStatus: 'EXPIRING_SOON',
+            daysRemaining: 2
+          }
+        ],
+        totalSessions: 5,
+        presentCount: 4,
+        lateCount: 1,
+        excusedCount: 0,
+        absentCount: 0,
+        attendancePercentage: 100,
+        recentSessions: []
+      }
+    });
+    fixture.detectChanges();
+
+    const el: HTMLElement = fixture.nativeElement;
+    const card = el.querySelector('[data-testid="live-attendance-card"]');
+    expect(card).toBeTruthy();
+    expect(card?.textContent).toContain('100%');
+  });
 });

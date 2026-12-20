@@ -1,0 +1,139 @@
+<section
+  data-testid="live-attendance-card"
+  class="spider-rim-glass-card rounded-2xl sm:rounded-3xl p-4 sm:p-6 border border-brand-primary/25 shadow-glass space-y-4"
+>
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div class="flex items-center gap-3 min-w-0">
+      <div class="w-11 h-11 rounded-2xl bg-brand-primary/15 text-brand-primary dark:text-brand-accent flex items-center justify-center shrink-0">
+        <app-icon name="video" [size]="20" />
+      </div>
+      <div class="min-w-0">
+        <h3 class="text-sm sm:text-base font-black text-text-primary truncate">
+          {{ langService.isArabic() ? 'نسبة حضور اللايف' : 'Live Attendance Rate' }}
+        </h3>
+        @if (groupSubtitle()) {
+          <p class="text-xs text-text-secondary truncate mt-0.5">
+            {{ groupSubtitle() }}
+          </p>
+        }
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2.5 flex-wrap">
+      @if (primaryRenewalGroup(); as renewalGroup) {
+        <span
+          data-testid="live-renewal-badge"
+          class="px-3 py-1 rounded-full text-[11px] font-bold border"
+          [class.bg-emerald-500/10]="renewalGroup.renewalStatus === 'ACTIVE'"
+          [class.text-emerald-600]="renewalGroup.renewalStatus === 'ACTIVE'"
+          [class.dark:text-emerald-400]="renewalGroup.renewalStatus === 'ACTIVE'"
+          [class.border-emerald-500/25]="renewalGroup.renewalStatus === 'ACTIVE'"
+          [class.bg-amber-500/15]="renewalGroup.renewalStatus === 'EXPIRING_SOON'"
+          [class.text-amber-600]="renewalGroup.renewalStatus === 'EXPIRING_SOON'"
+          [class.dark:text-amber-400]="renewalGroup.renewalStatus === 'EXPIRING_SOON'"
+          [class.border-amber-500/30]="renewalGroup.renewalStatus === 'EXPIRING_SOON'"
+          [class.bg-rose-500/15]="renewalGroup.renewalStatus === 'RENEWAL_DUE'"
+          [class.text-rose-600]="renewalGroup.renewalStatus === 'RENEWAL_DUE'"
+          [class.dark:text-rose-400]="renewalGroup.renewalStatus === 'RENEWAL_DUE'"
+          [class.border-rose-500/30]="renewalGroup.renewalStatus === 'RENEWAL_DUE'"
+        >
+          {{ getRenewalBadgeLabel(renewalGroup.renewalStatus, renewalGroup.daysRemaining) }}
+        </span>
+      }
+
+      <div class="px-3.5 py-1.5 rounded-2xl bg-surface-bg border border-surface-border flex items-baseline gap-1.5">
+        <span
+          data-testid="live-attendance-percentage"
+          class="text-lg sm:text-2xl font-black font-numeric text-brand-primary dark:text-brand-accent"
+        >
+          @if (summary().attendancePercentage !== null) {
+            {{ summary().attendancePercentage }}%
+          } @else {
+            —
+          }
+        </span>
+        <span class="text-[11px] text-text-muted font-bold">
+          @if (summary().totalSessions > 0) {
+            {{ langService.isArabic() ? ('من ' + summary().totalSessions + ' حصص') : ('of ' + summary().totalSessions + ' sessions') }}
+          } @else {
+            {{ langService.isArabic() ? 'لم تُسجّل حصص بعد' : 'No sessions yet' }}
+          }
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Breakdown Counters -->
+  <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+    <div class="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
+      <div class="text-base font-black font-numeric text-emerald-600 dark:text-emerald-400">
+        {{ summary().presentCount }}
+      </div>
+      <div class="text-[11px] font-bold text-text-secondary">
+        {{ langService.isArabic() ? 'حاضر' : 'Present' }}
+      </div>
+    </div>
+
+    <div class="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20">
+      <div class="text-base font-black font-numeric text-amber-600 dark:text-amber-400">
+        {{ summary().lateCount }}
+      </div>
+      <div class="text-[11px] font-bold text-text-secondary">
+        {{ langService.isArabic() ? 'متأخر' : 'Late' }}
+      </div>
+    </div>
+
+    <div class="p-2.5 rounded-xl bg-sky-500/10 border border-sky-500/20">
+      <div class="text-base font-black font-numeric text-sky-600 dark:text-sky-400">
+        {{ summary().excusedCount }}
+      </div>
+      <div class="text-[11px] font-bold text-text-secondary">
+        {{ langService.isArabic() ? 'بعذر' : 'Excused' }}
+      </div>
+    </div>
+
+    <div class="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/20">
+      <div class="text-base font-black font-numeric text-rose-600 dark:text-rose-400">
+        {{ summary().absentCount }}
+      </div>
+      <div class="text-[11px] font-bold text-text-secondary">
+        {{ langService.isArabic() ? 'غائب' : 'Absent' }}
+      </div>
+    </div>
+  </div>
+
+  <!-- Recent Sessions Strip -->
+  @if (summary().recentSessions.length > 0) {
+    <div class="pt-2 border-t border-surface-border/70">
+      <div class="text-[11px] font-bold text-text-muted mb-2">
+        {{ langService.isArabic() ? 'أحدث الحصص المسجلة' : 'Recent Sessions' }}
+      </div>
+      <div class="flex flex-wrap gap-1.5">
+        @for (session of summary().recentSessions.slice(0, 6); track session.sessionDateKey + session.groupId) {
+          <span
+            class="px-2.5 py-1 rounded-xl text-[11px] font-bold border inline-flex items-center gap-1.5"
+            [class.bg-emerald-500/10]="session.status === 'PRESENT'"
+            [class.border-emerald-500/25]="session.status === 'PRESENT'"
+            [class.text-emerald-600]="session.status === 'PRESENT'"
+            [class.dark:text-emerald-400]="session.status === 'PRESENT'"
+            [class.bg-rose-500/10]="session.status === 'ABSENT'"
+            [class.border-rose-500/25]="session.status === 'ABSENT'"
+            [class.text-rose-600]="session.status === 'ABSENT'"
+            [class.dark:text-rose-400]="session.status === 'ABSENT'"
+            [class.bg-amber-500/10]="session.status === 'LATE'"
+            [class.border-amber-500/25]="session.status === 'LATE'"
+            [class.text-amber-600]="session.status === 'LATE'"
+            [class.dark:text-amber-400]="session.status === 'LATE'"
+            [class.bg-sky-500/10]="session.status === 'EXCUSED'"
+            [class.border-sky-500/25]="session.status === 'EXCUSED'"
+            [class.text-sky-600]="session.status === 'EXCUSED'"
+            [class.dark:text-sky-400]="session.status === 'EXCUSED'"
+          >
+            <span class="font-numeric">{{ formatDateLabel(session.sessionDateKey) }}</span>
+            <span>{{ getStatusLabel(session.status) }}</span>
+          </span>
+        }
+      </div>
+    </div>
+  }
+</section>

@@ -1,0 +1,165 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  OnInit,
+  PLATFORM_ID,
+  computed,
+  inject,
+  output,
+  signal
+} from '@angular/core';
+import { CommonModule, isPlatformBrowser } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { catchError, of } from 'rxjs';
+import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.component';
+import { LangService } from '../../../core/seo-theme-i18n/lang.service';
+import { CANONICAL_CURRICULUM_TREE } from '../../../core/constants/curriculum-tree.constant';
+import {
+  IAdminAnalyticsHubQuery,
+  IAdminAnalyticsHubResponse
+} from '../../../core/services/analytics.models';
+import { AdminAnalyticsHubService } from '../services/admin-analytics-hub.service';
+import { LiveGroupsApiService } from '../live-groups-studio/live-groups-api.service';
+import { LiveGroupAdminItem } from '../live-groups-studio/live-groups.models';
+import { AnalyticsHubAcademicPanelComponent } from './analytics-hub-academic-panel/analytics-hub-academic-panel.component';
+import { AnalyticsHubUsagePanelComponent } from './analytics-hub-usage-panel/analytics-hub-usage-panel.component';
+
+@Component({
+  selector: 'app-admin-analytics-hub',
+  standalone: true,
+  imports: [
+    CommonModule,
+    FormsModule,
+    AppIconComponent,
+    AnalyticsHubAcademicPanelComponent,
+    AnalyticsHubUsagePanelComponent
+  ],
+  templateUrl: './admin-analytics-hub.component.html',
+  styleUrl: './admin-analytics-hub.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush
+})
+export class AdminAnalyticsHubComponent implements OnInit {
+  private readonly platformId = inject(PLATFORM_ID);
+  private readonly hubService = inject(AdminAnalyticsHubService);
+  private readonly liveGroupsApi = inject(LiveGroupsApiService);
+  readonly langService = inject(LangService);
+
+  readonly socialProofToggled = output<boolean>();
+
+  readonly selectedCurriculum = signal<string>('ALL');
+  readonly selectedGrade = signal<string>('');
+  readonly selectedGroupId = signal<string>('');
+  readonly selectedDays = signal<7 | 30 | 90>(30);
+
+  readonly liveGroups = signal<LiveGroupAdminItem[]>([]);
+  readonly hubData = signal<IAdminAnalyticsHubResponse | null>(null);
+  readonly isLoading = signal<boolean>(true);
+  readonly errorMessage = signal<string>('');
+
+  readonly showPublicSocialProof = signal<boolean>(true);
+  readonly isTogglingSocialProof = signal<boolean>(false);
+
+  readonly curriculumOptions = [
+    { value: 'ALL', labelAr: 'كل المناهج', labelEn: 'All Curricula' },
+    { value: 'EGYPTIAN', labelAr: 'المنهج المصري', labelEn: 'Egyptian' },
+    { value: 'AMERICAN', labelAr: 'الدبلومة الأمريكية', labelEn: 'American Diploma' },
+    { value: 'INTERNATIONAL', labelAr: 'المناهج الدولية', labelEn: 'International' },
+    { value: 'GULF', labelAr: 'المنهج الخليجي', labelEn: 'Gulf' }
+  ] as const;
+
+  readonly gradeOptions = computed(() => {
+    const curr = this.selectedCurriculum();
+    if (!curr || curr === 'ALL') return [];
+    const node = CANONICAL_CURRICULUM_TREE.find((c) => c.code === curr);
+    return node?.grades ?? [];
+  });
+
+  ngOnInit(): void {
+    if (!isPlatformBrowser(this.platformId)) {
+      this.isLoading.set(false);
+      return;
+    }
+    this.loadLiveGroups();
+    this.loadHub();
+  }
+
+  private loadLiveGroups(): void {
+    this.liveGroupsApi
+      .listGroups()
+      .pipe(catchError(() => of([] as LiveGroupAdminItem[])))
+      .subscribe((groups) => this.liveGroups.set(groups));
+  }
+
+  loadHub(): void {
+    this.isLoading.set(true);
+    this.errorMessage.set('');
+    const query: IAdminAnalyticsHubQuery = {
+      days: this.selectedDays()
+    };
+    if (this.selectedCurriculum() !== 'ALL') {
+      query.curriculum = this.selectedCurriculum();
+    }
+    if (this.selectedGrade()) {
+      query.gradeLevel = this.selectedGrade();
+    }
+    if (this.selectedGroupId()) {
+      query.groupId = this.selectedGroupId();
+    }
+
+    this.hubService.getAnalyticsHub(query).subscribe({
+      next: (data) => {
+        this.hubData.set(data);
+        this.showPublicSocialProof.set(data?.socialProofToggle?.showPublicSocialProof ?? true);
+        this.isLoading.set(false);
+      },
+      error: () => {
+        this.isLoading.set(false);
+        this.errorMessage.set(
+          this.langService.isArabic()
+            ? 'تعذر تحميل بيانات لوحة التحليلات حالياً، يرجى المحاولة مرة أخرى'
+            : 'Unable to load analytics hub right now'
+        );
+      }
+    });
+  }
+
+  onCurriculumChange(value: string): void {
+    this.selectedCurriculum.set(value || 'ALL');
+    this.selectedGrade.set('');
+    this.loadHub();
+  }
+
+  onGradeChange(value: string): void {
+    this.selectedGrade.set(value || '');
+    this.loadHub();
+  }
+
+  onGroupChange(value: string): void {
+    this.selectedGroupId.set(value || '');
+    this.loadHub();
+  }
+
+  onDaysChange(days: 7 | 30 | 90): void {
+    if (this.selectedDays() === days) return;
+    this.selectedDays.set(days);
+    this.loadHub();
+  }
+
+  onToggleSocialProof(): void {
+    if (this.isTogglingSocialProof()) return;
+    const nextValue = !this.showPublicSocialProof();
+    this.isTogglingSocialProof.set(true);
+
+    this.hubService.toggleSocialProof(nextValue).subscribe({
+      next: (res) => {
+        const applied = res?.showPublicSocialProof ?? nextValue;
+        this.showPublicSocialProof.set(applied);
+        this.isTogglingSocialProof.set(false);
+        this.socialProofToggled.emit(applied);
+      },
+      error: () => {
+        this.isTogglingSocialProof.set(false);
+      }
+    });
+  }
+}

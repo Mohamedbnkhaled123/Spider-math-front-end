@@ -91,6 +91,20 @@
 
         <button
           type="button"
+          data-testid="desktop-tab-live-groups"
+          (click)="tabSelected.emit('live_groups')"
+          class="px-2.5 xl:px-3.5 py-1.5 xl:py-2 rounded-xl transition-all cursor-pointer flex items-center gap-1.5 shrink-0"
+          [class.btn-gold-metallic]="activeTab() === 'live_groups'"
+          [class.text-slate-950]="activeTab() === 'live_groups'"
+          [class.text-text-secondary]="activeTab() !== 'live_groups'"
+          [class.hover:text-text-primary]="activeTab() !== 'live_groups'"
+        >
+          <app-icon name="video" [size]="14" />
+          <span>{{ langService.isArabic() ? 'مجموعات اللايف' : 'Live Groups' }}</span>
+        </button>
+
+        <button
+          type="button"
           (click)="tabSelected.emit('leads_cms')"
           class="px-2.5 xl:px-3.5 py-1.5 xl:py-2 rounded-xl transition-all cursor-pointer flex items-center gap-1.5 shrink-0"
           [class.btn-gold-metallic]="activeTab() === 'leads_cms'"

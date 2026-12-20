@@ -405,9 +405,9 @@
                 <span class="w-6 h-6 rounded-lg font-mono font-bold text-xs flex items-center justify-center shrink-0 border bg-surface-card border-surface-border">
                   {{ q.order || (idx + 1) }}
                 </span>
-                <p class="text-xs font-bold text-text-primary truncate">
-                  {{ q.textAr || (langService.isArabic() ? 'مسألة رياضية' : 'Math Question') }}
-                </p>
+                <div class="text-xs font-bold text-text-primary truncate min-w-0">
+                  <app-math-formula [text]="q.textAr || (langService.isArabic() ? 'مسألة رياضية' : 'Math Question')" />
+                </div>
               </div>
             </div>
           }

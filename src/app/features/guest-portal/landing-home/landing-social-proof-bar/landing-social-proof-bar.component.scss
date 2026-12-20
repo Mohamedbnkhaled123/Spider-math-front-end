@@ -1,0 +1,7 @@
+.landing-social-proof-bar {
+  letter-spacing: 0;
+}
+
+:host-context([dir='rtl']) .landing-social-proof-bar {
+  line-height: 1.6;
+}

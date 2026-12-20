@@ -6,6 +6,11 @@ import {
   IScheduleItem,
   ISubmitPlacementResult
 } from './public-discovery.models';
+import {
+  IDailyMotivationalMessage,
+  IPublicSocialProofResponse,
+  IResolvedDailyMessage
+} from './analytics.models';
 import { AcademicTermCode, CurriculumCode } from '../constants/curriculum-tree.constant';
 import { normalizePlacementQuestion } from '../utils/quiz-question-normalizer.util';
 
@@ -26,6 +31,50 @@ function pickReq(camelVal: unknown, snakeVal: unknown, fallback: string): string
   if (typeof camelVal === 'string' && camelVal.trim().length > 0) return camelVal;
   if (typeof snakeVal === 'string' && snakeVal.trim().length > 0) return snakeVal;
   return fallback;
+}
+
+function normalizeMotivationalMessages(
+  rawList: unknown,
+  fallback: IDailyMotivationalMessage[] | undefined
+): IDailyMotivationalMessage[] {
+  if (!Array.isArray(rawList) || rawList.length === 0) {
+    return fallback ? [...fallback] : [];
+  }
+  const cleaned = rawList
+    .filter((item): item is { ar?: unknown; en?: unknown } => Boolean(item && typeof item === 'object'))
+    .map((item) => ({
+      ar: typeof item.ar === 'string' ? item.ar.trim() : '',
+      en: typeof item.en === 'string' ? item.en.trim() : ''
+    }))
+    .filter((item) => item.ar.length > 0 && item.en.length > 0);
+  return cleaned.length > 0 ? cleaned : fallback ? [...fallback] : [];
+}
+
+function normalizeSocialProof(raw: any): IPublicSocialProofResponse | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const enabled = Boolean(raw.enabled);
+  const stats = raw.stats && typeof raw.stats === 'object'
+    ? {
+        totalStudents: Number(raw.stats.totalStudents ?? 0),
+        totalAssessmentsSolved: Number(raw.stats.totalAssessmentsSolved ?? 0),
+        totalDownloads: Number(raw.stats.totalDownloads ?? 0),
+        placementTestsTaken: Number(raw.stats.placementTestsTaken ?? 0)
+      }
+    : null;
+  return { enabled, stats };
+}
+
+function normalizeResolvedDailyMessage(raw: any): IResolvedDailyMessage | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const ar = typeof raw.ar === 'string' ? raw.ar.trim() : '';
+  const en = typeof raw.en === 'string' ? raw.en.trim() : '';
+  if (!ar || !en) return null;
+  return {
+    ar,
+    en,
+    dayIndex: Number(raw.dayIndex ?? 0),
+    totalMessages: Number(raw.totalMessages ?? 1)
+  };
 }
 
 export function normalizeLandingCmsPayload(
@@ -202,7 +251,22 @@ export function normalizeLandingCmsPayload(
         ? raw.honorBoardList
         : raw.honor_board_list?.length > 0
           ? raw.honor_board_list
-          : fallback.honorBoardList
+          : fallback.honorBoardList,
+    showPublicSocialProof:
+      raw.showPublicSocialProof ??
+      raw.show_public_social_proof ??
+      fallback.showPublicSocialProof ??
+      true,
+    dailyMotivationalMessages: normalizeMotivationalMessages(
+      raw.dailyMotivationalMessages ?? raw.daily_motivational_messages,
+      fallback.dailyMotivationalMessages
+    ),
+    todayMotivationalMessage: normalizeResolvedDailyMessage(
+      raw.todayMotivationalMessage ?? raw.today_motivational_message
+    ),
+    publicSocialProof: normalizeSocialProof(
+      raw.publicSocialProof ?? raw.public_social_proof
+    )
   };
 }
 

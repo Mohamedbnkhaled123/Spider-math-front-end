@@ -13,6 +13,7 @@ describe('LeadsAndLandingCmsComponent', () => {
   let discoveryService: PublicDiscoveryService;
 
   beforeEach(async () => {
+    sessionStorage.clear();
     await TestBed.configureTestingModule({
       imports: [LeadsAndLandingCmsComponent],
       providers: [
@@ -35,6 +36,10 @@ describe('LeadsAndLandingCmsComponent', () => {
       activeAcademicYear: '2026 / 2027'
     });
     fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    sessionStorage.clear();
   });
 
   it('should create leads and landing cms component', () => {
@@ -274,5 +279,33 @@ describe('LeadsAndLandingCmsComponent', () => {
     patchReq.flush({ success: true, data: { _id: 'lead_crm_1', lead_status: 'CONTACTED_WHATSAPP' } });
 
     expect(statusEvents).toEqual([{ leadId: 'lead_crm_1', status: 'CONTACTED' }]);
+  });
+
+  it('should manage public social proof toggle and daily motivational messages in ANALYTICS_SOCIAL tab', () => {
+    component.activeCmsTab.set('ANALYTICS_SOCIAL');
+    fixture.detectChanges();
+
+    const hostEl = fixture.nativeElement as HTMLElement;
+    const toggleBtn = hostEl.querySelector('[data-testid="cms-social-proof-toggle"]') as HTMLButtonElement | null;
+    expect(toggleBtn).toBeTruthy();
+    expect(toggleBtn?.getAttribute('aria-checked')).toBe('true');
+
+    toggleBtn?.click();
+    fixture.detectChanges();
+    expect(component.editableCms().showPublicSocialProof).toBeFalse();
+
+    const arInput = hostEl.querySelector('[data-testid="cms-new-message-ar"]') as HTMLInputElement;
+    const enInput = hostEl.querySelector('[data-testid="cms-new-message-en"]') as HTMLInputElement;
+    const addBtn = hostEl.querySelector('[data-testid="cms-add-message-btn"]') as HTMLButtonElement;
+
+    arInput.value = 'خطوة جديدة نحو التفوق الرياضي';
+    arInput.dispatchEvent(new Event('input'));
+    enInput.value = 'A fresh step toward math mastery';
+    enInput.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    addBtn.click();
+    fixture.detectChanges();
+    expect(component.editableCms().dailyMotivationalMessages?.length).toBeGreaterThan(0);
   });
 });

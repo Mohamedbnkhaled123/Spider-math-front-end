@@ -1,0 +1,7 @@
+.student-analytics-view {
+  letter-spacing: 0;
+}
+
+:host-context([dir='rtl']) .student-analytics-view {
+  line-height: 1.6;
+}

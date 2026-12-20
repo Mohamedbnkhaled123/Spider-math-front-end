@@ -543,4 +543,76 @@ describe('StudentOverviewComponent', () => {
     expect(hostEl.textContent).toContain('1 / 1');
     expect(hostEl.textContent).toContain('2 اختبارات');
   });
+
+  it('should completely hide the Live Attendance card for non-live students and display it for active live group members', () => {
+    const hostEl: HTMLElement = fixture.nativeElement;
+    component.liveAttendance.set(null);
+    fixture.detectChanges();
+    expect(hostEl.querySelector('[data-testid="live-attendance-card"]')).toBeNull();
+    expect(hostEl.textContent).not.toContain('نسبة حضور اللايف');
+
+    component.liveAttendance.set({
+      isLiveMember: true,
+      groups: [
+        {
+          groupId: 'grp_live_1',
+          name: 'مجموعة 3 ثانوي',
+          scheduleLabel: 'سبت وثلاثاء 6م',
+          subscriptionRenewalDate: '2026-06-25T00:00:00.000Z',
+          renewalStatus: 'ACTIVE',
+          daysRemaining: 12
+        }
+      ],
+      totalSessions: 4,
+      presentCount: 3,
+      lateCount: 0,
+      excusedCount: 0,
+      absentCount: 1,
+      attendancePercentage: 75,
+      recentSessions: []
+    });
+    fixture.detectChanges();
+
+    const card = hostEl.querySelector('[data-testid="live-attendance-card"]');
+    expect(card).toBeTruthy();
+    expect(card?.textContent).toContain('نسبة حضور اللايف');
+    expect(card?.textContent).toContain('75%');
+
+    // Multi-group student: urgent RENEWAL_DUE on 2nd group MUST surface prominently along with both group names
+    component.liveAttendance.set({
+      isLiveMember: true,
+      groups: [
+        {
+          groupId: 'grp_live_1',
+          name: 'مجموعة 3 ثانوي',
+          scheduleLabel: 'سبت وثلاثاء 6م',
+          subscriptionRenewalDate: '2026-06-25T00:00:00.000Z',
+          renewalStatus: 'ACTIVE',
+          daysRemaining: 12
+        },
+        {
+          groupId: 'grp_live_2',
+          name: 'مجموعة برايفِت',
+          scheduleLabel: 'Private',
+          subscriptionRenewalDate: '2026-06-10T00:00:00.000Z',
+          renewalStatus: 'RENEWAL_DUE',
+          daysRemaining: 0
+        }
+      ],
+      totalSessions: 4,
+      presentCount: 3,
+      lateCount: 0,
+      excusedCount: 0,
+      absentCount: 1,
+      attendancePercentage: 75,
+      recentSessions: []
+    });
+    fixture.detectChanges();
+
+    const multiCard = hostEl.querySelector('[data-testid="live-attendance-card"]');
+    expect(multiCard?.textContent).toContain('مجموعة 3 ثانوي');
+    expect(multiCard?.textContent).toContain('مجموعة برايفِت');
+    const badge = multiCard?.querySelector('[data-testid="live-renewal-badge"]');
+    expect(badge?.textContent).toContain('مطلوب تجديد اشتراك اللايف');
+  });
 });

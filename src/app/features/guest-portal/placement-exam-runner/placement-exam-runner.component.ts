@@ -1,5 +1,5 @@
 import {
-  Component, ChangeDetectionStrategy, ElementRef, signal, computed, inject, viewChild, OnInit, OnDestroy, PLATFORM_ID
+  Component, ChangeDetectionStrategy, ElementRef, signal, computed, effect, inject, viewChild, OnInit, OnDestroy, PLATFORM_ID
 } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -29,21 +29,26 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { ConfirmDialogService } from '../../../core/services/confirm-dialog.service';
 import { SwrCacheService } from '../../../core/services/swr-cache.service';
 import {
-  IPendingPlacementResult, savePendingPlacementResult, getPendingPlacementResult,
-  clearPendingPlacementResult, isValidMongoObjectId
+  savePendingPlacementResult, getPendingPlacementResult, clearPendingPlacementResult
 } from '../../../core/utils/pending-placement.util';
 import {
   PlacementResultReportComponent, IPlacementFinalResult
 } from './placement-result-report/placement-result-report.component';
+import { PlacementSocialProofChipComponent } from './placement-social-proof-chip/placement-social-proof-chip.component';
 import {
   PlacementGulfCountry, PlacementIntlDivision, PlacementResultPayload,
   resolvePlacementQuestionCardType, mapPlacementQuestionOptions, formatExamCountdown,
   resolveExamTimerUrgency, isPlacementQuestionAnswered, countAnsweredPlacementQuestions,
-  buildPlacementSubmitAnswers, parsePlacementGuestQueryParams, createEmptyPlacementTestFallback,
+  buildPlacementSubmitAnswers, createEmptyPlacementTestFallback,
   createPlacementSubmitFallback, buildPendingPlacementSnapshot, buildGuestPlacementLoginQueryParams,
   buildPlacementSubmitConfirmConfig, loadPlacementProgress, savePlacementProgress,
-  clearPlacementProgress, resolveRestoredPlacementTimerSec, mapPlacementResultSnapshot
+  clearPlacementProgress, resolveRestoredPlacementTimerSec, mapPlacementResultSnapshot,
+  buildPlacementAttemptToolsKey, resolvePlacementRouteTrackSelection,
+  scrollWindowToTop, scrollToActiveQuestionElement, restoreAuthenticatedPlacementAttempt,
+  resolveAvailablePlacementGrades
 } from './placement-exam-runner.helpers';
+import { ExamTelemetryTracker } from '../../../shared/utils/exam-telemetry-tracker.util';
+import { clearExamStudyToolsState } from '../../../shared/utils/exam-study-tools.util';
 
 @Component({
   selector: 'app-placement-exam-runner',
@@ -51,7 +56,7 @@ import {
   imports: [
     CommonModule, RouterLink, AppIconComponent,
     GraphCalculatorModalComponent, CelebrationModalComponent, ExamQuestionCardComponent,
-    ExamTimerBadgeComponent, PlacementResultReportComponent
+    ExamTimerBadgeComponent, PlacementResultReportComponent, PlacementSocialProofChipComponent
   ],
   templateUrl: './placement-exam-runner.component.html',
   styleUrl: './placement-exam-runner.component.scss',
@@ -66,6 +71,16 @@ export class PlacementExamRunnerComponent implements OnInit, OnDestroy {
   readonly authService = inject(AuthService);
   readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly swrCache = inject(SwrCacheService);
+  readonly telemetryTracker = new ExamTelemetryTracker();
+
+  constructor() {
+    effect(() => {
+      const q = this.currentQuestion();
+      if (!this.hasValidTest() || this.studentExamFinished() || !q) return;
+      this.telemetryTracker.start(this.placementAttemptToolsKey(), q.question_id);
+      this.telemetryTracker.setActiveQuestion(q.question_id);
+    });
+  }
 
   readonly curriculumTree = CANONICAL_CURRICULUM_TREE;
   readonly gulfCountries = GULF_COUNTRIES_DATA;
@@ -100,20 +115,15 @@ export class PlacementExamRunnerComponent implements OnInit, OnDestroy {
     getRandomCelebrationPhrase(this.studentFinalResult()?.percentage ?? 0, this.langService ? this.langService.isArabic() : true)
   );
 
-  readonly availableGradesForCurriculum = computed(() => {
-    const curr = this.curriculum();
-    const subFilter = curr === 'GULF'
-      ? this.selectedGulfCountry()
-      : (curr === 'INTERNATIONAL' ? this.selectedIntlDivision() : undefined);
-    const activeGrades = this.discoveryService.getAvailableGradesForCurriculum(curr, true, subFilter);
-    const selectedCode = this.gradeLevel();
-    if (!selectedCode || activeGrades.some((g) => g.code === selectedCode)) {
-      return activeGrades;
-    }
-    const allGrades = this.discoveryService.getAvailableGradesForCurriculum(curr, false, subFilter);
-    const matchedSelected = allGrades.find((g) => g.code === selectedCode);
-    return matchedSelected ? [...activeGrades, matchedSelected] : activeGrades;
-  });
+  readonly availableGradesForCurriculum = computed(() =>
+    resolveAvailablePlacementGrades(
+      this.curriculum(),
+      this.selectedGulfCountry(),
+      this.selectedIntlDivision(),
+      this.gradeLevel(),
+      (curr, activeOnly, subFilter) => this.discoveryService.getAvailableGradesForCurriculum(curr, activeOnly, subFilter)
+    )
+  );
 
   readonly groupedAvailableGrades = computed<readonly IStageGroupedGrades<IGradeItemData>[]>(() =>
     groupGradesByStage(this.availableGradesForCurriculum(), this.langService.isArabic())
@@ -142,6 +152,9 @@ export class PlacementExamRunnerComponent implements OnInit, OnDestroy {
     const data = this.examData();
     return Boolean(data && data.hasTest !== false && Array.isArray(data.questions) && data.questions.length > 0);
   });
+  readonly placementAttemptToolsKey = computed<string>(() =>
+    buildPlacementAttemptToolsKey(this.examData()?.assessment_id, this.curriculum(), this.gradeLevel(), this.term())
+  );
   readonly currentQuestion = computed<IPlacementQuestion | null>(() =>
     (this.examData()?.questions ?? [])[this.currentQuestionIdx()] ?? null
   );
@@ -233,47 +246,41 @@ export class PlacementExamRunnerComponent implements OnInit, OnDestroy {
           this.gradeLevel.set(student.grade_level);
         }
         if (student.academic_term) this.term.set(student.academic_term as AcademicTermCode);
-        this.restoreAuthenticatedPlacementResult(initialQp['attemptId'], pending);
+        restoreAuthenticatedPlacementAttempt({
+          queryAttemptId: initialQp['attemptId'],
+          pending,
+          clearTimer: () => this.clearTimer(),
+          setLoading: (loading) => this.isLoading.set(loading),
+          applyResult: (res, shouldScrollTop) => this.applyPlacementResult(res, shouldScrollTop),
+          updateFinalResult: (snapshot) => this.studentFinalResult.set(snapshot),
+          fallbackToExam: () => {
+            this.loadExam();
+            scrollWindowToTop(isPlatformBrowser(this.platformId), false);
+          },
+          claimAttempt: (attemptId, token) => this.discoveryService.claimPlacementAttempt(attemptId, token),
+          getMyAttempt: () => this.discoveryService.getMyPlacementAttempt()
+        });
         return;
       }
     }
 
     this.queryParamsSub = this.route.queryParams.subscribe((params) => {
-      const defaultCurriculum = (
-        isAuthenticatedUser && student?.curriculum ? student.curriculum : this.curriculum()
-      ) as CurriculumCode;
-      const parsed = parsePlacementGuestQueryParams(params, defaultCurriculum);
-
-      // Explicit URL query params ALWAYS take precedence over logged-in profile defaults
-      // so admins, teachers, and students previewing/taking a chosen grade see that exact exam.
-      if (parsed.curriculum) {
-        this.curriculum.set(parsed.curriculum);
-      } else if (isAuthenticatedUser && student?.curriculum) {
-        this.curriculum.set(student.curriculum as CurriculumCode);
-      }
-
-      if (parsed.gulfCountry) this.selectedGulfCountry.set(parsed.gulfCountry);
-      if (parsed.intlDivision) this.selectedIntlDivision.set(parsed.intlDivision);
-
-      if (parsed.gradeLevel) {
-        this.hasExplicitOrUserGrade = true;
-        this.gradeLevel.set(parsed.gradeLevel);
-      } else if (isAuthenticatedUser && student?.grade_level && !parsed.curriculum) {
-        this.hasExplicitOrUserGrade = true;
-        this.gradeLevel.set(student.grade_level);
-      } else {
-        this.hasExplicitOrUserGrade = false;
-        this.syncAvailableGradeSelection();
-      }
-
-      if (parsed.term) {
-        this.term.set(parsed.term);
-      } else if (isAuthenticatedUser && student?.academic_term) {
-        this.term.set(student.academic_term as AcademicTermCode);
-      }
+      const resolved = resolvePlacementRouteTrackSelection(
+        params,
+        this.curriculum(),
+        isAuthenticatedUser,
+        student
+      );
+      if (resolved.curriculum) this.curriculum.set(resolved.curriculum);
+      if (resolved.gulfCountry) this.selectedGulfCountry.set(resolved.gulfCountry);
+      if (resolved.intlDivision) this.selectedIntlDivision.set(resolved.intlDivision);
+      this.hasExplicitOrUserGrade = resolved.hasExplicitOrUserGrade;
+      if (resolved.gradeLevel) this.gradeLevel.set(resolved.gradeLevel);
+      else this.syncAvailableGradeSelection();
+      if (resolved.term) this.term.set(resolved.term);
 
       this.loadExam();
-      if (this.currentQuestionIdx() === 0) this.scrollToTop(false);
+      if (this.currentQuestionIdx() === 0) scrollWindowToTop(isPlatformBrowser(this.platformId), false);
     });
   }
 
@@ -307,6 +314,7 @@ export class PlacementExamRunnerComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.clearTimer();
+    this.telemetryTracker.stop(false);
     this.queryParamsSub?.unsubscribe();
     this.queryParamsSub = null;
     this.examLoadSub?.unsubscribe();
@@ -433,13 +441,17 @@ export class PlacementExamRunnerComponent implements OnInit, OnDestroy {
 
     this.isSubmitting.set(true);
     this.clearTimer();
+    const telemetry = this.telemetryTracker.getSnapshot();
 
     this.discoveryService
       .submitAnonymousPlacement({
         curriculum: this.curriculum(),
         gradeLevel: this.gradeLevel(),
         academicTerm: this.term(),
-        answers
+        answers,
+        question_timings: telemetry.question_timings,
+        tab_switch_count: telemetry.tab_switch_count,
+        last_tab_switch_at: telemetry.last_tab_switch_at
       })
       .subscribe({
         next: (result) => this.handleSubmissionOutcome(result),
@@ -477,12 +489,14 @@ export class PlacementExamRunnerComponent implements OnInit, OnDestroy {
     this.isCelebrationOpen.set(shouldCelebrate);
     this.isEncouragementOpen.set(!shouldCelebrate);
     clearPendingPlacementResult();
-    if (shouldScrollTop) this.scrollToTop(false);
+    if (shouldScrollTop) scrollWindowToTop(isPlatformBrowser(this.platformId), false);
   }
 
   private handleSubmissionOutcome(result: ISubmitPlacementResult): void {
     this.isSubmitting.set(false);
     clearPlacementProgress(this.curriculum(), this.gradeLevel(), this.term());
+    clearExamStudyToolsState(this.placementAttemptToolsKey());
+    this.telemetryTracker.stop(true);
     if (this.authService.isAuthenticated()) this.applyPlacementResult(result, false);
     else this.redirectGuestToLoginWithResult(result);
   }
@@ -508,68 +522,13 @@ export class PlacementExamRunnerComponent implements OnInit, OnDestroy {
     });
   }
 
-  private restoreAuthenticatedPlacementResult(
-    queryAttemptId: string | undefined,
-    pending: IPendingPlacementResult | null
-  ): void {
-    this.clearTimer();
-
-    if (pending && (!queryAttemptId || pending.attemptId === queryAttemptId)) {
-      const needsServerScore = pending.isLocked || pending.score == null || pending.percentage == null;
-      if (needsServerScore && isValidMongoObjectId(pending.attemptId)) {
-        this.isLoading.set(true);
-        this.discoveryService
-          .claimPlacementAttempt(pending.attemptId, pending.unlockToken)
-          .subscribe((claimed) => {
-            if (claimed) {
-              this.applyPlacementResult(claimed, true);
-            } else {
-              this.loadExam();
-              this.scrollToTop(false);
-            }
-          });
-        return;
-      }
-
-      this.applyPlacementResult(pending, true);
-      if (isValidMongoObjectId(pending.attemptId)) {
-        this.discoveryService.claimPlacementAttempt(pending.attemptId, pending.unlockToken).subscribe((claimed) => {
-          if (claimed && claimed.score != null && claimed.percentage != null) {
-            this.studentFinalResult.set(mapPlacementResultSnapshot(claimed));
-          }
-        });
-      }
-      return;
-    }
-
-    const request$ = isValidMongoObjectId(queryAttemptId)
-      ? this.discoveryService.claimPlacementAttempt(queryAttemptId!, pending?.unlockToken)
-      : this.discoveryService.getMyPlacementAttempt();
-
-    this.isLoading.set(true);
-    request$.subscribe((restored) => {
-      if (restored) this.applyPlacementResult(restored, true);
-      else { this.loadExam(); this.scrollToTop(false); }
-    });
-  }
-
   private syncAvailableGradeSelection(): void {
     const grades = this.availableGradesForCurriculum();
     if (grades.length > 0 && !grades.some((g) => g.code === this.gradeLevel())) this.gradeLevel.set(grades[0].code);
   }
 
   private scrollToActiveQuestion(smooth: boolean = true): void {
-    if (!isPlatformBrowser(this.platformId)) return;
-    requestAnimationFrame(() => {
-      const el = this.questionCardAnchor()?.nativeElement;
-      if (!el) { this.scrollToTop(smooth); return; }
-      const top = el.getBoundingClientRect().top + window.scrollY - 84;
-      window.scrollTo({ top: Math.max(0, top), left: 0, behavior: smooth ? 'smooth' : 'auto' });
-    });
-  }
-
-  private scrollToTop(smooth: boolean = true): void {
-    if (isPlatformBrowser(this.platformId)) window.scrollTo({ top: 0, left: 0, behavior: smooth ? 'smooth' : 'auto' });
+    scrollToActiveQuestionElement(isPlatformBrowser(this.platformId), () => this.questionCardAnchor()?.nativeElement, smooth);
   }
 
   private startTimer(): void {
@@ -577,20 +536,13 @@ export class PlacementExamRunnerComponent implements OnInit, OnDestroy {
     this.clearTimer();
     this.timerInterval = setInterval(() => {
       this.timeRemainingSec.update((t) => {
-        if (t <= 1) {
-          this.clearTimer();
-          this.submitExam(true);
-          return 0;
-        }
+        if (t <= 1) { this.clearTimer(); this.submitExam(true); return 0; }
         return t - 1;
       });
     }, 1000);
   }
 
   private clearTimer(): void {
-    if (this.timerInterval) {
-      clearInterval(this.timerInterval);
-      this.timerInterval = null;
-    }
+    if (this.timerInterval) { clearInterval(this.timerInterval); this.timerInterval = null; }
   }
 }

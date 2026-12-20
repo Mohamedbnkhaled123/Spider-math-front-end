@@ -5,6 +5,10 @@
 
 import { IBaseQuestionMistake } from '@core/models';
 import { IStudentXpBreakdown } from '../../../core/services/xp-breakdown.service';
+import { ILiveAttendanceSummary } from '../../../core/services/live-attendance.service';
+import { IParentInsights } from '../../../core/services/analytics.models';
+
+export type { IParentInsights };
 
 export interface ChildPresenceStatus {
   isOnline: boolean;
@@ -68,12 +72,16 @@ export interface ChildAcademicReport {
   studentId: string;
   studentName: string;
   haCode: string;
+  curriculum?: string;
+  gradeLevel?: string;
   avatarUrl?: string;
   avatar_url?: string;
   presence: ChildPresenceStatus;
   overallWatchPercentage: number;
   totalXp: number;
   xpBreakdown?: IStudentXpBreakdown | null;
+  liveAttendance?: ILiveAttendanceSummary | null;
+  insights?: IParentInsights | null;
   units: ChildUnitWatchMetric[];
   submissions: ChildSubmissionSummary[];
 }

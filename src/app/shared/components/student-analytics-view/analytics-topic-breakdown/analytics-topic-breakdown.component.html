@@ -1,0 +1,206 @@
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+  <!-- Topic Mastery Ranked List (7 cols) -->
+  <section
+    data-testid="analytics-topic-mastery-card"
+    class="lg:col-span-7 rounded-2xl border border-surface-border bg-surface-card p-5 sm:p-6 space-y-4"
+  >
+    <div class="flex items-center justify-between gap-3">
+      <div class="space-y-0.5 text-start">
+        <h2 class="text-base sm:text-lg font-semibold text-text-primary flex items-center gap-2">
+          <app-icon name="grid" [size]="18" [strokeWidth]="1.75" className="text-brand-primary dark:text-brand-accent" />
+          <span>{{ langService.isArabic() ? 'إتقان فروع الرياضيات' : 'Math Topic Mastery' }}</span>
+        </h2>
+        <p class="text-xs text-text-secondary">
+          {{ langService.isArabic() ? 'نسبة النقاط المكتسبة في كل فرع من الاختبارات المتاحة' : 'Earned score percentage across each math topic' }}
+        </p>
+      </div>
+      <span class="text-xs text-text-muted">
+        <span class="font-numeric">{{ topicMastery().length }}</span>
+        {{ langService.isArabic() ? 'فروع' : 'topics' }}
+      </span>
+    </div>
+
+    @if (topicMastery().length === 0) {
+      <div class="py-8 px-4 rounded-xl border border-dashed border-surface-border bg-surface-bg/50 text-center">
+        <p class="text-xs text-text-secondary">
+          {{ langService.isArabic() ? 'لا توجد درجات مصححة مصنفة بالفروع حتى الآن' : 'No topic-level graded scores recorded yet' }}
+        </p>
+      </div>
+    } @else {
+      <div class="space-y-4">
+        @for (topic of topicMastery(); track topic.topicKey) {
+          <div class="space-y-1.5">
+            <div class="flex items-baseline justify-between gap-3 text-xs sm:text-sm">
+              <div class="min-w-0 flex items-center gap-2">
+                <span class="font-semibold text-text-primary truncate">
+                  {{ langService.isArabic() ? topic.nameAr : topic.nameEn }}
+                </span>
+                <span class="text-xs text-text-muted shrink-0">
+                  (<span class="font-numeric">{{ topic.questionsCount }}</span> {{ langService.isArabic() ? 'سؤال' : 'Q' }})
+                </span>
+              </div>
+              <div class="flex items-center gap-3 shrink-0 font-numeric">
+                @if (topic.avgTimeSec !== null) {
+                  <span class="text-xs text-text-muted">
+                    {{ formatDuration(topic.avgTimeSec) }}
+                  </span>
+                }
+                <span class="font-semibold text-text-primary w-12 text-end">
+                  {{ topic.masteryPct }}%
+                </span>
+              </div>
+            </div>
+
+            <div class="w-full h-2 rounded-full bg-surface-bg border border-surface-border/50 overflow-hidden">
+              <div
+                class="h-full rounded-full bg-brand-primary transition-[width] duration-300"
+                [style.width.%]="topic.masteryPct"
+              ></div>
+            </div>
+          </div>
+        }
+      </div>
+    }
+  </section>
+
+  <!-- Question Type Split & Time Per Question (5 cols) -->
+  <div class="lg:col-span-5 space-y-5">
+    <!-- Question Type Split -->
+    <section
+      data-testid="analytics-question-type-card"
+      class="rounded-2xl border border-surface-border bg-surface-card p-5 sm:p-6 space-y-4"
+    >
+      <div class="space-y-0.5 text-start">
+        <h2 class="text-base font-semibold text-text-primary flex items-center gap-2">
+          <app-icon name="sliders" [size]="18" [strokeWidth]="1.75" className="text-brand-primary dark:text-brand-accent" />
+          <span>{{ langService.isArabic() ? 'الدقة حسب نوع السؤال' : 'Accuracy by Question Type' }}</span>
+        </h2>
+        <p class="text-xs text-text-secondary">
+          {{ langService.isArabic() ? 'مقارنة الأسئلة الموضوعية بالأسئلة الكتابية والمقالية' : 'Objective multiple-choice compared with written problems' }}
+        </p>
+      </div>
+
+      <div class="space-y-3">
+        <div class="p-3 rounded-xl border border-surface-border bg-surface-bg/70 space-y-1.5">
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <span class="font-semibold text-text-primary">
+              {{ langService.isArabic() ? 'الاختيار من متعدد' : 'Multiple Choice' }}
+            </span>
+            <span class="font-numeric font-semibold text-text-primary">
+              {{ questionTypeSplit().mcqAccuracyPct !== null ? (questionTypeSplit().mcqAccuracyPct + '%') : '—' }}
+            </span>
+          </div>
+          <div class="w-full h-1.5 rounded-full bg-surface-border/40 overflow-hidden">
+            <div
+              class="h-full rounded-full bg-brand-primary"
+              [style.width.%]="questionTypeSplit().mcqAccuracyPct ?? 0"
+            ></div>
+          </div>
+          <p class="text-xs text-text-muted">
+            <span class="font-numeric">{{ questionTypeSplit().mcqCount }}</span>
+            {{ langService.isArabic() ? 'أسئلة' : 'questions' }}
+          </p>
+        </div>
+
+        <div class="p-3 rounded-xl border border-surface-border bg-surface-bg/70 space-y-1.5">
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <span class="font-semibold text-text-primary">
+              {{ langService.isArabic() ? 'الأسئلة الكتابية والمقالية' : 'Written & Input Problems' }}
+            </span>
+            <span class="font-numeric font-semibold text-text-primary">
+              {{ questionTypeSplit().writtenAccuracyPct !== null ? (questionTypeSplit().writtenAccuracyPct + '%') : '—' }}
+            </span>
+          </div>
+          <div class="w-full h-1.5 rounded-full bg-surface-border/40 overflow-hidden">
+            <div
+              class="h-full rounded-full bg-brand-primary/70"
+              [style.width.%]="questionTypeSplit().writtenAccuracyPct ?? 0"
+            ></div>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-text-muted">
+            <span>
+              {{ langService.isArabic() ? 'إدخال نصي:' : 'Short input:' }}
+              <span class="font-numeric">{{ questionTypeSplit().inputTextAccuracyPct !== null ? (questionTypeSplit().inputTextAccuracyPct + '%') : '—' }} ({{ questionTypeSplit().inputTextCount }})</span>
+            </span>
+            <span>
+              {{ langService.isArabic() ? 'مقالي مصوّر:' : 'Essay:' }}
+              <span class="font-numeric">{{ questionTypeSplit().essayAccuracyPct !== null ? (questionTypeSplit().essayAccuracyPct + '%') : '—' }} ({{ questionTypeSplit().essayCount }})</span>
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Time Per Question Breakdown -->
+    <section
+      data-testid="analytics-time-breakdown-card"
+      class="rounded-2xl border border-surface-border bg-surface-card p-5 sm:p-6 space-y-4"
+    >
+      <div class="flex items-center justify-between gap-2">
+        <div class="space-y-0.5 text-start">
+          <h2 class="text-base font-semibold text-text-primary flex items-center gap-2">
+            <app-icon name="clock" [size]="18" [strokeWidth]="1.75" className="text-brand-primary dark:text-brand-accent" />
+            <span>{{ langService.isArabic() ? 'زمن الحل لكل سؤال' : 'Time Per Question' }}</span>
+          </h2>
+          <p class="text-xs text-text-secondary">
+            {{ langService.isArabic() ? 'أكثر الفروع والأسئلة استهلاكاً للوقت' : 'Topics and questions taking the most time' }}
+          </p>
+        </div>
+        <span class="text-xs font-numeric font-semibold text-text-primary">
+          {{ formatDuration(timePerQuestion().overallAvgSec) }}
+        </span>
+      </div>
+
+      @if (timePerQuestion().slowestTopics.length === 0 && timePerQuestion().slowestQuestions.length === 0) {
+        <p class="text-xs text-text-muted py-3 text-center">
+          {{ langService.isArabic() ? 'لا تتوفر قراءات زمنية كافية حتى الآن' : 'Not enough timing telemetry recorded yet' }}
+        </p>
+      } @else {
+        @if (timePerQuestion().slowestTopics.length > 0) {
+          <div class="space-y-2">
+            <p class="text-xs font-semibold text-text-secondary">
+              {{ langService.isArabic() ? 'أبطأ الفروع' : 'Slowest topics' }}
+            </p>
+            <div class="divide-y divide-surface-border/60 rounded-xl border border-surface-border bg-surface-bg/50">
+              @for (item of timePerQuestion().slowestTopics; track item.topicKey) {
+                <div class="flex items-center justify-between gap-2 px-3 py-2 text-xs">
+                  <span class="font-medium text-text-primary truncate">
+                    {{ langService.isArabic() ? item.nameAr : item.nameEn }}
+                  </span>
+                  <span class="font-numeric font-semibold text-text-secondary shrink-0">
+                    {{ formatDuration(item.avgTimeSec) }}
+                  </span>
+                </div>
+              }
+            </div>
+          </div>
+        }
+
+        @if (timePerQuestion().slowestQuestions.length > 0) {
+          <div class="space-y-2">
+            <p class="text-xs font-semibold text-text-secondary">
+              {{ langService.isArabic() ? 'الأسئلة الأطول زمناً' : 'Slowest questions' }}
+            </p>
+            <div class="divide-y divide-surface-border/60 rounded-xl border border-surface-border bg-surface-bg/50">
+              @for (q of timePerQuestion().slowestQuestions; track q.questionId + $index) {
+                <div class="flex items-center justify-between gap-2 px-3 py-2 text-xs">
+                  <div class="min-w-0">
+                    <p class="font-medium text-text-primary truncate">
+                      {{ langService.isArabic() ? q.assessmentTitleAr : (q.assessmentTitleEn || q.assessmentTitleAr) }}
+                    </p>
+                    <p class="text-xs text-text-muted truncate">
+                      {{ langService.isArabic() ? q.topicNameAr : q.topicNameEn }}
+                    </p>
+                  </div>
+                  <span class="font-numeric font-semibold text-text-secondary shrink-0">
+                    {{ formatDuration(q.timeSpentSec) }}
+                  </span>
+                </div>
+              }
+            </div>
+          </div>
+        }
+      }
+    </section>
+  </div>
+</div>

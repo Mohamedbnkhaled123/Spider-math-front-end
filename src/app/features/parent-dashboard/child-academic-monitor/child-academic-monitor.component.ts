@@ -10,11 +10,15 @@ import {
 } from '../../../shared/components/enrolled-unit-card/enrolled-unit-card.component';
 import { YoutubeSolutionModalComponent } from '../../../shared/components/youtube-solution-modal/youtube-solution-modal.component';
 import { XpSourceBreakdownComponent } from '../../../shared/components/xp-source-breakdown/xp-source-breakdown.component';
+import { LiveAttendanceCardComponent } from '../../../shared/components/live-attendance-card/live-attendance-card.component';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
 import { SwrCacheService } from '../../../core/services/swr-cache.service';
 import { UiReloadStateService } from '../../../core/services/ui-reload-state.service';
-import { ChildAcademicReport, ChildSubmissionSummary, ChildUnitWatchMetric } from './child-academic-monitor.models';
+import { ChildAcademicReport, ChildSubmissionSummary, ChildUnitWatchMetric, IParentInsights } from './child-academic-monitor.models';
 import { ChildSubmissionsReportComponent } from './child-submissions-report/child-submissions-report.component';
+import { ParentInsightsPanelComponent } from './parent-insights-panel/parent-insights-panel.component';
+import { printParentReport } from './parent-pdf-report.util';
+import { shareParentReport } from './parent-report-share.util';
 import { formatLastSeen } from '../../../core/utils/last-seen.util';
 import {
   hasArabicChars,
@@ -42,7 +46,9 @@ import {
     EnrolledUnitCardComponent,
     YoutubeSolutionModalComponent,
     XpSourceBreakdownComponent,
-    ChildSubmissionsReportComponent
+    LiveAttendanceCardComponent,
+    ChildSubmissionsReportComponent,
+    ParentInsightsPanelComponent
   ],
   templateUrl: './child-academic-monitor.component.html',
   styleUrl: './child-academic-monitor.component.scss',
@@ -59,11 +65,13 @@ export class ChildAcademicMonitorComponent implements OnDestroy {
   readonly langService = inject(LangService);
 
   private reportSub?: Subscription;
+  private shareFeedbackTimer: ReturnType<typeof setTimeout> | null = null;
   private activeChildRequestId = '';
 
   readonly isLoading = signal<boolean>(false);
   readonly report = signal<ChildAcademicReport | null>(null);
   readonly expandedUnitId = signal<string | null>(null);
+  readonly shareFeedback = signal<string | null>(null);
 
   readonly enrolledUnitCards = computed<Array<{ raw: ChildUnitWatchMetric; card: IEnrolledUnitCardData }>>(() => {
     const rep = this.report();
@@ -124,6 +132,10 @@ export class ChildAcademicMonitorComponent implements OnDestroy {
 
   ngOnDestroy(): void {
     this.reportSub?.unsubscribe();
+    if (this.shareFeedbackTimer !== null) {
+      clearTimeout(this.shareFeedbackTimer);
+      this.shareFeedbackTimer = null;
+    }
   }
 
   fetchAcademicReport(studentId: string): void {
@@ -314,10 +326,28 @@ export class ChildAcademicMonitorComponent implements OnDestroy {
       }
     }
 
+    const liveAttendance = data.liveAttendance?.isLiveMember ? data.liveAttendance : null;
+    const rawInsights = data.insights as IParentInsights | null | undefined;
+    const normalizedInsights: IParentInsights | null = rawInsights
+      ? {
+          ...rawInsights,
+          commitment: {
+            ...rawInsights.commitment,
+            isLiveMember: Boolean(liveAttendance && rawInsights.commitment?.isLiveMember),
+            liveAttendancePct:
+              liveAttendance && rawInsights.commitment?.isLiveMember
+                ? (rawInsights.commitment?.liveAttendancePct ?? liveAttendance.attendancePercentage ?? null)
+                : null
+          }
+        }
+      : null;
+
     return {
       studentId: data.student?.studentId || studentId,
       studentName: data.student?.fullName || data.studentName || 'الطالب',
       haCode: data.student?.studentCode || data.haCode || '',
+      curriculum: data.student?.curriculum,
+      gradeLevel: data.student?.gradeLevel,
       presence: {
         isOnline,
         lastSeenAt,
@@ -329,9 +359,35 @@ export class ChildAcademicMonitorComponent implements OnDestroy {
       overallWatchPercentage: data.attendanceMetrics?.overallWatchPercentage ?? data.overallWatchPercentage ?? 0,
       totalXp: data.student?.totalXp ?? data.totalXp ?? 0,
       xpBreakdown: data.xpBreakdown || null,
+      liveAttendance,
+      insights: normalizedInsights,
       units: mappedUnits,
       submissions: mappedSubmissions
     };
+  }
+
+  downloadParentReport(): void {
+    const rep = this.report();
+    if (!rep || !isPlatformBrowser(this.platformId)) return;
+    printParentReport(rep, this.langService.isArabic());
+  }
+
+  async shareReportSummary(): Promise<void> {
+    const rep = this.report();
+    if (!rep || !isPlatformBrowser(this.platformId)) return;
+    const isAr = this.langService.isArabic();
+    const outcome = await shareParentReport(rep, isAr);
+    if (outcome.method === 'WHATSAPP') {
+      const message = outcome.copied
+        ? (isAr ? 'تم نسخ ملخص التقرير وفتح واتساب' : 'Report summary copied and opened in WhatsApp')
+        : (isAr ? 'تم فتح ملخص التقرير في واتساب' : 'Opened report summary in WhatsApp');
+      this.shareFeedback.set(message);
+      if (this.shareFeedbackTimer !== null) clearTimeout(this.shareFeedbackTimer);
+      this.shareFeedbackTimer = setTimeout(() => {
+        this.shareFeedbackTimer = null;
+        this.shareFeedback.set(null);
+      }, 4000);
+    }
   }
 
   toggleUnitLectures(unitId: string): void {

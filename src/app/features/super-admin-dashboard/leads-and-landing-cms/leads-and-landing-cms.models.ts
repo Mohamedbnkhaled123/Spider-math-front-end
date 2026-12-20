@@ -6,6 +6,7 @@
  */
 
 import { AcademicTermCode, IHonorBoardEntry } from '@core/models';
+import { IDailyMotivationalMessage } from '../../../core/services/analytics.models';
 
 export interface LeadAdminItem {
   readonly id: string;
@@ -110,4 +111,8 @@ export interface CmsConfigAdminItem {
   activeAcademicYear?: string;
   activeAcademicTerm?: AcademicTermCode;
   landingUnitIds?: string[];
+
+  // Phase 4: Social Proof & Daily Motivational Messages
+  showPublicSocialProof?: boolean;
+  dailyMotivationalMessages?: IDailyMotivationalMessage[];
 }

@@ -80,6 +80,12 @@ export interface SyncQueueRecord {
   clientStartedAt: string;
   clientSubmittedAt: string;
   elapsedTimeSec: number;
+  questionTimings?: Array<{
+    question_id: string;
+    time_spent_sec: number;
+  }>;
+  tabSwitchCount?: number;
+  lastTabSwitchAt?: string | null;
   isOfflineCached: boolean;
   offlineDisconnectCount: number;
   status: SyncStatus;

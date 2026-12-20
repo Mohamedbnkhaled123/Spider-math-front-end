@@ -1,0 +1,408 @@
+<div class="max-w-3xl mx-auto space-y-6">
+  <!-- Top Action Header -->
+  <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-surface-border">
+    <button
+      type="button"
+      data-testid="mistake-runner-exit-btn"
+      (click)="exitRunner()"
+      class="px-3.5 py-2 rounded-xl border border-surface-border bg-surface-card hover:border-brand-accent text-xs font-bold text-text-primary transition-all inline-flex items-center gap-1.5 cursor-pointer"
+    >
+      <app-icon [name]="langService.isArabic() ? 'arrow-right' : 'arrow-left'" [size]="14" />
+      <span>{{ langService.isArabic() ? 'العودة لبنك الأخطاء' : 'Back to Mistake Bank' }}</span>
+    </button>
+
+    <div class="flex items-center gap-2">
+      @if (hasDesmos() && !retakeResult()) {
+        <button
+          type="button"
+          (click)="isDesmosOpen.update(v => !v)"
+          class="px-3 py-2 rounded-xl border border-surface-border bg-surface-card hover:border-brand-accent text-xs font-bold text-text-primary inline-flex items-center gap-1.5 cursor-pointer"
+        >
+          <app-icon name="calculator" [size]="15" />
+          <span>{{ langService.isArabic() ? 'ديسموس' : 'Desmos' }}</span>
+        </button>
+      }
+
+      <span class="px-3 py-1.5 rounded-xl bg-brand-primary/10 border border-brand-primary/25 text-brand-primary text-xs font-black font-numeric">
+        {{ langService.isArabic() ? 'تدريب مخصص (لا يغيّر الدرجة الأصلية)' : 'Practice Mode (Original Score Unchanged)' }}
+      </span>
+    </div>
+  </div>
+
+  @if (!retakeResult()) {
+    <!-- Active Practice Session -->
+    @if (currentQuestion(); as q) {
+      <!-- Source Quiz + Topic Context Pill -->
+      <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-2xl bg-surface-card border border-surface-border text-xs">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="px-2.5 py-1 rounded-lg bg-brand-primary/10 text-brand-primary font-bold">
+            {{ langService.isArabic() ? q.assessmentTitleAr : (q.assessmentTitleEn || q.assessmentTitleAr) }}
+          </span>
+          <span class="px-2.5 py-1 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 font-bold">
+            {{ langService.isArabic() ? q.topicNameAr : q.topicNameEn }}
+          </span>
+        </div>
+        <span class="font-numeric font-bold text-text-muted">
+          {{ answeredCount() }} / {{ totalQuestions() }} {{ langService.isArabic() ? 'تمت الإجابة' : 'Answered' }}
+        </span>
+      </div>
+
+      <!-- Question Palette -->
+      <div class="flex flex-wrap items-center gap-2">
+        @for (item of questions(); track item.mistakeId; let idx = $index) {
+          <button
+            type="button"
+            (click)="jumpToQuestion(idx)"
+            class="w-8 h-8 rounded-xl font-numeric text-xs font-bold border transition-all flex items-center justify-center relative cursor-pointer"
+            [class.bg-brand-primary]="activeIdx() === idx"
+            [class.text-white]="activeIdx() === idx"
+            [class.border-brand-accent]="activeIdx() === idx"
+            [class.bg-surface-card]="activeIdx() !== idx"
+            [class.border-surface-border]="activeIdx() !== idx"
+            [class.text-text-primary]="activeIdx() !== idx"
+          >
+            {{ idx + 1 }}
+            @if (isQuestionAnswered(item)) {
+              <span class="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-surface-card"></span>
+            }
+          </button>
+        }
+      </div>
+
+      <!-- Question Card (MCQ / INPUT_TEXT reuse ExamQuestionCardComponent; Essay uses self-check pad) -->
+      @if (q.questionType !== 'ESSAY_PHOTO') {
+        @for (activeKey of [q.questionId]; track activeKey) {
+          <app-exam-question-card
+            [questionId]="q.questionId"
+            [questionIndex]="activeIdx()"
+            [totalQuestions]="totalQuestions()"
+            [questionType]="currentCardType()"
+            [questionText]="q.questionText"
+            [questionImageUrl]="q.questionImageUrl"
+            [points]="q.points"
+            [options]="currentOptions()"
+            [selectedOptionIndex]="selectedMcqAnswers()[q.questionId]"
+            [textAnswer]="textAnswers()[q.questionId] || ''"
+            [answeredCount]="answeredCount()"
+            [attemptToolsKey]="attemptToolsKey()"
+            [warningMessage]="submitError() || null"
+            testIdPrefix="mistake-retake"
+            (optionSelected)="selectMcqOption($event)"
+            (optionCleared)="clearMcqOption()"
+            (textAnswerChanged)="onTextChanged(q.questionId, $event)"
+          >
+            <div cardFooter class="flex flex-wrap items-center justify-between gap-3 pt-6 mt-8 border-t border-surface-border">
+              <button
+                type="button"
+                (click)="prevQuestion()"
+                [disabled]="activeIdx() === 0"
+                class="px-5 py-2.5 rounded-xl border border-surface-border bg-surface-card hover:border-brand-accent text-xs font-bold text-text-primary disabled:opacity-40 inline-flex items-center gap-2 cursor-pointer"
+              >
+                <app-icon [name]="langService.isArabic() ? 'chevron-right' : 'chevron-left'" [size]="14" />
+                <span>{{ langService.isArabic() ? 'السابق' : 'Previous' }}</span>
+              </button>
+
+              @if (activeIdx() < totalQuestions() - 1) {
+                <button
+                  type="button"
+                  (click)="nextQuestion()"
+                  class="px-6 py-2.5 rounded-xl font-bold text-xs text-white bg-brand-primary hover:bg-brand-primary-hover inline-flex items-center gap-2 cursor-pointer"
+                >
+                  <span>{{ langService.isArabic() ? 'التالي' : 'Next' }}</span>
+                  <app-icon [name]="langService.isArabic() ? 'chevron-left' : 'chevron-right'" [size]="14" />
+                </button>
+              } @else {
+                <button
+                  type="button"
+                  data-testid="mistake-retake-submit-btn"
+                  (click)="submitRetake()"
+                  [disabled]="isSubmitting()"
+                  class="btn-gold-metallic h-11 px-6 rounded-xl font-black text-xs sm:text-sm shadow-gold-glow inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                >
+                  <app-icon [name]="isSubmitting() ? 'loader' : 'check-circle'" [size]="16" [className]="isSubmitting() ? 'animate-spin' : ''" />
+                  <span>{{ langService.isArabic() ? 'إنهاء التدريب وعرض الحلول' : 'Finish & View Solutions' }}</span>
+                </button>
+              }
+            </div>
+          </app-exam-question-card>
+        }
+      } @else {
+        <!-- Essay Practice Self-Check Card -->
+        <div class="rounded-3xl spider-rim-glass-card p-6 sm:p-8 shadow-xl space-y-5">
+          <div class="flex items-center justify-between border-b border-surface-border pb-3">
+            <span class="px-3 py-1 rounded-full text-xs font-black bg-brand-primary/10 text-brand-primary">
+              {{ langService.isArabic() ? ('السؤال ' + (activeIdx() + 1) + ' من ' + totalQuestions()) : ('Question ' + (activeIdx() + 1) + ' of ' + totalQuestions()) }}
+            </span>
+            <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-surface-bg border border-surface-border text-text-secondary">
+              {{ langService.isArabic() ? 'سؤال مقالي (تدريب ذاتي)' : 'Essay Self-Practice' }}
+            </span>
+          </div>
+
+          <h3 class="text-base sm:text-lg font-bold text-text-primary leading-relaxed">
+            <app-math-formula [text]="q.questionText" />
+          </h3>
+
+          @if (q.questionImageUrl) {
+            <img [src]="q.questionImageUrl" alt="Question" class="max-h-72 rounded-2xl border border-surface-border object-contain" />
+          }
+
+          <div class="space-y-2">
+            <label class="block text-xs font-bold text-text-secondary">
+              {{ langService.isArabic() ? 'اكتب خطوات حلك أو ملاحظاتك (اختياري):' : 'Write your solution steps or notes (optional):' }}
+            </label>
+            <textarea
+              rows="3"
+              [value]="textAnswers()[q.questionId] || ''"
+              (input)="onTextChanged(q.questionId, $any($event.target).value)"
+              class="w-full p-3.5 rounded-xl border border-surface-border bg-surface-bg text-sm text-text-primary outline-none focus:border-brand-primary"
+              [placeholder]="langService.isArabic() ? 'اكتب خطوات الحل هنا قبل عرض الحل النموذجي...' : 'Draft your solution before viewing the model answer...'"
+            ></textarea>
+          </div>
+
+          <div class="p-4 rounded-2xl bg-surface-bg border border-surface-border space-y-2.5">
+            <p class="text-xs font-bold text-text-primary">
+              {{ langService.isArabic() ? 'هل تمكنت من حل هذا السؤال المقالي بشكل صحيح في كراستك؟' : 'Were you able to solve this essay question correctly?' }}
+            </p>
+            <div class="flex flex-wrap gap-2">
+              <button
+                type="button"
+                (click)="setEssaySelfCheck(q.questionId, true)"
+                class="px-4 py-2 rounded-xl border text-xs font-bold cursor-pointer transition-all"
+                [class.border-emerald-500]="essaySelfChecks()[q.questionId] === true"
+                [class.bg-emerald-500/15]="essaySelfChecks()[q.questionId] === true"
+                [class.text-emerald-600]="essaySelfChecks()[q.questionId] === true"
+                [class.border-surface-border]="essaySelfChecks()[q.questionId] !== true"
+              >
+                {{ langService.isArabic() ? 'نعم، أتقنته' : 'Yes, I mastered it' }}
+              </button>
+              <button
+                type="button"
+                (click)="setEssaySelfCheck(q.questionId, false)"
+                class="px-4 py-2 rounded-xl border text-xs font-bold cursor-pointer transition-all"
+                [class.border-amber-500]="essaySelfChecks()[q.questionId] === false"
+                [class.bg-amber-500/15]="essaySelfChecks()[q.questionId] === false"
+                [class.text-amber-600]="essaySelfChecks()[q.questionId] === false"
+                [class.border-surface-border]="essaySelfChecks()[q.questionId] !== false"
+              >
+                {{ langService.isArabic() ? 'أحتاج مراجعة الحل النموذجي' : 'Need to review model answer' }}
+              </button>
+            </div>
+          </div>
+
+          @if (submitError()) {
+            <div class="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-600 text-xs font-bold">
+              {{ submitError() }}
+            </div>
+          }
+
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-surface-border">
+            <button
+              type="button"
+              (click)="prevQuestion()"
+              [disabled]="activeIdx() === 0"
+              class="px-5 py-2.5 rounded-xl border border-surface-border bg-surface-card text-xs font-bold disabled:opacity-40 cursor-pointer"
+            >
+              {{ langService.isArabic() ? 'السابق' : 'Previous' }}
+            </button>
+
+            @if (activeIdx() < totalQuestions() - 1) {
+              <button
+                type="button"
+                (click)="nextQuestion()"
+                class="px-6 py-2.5 rounded-xl font-bold text-xs text-white bg-brand-primary cursor-pointer"
+              >
+                {{ langService.isArabic() ? 'التالي' : 'Next' }}
+              </button>
+            } @else {
+              <button
+                type="button"
+                data-testid="mistake-retake-submit-btn"
+                (click)="submitRetake()"
+                [disabled]="isSubmitting()"
+                class="btn-gold-metallic h-11 px-6 rounded-xl font-black text-xs sm:text-sm cursor-pointer disabled:opacity-50"
+              >
+                {{ langService.isArabic() ? 'إنهاء التدريب وعرض الحلول' : 'Finish & View Solutions' }}
+              </button>
+            }
+          </div>
+        </div>
+      }
+    }
+  } @else if (retakeResult(); as res) {
+    <!-- Immediate Step-by-Step Model Answer Review -->
+    <div data-testid="mistake-retake-review" class="space-y-6">
+      <div class="p-6 sm:p-8 rounded-3xl spider-rim-glass-card border border-emerald-500/30 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 text-xs font-black mb-2">
+              <app-icon name="check-circle" [size]="14" />
+              <span>{{ langService.isArabic() ? 'نتيجة التدريب المخصص' : 'Custom Retake Summary' }}</span>
+            </span>
+            <h2 class="text-xl sm:text-2xl font-black text-text-primary font-academic-serif">
+              {{ langService.isArabic()
+                ? ('أجبت بشكل صحيح على ' + res.summary.correctCount + ' من ' + res.summary.totalAnswered)
+                : ('Solved ' + res.summary.correctCount + ' of ' + res.summary.totalAnswered + ' correctly') }}
+            </h2>
+          </div>
+
+          <div class="flex items-center gap-3">
+            <div class="px-4 py-2.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 text-center">
+              <div class="text-xl font-black font-numeric text-emerald-600 dark:text-emerald-400">
+                +{{ res.summary.newlyMasteredCount }}
+              </div>
+              <div class="text-[11px] font-bold text-text-secondary">
+                {{ langService.isArabic() ? 'أخطاء تم إتقانها' : 'Newly Mastered' }}
+              </div>
+            </div>
+            <div class="px-4 py-2.5 rounded-2xl bg-amber-500/10 border border-amber-500/25 text-center">
+              <div class="text-xl font-black font-numeric text-amber-600 dark:text-amber-400">
+                +{{ res.summary.retakeImprovementPct }}%
+              </div>
+              <div class="text-[11px] font-bold text-text-secondary">
+                {{ langService.isArabic() ? 'تحسن عن المحاولة 1' : 'vs Attempt 1' }}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <p class="text-xs text-text-muted">
+          {{ langService.isArabic()
+            ? 'هذا التدريب للمراجعة والإتقان فقط ولا يغيّر درجات اختباراتك الأصلية المسجلة.'
+            : 'This practice session is for mastery review only and never alters your original exam scores.' }}
+        </p>
+      </div>
+
+      <!-- Per-Question Step-by-Step Model Answer Cards -->
+      <div class="space-y-4">
+        @for (item of res.results; track item.mistakeId; let idx = $index) {
+          <div
+            data-testid="mistake-retake-result-card"
+            class="p-5 sm:p-6 rounded-2xl border bg-surface-card space-y-4"
+            [class.border-emerald-500/40]="item.isCorrect"
+            [class.border-rose-500/40]="!item.isCorrect"
+          >
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="px-2.5 py-1 rounded-lg text-xs font-black font-numeric bg-surface-bg border border-surface-border">
+                  #{{ idx + 1 }}
+                </span>
+                <span class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-brand-primary/10 text-brand-primary">
+                  {{ langService.isArabic() ? item.assessmentTitleAr : (item.assessmentTitleEn || item.assessmentTitleAr) }}
+                </span>
+                <span class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400">
+                  {{ langService.isArabic() ? item.topicNameAr : item.topicNameEn }}
+                </span>
+              </div>
+
+              <span
+                class="px-3 py-1 rounded-full text-xs font-black"
+                [class.bg-emerald-500/15]="item.isCorrect"
+                [class.text-emerald-600]="item.isCorrect"
+                [class.dark:text-emerald-400]="item.isCorrect"
+                [class.bg-rose-500/15]="!item.isCorrect"
+                [class.text-rose-600]="!item.isCorrect"
+              >
+                @if (item.newlyMastered) {
+                  {{ langService.isArabic() ? 'تم إتقانه الآن' : 'Mastered!' }}
+                } @else if (item.isCorrect) {
+                  {{ langService.isArabic() ? 'إجابة صحيحة' : 'Correct' }}
+                } @else {
+                  {{ langService.isArabic() ? 'ما زال يحتاج مراجعة' : 'Needs Review' }}
+                }
+              </span>
+            </div>
+
+            <div class="text-sm sm:text-base font-bold text-text-primary leading-relaxed">
+              <app-math-formula [text]="item.questionText" />
+            </div>
+
+            @if (item.questionType === 'MCQ') {
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                <div class="p-3 rounded-xl bg-surface-bg border border-surface-border">
+                  <span class="text-text-muted font-bold block mb-1">{{ langService.isArabic() ? 'إجابتك في التدريب:' : 'Your retake answer:' }}</span>
+                  <span class="font-black text-text-primary">
+                    @if (item.selectedOptionIndex !== null && item.options[item.selectedOptionIndex]) {
+                      ({{ getOptionLetter(item.selectedOptionIndex) }}) <app-math-formula [text]="item.options[item.selectedOptionIndex]" />
+                    } @else {
+                      {{ langService.isArabic() ? 'لم تُجب' : 'Not answered' }}
+                    }
+                  </span>
+                </div>
+                <div class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30">
+                  <span class="text-emerald-700 dark:text-emerald-300 font-bold block mb-1">{{ langService.isArabic() ? 'الإجابة الصحيحة:' : 'Correct answer:' }}</span>
+                  <span class="font-black text-emerald-700 dark:text-emerald-300">
+                    @if (item.correctOptionIndex !== null && item.options[item.correctOptionIndex]) {
+                      ({{ getOptionLetter(item.correctOptionIndex) }}) <app-math-formula [text]="item.options[item.correctOptionIndex]" />
+                    } @else {
+                      —
+                    }
+                  </span>
+                </div>
+              </div>
+            } @else if (item.questionType === 'INPUT_TEXT') {
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                <div class="p-3 rounded-xl bg-surface-bg border border-surface-border">
+                  <span class="text-text-muted font-bold block mb-1">{{ langService.isArabic() ? 'إجابتك:' : 'Your answer:' }}</span>
+                  <span class="font-black text-text-primary">{{ item.textAnswer || '—' }}</span>
+                </div>
+                <div class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30">
+                  <span class="text-emerald-700 dark:text-emerald-300 font-bold block mb-1">{{ langService.isArabic() ? 'الإجابة المقبولة:' : 'Accepted answer:' }}</span>
+                  <div class="font-black text-emerald-700 dark:text-emerald-300">
+                    <app-math-formula [text]="item.acceptedAnswers.join(' / ') || '—'" />
+                  </div>
+                </div>
+              </div>
+            }
+
+            <!-- Step-by-Step Model Answer -->
+            <div class="p-4 rounded-2xl bg-brand-primary/5 border border-brand-primary/20 space-y-2">
+              <div class="flex items-center gap-1.5 text-xs font-black text-brand-primary">
+                <app-icon name="book-open" [size]="14" />
+                <span>{{ langService.isArabic() ? 'الحل النموذجي بالخطوات' : 'Step-by-Step Model Answer' }}</span>
+              </div>
+              @if (item.modelAnswerText) {
+                <div class="text-xs sm:text-sm text-text-primary leading-relaxed whitespace-pre-line">
+                  <app-math-formula [text]="item.modelAnswerText" />
+                </div>
+              } @else {
+                <p class="text-xs text-text-muted">
+                  {{ langService.isArabic() ? 'لا يوجد شرح تفصيلي مضاف لهذا السؤال بعد.' : 'No step-by-step explanation added for this question yet.' }}
+                </p>
+              }
+
+              @if (item.youtubeSolutionUrl) {
+                <a
+                  [href]="item.youtubeSolutionUrl"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="inline-flex items-center gap-1.5 text-xs font-bold text-rose-500 hover:underline pt-1"
+                >
+                  <app-icon name="youtube" [size]="14" />
+                  <span>{{ langService.isArabic() ? 'مشاهدة فيديو الشرح' : 'Watch video explanation' }}</span>
+                </a>
+              }
+            </div>
+          </div>
+        }
+      </div>
+
+      <div class="flex justify-center pt-2">
+        <button
+          type="button"
+          (click)="exitRunner()"
+          class="btn-gold-metallic px-8 py-3 rounded-xl font-black text-sm shadow-gold-glow cursor-pointer"
+        >
+          {{ langService.isArabic() ? 'العودة إلى بنك الأخطاء وتحديث التقدم' : 'Return to Mistake Bank' }}
+        </button>
+      </div>
+    </div>
+  }
+
+  @if (hasDesmos()) {
+    <app-graph-calculator-modal
+      [(isOpen)]="isDesmosOpen"
+      calculatorType="DESMOS"
+      (closed)="isDesmosOpen.set(false)"
+    />
+  }
+</div>

@@ -1,0 +1,271 @@
+<div class="student-analytics-view space-y-6" data-testid="student-analytics-view">
+  @if (isLoading()) {
+    <div class="space-y-5" data-testid="student-analytics-loading">
+      <div class="h-20 rounded-2xl border border-surface-border bg-surface-card skeleton-shimmer"></div>
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="h-28 rounded-2xl border border-surface-border bg-surface-card skeleton-shimmer"></div>
+        <div class="h-28 rounded-2xl border border-surface-border bg-surface-card skeleton-shimmer"></div>
+        <div class="h-28 rounded-2xl border border-surface-border bg-surface-card skeleton-shimmer"></div>
+        <div class="h-28 rounded-2xl border border-surface-border bg-surface-card skeleton-shimmer"></div>
+      </div>
+      <div class="h-64 rounded-2xl border border-surface-border bg-surface-card skeleton-shimmer"></div>
+    </div>
+  } @else if (errorMessage()) {
+    <div
+      data-testid="student-analytics-error"
+      class="rounded-2xl border border-rose-500/30 bg-rose-500/5 p-6 text-center space-y-3"
+    >
+      <app-icon name="alert-triangle" [size]="24" [strokeWidth]="1.75" className="text-rose-500 mx-auto" />
+      <p class="text-sm font-semibold text-text-primary">{{ errorMessage() }}</p>
+      <button
+        type="button"
+        (click)="retryRequested.emit()"
+        class="px-4 py-2 rounded-xl border border-surface-border bg-surface-card hover:border-brand-primary text-xs font-medium text-text-primary transition-colors cursor-pointer"
+      >
+        {{ langService.isArabic() ? 'إعادة المحاولة' : 'Try Again' }}
+      </button>
+    </div>
+  } @else if (report(); as r) {
+    <!-- Daily Motivational Focus Banner -->
+    <app-daily-motivational-banner [message]="r.dailyMessage" />
+
+    <!-- 4 Quiet KPI Summary Cards -->
+    <section
+      data-testid="analytics-kpi-grid"
+      class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4"
+    >
+      <!-- KPI 1: Score Overview & 30d Trend -->
+      <article class="rounded-2xl border border-surface-border bg-surface-card p-4 sm:p-5 flex flex-col justify-between gap-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-medium text-text-secondary">
+            {{ langService.isArabic() ? 'متوسط الدرجات' : 'Score Average' }}
+          </span>
+          <app-icon
+            [name]="r.scoreOverview.trendDirection === 'DOWN' ? 'trending-down' : (r.scoreOverview.trendDirection === 'UP' ? 'trending-up' : 'minus')"
+            [size]="16"
+            [strokeWidth]="1.75"
+            [className]="r.scoreOverview.trendDirection === 'UP' ? 'text-emerald-600 dark:text-emerald-400' : (r.scoreOverview.trendDirection === 'DOWN' ? 'text-rose-600 dark:text-rose-400' : 'text-text-muted')"
+          />
+        </div>
+        <div class="flex items-baseline justify-between gap-2 flex-wrap">
+          <span class="text-2xl sm:text-3xl font-semibold font-numeric text-text-primary">
+            {{ r.scoreOverview.currentAvgPct !== null ? (r.scoreOverview.currentAvgPct + '%') : '—' }}
+          </span>
+          @if (r.scoreOverview.trendDeltaPct !== null) {
+            <span
+              class="text-xs font-numeric font-semibold"
+              [class.text-emerald-600]="r.scoreOverview.trendDeltaPct > 0"
+              [class.dark:text-emerald-400]="r.scoreOverview.trendDeltaPct > 0"
+              [class.text-rose-600]="r.scoreOverview.trendDeltaPct < 0"
+              [class.dark:text-rose-400]="r.scoreOverview.trendDeltaPct < 0"
+              [class.text-text-muted]="r.scoreOverview.trendDeltaPct === 0"
+            >
+              <bdi dir="ltr">{{ formatSignedDelta(r.scoreOverview.trendDeltaPct) }}</bdi>
+            </span>
+          }
+        </div>
+        <p class="text-xs text-text-muted">
+          @if (r.scoreOverview.previous30dAvgPct !== null) {
+            {{ langService.isArabic() ? 'مقارنة بالشهر السابق' : 'vs previous 30 days' }}
+          } @else {
+            <span class="font-numeric">{{ r.scoreOverview.gradedCount }}</span>
+            {{ langService.isArabic() ? 'اختبارات مصححة' : 'graded assessments' }}
+          }
+        </p>
+      </article>
+
+      <!-- KPI 2: Consistency / Stability -->
+      <article class="rounded-2xl border border-surface-border bg-surface-card p-4 sm:p-5 flex flex-col justify-between gap-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-medium text-text-secondary">
+            {{ langService.isArabic() ? 'استقرار الأداء' : 'Stability Score' }}
+          </span>
+          <app-icon name="activity" [size]="16" [strokeWidth]="1.75" className="text-text-muted" />
+        </div>
+        <div>
+          <span class="text-2xl sm:text-3xl font-semibold font-numeric text-text-primary">
+            {{ r.consistency.stabilityScore !== null ? (r.consistency.stabilityScore + '%') : '—' }}
+          </span>
+        </div>
+        <p class="text-xs text-text-muted truncate">
+          @switch (r.consistency.status) {
+            @case ('STABLE') {
+              {{ langService.isArabic() ? 'أداء متوازن عبر الاختبارات' : 'Consistent across exams' }}
+            }
+            @case ('FLUCTUATING') {
+              {{ langService.isArabic() ? 'يحتاج تثبيت المراجعة' : 'Varies across exams' }}
+            }
+            @default {
+              {{ langService.isArabic() ? 'يتطلب 3 اختبارات فأكثر' : 'Needs 3+ graded exams' }}
+            }
+          }
+        </p>
+      </article>
+
+      <!-- KPI 3: Mistake Bank Recovery -->
+      <article class="rounded-2xl border border-surface-border bg-surface-card p-4 sm:p-5 flex flex-col justify-between gap-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-medium text-text-secondary">
+            {{ langService.isArabic() ? 'معالجة الأخطاء' : 'Mistake Recovery' }}
+          </span>
+          <app-icon name="check-circle" [size]="16" [strokeWidth]="1.75" className="text-text-muted" />
+        </div>
+        <div class="flex items-baseline justify-between gap-2 flex-wrap">
+          <span class="text-2xl sm:text-3xl font-semibold font-numeric text-text-primary">
+            {{ r.mistakeBankProgress.recoveryPct }}%
+          </span>
+          @if (r.mistakeBankProgress.improvementPct !== 0) {
+            <span class="text-xs font-numeric font-semibold text-emerald-600 dark:text-emerald-400">
+              <bdi dir="ltr">{{ formatSignedDelta(r.mistakeBankProgress.improvementPct) }}</bdi>
+            </span>
+          }
+        </div>
+        <p class="text-xs text-text-muted">
+          <span class="font-numeric">{{ r.mistakeBankProgress.masteredMistakes }} / {{ r.mistakeBankProgress.totalMistakes }}</span>
+          {{ langService.isArabic() ? 'تم إتقانها' : 'mastered' }}
+        </p>
+      </article>
+
+      <!-- KPI 4: Avg Time per Question -->
+      <article class="rounded-2xl border border-surface-border bg-surface-card p-4 sm:p-5 flex flex-col justify-between gap-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-medium text-text-secondary">
+            {{ langService.isArabic() ? 'متوسط زمن السؤال' : 'Time / Question' }}
+          </span>
+          <app-icon name="clock" [size]="16" [strokeWidth]="1.75" className="text-text-muted" />
+        </div>
+        <div>
+          <span class="text-2xl sm:text-3xl font-semibold font-numeric text-text-primary">
+            {{ formatSeconds(r.timePerQuestion.overallAvgSec) }}
+          </span>
+        </div>
+        <p class="text-xs text-text-muted">
+          <span class="font-numeric">{{ r.timePerQuestion.totalTrackedQuestions }}</span>
+          {{ langService.isArabic() ? 'سؤالاً مرصوداً' : 'tracked questions' }}
+        </p>
+      </article>
+    </section>
+
+    <!-- Smart Next Step Recommendation -->
+    <section
+      data-testid="analytics-smart-next-step"
+      class="rounded-2xl border border-surface-border bg-surface-card p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+    >
+      <div class="space-y-1.5 text-start min-w-0">
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-brand-primary/30 bg-brand-primary/10 text-brand-primary dark:text-brand-accent text-xs font-medium">
+            <app-icon name="target" [size]="14" [strokeWidth]="1.75" />
+            <span>{{ langService.isArabic() ? 'الخطوة التالية المقترحة' : 'Recommended Next Step' }}</span>
+          </span>
+          @if (r.smartNextStep.hasRecommendation && r.smartNextStep.weakestTopicNameAr) {
+            <span class="text-xs font-semibold text-text-primary">
+              {{ langService.isArabic() ? r.smartNextStep.weakestTopicNameAr : r.smartNextStep.weakestTopicNameEn }}
+              @if (r.smartNextStep.masteryPct !== null) {
+                <span class="font-numeric text-text-muted"><bdi dir="ltr">({{ r.smartNextStep.masteryPct }}%)</bdi></span>
+              }
+            </span>
+          }
+        </div>
+        <p class="text-sm text-text-secondary leading-relaxed">
+          {{ langService.isArabic() ? r.smartNextStep.summaryAr : r.smartNextStep.summaryEn }}
+        </p>
+      </div>
+
+      @if (viewerRole() === 'STUDENT' && r.smartNextStep.hasRecommendation) {
+        <a
+          data-testid="analytics-smart-next-step-cta"
+          [routerLink]="r.smartNextStep.actionRoute || '/student/mistake-bank'"
+          [queryParams]="r.smartNextStep.actionQueryParams"
+          class="btn-gold-metallic px-5 py-2 rounded-xl text-xs sm:text-sm font-semibold shrink-0 inline-flex items-center justify-center gap-2"
+        >
+          <app-icon name="play-circle" [size]="16" [strokeWidth]="1.75" />
+          <span>{{ langService.isArabic() ? 'تدرب على أخطاء هذا الفرع' : 'Practice Weakest Topic' }}</span>
+        </a>
+      }
+    </section>
+
+    <!-- Main Asymmetric Grid: Consistency Chart (7 cols) + Next Due Assessments (5 cols) -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <div class="lg:col-span-7">
+        <app-analytics-trend-chart [consistency]="r.consistency" />
+      </div>
+
+      <section
+        data-testid="analytics-next-due-card"
+        class="lg:col-span-5 rounded-2xl border border-surface-border bg-surface-card p-5 sm:p-6 space-y-4 flex flex-col justify-between"
+      >
+        <div class="space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <div class="space-y-0.5 text-start">
+              <h2 class="text-base sm:text-lg font-semibold text-text-primary flex items-center gap-2">
+                <app-icon name="calendar" [size]="18" [strokeWidth]="1.75" className="text-brand-primary dark:text-brand-accent" />
+                <span>{{ langService.isArabic() ? 'الاختبارات والواجبات المستحقة' : 'Next Due Assessments' }}</span>
+              </h2>
+              <p class="text-xs text-text-secondary">
+                {{ langService.isArabic() ? 'التقييمات المفتوحة التي تنتظر الحل أو الاستكمال' : 'Open published tasks awaiting completion' }}
+              </p>
+            </div>
+            <span class="px-2.5 py-1 rounded-lg border border-surface-border bg-surface-bg text-xs font-numeric font-semibold text-text-primary">
+              {{ r.nextDue.count }}
+            </span>
+          </div>
+
+          @if (r.nextDue.items.length === 0) {
+            <div class="py-8 px-4 rounded-xl border border-dashed border-surface-border bg-surface-bg/50 text-center space-y-2">
+              <app-icon name="check-circle" [size]="24" [strokeWidth]="1.75" className="text-emerald-500 mx-auto" />
+              <p class="text-xs font-semibold text-text-primary">
+                {{ langService.isArabic() ? 'أنجزت جميع الاختبارات المتاحة حالياً' : 'All open assessments are completed' }}
+              </p>
+            </div>
+          } @else {
+            <div class="divide-y divide-surface-border/60 rounded-xl border border-surface-border bg-surface-bg/50">
+              @for (item of r.nextDue.items; track item.assessmentId) {
+                <div class="p-4 flex items-center justify-between gap-3">
+                  <div class="min-w-0 space-y-1 text-start">
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <span class="px-2 py-0.5 rounded-md bg-surface-card border border-surface-border text-xs font-medium text-text-secondary">
+                        {{ getAssessmentTypeLabel(item.assessmentType) }}
+                      </span>
+                      @if (item.isInProgress) {
+                        <span class="px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-700 dark:text-amber-400 text-xs font-medium">
+                          {{ langService.isArabic() ? 'قيد الحل' : 'In Progress' }}
+                        </span>
+                      }
+                    </div>
+                    <p class="text-xs sm:text-sm font-semibold text-text-primary truncate">
+                      {{ langService.isArabic() ? item.titleAr : (item.titleEn || item.titleAr) }}
+                    </p>
+                    <p class="text-xs text-text-muted truncate">
+                      {{ langService.isArabic() ? item.unitTitleAr : (item.unitTitleEn || item.unitTitleAr) }}
+                      @if (item.availableUntil) {
+                        <span> · {{ langService.isArabic() ? 'حتى' : 'Due' }} {{ formatDueDate(item.availableUntil) }}</span>
+                      }
+                    </p>
+                  </div>
+
+                  @if (viewerRole() === 'STUDENT') {
+                    <a
+                      [routerLink]="['/student/assessments', item.assessmentId]"
+                      class="px-3 py-2 rounded-xl border border-surface-border bg-surface-card hover:border-brand-primary text-xs font-medium text-text-primary shrink-0 transition-colors"
+                    >
+                      {{ item.isInProgress
+                        ? (langService.isArabic() ? 'استكمال' : 'Resume')
+                        : (langService.isArabic() ? 'ابدأ' : 'Start') }}
+                    </a>
+                  }
+                </div>
+              }
+            </div>
+          }
+        </div>
+      </section>
+    </div>
+
+    <!-- Topic Mastery, Question Type Split & Time Breakdown -->
+    <app-analytics-topic-breakdown
+      [topicMastery]="r.topicMastery"
+      [questionTypeSplit]="r.questionTypeSplit"
+      [timePerQuestion]="r.timePerQuestion"
+    />
+  }
+</div>

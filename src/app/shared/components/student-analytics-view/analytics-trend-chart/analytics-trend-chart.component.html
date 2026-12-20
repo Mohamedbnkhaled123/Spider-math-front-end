@@ -1,0 +1,139 @@
+<section
+  data-testid="analytics-trend-chart-card"
+  class="rounded-2xl border border-surface-border bg-surface-card p-5 sm:p-6 space-y-4 h-full flex flex-col justify-between"
+>
+  <div class="flex flex-wrap items-start justify-between gap-3">
+    <div class="space-y-1 text-start">
+      <h2 class="text-base sm:text-lg font-semibold text-text-primary flex items-center gap-2">
+        <app-icon name="activity" [size]="18" [strokeWidth]="1.75" className="text-brand-primary dark:text-brand-accent" />
+        <span>{{ langService.isArabic() ? 'منحنى استقرار الدرجات' : 'Score Consistency Trend' }}</span>
+      </h2>
+      <p class="text-xs text-text-secondary leading-relaxed">
+        {{ langService.isArabic() ? consistency().labelAr : consistency().labelEn }}
+      </p>
+    </div>
+
+    <div class="flex items-center gap-2 flex-wrap">
+      <span
+        class="px-2.5 py-1 rounded-lg border text-xs font-semibold"
+        [class]="statusBadgeClass()"
+      >
+        @switch (consistency().status) {
+          @case ('STABLE') {
+            {{ langService.isArabic() ? 'أداء مستقر' : 'Stable' }}
+          }
+          @case ('FLUCTUATING') {
+            {{ langService.isArabic() ? 'أداء متذبذب' : 'Fluctuating' }}
+          }
+          @default {
+            {{ langService.isArabic() ? 'بيانات غير كافية' : 'Insufficient Data' }}
+          }
+        }
+      </span>
+
+      @if (consistency().stdDevPct !== null) {
+        <span class="px-2.5 py-1 rounded-lg border border-surface-border bg-surface-bg text-xs text-text-muted">
+          {{ langService.isArabic() ? 'التشتت:' : 'Spread:' }}
+          <span class="font-numeric">{{ consistency().stdDevPct }}%</span>
+        </span>
+      }
+    </div>
+  </div>
+
+  @if (chartPoints().length >= 2) {
+    <div class="w-full overflow-x-auto">
+      <svg
+        viewBox="0 0 600 220"
+        class="w-full min-w-[340px] h-52 overflow-visible"
+        role="img"
+        [attr.aria-label]="langService.isArabic() ? 'رسم بياني لتطور الدرجات' : 'Score progression chart'"
+      >
+        @for (level of gridLevels; track level.pct) {
+          <line
+            x1="48"
+            x2="576"
+            [attr.y1]="level.y"
+            [attr.y2]="level.y"
+            stroke="currentColor"
+            stroke-width="1"
+            stroke-dasharray="3 3"
+            class="text-surface-border opacity-55"
+          />
+          <text
+            x="40"
+            [attr.y]="level.y + 4"
+            text-anchor="end"
+            class="fill-current text-text-muted text-xs font-numeric"
+          >
+            {{ level.pct }}%
+          </text>
+        }
+
+        <polygon
+          [attr.points]="areaPoints()"
+          fill="var(--color-brand-primary)"
+          fill-opacity="0.10"
+        />
+
+        <polyline
+          [attr.points]="polylinePoints()"
+          fill="none"
+          stroke="var(--color-brand-primary)"
+          stroke-width="2.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+
+        @for (pt of chartPoints(); track $index) {
+          <g>
+            <circle
+              [attr.cx]="pt.x"
+              [attr.cy]="pt.y"
+              r="5"
+              fill="var(--surface-bg-elevated)"
+              stroke="var(--color-brand-primary)"
+              stroke-width="2.5"
+            >
+              <title>{{ pt.title }} — {{ pt.percentage }}%</title>
+            </circle>
+            <text
+              [attr.x]="pt.x"
+              [attr.y]="pt.y - 11"
+              text-anchor="middle"
+              class="fill-current text-text-primary text-xs font-semibold font-numeric"
+            >
+              {{ pt.percentage }}%
+            </text>
+            <text
+              [attr.x]="pt.x"
+              y="204"
+              text-anchor="middle"
+              class="fill-current text-text-muted text-xs font-numeric"
+            >
+              {{ pt.shortLabel }}
+            </text>
+          </g>
+        }
+      </svg>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-2 border-t border-surface-border/60 text-xs text-text-muted">
+      @for (pt of chartPoints(); track $index) {
+        <span class="inline-flex items-center gap-1.5 truncate max-w-[200px]">
+          <span class="font-numeric font-semibold text-text-secondary">{{ pt.shortLabel }}</span>
+          <span class="truncate">{{ pt.title }}</span>
+        </span>
+      }
+    </div>
+  } @else {
+    <div class="py-10 px-4 rounded-xl border border-dashed border-surface-border bg-surface-bg/50 text-center space-y-2">
+      <app-icon name="bar-chart-2" [size]="24" [strokeWidth]="1.75" className="text-text-muted mx-auto" />
+      <p class="text-sm font-semibold text-text-primary">
+        {{ langService.isArabic() ? 'بانتظار اختبارين مصححين على الأقل لرسم المنحنى' : 'At least two graded assessments are needed to plot your trend' }}
+      </p>
+      <p class="text-xs text-text-secondary">
+        {{ langService.isArabic() ? 'تظهر النتائج هنا فور اعتمادها وإتاحتها للعرض' : 'Results appear here as soon as grading is published and unlocked' }}
+      </p>
+    </div>
+  }
+</section>

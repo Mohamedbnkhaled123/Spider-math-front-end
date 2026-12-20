@@ -1,0 +1,22 @@
+@if (isVisible()) {
+  <div
+    data-testid="placement-social-proof-chip"
+    class="placement-social-proof-chip inline-flex items-center gap-2 rounded-xl border border-surface-border bg-surface-bg text-text-secondary text-xs"
+    [class.px-3]="compact()"
+    [class.py-1]="compact()"
+    [class.px-4]="!compact()"
+    [class.py-2]="!compact()"
+  >
+    <app-icon name="users" [size]="14" [strokeWidth]="1.75" className="text-text-muted shrink-0" />
+    <span class="font-medium">
+      @if (langService.isArabic()) {
+        أُجري عبر المنصة
+        <strong class="font-numeric font-semibold text-text-primary">{{ formattedPlacementCount() }}</strong>
+        اختبار تحديد مستوى
+      } @else {
+        <strong class="font-numeric font-semibold text-text-primary">{{ formattedPlacementCount() }}</strong>
+        placement tests completed
+      }
+    </span>
+  </div>
+}

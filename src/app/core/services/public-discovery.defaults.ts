@@ -4,9 +4,110 @@ import {
   IPublicLandingData
 } from './public-discovery.models';
 import {
+  IDailyMotivationalMessage,
+  IResolvedDailyMessage
+} from './analytics.models';
+import {
   CANONICAL_CURRICULUM_TREE,
   CurriculumCode
 } from '../constants/curriculum-tree.constant';
+
+export const DEFAULT_DAILY_MOTIVATIONAL_MESSAGES: IDailyMotivationalMessage[] = [
+  {
+    ar: 'الرياضيات تُفهم بالمنطق والتدرج، خصص اليوم عشرين دقيقة لحل مسألتين بتركيز كامل',
+    en: 'Mathematics rewards steady reasoning. Spend twenty focused minutes solving two problems today'
+  },
+  {
+    ar: 'كل مسألة تحلها بخطوات مرتبة تبني ثقة حقيقية قبل يوم الامتحان',
+    en: 'Every problem solved step by step builds genuine confidence before exam day'
+  },
+  {
+    ar: 'مراجعة خطأ واحد وفهم سببه تضيف لقوتك أكثر من حل عشر مسائل مكررة',
+    en: 'Reviewing one mistake and understanding why it happened adds more strength than ten routine drills'
+  },
+  {
+    ar: 'اقرأ المعطيات بهدوء، ثم ارسم خطة الحل قبل أن تبدأ الحساب',
+    en: 'Read the givens calmly, then sketch your solution plan before computing'
+  },
+  {
+    ar: 'التفوق الهندسي يصنعه الانضباط اليومي، خطوة ثابتة كل يوم تصنع فارقاً كبيراً',
+    en: 'Engineering mastery comes from daily discipline; one steady step each day compounds over time'
+  },
+  {
+    ar: 'تحقق من إشارة كل حد ومن وحدات القياس في السطر الأخير من حلك',
+    en: 'Double-check every sign and unit in the final line of your solution'
+  },
+  {
+    ar: 'تنظيم خطوات البرهان نصف الإجابة الصحيحة في الهندسة والجبر',
+    en: 'Clear, structured steps make up half of a solid proof in geometry and algebra'
+  },
+  {
+    ar: 'استمر في التدريب على الفروع التي تحتاج مراجعة، فالتحسن يظهر بالتراكم',
+    en: 'Keep practicing the topics that challenge you; measurable progress follows consistency'
+  },
+  {
+    ar: 'اجعل دفتر ملاحظاتك مرجعاً لأهم القوانين والأفكار التي تتكرر في الواجبات',
+    en: 'Keep a concise notebook of core formulas and recurring patterns from your assignments'
+  },
+  {
+    ar: 'الفهم العميق للفكرة الأساسية يغنيك عن حفظ عشرات المسائل المتشابهة',
+    en: 'Deep mastery of the core concept saves you from memorizing dozens of similar exercises'
+  },
+  {
+    ar: 'قسّم المسألة المركبة إلى أجزاء صغيرة، وتأكد من صحة كل جزء على حدة',
+    en: 'Break complex problems into smaller parts and verify each piece independently'
+  },
+  {
+    ar: 'الهدوء أثناء التفكير يختصر وقت الحل ويقلل الأخطاء الحسابية البسيطة',
+    en: 'Calm thinking shortens solving time and prevents avoidable arithmetic slips'
+  },
+  {
+    ar: 'اختبر نفسك في الأسئلة المتنوعة لتكتشف جاهزيتك الحقيقية في كل وحدة',
+    en: 'Test yourself across varied question types to gauge your true readiness in every unit'
+  },
+  {
+    ar: 'كتابة القانون أولاً ثم التعويض بالأرقام تحفظ الدرجات الكاملة في الأسئلة المقالية',
+    en: 'Writing the formula first before substituting values protects full credit on written problems'
+  },
+  {
+    ar: 'اجعل هدفك اليوم إتقان فكرة جديدة واحدة ومراجعة درس سابق بتركيز',
+    en: 'Aim to master one new concept today and revisit one previous lesson with focus'
+  }
+];
+
+export function resolveLocalDailyMessage(
+  messages?: ReadonlyArray<IDailyMotivationalMessage> | null,
+  now = new Date()
+): IResolvedDailyMessage {
+  const pool =
+    Array.isArray(messages) && messages.length > 0
+      ? messages
+      : DEFAULT_DAILY_MOTIVATIONAL_MESSAGES;
+  let dayOfYear = 0;
+  try {
+    const cairoStr = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Africa/Cairo',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).format(now);
+    const [y, m, d] = cairoStr.split('-').map(Number);
+    const utcCurrent = Date.UTC(y, m - 1, d);
+    const utcYearStart = Date.UTC(y, 0, 1);
+    dayOfYear = Math.max(0, Math.floor((utcCurrent - utcYearStart) / (24 * 60 * 60 * 1000)));
+  } catch {
+    const utcYearStart = Date.UTC(now.getUTCFullYear(), 0, 1);
+    dayOfYear = Math.max(0, Math.floor((now.getTime() - utcYearStart) / (24 * 60 * 60 * 1000)));
+  }
+  const dayIndex = dayOfYear % pool.length;
+  const chosen = pool[dayIndex] ?? DEFAULT_DAILY_MOTIVATIONAL_MESSAGES[0];
+  return {
+    ar: chosen.ar,
+    en: chosen.en,
+    dayIndex,
+    totalMessages: pool.length
+  };
+}
 
 export function buildDefaultCurriculaTracks(): ICurriculumTrackItemData[] {
   return CANONICAL_CURRICULUM_TREE.map((c) => ({
@@ -183,6 +284,8 @@ export function buildFallbackLandingData(): IPublicLandingData {
     hallOfFameSubtitleAr: 'نخبة طلابنا الذين حققوا العلامات الكاملة وأعلى مراتب التميز والذكاء الرياضي.',
     hallOfFameSubtitleEn:
       'Elite students who achieved perfect scores and mathematical excellence across all academic curricula.',
-    honorBoardList: []
+    honorBoardList: [],
+    showPublicSocialProof: true,
+    dailyMotivationalMessages: [...DEFAULT_DAILY_MOTIVATIONAL_MESSAGES]
   };
 }

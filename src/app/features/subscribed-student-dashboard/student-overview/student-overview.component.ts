@@ -13,12 +13,21 @@ import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.component';
 import { ComingSoonModalComponent } from '../../../shared/components/coming-soon-modal/coming-soon-modal.component';
+import { DailyMotivationalBannerComponent } from '../../../shared/components/daily-motivational-banner/daily-motivational-banner.component';
 import { XpSourceBreakdownComponent } from '../../../shared/components/xp-source-breakdown/xp-source-breakdown.component';
+import { LiveAttendanceCardComponent } from '../../../shared/components/live-attendance-card/live-attendance-card.component';
 import { ConfirmDialogService } from '../../../core/services/confirm-dialog.service';
 import { AuthService } from '../../../core/auth/auth.service';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
 import { SwrCacheService } from '../../../core/services/swr-cache.service';
 import { IStudentXpBreakdown, XpBreakdownService } from '../../../core/services/xp-breakdown.service';
+import {
+  ILiveAttendanceSummary,
+  LiveAttendanceService
+} from '../../../core/services/live-attendance.service';
+import { IResolvedDailyMessage } from '../../../core/services/analytics.models';
+import { StudentAnalyticsService } from '../../../core/services/student-analytics.service';
+import { resolveLocalDailyMessage } from '../../../core/services/public-discovery.defaults';
 import { ViewTransitionService } from '../../../core/services/view-transition.service';
 import { UiReloadStateService } from '../../../core/services/ui-reload-state.service';
 import { ScrollRestorationService } from '../../../core/services/scroll-restoration.service';
@@ -51,7 +60,9 @@ import { StudentUnitsSectionComponent } from './student-units-section/student-un
     RouterLink,
     AppIconComponent,
     ComingSoonModalComponent,
+    DailyMotivationalBannerComponent,
     XpSourceBreakdownComponent,
+    LiveAttendanceCardComponent,
     StudentProfileEditorModalComponent,
     StudentUnitsSectionComponent
   ],
@@ -66,6 +77,8 @@ export class StudentOverviewComponent implements OnInit {
   private readonly swrCache = inject(SwrCacheService);
   readonly facade = inject(StudentOverviewFacadeService);
   private readonly xpBreakdownService = inject(XpBreakdownService);
+  private readonly liveAttendanceService = inject(LiveAttendanceService);
+  private readonly studentAnalyticsService = inject(StudentAnalyticsService);
   readonly authService = inject(AuthService);
   readonly langService = inject(LangService);
   readonly confirmDialogService = inject(ConfirmDialogService);
@@ -113,6 +126,8 @@ export class StudentOverviewComponent implements OnInit {
   readonly xpBreakdown = signal<IStudentXpBreakdown | null>(null);
   readonly isLoadingXpBreakdown = signal<boolean>(false);
   readonly isXpBreakdownExpanded = signal<boolean>(false);
+  readonly liveAttendance = signal<ILiveAttendanceSummary | null>(null);
+  readonly dailyMessage = signal<IResolvedDailyMessage>(resolveLocalDailyMessage());
 
   // XP Progress Ring Computations (Animation 4.4)
   readonly userTotalXp = computed(() => this.authService.currentUser()?.total_xp ?? 0);
@@ -162,11 +177,27 @@ export class StudentOverviewComponent implements OnInit {
     });
   }
 
+  private loadLiveAttendance(): void {
+    this.liveAttendanceService.getMyLiveAttendance().subscribe((summary) => {
+      this.liveAttendance.set(summary);
+    });
+  }
+
+  private loadDailyMessage(): void {
+    this.studentAnalyticsService.getDailyMessage().subscribe((msg) => {
+      if (msg && msg.ar && msg.en) {
+        this.dailyMessage.set(msg);
+      }
+    });
+  }
+
   ngOnInit(): void {
     if (!isPlatformBrowser(this.platformId)) {
       return;
     }
     this.loadXpBreakdown();
+    this.loadLiveAttendance();
+    this.loadDailyMessage();
     const saved = this.reloadState.readReloadViewState<{
       expandedUnitId?: string | null;
       isProfileModalOpen?: boolean;

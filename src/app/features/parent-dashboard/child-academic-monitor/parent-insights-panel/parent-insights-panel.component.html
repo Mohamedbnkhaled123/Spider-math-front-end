@@ -1,0 +1,401 @@
+<section class="parent-insights-panel space-y-5" data-testid="parent-insights-panel">
+  <!-- Report Actions Bar -->
+  <div class="rounded-2xl border border-surface-border bg-surface-card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div class="flex items-center gap-3 min-w-0">
+      <span
+        class="w-10 h-10 rounded-xl bg-brand-primary/10 text-brand-primary dark:text-brand-accent flex items-center justify-center shrink-0"
+        aria-hidden="true"
+      >
+        <app-icon name="bar-chart-2" [size]="18" [strokeWidth]="1.75" />
+      </span>
+      <div class="min-w-0 text-start">
+        <h3 class="text-sm sm:text-base font-semibold text-text-primary truncate">
+          {{ langService.isArabic() ? 'تقرير المتابعة والتحليل الشهري' : 'Monthly Insights & Progress Report' }}
+        </h3>
+        <p class="text-xs text-text-muted truncate">
+          {{ langService.isArabic() ? 'ملخص الأداء والالتزام القابل للطباعة والمشاركة' : 'Printable and shareable monthly academic overview' }}
+        </p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2 flex-wrap shrink-0">
+      <button
+        type="button"
+        data-testid="parent-download-pdf-btn"
+        (click)="downloadReportRequested.emit()"
+        class="px-4 py-2 rounded-xl border border-surface-border bg-surface-bg hover:border-brand-primary text-xs font-medium text-text-primary inline-flex items-center gap-2 transition-colors cursor-pointer"
+      >
+        <app-icon name="download" [size]="16" [strokeWidth]="1.75" />
+        <span>{{ langService.isArabic() ? 'تحميل تقرير ولي الأمر' : 'Download Parent Report' }}</span>
+      </button>
+
+      <button
+        type="button"
+        data-testid="parent-share-report-btn"
+        (click)="shareReportRequested.emit()"
+        class="btn-gold-metallic px-4 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-2 cursor-pointer"
+      >
+        <app-icon name="share-2" [size]="16" [strokeWidth]="1.75" />
+        <span>{{ langService.isArabic() ? 'مشاركة التقرير' : 'Share Report' }}</span>
+      </button>
+    </div>
+  </div>
+
+  @if (shareFeedback(); as feedback) {
+    <p
+      data-testid="parent-share-feedback"
+      class="px-4 py-2 rounded-xl border border-emerald-500/25 bg-emerald-500/10 text-xs font-medium text-emerald-700 dark:text-emerald-300 text-start"
+    >
+      {{ feedback }}
+    </p>
+  }
+
+  @if (insights(); as ins) {
+    <!-- 1. Auto 1-Line Monthly Summary Card -->
+    <article
+      data-testid="parent-monthly-summary-card"
+      class="rounded-2xl border border-surface-border border-s-4 border-s-brand-primary bg-surface-card p-4 sm:p-5 space-y-3 text-start"
+    >
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <span class="text-xs font-semibold text-text-muted">
+          {{ langService.isArabic() ? 'ملخص الأداء الشهري' : 'Monthly Performance Summary' }}
+        </span>
+
+        @if (ins.monthlySummary.improvementPct !== null) {
+          <span
+            data-testid="parent-monthly-improvement"
+            class="px-2.5 py-0.5 rounded-lg border border-surface-border bg-surface-bg text-xs font-numeric font-semibold"
+            [class.text-emerald-600]="ins.monthlySummary.improvementPct > 0"
+            [class.dark:text-emerald-400]="ins.monthlySummary.improvementPct > 0"
+            [class.text-rose-600]="ins.monthlySummary.improvementPct < 0"
+            [class.dark:text-rose-400]="ins.monthlySummary.improvementPct < 0"
+            [class.text-text-muted]="ins.monthlySummary.improvementPct === 0"
+          >
+            <bdi dir="ltr">{{ formatSignedDelta(ins.monthlySummary.improvementPct) }}</bdi>
+          </span>
+        }
+      </div>
+
+      <p data-testid="parent-monthly-summary-text" class="text-sm sm:text-base font-medium text-text-primary leading-relaxed">
+        {{ langService.isArabic() ? ins.monthlySummary.ar : ins.monthlySummary.en }}
+      </p>
+
+      @if (ins.monthlySummary.strongestTopicAr || ins.monthlySummary.focusTopicAr) {
+        <div class="flex flex-wrap items-center gap-2 pt-1">
+          @if (ins.monthlySummary.strongestTopicAr) {
+            <span class="px-2.5 py-1 rounded-lg border border-surface-border bg-surface-bg text-xs text-text-secondary">
+              {{ langService.isArabic() ? 'أقوى فرع:' : 'Strongest topic:' }}
+              <strong class="font-semibold text-text-primary">
+                {{ langService.isArabic() ? ins.monthlySummary.strongestTopicAr : (ins.monthlySummary.strongestTopicEn || ins.monthlySummary.strongestTopicAr) }}
+              </strong>
+            </span>
+          }
+          @if (ins.monthlySummary.focusTopicAr) {
+            <span class="px-2.5 py-1 rounded-lg border border-surface-border bg-surface-bg text-xs text-text-secondary">
+              {{ langService.isArabic() ? 'يحتاج تركيزاً:' : 'Focus area:' }}
+              <strong class="font-semibold text-text-primary">
+                {{ langService.isArabic() ? ins.monthlySummary.focusTopicAr : (ins.monthlySummary.focusTopicEn || ins.monthlySummary.focusTopicAr) }}
+              </strong>
+            </span>
+          }
+        </div>
+      }
+    </article>
+
+    <!-- 2. Commitment Strip (Smart Visibility: Live Attendance hidden when liveAttendance === null) -->
+    <div
+      data-testid="parent-commitment-strip"
+      class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4"
+    >
+      <article class="rounded-2xl border border-surface-border bg-surface-card p-4 space-y-1.5 text-start">
+        <span class="text-xs font-medium text-text-muted block">
+          {{ langService.isArabic() ? 'الالتزام بالواجبات' : 'On-Time Homework' }}
+        </span>
+        <div class="text-xl sm:text-2xl font-semibold font-numeric text-text-primary">
+          {{ ins.commitment.onTimeHomeworkPct !== null ? (ins.commitment.onTimeHomeworkPct + '%') : '—' }}
+        </div>
+        <p class="text-xs text-text-secondary">
+          <span class="font-numeric">{{ ins.commitment.onTimeHomeworkCount }} / {{ ins.commitment.totalHomeworkCount }}</span>
+          {{ langService.isArabic() ? 'في الموعد' : 'on time' }}
+        </p>
+      </article>
+
+      <article class="rounded-2xl border border-surface-border bg-surface-card p-4 space-y-1.5 text-start">
+        <span class="text-xs font-medium text-text-muted block">
+          {{ langService.isArabic() ? 'متوسط الاختبارات' : 'Exam Average' }}
+        </span>
+        <div class="text-xl sm:text-2xl font-semibold font-numeric text-text-primary">
+          {{ ins.commitment.avgExamPct !== null ? (ins.commitment.avgExamPct + '%') : '—' }}
+        </div>
+        <p class="text-xs text-text-secondary">
+          {{ langService.isArabic() ? 'التقييمات المعتمدة' : 'Published results' }}
+        </p>
+      </article>
+
+      <article class="rounded-2xl border border-surface-border bg-surface-card p-4 space-y-1.5 text-start">
+        <span class="text-xs font-medium text-text-muted block">
+          {{ langService.isArabic() ? 'الترتيب على الدفعة' : 'Grade Rank' }}
+        </span>
+        <div class="text-xl sm:text-2xl font-semibold font-numeric text-text-primary">
+          @if (ins.commitment.gradeRank !== null && ins.commitment.gradeTotalStudents > 0) {
+            {{ ins.commitment.gradeRank }} / {{ ins.commitment.gradeTotalStudents }}
+          } @else {
+            —
+          }
+        </div>
+        <p class="text-xs text-text-secondary">
+          {{ langService.isArabic() ? 'ضمن طلاب نفس الصف' : 'Among grade peers' }}
+        </p>
+      </article>
+
+      @if (showLiveAttendanceMetric()) {
+        <article
+          data-testid="parent-commitment-live-attendance"
+          class="rounded-2xl border border-surface-border bg-surface-card p-4 space-y-1.5 text-start"
+        >
+          <span class="text-xs font-medium text-text-muted block">
+            {{ langService.isArabic() ? 'حضور البث المباشر' : 'Live Attendance' }}
+          </span>
+          <div class="text-xl sm:text-2xl font-semibold font-numeric text-text-primary">
+            {{ ins.commitment.liveAttendancePct }}%
+          </div>
+          <p class="text-xs text-text-secondary">
+            @if (ins.commitment.groupRank !== null && ins.commitment.groupTotalStudents > 0) {
+              {{ langService.isArabic() ? 'ترتيب المجموعة:' : 'Group rank:' }}
+              <span class="font-numeric">{{ ins.commitment.groupRank }} / {{ ins.commitment.groupTotalStudents }}</span>
+            } @else {
+              {{ langService.isArabic() ? 'المجموعة المباشرة' : 'Live group sessions' }}
+            }
+          </p>
+        </article>
+      } @else {
+        <article class="rounded-2xl border border-surface-border bg-surface-card p-4 space-y-1.5 text-start">
+          <span class="text-xs font-medium text-text-muted block">
+            {{ langService.isArabic() ? 'مؤشر الاستقرار' : 'Consistency' }}
+          </span>
+          <div class="text-base sm:text-lg font-semibold text-text-primary pt-0.5">
+            {{ getConsistencyLabel(ins.progressAnalysis.consistencyStatus) }}
+          </div>
+          <p class="text-xs text-text-secondary">
+            @if (ins.progressAnalysis.stdDevPct !== null) {
+              {{ langService.isArabic() ? 'التشتت:' : 'Spread:' }}
+              <span class="font-numeric">{{ ins.progressAnalysis.stdDevPct }}%</span>
+            } @else {
+              {{ langService.isArabic() ? 'قيد التقييم المستمر' : 'Tracking stability' }}
+            }
+          </p>
+        </article>
+      }
+    </div>
+
+    <!-- 3. Progress Analysis: 4-Week Trend Chart + Recovery & Split -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <section
+        data-testid="parent-weekly-trend-card"
+        class="lg:col-span-7 rounded-2xl border border-surface-border bg-surface-card p-5 space-y-4 flex flex-col justify-between"
+      >
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="text-start">
+            <h4 class="text-sm sm:text-base font-semibold text-text-primary">
+              {{ langService.isArabic() ? 'اتجاه الأداء خلال 4 أسابيع' : '4-Week Performance Trend' }}
+            </h4>
+            <p class="text-xs text-text-muted">
+              {{ langService.isArabic() ? 'متوسط الدرجات المعتمدة أسبوعياً' : 'Weekly published score average' }}
+            </p>
+          </div>
+          <span
+            data-testid="parent-consistency-badge"
+            class="px-2.5 py-1 rounded-lg border text-xs font-semibold"
+            [class]="getConsistencyBadgeClass(ins.progressAnalysis.consistencyStatus)"
+          >
+            {{ getConsistencyLabel(ins.progressAnalysis.consistencyStatus) }}
+          </span>
+        </div>
+
+        @if (trendPoints().length >= 1) {
+          <div class="w-full overflow-x-auto">
+            <svg
+              viewBox="0 0 600 192"
+              class="w-full min-w-[320px] h-48 overflow-visible"
+              role="img"
+              [attr.aria-label]="langService.isArabic() ? 'منحنى الأداء الأسبوعي' : 'Weekly performance chart'"
+            >
+              @for (lvl of gridLevels; track lvl.pct) {
+                <line
+                  x1="48"
+                  x2="576"
+                  [attr.y1]="lvl.y"
+                  [attr.y2]="lvl.y"
+                  stroke="currentColor"
+                  stroke-width="1"
+                  stroke-dasharray="3 3"
+                  class="text-surface-border opacity-55"
+                />
+                <text
+                  x="40"
+                  [attr.y]="lvl.y + 4"
+                  text-anchor="end"
+                  class="fill-current text-text-muted text-xs font-numeric"
+                >
+                  {{ lvl.pct }}%
+                </text>
+              }
+
+              @if (trendPoints().length >= 2) {
+                <polygon
+                  [attr.points]="areaPoints()"
+                  fill="var(--color-brand-primary)"
+                  fill-opacity="0.10"
+                />
+                <polyline
+                  [attr.points]="polylinePoints()"
+                  fill="none"
+                  stroke="var(--color-brand-primary)"
+                  stroke-width="2.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              }
+
+              @for (pt of trendPoints(); track $index) {
+                <g>
+                  <circle
+                    [attr.cx]="pt.x"
+                    [attr.cy]="pt.y"
+                    r="5"
+                    fill="var(--surface-bg-elevated)"
+                    stroke="var(--color-brand-primary)"
+                    stroke-width="2.5"
+                  >
+                    <title>{{ pt.label }} — {{ pt.pct }}%</title>
+                  </circle>
+                  <text
+                    [attr.x]="pt.x"
+                    [attr.y]="pt.y - 10"
+                    text-anchor="middle"
+                    class="fill-current text-text-primary text-xs font-semibold font-numeric"
+                  >
+                    {{ pt.pct }}%
+                  </text>
+                  <text
+                    [attr.x]="pt.x"
+                    y="182"
+                    text-anchor="middle"
+                    class="fill-current text-text-muted text-xs"
+                  >
+                    {{ pt.label }}
+                  </text>
+                </g>
+              }
+            </svg>
+          </div>
+        } @else {
+          <div class="py-8 px-4 rounded-xl border border-dashed border-surface-border bg-surface-bg/50 text-center space-y-2">
+            <app-icon name="bar-chart-2" [size]="24" [strokeWidth]="1.75" className="text-text-muted mx-auto" />
+            <p class="text-xs font-medium text-text-secondary">
+              {{ langService.isArabic() ? 'لا توجد اختبارات مصححة في الأسابيع الأربعة الماضية' : 'No published assessments in the last 4 weeks yet' }}
+            </p>
+          </div>
+        }
+      </section>
+
+      <section class="lg:col-span-5 rounded-2xl border border-surface-border bg-surface-card p-5 space-y-4 text-start">
+        <h4 class="text-sm sm:text-base font-semibold text-text-primary">
+          {{ langService.isArabic() ? 'بنك الأخطاء ونوع الأسئلة' : 'Mistake Recovery & Question Split' }}
+        </h4>
+
+        <div class="rounded-xl border border-surface-border bg-surface-bg/60 p-4 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-medium text-text-secondary">
+              {{ langService.isArabic() ? 'نسبة معالجة الأخطاء' : 'Mistake Bank Recovery' }}
+            </span>
+            <span data-testid="parent-mistake-recovery-pct" class="text-sm font-semibold font-numeric text-text-primary">
+              {{ ins.progressAnalysis.mistakeRecoveryPct }}%
+            </span>
+          </div>
+          <div class="w-full h-2 rounded-full bg-surface-border/40 overflow-hidden">
+            <div
+              class="h-full rounded-full bg-brand-primary transition-[width] duration-300"
+              [style.width.%]="ins.progressAnalysis.mistakeRecoveryPct"
+            ></div>
+          </div>
+          <div class="flex items-center justify-between text-xs text-text-muted">
+            <span>
+              <span class="font-numeric">{{ ins.progressAnalysis.masteredMistakes }}</span>
+              {{ langService.isArabic() ? 'تم إتقانها' : 'mastered' }}
+            </span>
+            <span>
+              <span class="font-numeric">{{ ins.progressAnalysis.activeMistakes }}</span>
+              {{ langService.isArabic() ? 'قيد المراجعة' : 'active' }}
+            </span>
+          </div>
+        </div>
+
+        <div class="space-y-3 pt-1">
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-medium text-text-secondary">
+                {{ langService.isArabic() ? 'الاختيار من متعدد' : 'Multiple Choice' }}
+              </span>
+              <span data-testid="parent-mcq-accuracy" class="font-numeric font-semibold text-text-primary">
+                {{ ins.progressAnalysis.mcqAccuracyPct !== null ? (ins.progressAnalysis.mcqAccuracyPct + '%') : '—' }}
+              </span>
+            </div>
+            <div class="w-full h-1.5 rounded-full bg-surface-border/40 overflow-hidden">
+              <div
+                class="h-full rounded-full bg-brand-primary"
+                [style.width.%]="ins.progressAnalysis.mcqAccuracyPct ?? 0"
+              ></div>
+            </div>
+          </div>
+
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-medium text-text-secondary">
+                {{ langService.isArabic() ? 'الأسئلة المقالية والخطوات' : 'Written & Steps' }}
+              </span>
+              <span data-testid="parent-written-accuracy" class="font-numeric font-semibold text-text-primary">
+                {{ ins.progressAnalysis.writtenAccuracyPct !== null ? (ins.progressAnalysis.writtenAccuracyPct + '%') : '—' }}
+              </span>
+            </div>
+            <div class="w-full h-1.5 rounded-full bg-surface-border/40 overflow-hidden">
+              <div
+                class="h-full rounded-full bg-brand-primary/80"
+                [style.width.%]="ins.progressAnalysis.writtenAccuracyPct ?? 0"
+              ></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- 4. Teacher Monthly Note Card -->
+    @if (ins.teacherMonthlyNote; as note) {
+      <article
+        data-testid="parent-teacher-monthly-note"
+        class="rounded-2xl border border-surface-border bg-surface-card p-5 space-y-2.5 text-start"
+      >
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h4 class="text-sm sm:text-base font-semibold text-text-primary flex items-center gap-2">
+            <app-icon name="file-text" [size]="18" [strokeWidth]="1.75" className="text-brand-primary dark:text-brand-accent" />
+            <span>{{ langService.isArabic() ? 'ملاحظة المعلمة الشهرية' : 'Teacher Monthly Note' }}</span>
+          </h4>
+          <span class="text-xs font-numeric text-text-muted">
+            <bdi dir="ltr">{{ note.monthKey }}</bdi>
+          </span>
+        </div>
+
+        <p data-testid="parent-teacher-note-text" class="text-sm text-text-primary leading-relaxed whitespace-pre-line">
+          {{ note.noteText }}
+        </p>
+
+        <div class="text-xs text-text-muted flex flex-wrap items-center gap-2 pt-1">
+          <span>{{ note.writtenByName }}</span>
+          @if (formatNoteDate(note.updatedAt); as updatedLabel) {
+            <span>· {{ updatedLabel }}</span>
+          }
+        </div>
+      </article>
+    }
+  }
+</section>

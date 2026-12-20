@@ -4,6 +4,7 @@ export type AdminNotificationTab =
   | 'assessments'
   | 'grading'
   | 'students'
+  | 'live_groups'
   | 'leads_cms';
 
 export interface AdminNotificationInput {
@@ -77,6 +78,14 @@ export function resolveAdminNotificationNavigation(
   }
   if (cat === 'ADMIN_NEW_STUDENT_REGISTERED' || url.includes('student')) {
     return { tab: 'students', studentCode, focusDevices: false };
+  }
+  if (
+    cat === 'LIVE_SUBSCRIPTION_RENEWAL_SOON' ||
+    cat === 'LIVE_SUBSCRIPTION_RENEWAL_DUE' ||
+    url.includes('live_groups') ||
+    url.includes('live-groups')
+  ) {
+    return { tab: 'live_groups', studentCode, focusDevices: false };
   }
   if (cat === 'ADMIN_NEW_LEAD_INSTANT' || url.includes('lead')) {
     return { tab: 'leads_cms', studentCode: null, focusDevices: false };

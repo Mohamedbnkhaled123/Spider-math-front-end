@@ -200,6 +200,46 @@
           </div>
         </a>
 
+        <a
+          routerLink="/student/mistake-bank"
+          routerLinkActive="aside-nav-link-active"
+          (click)="closed.emit()"
+          data-testid="aside-student-mistake-bank-link"
+          class="aside-nav-link flex items-center gap-3 p-3 rounded-2xl border border-surface-border bg-surface-bg hover:border-brand-gold transition-all"
+        >
+          <span class="w-9 h-9 rounded-xl bg-rose-500/10 text-rose-500 flex items-center justify-center shrink-0">
+            <app-icon name="alert-circle" [size]="17" />
+          </span>
+          <div class="min-w-0 flex-1">
+            <span class="block text-xs sm:text-sm font-extrabold text-text-primary truncate">
+              {{ langService.isArabic() ? 'بنك الأخطاء' : 'Mistake Bank' }}
+            </span>
+            <span class="block text-[11px] text-text-muted truncate">
+              {{ langService.isArabic() ? 'إعادة التدريب على أخطائك وإتقانها' : 'Practice & master your missed questions' }}
+            </span>
+          </div>
+        </a>
+
+        <a
+          routerLink="/student/analytics"
+          routerLinkActive="aside-nav-link-active"
+          (click)="closed.emit()"
+          data-testid="aside-student-analytics-link"
+          class="aside-nav-link flex items-center gap-3 p-3 rounded-2xl border border-surface-border bg-surface-bg hover:border-brand-gold transition-all"
+        >
+          <span class="w-9 h-9 rounded-xl bg-brand-primary/10 text-brand-primary flex items-center justify-center shrink-0">
+            <app-icon name="bar-chart-2" [size]="17" />
+          </span>
+          <div class="min-w-0 flex-1">
+            <span class="block text-xs sm:text-sm font-extrabold text-text-primary truncate">
+              {{ langService.isArabic() ? 'تحليل الأداء' : 'Analytics' }}
+            </span>
+            <span class="block text-[11px] text-text-muted truncate">
+              {{ langService.isArabic() ? 'مؤشرات الإتقان والسرعة والاستمرارية' : 'Mastery, pace & consistency insights' }}
+            </span>
+          </div>
+        </a>
+
         <div class="pt-2 mt-2 border-t border-surface-border/60">
           <a
             [routerLink]="['/']"

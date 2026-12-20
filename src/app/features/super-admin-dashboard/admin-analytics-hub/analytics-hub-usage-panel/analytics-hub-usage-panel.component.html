@@ -1,0 +1,177 @@
+<div class="space-y-6">
+  <!-- Curriculum Donut + Visitor Conversion Funnel + Landing Drop-off Gauge -->
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+    <!-- Curriculum Breakdown (Part-to-Whole Donut Chart) -->
+    <section
+      data-testid="hub-curriculum-breakdown"
+      class="lg:col-span-4 rounded-2xl border border-surface-border bg-surface-card p-5 space-y-4 flex flex-col justify-between"
+    >
+      <div class="flex items-center justify-between gap-2">
+        <div class="text-start space-y-0.5">
+          <h3 class="text-sm sm:text-base font-semibold text-text-primary flex items-center gap-2">
+            <app-icon name="users" [size]="18" [strokeWidth]="1.75" className="text-brand-primary dark:text-brand-accent" />
+            <span>{{ langService.isArabic() ? 'توزيع الطلاب حسب المنهج' : 'Students by Curriculum' }}</span>
+          </h3>
+          <p class="text-xs text-text-secondary">
+            {{ langService.isArabic() ? 'الطلاب النشطون غير المؤرشفين' : 'Active non-archived students' }}
+          </p>
+        </div>
+        <span class="px-2.5 py-1 rounded-lg border border-surface-border bg-surface-bg text-xs font-numeric font-semibold text-text-primary">
+          {{ usageAndFunnel().curriculumBreakdown.totalActiveStudents }}
+        </span>
+      </div>
+
+      <app-analytics-donut-chart
+        [slices]="curriculumSlices()"
+        [total]="usageAndFunnel().curriculumBreakdown.totalActiveStudents"
+        [centerLabel]="langService.isArabic() ? 'طالب نشط' : 'Active'"
+        [ariaLabel]="langService.isArabic() ? 'مخطط توزيع الطلاب حسب المنهج' : 'Students by curriculum donut chart'"
+      />
+    </section>
+
+    <!-- Visitor Conversion Funnel (Sequential Funnel Chart) -->
+    <section
+      data-testid="hub-conversion-funnel"
+      class="lg:col-span-5 rounded-2xl border border-surface-border bg-surface-card p-5 space-y-4 flex flex-col justify-between"
+    >
+      <div class="text-start space-y-0.5">
+        <h3 class="text-sm sm:text-base font-semibold text-text-primary flex items-center gap-2">
+          <app-icon name="trending-up" [size]="18" [strokeWidth]="1.75" className="text-brand-primary dark:text-brand-accent" />
+          <span>{{ langService.isArabic() ? 'مسار تحويل الزوار' : 'Visitor Conversion Funnel' }}</span>
+        </h3>
+        <p class="text-xs text-text-secondary">
+          {{ langService.isArabic() ? 'من اختبار تحديد المستوى إلى التسجيل ثم الاشتراك النشط' : 'From placement test to registration and active subscription' }}
+        </p>
+      </div>
+
+      <app-analytics-funnel-chart
+        [stages]="funnelStages()"
+        [ariaLabel]="langService.isArabic() ? 'مخطط مسار تحويل الزوار' : 'Visitor conversion funnel chart'"
+      />
+    </section>
+
+    <!-- Landing Page Engagement & Drop-off (Radial Gauge) -->
+    <section
+      data-testid="hub-landing-bounce"
+      class="lg:col-span-3 rounded-2xl border border-surface-border bg-surface-card p-5 flex flex-col justify-between space-y-4"
+    >
+      <div class="text-start space-y-0.5">
+        <h3 class="text-sm sm:text-base font-semibold text-text-primary flex items-center gap-2">
+          <app-icon name="eye" [size]="18" [strokeWidth]="1.75" className="text-brand-primary dark:text-brand-accent" />
+          <span>{{ langService.isArabic() ? 'مؤشر التفاعل والمغادرة' : 'Landing Drop-off' }}</span>
+        </h3>
+        <p class="text-xs text-text-secondary">
+          @if (langService.isArabic()) {
+            آخر <span class="font-numeric">{{ usageAndFunnel().landingBounce.days }}</span> يوماً
+          } @else {
+            Last <span class="font-numeric">{{ usageAndFunnel().landingBounce.days }}</span> days
+          }
+        </p>
+      </div>
+
+      <app-analytics-radial-gauge
+        [valuePct]="usageAndFunnel().landingBounce.bounceDropOffPct"
+        [valueLabel]="langService.isArabic() ? 'مغادرة دون تفاعل' : 'Drop-off rate'"
+        [primaryLegendLabel]="langService.isArabic() ? 'مغادرة' : 'Drop-off'"
+        [secondaryLegendLabel]="langService.isArabic() ? 'تفاعل' : 'Engaged'"
+        [ariaLabel]="langService.isArabic() ? 'مؤشر نسبة المغادرة والتفاعل' : 'Landing drop-off gauge'"
+      />
+
+      <div class="pt-2 border-t border-surface-border/70 flex items-center justify-between text-xs">
+        <span class="text-text-secondary">
+          {{ langService.isArabic() ? 'الزيارات' : 'Views' }}:
+          <strong class="font-numeric text-text-primary">{{ usageAndFunnel().landingBounce.landingViews }}</strong>
+        </span>
+        <span class="text-text-secondary">
+          {{ langService.isArabic() ? 'النقرات' : 'Engaged' }}:
+          <strong class="font-numeric text-text-primary">{{ usageAndFunnel().landingBounce.landingEngagedClicks }}</strong>
+        </span>
+      </div>
+    </section>
+  </div>
+
+  <!-- Resource Engagement Comparison Chart + Table (Handouts & Quizzes) -->
+  <section
+    data-testid="hub-resource-engagement"
+    class="rounded-2xl border border-surface-border bg-surface-card p-5 space-y-4"
+  >
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="text-start space-y-0.5">
+        <h3 class="text-sm sm:text-base font-semibold text-text-primary flex items-center gap-2">
+          <app-icon name="bar-chart-2" [size]="18" [strokeWidth]="1.75" className="text-brand-primary dark:text-brand-accent" />
+          <span>{{ langService.isArabic() ? 'تفاعل ملفات الشرح والاختبارات' : 'Handout & Quiz Engagement' }}</span>
+        </h3>
+        <p class="text-xs text-text-secondary">
+          {{ langService.isArabic() ? 'مقارنة المشاهدات بالطلاب الفريدين ومعدل التحول للاختبار' : 'Compare opens vs unique students with handout-to-quiz conversion rate' }}
+        </p>
+      </div>
+
+      <div class="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-surface-border bg-surface-bg text-xs self-start sm:self-center">
+        <span class="text-text-secondary">
+          {{ langService.isArabic() ? 'معدل التحول من الشرح للاختبار:' : 'Handout-to-Quiz Rate:' }}
+        </span>
+        <span class="font-semibold font-numeric text-brand-primary dark:text-brand-accent">
+          {{ usageAndFunnel().overallPdfToQuizRatePct }}%
+        </span>
+      </div>
+    </div>
+
+    @if (usageAndFunnel().resourceEngagement.length === 0) {
+      <div class="py-8 px-4 rounded-xl border border-dashed border-surface-border bg-surface-bg/50 text-center text-xs text-text-muted">
+        {{ langService.isArabic() ? 'لا توجد مشاهدات مسجلة للملفات أو الاختبارات حتى الآن' : 'No handout or quiz telemetry recorded yet' }}
+      </div>
+    } @else {
+      <app-analytics-resource-comparison-chart
+        [items]="usageAndFunnel().resourceEngagement"
+        [chartTitle]="langService.isArabic() ? 'أكثر العناصر تفاعلاً (المشاهدات مقابل الطلاب)' : 'Top Engaged Resources (Views vs Unique Students)'"
+        [viewsLabel]="langService.isArabic() ? 'إجمالي المشاهدات' : 'Total Views'"
+        [studentsLabel]="langService.isArabic() ? 'الطلاب الفريدون' : 'Unique Students'"
+        [handoutLabel]="langService.isArabic() ? 'ملف شرح' : 'Handout'"
+        [quizLabel]="langService.isArabic() ? 'اختبار' : 'Quiz'"
+      />
+
+      <div class="overflow-x-auto rounded-xl border border-surface-border">
+        <table class="w-full text-xs text-start border-collapse">
+          <thead class="bg-surface-bg text-text-secondary border-b border-surface-border">
+            <tr>
+              <th class="py-3 px-3 font-semibold text-start">{{ langService.isArabic() ? 'العنصر' : 'Resource' }}</th>
+              <th class="py-3 px-3 font-semibold text-start">{{ langService.isArabic() ? 'النوع' : 'Type' }}</th>
+              <th class="py-3 px-3 font-semibold text-end">{{ langService.isArabic() ? 'المشاهدات' : 'Views' }}</th>
+              <th class="py-3 px-3 font-semibold text-end">{{ langService.isArabic() ? 'الطلاب' : 'Students' }}</th>
+              <th class="py-3 px-3 font-semibold text-end">{{ langService.isArabic() ? 'تحول للاختبار' : 'Quiz Rate' }}</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-surface-border/60">
+            @for (row of usageAndFunnel().resourceEngagement; track row.resourceId) {
+              <tr class="hover:bg-surface-bg/50 transition-colors">
+                <td class="py-3 px-3 font-medium text-text-primary max-w-[240px] truncate">
+                  {{ row.titleSnapshot }}
+                </td>
+                <td class="py-3 px-3">
+                  <span class="px-2 py-0.5 rounded-md border border-surface-border bg-surface-bg text-xs text-text-secondary">
+                    {{ row.resourceType === 'LECTURE_PDF'
+                      ? (langService.isArabic() ? 'ملف شرح' : 'Handout')
+                      : (langService.isArabic() ? 'اختبار' : 'Quiz') }}
+                  </span>
+                </td>
+                <td class="py-3 px-3 text-end font-numeric font-semibold text-text-primary">
+                  {{ row.viewsCount }}
+                </td>
+                <td class="py-3 px-3 text-end font-numeric text-text-secondary">
+                  {{ row.uniqueStudentsCount }}
+                </td>
+                <td class="py-3 px-3 text-end font-numeric text-text-secondary">
+                  @if (row.resourceType === 'LECTURE_PDF') {
+                    <span>{{ row.conversionRatePct }}%</span>
+                  } @else {
+                    <span>—</span>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+</div>

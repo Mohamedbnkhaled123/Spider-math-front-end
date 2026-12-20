@@ -1,0 +1,362 @@
+<div class="space-y-6">
+  <!-- Row 1: Top 5 Anonymized Group Mistakes (Ranked Severity Bars) + Content Completeness (Stacked Bars) -->
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+    <!-- Top 5 Group Mistakes -->
+    <section
+      data-testid="hub-top-mistakes"
+      class="lg:col-span-6 rounded-2xl border border-surface-border bg-surface-card p-5 space-y-4 flex flex-col justify-between"
+    >
+      <div class="space-y-4">
+        <div class="flex items-center justify-between gap-3">
+          <div class="text-start space-y-0.5">
+            <h3 class="text-sm sm:text-base font-semibold text-text-primary flex items-center gap-2">
+              <app-icon name="alert-circle" [size]="18" [strokeWidth]="1.75" className="text-brand-primary dark:text-brand-accent" />
+              <span>{{ langService.isArabic() ? 'أكثر 5 أخطاء شيوعاً بالمجموعة' : 'Top 5 Group Mistakes' }}</span>
+            </h3>
+            <p class="text-xs text-text-secondary">
+              {{ langService.isArabic() ? 'إحصائية مجمعة بدون أسماء لتحديد نقاط الشرح المطلوبة' : 'Anonymized miss rates across unlocked assessments' }}
+            </p>
+          </div>
+          <span class="px-2.5 py-1 rounded-lg border border-surface-border bg-surface-bg text-xs font-numeric font-semibold text-text-secondary">
+            {{ topGroupMistakes().length }}
+          </span>
+        </div>
+
+        @if (topGroupMistakes().length === 0) {
+          <div class="py-8 px-4 rounded-xl border border-dashed border-surface-border bg-surface-bg/50 text-center text-xs text-text-muted">
+            {{ langService.isArabic() ? 'لا توجد بيانات أخطاء كافية ضمن هذا النطاق حالياً' : 'No group mistake data available for this filter' }}
+          </div>
+        } @else {
+          <div class="space-y-3" data-testid="top-mistakes-severity-chart">
+            @for (item of topGroupMistakes(); track item.questionId; let idx = $index) {
+              <article class="p-3.5 rounded-xl border border-surface-border bg-surface-bg/60 space-y-2.5">
+                <div class="flex items-start justify-between gap-3">
+                  <div class="min-w-0 flex-1 text-start space-y-1">
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <span class="text-xs font-numeric font-semibold text-text-muted">#{{ idx + 1 }}</span>
+                      <span class="px-2 py-0.5 rounded-md border border-surface-border bg-surface-card text-xs font-medium text-text-secondary">
+                        {{ langService.isArabic() ? item.topicNameAr : item.topicNameEn }}
+                      </span>
+                      <span class="text-xs text-text-muted truncate">
+                        {{ langService.isArabic() ? item.assessmentTitleAr : (item.assessmentTitleEn || item.assessmentTitleAr) }}
+                      </span>
+                    </div>
+                    <div class="text-xs sm:text-sm font-medium text-text-primary line-clamp-2 leading-relaxed">
+                      <app-math-formula [text]="item.questionText" />
+                    </div>
+                  </div>
+
+                  <div class="text-end shrink-0">
+                    <span
+                      class="text-sm sm:text-base font-semibold font-numeric block"
+                      [style.color]="getMissSeverityColor(item.missRatePct)"
+                    >
+                      {{ item.missRatePct }}%
+                    </span>
+                    <span class="text-xs font-numeric text-text-muted">
+                      {{ item.wrongCount }} / {{ item.attemptsCount }}
+                    </span>
+                  </div>
+                </div>
+
+                <!-- Severity Bar with 50% Midline Reference -->
+                <div class="relative h-2 rounded-full bg-surface-border/60 overflow-hidden">
+                  <span
+                    class="pointer-events-none absolute inset-y-0 start-1/2 w-px bg-surface-card/70 z-10"
+                    aria-hidden="true"
+                  ></span>
+                  <div
+                    class="h-full rounded-full transition-[width] duration-300"
+                    [style.width.%]="item.missRatePct"
+                    [style.background-color]="getMissSeverityColor(item.missRatePct)"
+                  ></div>
+                </div>
+              </article>
+            }
+
+            <!-- Severity Scale Legend -->
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-text-muted">
+              <div class="flex items-center gap-3">
+                <span class="inline-flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full" style="background-color: var(--color-danger);" aria-hidden="true"></span>
+                  <span>{{ langService.isArabic() ? 'حرج (70%+)' : 'High (70%+)' }}</span>
+                </span>
+                <span class="inline-flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full" style="background-color: var(--color-warning);" aria-hidden="true"></span>
+                  <span>{{ langService.isArabic() ? 'متوسط (40%+)' : 'Medium (40%+)' }}</span>
+                </span>
+              </div>
+              <span class="font-numeric">0% — 50% — 100%</span>
+            </div>
+          </div>
+        }
+      </div>
+    </section>
+
+    <!-- Content Completeness Tracker (Interactive Stacked Completion Bars) -->
+    <section
+      data-testid="hub-content-tracker"
+      class="lg:col-span-6 rounded-2xl border border-surface-border bg-surface-card p-5 space-y-4 flex flex-col justify-between"
+    >
+      <div class="space-y-4">
+        <div class="flex items-center justify-between gap-3">
+          <div class="text-start space-y-0.5">
+            <h3 class="text-sm sm:text-base font-semibold text-text-primary flex items-center gap-2">
+              <app-icon name="book-open" [size]="18" [strokeWidth]="1.75" className="text-brand-primary dark:text-brand-accent" />
+              <span>{{ langService.isArabic() ? 'متابعة اكتمال المحتوى التعليمي' : 'Content Completeness Tracker' }}</span>
+            </h3>
+            <p class="text-xs text-text-secondary">
+              {{ langService.isArabic() ? 'اضغطي على أي شريط لاستعراض العناصر الناقصة أدناه' : 'Select a pillar bar to inspect missing items below' }}
+            </p>
+          </div>
+          <span class="text-xs text-text-muted shrink-0">
+            <span class="font-numeric">{{ contentTracker().summary.totalLectures }}</span>
+            {{ langService.isArabic() ? 'محاضرة' : 'lectures' }}
+          </span>
+        </div>
+
+        <app-analytics-completeness-chart
+          [pillars]="contentPillars()"
+          [activeKey]="activeContentTab()"
+          [overallLabel]="langService.isArabic() ? 'جاهزية المحتوى الكلية' : 'Overall Content Readiness'"
+          [missingUnitLabel]="langService.isArabic() ? 'ناقص' : 'missing'"
+          (pillarSelected)="activeContentTab.set($event)"
+        />
+
+        <div class="max-h-56 overflow-y-auto custom-scrollbar rounded-xl border border-surface-border bg-surface-bg/50 divide-y divide-surface-border/60">
+          @if (activeContentTab() === 'MISSING_PDF') {
+            @for (lec of contentTracker().missingPdfLectures; track lec.lectureId) {
+              <div class="p-3 flex items-center justify-between gap-3 text-xs">
+                <div class="min-w-0 text-start">
+                  <p class="font-semibold text-text-primary truncate">{{ lec.titleAr }}</p>
+                  <p class="text-xs text-text-muted truncate">{{ lec.unitTitleAr }}</p>
+                </div>
+                <span class="px-2 py-0.5 rounded-md border border-surface-border bg-surface-card text-xs text-text-secondary shrink-0">
+                  {{ getCurriculumLabel(lec.curriculum) }}
+                </span>
+              </div>
+            } @empty {
+              <div class="p-6 text-center text-xs text-text-muted">
+                {{ langService.isArabic() ? 'جميع المحاضرات تحتوي على ملفات شرح' : 'All lectures have attached handouts' }}
+              </div>
+            }
+          } @else if (activeContentTab() === 'MISSING_QUIZ') {
+            @for (lec of contentTracker().lecturesMissingQuiz; track lec.lectureId) {
+              <div class="p-3 flex items-center justify-between gap-3 text-xs">
+                <div class="min-w-0 text-start">
+                  <p class="font-semibold text-text-primary truncate">{{ lec.titleAr }}</p>
+                  <p class="text-xs text-text-muted truncate">{{ lec.unitTitleAr }}</p>
+                </div>
+                <span class="px-2 py-0.5 rounded-md border border-surface-border bg-surface-card text-xs text-text-secondary shrink-0">
+                  {{ getCurriculumLabel(lec.curriculum) }}
+                </span>
+              </div>
+            } @empty {
+              <div class="p-6 text-center text-xs text-text-muted">
+                {{ langService.isArabic() ? 'جميع المحاضرات مرتبطة باختبارات' : 'All lectures have linked quizzes' }}
+              </div>
+            }
+          } @else {
+            @for (asm of contentTracker().assessmentsMissingModelAnswers; track asm.assessmentId) {
+              <div class="p-3 flex items-center justify-between gap-3 text-xs">
+                <div class="min-w-0 text-start">
+                  <p class="font-semibold text-text-primary truncate">{{ asm.titleAr }}</p>
+                  <p class="text-xs text-text-muted truncate">{{ asm.unitTitleAr }}</p>
+                </div>
+                <span class="px-2 py-0.5 rounded-md border border-amber-500/30 bg-amber-500/10 text-xs font-numeric font-semibold text-amber-700 dark:text-amber-400 shrink-0">
+                  {{ asm.missingQuestionsCount }} / {{ asm.totalQuestionsCount }}
+                </span>
+              </div>
+            } @empty {
+              <div class="p-6 text-center text-xs text-text-muted">
+                {{ langService.isArabic() ? 'جميع الاختبارات مكتملة الإجابات النموذجية' : 'All assessments have model answers' }}
+              </div>
+            }
+          }
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Row 2: At-Risk Students + Exam Integrity (With Segmented Breakdown Strips — Strictly NO Excel Export) -->
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+    <!-- At-Risk Students -->
+    <section
+      data-testid="hub-at-risk-students"
+      class="lg:col-span-6 rounded-2xl border border-surface-border bg-surface-card p-5 space-y-4"
+    >
+      <div class="flex items-center justify-between gap-3">
+        <div class="text-start space-y-0.5">
+          <h3 class="text-sm sm:text-base font-semibold text-text-primary flex items-center gap-2">
+            <app-icon name="alert-triangle" [size]="18" [strokeWidth]="1.75" className="text-amber-600 dark:text-amber-400" />
+            <span>{{ langService.isArabic() ? 'الطلاب المحتاجون للمتابعة' : 'At-Risk Students' }}</span>
+          </h3>
+          <p class="text-xs text-text-secondary">
+            {{ langService.isArabic() ? 'تراجع بالدرجات بنسبة 15% فأكثر أو تفويت واجبين متتاليين' : 'Students with >= 15% grade drop or >= 2 missed homeworks' }}
+          </p>
+        </div>
+        <span class="px-2.5 py-1 rounded-lg border border-surface-border bg-surface-bg text-xs font-numeric font-semibold text-text-secondary">
+          {{ atRiskStudents().length }}
+        </span>
+      </div>
+
+      @if (atRiskStudents().length === 0) {
+        <div class="py-8 px-4 rounded-xl border border-dashed border-surface-border bg-surface-bg/50 text-center text-xs text-text-muted">
+          {{ langService.isArabic() ? 'لا توجد حالات تراجع مرصودة ضمن النطاق المحدد' : 'No at-risk students flagged in this scope' }}
+        </div>
+      } @else {
+        <!-- Segmented Risk Breakdown Chart -->
+        <div class="space-y-2" data-testid="at-risk-breakdown-bar">
+          <div class="h-2.5 w-full rounded-full bg-surface-border/50 overflow-hidden flex gap-0.5">
+            @for (seg of atRiskBreakdown(); track seg.key) {
+              <div
+                class="h-full transition-[width] duration-300"
+                [style.width.%]="seg.pct"
+                [style.background-color]="seg.color"
+              ></div>
+            }
+          </div>
+          <div class="flex flex-wrap items-center gap-3 text-xs text-text-secondary">
+            @for (seg of atRiskBreakdown(); track seg.key) {
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full" [style.background-color]="seg.color" aria-hidden="true"></span>
+                <span>{{ seg.label }}</span>
+                <strong class="font-numeric text-text-primary">{{ seg.count }}</strong>
+              </span>
+            }
+          </div>
+        </div>
+
+        <div class="max-h-72 overflow-y-auto custom-scrollbar divide-y divide-surface-border/60 rounded-xl border border-surface-border bg-surface-bg/50">
+          @for (st of atRiskStudents(); track st.studentId) {
+            <div class="p-4 flex items-center justify-between gap-3 text-xs">
+              <div class="min-w-0 text-start space-y-1">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="font-semibold text-text-primary truncate">{{ st.fullName }}</span>
+                  <span class="font-numeric text-xs px-2 py-0.5 rounded-md border border-surface-border bg-surface-card text-text-secondary">
+                    <bdi dir="ltr">{{ st.studentHaCode }}</bdi>
+                  </span>
+                </div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="px-2 py-0.5 rounded-md bg-rose-500/10 text-rose-700 dark:text-rose-400 text-xs font-medium">
+                    {{ getAtRiskReasonLabel(st.reasonType) }}
+                  </span>
+                  <span class="text-xs text-text-muted">
+                    {{ getCurriculumLabel(st.curriculum) }}
+                  </span>
+                </div>
+              </div>
+
+              <div class="text-end shrink-0 space-y-0.5">
+                @if (st.scoreDropPct !== null) {
+                  <span class="block font-semibold font-numeric text-rose-600 dark:text-rose-400">
+                    <bdi dir="ltr">-{{ st.scoreDropPct }}%</bdi>
+                  </span>
+                }
+                @if (st.missedHomeworksCount > 0) {
+                  <span class="block text-xs text-amber-700 dark:text-amber-400">
+                    <span class="font-numeric">{{ st.missedHomeworksCount }}</span>
+                    {{ langService.isArabic() ? 'واجبات فائتة' : 'missed' }}
+                  </span>
+                }
+                @if (st.recentAvgPct !== null) {
+                  <span class="block text-xs text-text-muted">
+                    {{ langService.isArabic() ? 'المتوسط' : 'Avg' }}
+                    <span class="font-numeric">{{ st.recentAvgPct }}%</span>
+                  </span>
+                }
+              </div>
+            </div>
+          }
+        </div>
+      }
+    </section>
+
+    <!-- Exam Integrity (Strictly NO Excel Export) -->
+    <section
+      data-testid="hub-exam-integrity"
+      class="lg:col-span-6 rounded-2xl border border-surface-border bg-surface-card p-5 space-y-4"
+    >
+      <div class="flex items-center justify-between gap-3">
+        <div class="text-start space-y-0.5">
+          <h3 class="text-sm sm:text-base font-semibold text-text-primary flex items-center gap-2">
+            <app-icon name="shield" [size]="18" [strokeWidth]="1.75" className="text-brand-primary dark:text-brand-accent" />
+            <span>{{ langService.isArabic() ? 'مراقبة نزاهة الاختبارات' : 'Exam Integrity Log' }}</span>
+          </h3>
+          <p class="text-xs text-text-secondary">
+            {{ langService.isArabic() ? 'رصد الخروج من الصفحة أو الحل فائق السرعة أو تعديل التوقيت' : 'Tab switches, fast-solve flags, and clock anomalies' }}
+          </p>
+        </div>
+        <span class="px-2.5 py-1 rounded-lg border border-surface-border bg-surface-bg text-xs font-numeric font-semibold text-text-secondary">
+          {{ examIntegrity().length }}
+        </span>
+      </div>
+
+      @if (examIntegrity().length === 0) {
+        <div class="py-8 px-4 rounded-xl border border-dashed border-surface-border bg-surface-bg/50 text-center text-xs text-text-muted">
+          {{ langService.isArabic() ? 'لا توجد تنبيهات نزاهة مرصودة في هذا النطاق' : 'No integrity anomalies flagged' }}
+        </div>
+      } @else {
+        <!-- Segmented Integrity Flags Chart -->
+        <div class="space-y-2" data-testid="integrity-breakdown-bar">
+          <div class="h-2.5 w-full rounded-full bg-surface-border/50 overflow-hidden flex gap-0.5">
+            @for (seg of integrityBreakdown(); track seg.key) {
+              <div
+                class="h-full transition-[width] duration-300"
+                [style.width.%]="seg.pct"
+                [style.background-color]="seg.color"
+              ></div>
+            }
+          </div>
+          <div class="flex flex-wrap items-center gap-3 text-xs text-text-secondary">
+            @for (seg of integrityBreakdown(); track seg.key) {
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full" [style.background-color]="seg.color" aria-hidden="true"></span>
+                <span>{{ seg.label }}</span>
+                <strong class="font-numeric text-text-primary">{{ seg.count }}</strong>
+              </span>
+            }
+          </div>
+        </div>
+
+        <div class="max-h-72 overflow-y-auto custom-scrollbar divide-y divide-surface-border/60 rounded-xl border border-surface-border bg-surface-bg/50">
+          @for (item of examIntegrity(); track item.submissionId) {
+            <div class="p-4 flex items-start justify-between gap-3 text-xs">
+              <div class="min-w-0 text-start space-y-1">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="font-semibold text-text-primary truncate">{{ item.studentName }}</span>
+                  <span class="font-numeric text-xs px-2 py-0.5 rounded-md border border-surface-border bg-surface-card text-text-secondary">
+                    <bdi dir="ltr">{{ item.studentHaCode }}</bdi>
+                  </span>
+                </div>
+                <p class="text-xs text-text-secondary truncate">{{ item.assessmentTitleAr }}</p>
+                <div class="flex items-center gap-1.5 flex-wrap pt-0.5">
+                  @if (item.tabSwitchCount > 0) {
+                    <span class="px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-700 dark:text-amber-400 text-xs">
+                      {{ langService.isArabic() ? 'مغادرة نافذة:' : 'Tab switch:' }}
+                      <span class="font-numeric">{{ item.tabSwitchCount }}</span>
+                    </span>
+                  }
+                  @if (item.isSuspiciousFastSolve) {
+                    <span class="px-2 py-0.5 rounded-md bg-rose-500/10 text-rose-700 dark:text-rose-400 text-xs">
+                      {{ langService.isArabic() ? 'حل فائق السرعة' : 'Fast solve' }}
+                    </span>
+                  }
+                  @if (item.clockTamperDetected) {
+                    <span class="px-2 py-0.5 rounded-md bg-rose-500/10 text-rose-700 dark:text-rose-400 text-xs">
+                      {{ langService.isArabic() ? 'عدم تطابق التوقيت' : 'Clock tamper' }}
+                    </span>
+                  }
+                </div>
+              </div>
+
+              <span class="text-xs font-numeric text-text-muted shrink-0">
+                {{ formatDuration(item.elapsedTimeSec) }}
+              </span>
+            </div>
+          }
+        </div>
+      }
+    </section>
+  </div>
+</div>

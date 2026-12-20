@@ -90,6 +90,7 @@
             (tabRequested)="setTab($event)"
             (deviceApproved)="onDeviceApproved($event)"
             (deviceRejected)="onDeviceRejected($event)"
+            (socialProofToggled)="onSocialProofToggled($event)"
           />
         }
 
@@ -163,6 +164,20 @@
               (studentsReloadRequested)="onStudentsReloadRequested()"
               (deviceApproved)="onDeviceApproved($event, true)"
               (deviceRejected)="onDeviceRejected($event, true)"
+              (toastTriggered)="triggerToast($event.text, $event.type)"
+            />
+          } @placeholder {
+            <div class="p-6 rounded-3xl border border-surface-border bg-surface-card min-h-[420px] flex items-center justify-center">
+              <div class="w-8 h-8 rounded-full border-2 border-brand-primary border-t-transparent animate-spin"></div>
+            </div>
+          }
+        }
+
+        <!-- TAB 4b: Live Groups, Renewal Tracking & 15-Second Attendance -->
+        @case ('live_groups') {
+          @defer (on immediate) {
+            <app-live-groups-studio
+              [studentsList]="studentsList()"
               (toastTriggered)="triggerToast($event.text, $event.type)"
             />
           } @placeholder {

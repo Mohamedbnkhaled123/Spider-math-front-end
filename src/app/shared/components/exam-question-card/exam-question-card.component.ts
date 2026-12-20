@@ -13,10 +13,18 @@ import {
 import { CommonModule } from '@angular/common';
 import { AppIconComponent } from '../app-icon/app-icon.component';
 import { MathFormulaComponent } from '../math-formula/math-formula.component';
+import { QuestionStemHighlighterComponent } from './question-stem-highlighter/question-stem-highlighter.component';
 import { ImageCompressorUploaderComponent } from '../image-compressor-uploader/image-compressor-uploader.component';
 import { ImageLightboxModalComponent } from '../image-lightbox-modal/image-lightbox-modal.component';
 import { ProgressiveBlurImgDirective } from '../../directives/progressive-blur-img.directive';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
+import {
+  clearHighlightsForQuestion,
+  readExamStudyToolsState,
+  setHighlightedTokensForQuestion,
+  toggleCrossedOutOption,
+  uncrossOption
+} from '../../utils/exam-study-tools.util';
 
 export type ExamQuestionCardType = 'MCQ' | 'INPUT_TEXT' | 'ESSAY' | 'ESSAY_PHOTO';
 
@@ -32,6 +40,7 @@ export interface IExamQuestionOption {
     CommonModule,
     AppIconComponent,
     MathFormulaComponent,
+    QuestionStemHighlighterComponent,
     ImageCompressorUploaderComponent,
     ImageLightboxModalComponent,
     ProgressiveBlurImgDirective
@@ -63,6 +72,8 @@ export class ExamQuestionCardComponent {
   readonly warningMessage = input<string | null>(null);
   readonly maxEssayPhotos = input<number>(2);
   readonly testIdPrefix = input<string>('exam');
+  readonly attemptToolsKey = input<string | null>(null);
+  readonly enableStudyTools = input<boolean>(true);
 
   readonly optionSelected = output<number>();
   readonly optionCleared = output<void>();
@@ -74,8 +85,23 @@ export class ExamQuestionCardComponent {
   readonly isQuestionImageLoaded = signal<boolean>(false);
   readonly isQuestionImageError = signal<boolean>(false);
   readonly questionImgEl = viewChild<ElementRef<HTMLImageElement>>('questionImgEl');
+  readonly crossedOutIndices = signal<number[]>([]);
+  readonly highlightedTokenIndices = signal<number[]>([]);
+
+  readonly resolvedToolsKey = computed<string>(() => {
+    const key = (this.attemptToolsKey() || '').trim();
+    return key || `ephemeral_${this.testIdPrefix()}`;
+  });
 
   constructor() {
+    effect(() => {
+      const qId = this.questionId();
+      const toolsKey = this.resolvedToolsKey();
+      const state = readExamStudyToolsState(toolsKey);
+      this.crossedOutIndices.set(state.crossedOutOptions[qId] ?? []);
+      this.highlightedTokenIndices.set(state.highlightedTokens[qId] ?? []);
+    });
+
     effect(() => {
       const url = this.questionImageUrl();
       this.isQuestionImageLoaded.set(false);
@@ -115,7 +141,39 @@ export class ExamQuestionCardComponent {
     return this.selectedOptionIndex() === optionIndex;
   }
 
+  isOptionCrossedOut(optionIndex: number): boolean {
+    return this.crossedOutIndices().includes(optionIndex);
+  }
+
+  onToggleCrossOut(optionIndex: number, event: Event): void {
+    event.stopPropagation();
+    if (!this.enableStudyTools()) return;
+    const next = toggleCrossedOutOption(this.resolvedToolsKey(), this.questionId(), optionIndex);
+    this.crossedOutIndices.set(next);
+    if (next.includes(optionIndex) && this.isOptionSelected(optionIndex)) {
+      this.optionCleared.emit();
+    }
+  }
+
+  onHighlightsChanged(indices: number[]): void {
+    const next = setHighlightedTokensForQuestion(
+      this.resolvedToolsKey(),
+      this.questionId(),
+      indices
+    );
+    this.highlightedTokenIndices.set(next);
+  }
+
+  onHighlightsCleared(): void {
+    clearHighlightsForQuestion(this.resolvedToolsKey(), this.questionId());
+    this.highlightedTokenIndices.set([]);
+  }
+
   onSelectOption(optionIndex: number): void {
+    if (this.isOptionCrossedOut(optionIndex)) {
+      const next = uncrossOption(this.resolvedToolsKey(), this.questionId(), optionIndex);
+      this.crossedOutIndices.set(next);
+    }
     this.optionSelected.emit(optionIndex);
   }
 

@@ -7,6 +7,11 @@ import {
   IGradeOption,
   IHonorBoardEntry
 } from '@core/models';
+import {
+  IDailyMotivationalMessage,
+  IPublicSocialProofResponse,
+  IResolvedDailyMessage
+} from './analytics.models';
 
 export interface ITermTreeItem {
   term: AcademicTermCode;
@@ -202,6 +207,10 @@ export interface IPublicLandingData {
   landingUnitIds?: string[];
   activeGrades?: string[];
   curriculaTracks?: ICurriculumTrackItemData[];
+  showPublicSocialProof?: boolean;
+  dailyMotivationalMessages?: IDailyMotivationalMessage[];
+  todayMotivationalMessage?: IResolvedDailyMessage | null;
+  publicSocialProof?: IPublicSocialProofResponse | null;
 }
 
 export interface IPlacementQuestionOption {
@@ -260,6 +269,12 @@ export interface ISubmitPlacementPayload {
     textAnswer?: string;
     uploadedImageUrls?: string[];
   }>;
+  question_timings?: Array<{
+    question_id: string;
+    time_spent_sec: number;
+  }>;
+  tab_switch_count?: number;
+  last_tab_switch_at?: string | null;
 }
 
 export interface ISubmitPlacementResult {

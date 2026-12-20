@@ -1,3 +1,4 @@
+import { Observable } from 'rxjs';
 import {
   AcademicTermCode,
   CurriculumCode,
@@ -16,7 +17,8 @@ import {
 import { ExamTimerUrgencyState } from '../../../shared/components/exam-timer-badge/exam-timer-badge.component';
 import {
   IPendingPlacementResult,
-  buildPlacementResultReturnUrl
+  buildPlacementResultReturnUrl,
+  isValidMongoObjectId
 } from '../../../core/utils/pending-placement.util';
 import { IPlacementFinalResult } from './placement-result-report/placement-result-report.component';
 
@@ -341,4 +343,155 @@ export function mapPlacementResultSnapshot(res: PlacementResultPayload): IPlacem
     totalQuestions: res.totalQuestions
   };
 }
+
+export function buildPlacementAttemptToolsKey(
+  assessmentId: string | undefined,
+  curriculum: string,
+  gradeLevel: string,
+  term: string
+): string {
+  return assessmentId
+    ? `placement_${assessmentId}`
+    : `placement_${curriculum}_${gradeLevel}_${term}`;
+}
+
+export function resolvePlacementRouteTrackSelection(
+  params: Record<string, any>,
+  currentCurriculum: CurriculumCode,
+  isAuthenticatedUser: boolean,
+  student?: { curriculum?: string | null; grade_level?: string | null; academic_term?: string | null } | null
+): {
+  curriculum?: CurriculumCode;
+  gulfCountry?: PlacementGulfCountry;
+  intlDivision?: PlacementIntlDivision;
+  gradeLevel?: string;
+  hasExplicitOrUserGrade: boolean;
+  term?: AcademicTermCode;
+} {
+  const defaultCurriculum = (
+    isAuthenticatedUser && student?.curriculum ? student.curriculum : currentCurriculum
+  ) as CurriculumCode;
+  const parsed = parsePlacementGuestQueryParams(params, defaultCurriculum);
+
+  const curriculum =
+    parsed.curriculum ?? (isAuthenticatedUser && student?.curriculum ? (student.curriculum as CurriculumCode) : undefined);
+
+  let gradeLevel: string | undefined;
+  let hasExplicitOrUserGrade = false;
+  if (parsed.gradeLevel) {
+    gradeLevel = parsed.gradeLevel;
+    hasExplicitOrUserGrade = true;
+  } else if (isAuthenticatedUser && student?.grade_level && !parsed.curriculum) {
+    gradeLevel = student.grade_level;
+    hasExplicitOrUserGrade = true;
+  }
+
+  const term =
+    parsed.term ?? (isAuthenticatedUser && student?.academic_term ? (student.academic_term as AcademicTermCode) : undefined);
+
+  return {
+    curriculum,
+    gulfCountry: parsed.gulfCountry,
+    intlDivision: parsed.intlDivision,
+    gradeLevel,
+    hasExplicitOrUserGrade,
+    term
+  };
+}
+
+export function scrollWindowToTop(isBrowser: boolean, smooth: boolean = true): void {
+  if (isBrowser && typeof window !== 'undefined') {
+    window.scrollTo({ top: 0, left: 0, behavior: smooth ? 'smooth' : 'auto' });
+  }
+}
+
+export function scrollToActiveQuestionElement(
+  isBrowser: boolean,
+  getElement: () => HTMLElement | undefined,
+  smooth: boolean = true
+): void {
+  if (!isBrowser || typeof requestAnimationFrame === 'undefined') return;
+  requestAnimationFrame(() => {
+    const el = getElement();
+    if (!el) {
+      scrollWindowToTop(isBrowser, smooth);
+      return;
+    }
+    const top = el.getBoundingClientRect().top + window.scrollY - 84;
+    window.scrollTo({ top: Math.max(0, top), left: 0, behavior: smooth ? 'smooth' : 'auto' });
+  });
+}
+
+export interface IPlacementRestoreDeps {
+  queryAttemptId: string | undefined;
+  pending: IPendingPlacementResult | null;
+  clearTimer: () => void;
+  setLoading: (loading: boolean) => void;
+  applyResult: (res: PlacementResultPayload, shouldScrollTop: boolean) => void;
+  updateFinalResult: (snapshot: IPlacementFinalResult) => void;
+  fallbackToExam: () => void;
+  claimAttempt: (attemptId: string, unlockToken?: string) => Observable<ISubmitPlacementResult | null>;
+  getMyAttempt: () => Observable<ISubmitPlacementResult | null>;
+}
+
+export function restoreAuthenticatedPlacementAttempt(deps: IPlacementRestoreDeps): void {
+  deps.clearTimer();
+  const { queryAttemptId, pending } = deps;
+
+  if (pending && (!queryAttemptId || pending.attemptId === queryAttemptId)) {
+    const needsServerScore = pending.isLocked || pending.score == null || pending.percentage == null;
+    if (needsServerScore && isValidMongoObjectId(pending.attemptId)) {
+      deps.setLoading(true);
+      deps.claimAttempt(pending.attemptId, pending.unlockToken).subscribe((claimed) => {
+        if (claimed) deps.applyResult(claimed, true);
+        else deps.fallbackToExam();
+      });
+      return;
+    }
+    deps.applyResult(pending, true);
+    if (isValidMongoObjectId(pending.attemptId)) {
+      deps.claimAttempt(pending.attemptId, pending.unlockToken).subscribe((claimed) => {
+        if (claimed?.score != null && claimed.percentage != null) {
+          deps.updateFinalResult(mapPlacementResultSnapshot(claimed));
+        }
+      });
+    }
+    return;
+  }
+
+  const request$ = isValidMongoObjectId(queryAttemptId)
+    ? deps.claimAttempt(queryAttemptId!, pending?.unlockToken)
+    : deps.getMyAttempt();
+
+  deps.setLoading(true);
+  request$.subscribe((restored) => {
+    if (restored) deps.applyResult(restored, true);
+    else deps.fallbackToExam();
+  });
+}
+
+export function resolveAvailablePlacementGrades(
+  curriculum: CurriculumCode,
+  selectedGulfCountry: PlacementGulfCountry,
+  selectedIntlDivision: PlacementIntlDivision,
+  selectedCode: string,
+  getGrades: (curr: CurriculumCode, activeOnly: boolean, subFilter?: string) => readonly any[]
+): readonly any[] {
+  const subFilter =
+    curriculum === 'GULF'
+      ? selectedGulfCountry
+      : curriculum === 'INTERNATIONAL'
+        ? selectedIntlDivision
+        : undefined;
+  const activeGrades = getGrades(curriculum, true, subFilter);
+  if (!selectedCode || activeGrades.some((g) => g.code === selectedCode)) {
+    return activeGrades;
+  }
+  const allGrades = getGrades(curriculum, false, subFilter);
+  const matchedSelected = allGrades.find((g) => g.code === selectedCode);
+  return matchedSelected ? [...activeGrades, matchedSelected] : activeGrades;
+}
+
+
+
 

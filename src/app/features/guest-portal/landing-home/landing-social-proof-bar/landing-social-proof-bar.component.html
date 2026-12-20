@@ -1,0 +1,34 @@
+@if (isVisible()) {
+  <section
+    data-testid="landing-social-proof-bar"
+    [attr.aria-label]="langService.isArabic() ? 'مؤشرات نشاط المنصة' : 'Platform activity metrics'"
+    class="landing-social-proof-bar w-full border-b border-surface-border bg-surface-bg/70 py-6 sm:py-8"
+  >
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        @for (item of metrics(); track item.key) {
+          <article
+            [attr.data-testid]="'social-proof-metric-' + item.key"
+            class="rounded-2xl border border-surface-border bg-surface-card p-4 sm:px-5 sm:py-4 flex items-center gap-3 text-start"
+          >
+            <span
+              class="w-9 h-9 rounded-xl border border-surface-border bg-surface-bg text-text-muted flex items-center justify-center shrink-0"
+              aria-hidden="true"
+            >
+              <app-icon [name]="item.icon" [size]="16" [strokeWidth]="1.75" />
+            </span>
+
+            <div class="min-w-0">
+              <div class="text-lg sm:text-xl font-semibold font-numeric text-text-primary leading-tight">
+                {{ formatCount(item.value) }}
+              </div>
+              <div class="text-xs font-medium text-text-secondary truncate mt-1">
+                {{ langService.isArabic() ? item.labelAr : item.labelEn }}
+              </div>
+            </div>
+          </article>
+        }
+      </div>
+    </div>
+  </section>
+}

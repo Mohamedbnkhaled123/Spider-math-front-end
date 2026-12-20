@@ -1,0 +1,354 @@
+<div class="mistake-bank-page max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-8 space-y-6 sm:space-y-8">
+  @if (activePracticeSession(); as session) {
+    <app-mistake-retake-runner
+      [session]="session"
+      (closed)="onPracticeRunnerClosed($event)"
+    />
+  } @else {
+    <!-- Header Bar -->
+    <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-surface-border">
+      <div class="space-y-1.5">
+        <div class="flex items-center gap-2">
+          <a
+            routerLink="/student"
+            class="px-3 py-1.5 rounded-xl border border-surface-border bg-surface-card hover:border-brand-accent text-xs font-bold text-text-primary inline-flex items-center gap-1.5 transition-all"
+          >
+            <app-icon [name]="langService.isArabic() ? 'arrow-right' : 'arrow-left'" [size]="14" />
+            <span>{{ langService.isArabic() ? 'لوحة المذاكرة' : 'Dashboard' }}</span>
+          </a>
+          <span class="px-2.5 py-1 rounded-full text-[11px] font-black bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
+            {{ langService.isArabic() ? 'مراجعة ذكية' : 'Smart Review' }}
+          </span>
+        </div>
+
+        <h1 class="text-2xl sm:text-3xl font-black text-text-primary tracking-tight font-academic-serif">
+          {{ langService.isArabic() ? 'بنك الأخطاء والتدريب المخصص' : 'Mistake Bank & Custom Retake' }}
+        </h1>
+        <p class="text-xs sm:text-sm text-text-secondary">
+          {{ langService.isArabic()
+            ? 'اختر الكويزات أو فروع الرياضيات التي تريد التدرب على أخطائها وأعد حلها بالحل النموذجي بالخطوات.'
+            : 'Filter mistakes by quiz/homework or math topic and start a custom retake with step-by-step model answers.' }}
+        </p>
+      </div>
+
+      <button
+        type="button"
+        data-testid="mistake-bank-start-retake-btn"
+        (click)="startCustomRetake()"
+        [disabled]="isLoading() || isStartingPractice() || practiceEligibleCount() === 0"
+        class="btn-gold-metallic h-12 px-6 rounded-2xl font-black text-xs sm:text-sm shadow-gold-glow hover:opacity-95 transition-all inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
+      >
+        <app-icon [name]="isStartingPractice() ? 'loader' : 'play-circle'" [size]="18" [className]="isStartingPractice() ? 'animate-spin' : ''" />
+        <span>
+          {{ langService.isArabic() ? 'تدريب على الأخطاء المحددة' : 'Start Custom Retake' }}
+          @if (practiceEligibleCount() > 0) {
+            ({{ practiceEligibleCount() }})
+          }
+        </span>
+      </button>
+    </header>
+
+    <!-- Summary Bar: Active Mistakes, Mastered Mistakes, Attempt 1 vs Retake Improvement % -->
+    <section data-testid="mistake-bank-summary-bar" class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div class="spider-rim-glass-card p-5 rounded-2xl flex items-center justify-between gap-3">
+        <div>
+          <span class="text-xs font-bold text-text-secondary block mb-1">
+            {{ langService.isArabic() ? 'الأخطاء النشطة' : 'Active Mistakes' }}
+          </span>
+          <span data-testid="mistake-summary-active" class="text-2xl sm:text-3xl font-black font-numeric text-rose-500">
+            {{ summary().activeCount }}
+          </span>
+          <p class="text-[11px] text-text-muted mt-1">
+            {{ langService.isArabic() ? 'أسئلة تنتظر إتقانك' : 'Questions awaiting mastery' }}
+          </p>
+        </div>
+        <span class="w-11 h-11 rounded-2xl bg-rose-500/10 text-rose-500 flex items-center justify-center shrink-0">
+          <app-icon name="alert-circle" [size]="22" />
+        </span>
+      </div>
+
+      <div class="spider-rim-glass-card p-5 rounded-2xl flex items-center justify-between gap-3">
+        <div>
+          <span class="text-xs font-bold text-text-secondary block mb-1">
+            {{ langService.isArabic() ? 'أخطاء تم إتقانها' : 'Mastered Mistakes' }}
+          </span>
+          <span data-testid="mistake-summary-mastered" class="text-2xl sm:text-3xl font-black font-numeric text-emerald-500">
+            {{ summary().masteredCount }}
+          </span>
+          <p class="text-[11px] text-text-muted mt-1">
+            {{ langService.isArabic() ? ('من إجمالي ' + summary().totalCount + ' خطأ مسجل') : ('of ' + summary().totalCount + ' total logged') }}
+          </p>
+        </div>
+        <span class="w-11 h-11 rounded-2xl bg-emerald-500/10 text-emerald-500 flex items-center justify-center shrink-0">
+          <app-icon name="check-circle" [size]="22" />
+        </span>
+      </div>
+
+      <div class="spider-rim-glass-card p-5 rounded-2xl flex items-center justify-between gap-3">
+        <div>
+          <span class="text-xs font-bold text-text-secondary block mb-1">
+            {{ langService.isArabic() ? 'تحسن الإعادة مقارنة بالمحاولة 1' : 'Attempt 1 vs Retake Improvement' }}
+          </span>
+          <div class="flex items-baseline gap-2">
+            <span data-testid="mistake-summary-improvement" class="text-2xl sm:text-3xl font-black font-numeric text-brand-primary dark:text-brand-accent">
+              +{{ summary().retakeImprovementPct }}%
+            </span>
+            <span class="text-[11px] font-numeric font-bold text-text-muted">
+              ({{ summary().attempt1AccuracyPct }}% &rarr; {{ summary().retakeMasteryPct }}%)
+            </span>
+          </div>
+          <p class="text-[11px] text-text-muted mt-1">
+            {{ langService.isArabic() ? (summary().totalRetakeAttempts + ' محاولات تدريب مسجلة') : (summary().totalRetakeAttempts + ' practice attempts') }}
+          </p>
+        </div>
+        <span class="w-11 h-11 rounded-2xl bg-amber-500/10 text-amber-500 flex items-center justify-center shrink-0">
+          <app-icon name="award" [size]="22" />
+        </span>
+      </div>
+    </section>
+
+    @if (errorMessage()) {
+      <div class="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-600 text-xs font-bold flex items-center gap-2">
+        <app-icon name="alert-triangle" [size]="16" />
+        <span>{{ errorMessage() }}</span>
+      </div>
+    }
+
+    @if (isLoading()) {
+      <div class="space-y-4 animate-pulse">
+        <div class="h-24 rounded-2xl skeleton-shimmer"></div>
+        <div class="h-36 rounded-2xl skeleton-shimmer"></div>
+        <div class="h-36 rounded-2xl skeleton-shimmer"></div>
+      </div>
+    } @else if (summary().totalCount === 0) {
+      <div data-testid="mistake-bank-empty-state" class="p-10 sm:p-14 rounded-3xl spider-rim-glass-card text-center max-w-2xl mx-auto space-y-4">
+        <div class="w-16 h-16 rounded-2xl bg-emerald-500/10 text-emerald-500 flex items-center justify-center mx-auto">
+          <app-icon name="check-circle" [size]="32" />
+        </div>
+        <h2 class="text-xl font-black text-text-primary">
+          {{ langService.isArabic() ? 'بنك الأخطاء نظيف تماماً!' : 'Your Mistake Bank is Empty!' }}
+        </h2>
+        <p class="text-xs sm:text-sm text-text-secondary max-w-md mx-auto leading-relaxed">
+          {{ langService.isArabic()
+            ? 'أي سؤال تخطئ فيه في الكويزات أو الواجبات بعد إعلان نتيجتها سيظهر هنا تلقائياً لتتمكن من إعادة التدرب عليه.'
+            : 'Any question you miss in quizzes or homework will automatically appear here once results are revealed.' }}
+        </p>
+        <a
+          routerLink="/student/quizzes"
+          class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-xs text-white bg-brand-primary hover:bg-brand-primary-hover transition-all"
+        >
+          <app-icon name="target" [size]="15" />
+          <span>{{ langService.isArabic() ? 'استعراض الكويزات' : 'Browse Quizzes' }}</span>
+        </a>
+      </div>
+    } @else {
+      <!-- Filter Panel: Status Tabs + Quiz Multi-Select Checkboxes + Math Topic Multi-Select Pills -->
+      <section class="p-5 sm:p-6 rounded-3xl spider-rim-glass-card space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              data-testid="mistake-status-all"
+              (click)="setStatusFilter('ALL')"
+              class="px-3.5 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer"
+              [class.bg-brand-primary]="statusFilter() === 'ALL'"
+              [class.text-white]="statusFilter() === 'ALL'"
+              [class.border-brand-primary]="statusFilter() === 'ALL'"
+              [class.bg-surface-bg]="statusFilter() !== 'ALL'"
+              [class.border-surface-border]="statusFilter() !== 'ALL'"
+              [class.text-text-secondary]="statusFilter() !== 'ALL'"
+            >
+              {{ langService.isArabic() ? ('الكل (' + summary().totalCount + ')') : ('All (' + summary().totalCount + ')') }}
+            </button>
+
+            <button
+              type="button"
+              data-testid="mistake-status-active"
+              (click)="setStatusFilter('ACTIVE')"
+              class="px-3.5 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer"
+              [class.bg-rose-500]="statusFilter() === 'ACTIVE'"
+              [class.text-white]="statusFilter() === 'ACTIVE'"
+              [class.border-rose-500]="statusFilter() === 'ACTIVE'"
+              [class.bg-surface-bg]="statusFilter() !== 'ACTIVE'"
+              [class.border-surface-border]="statusFilter() !== 'ACTIVE'"
+              [class.text-text-secondary]="statusFilter() !== 'ACTIVE'"
+            >
+              {{ langService.isArabic() ? ('النشطة (' + summary().activeCount + ')') : ('Active (' + summary().activeCount + ')') }}
+            </button>
+
+            <button
+              type="button"
+              data-testid="mistake-status-mastered"
+              (click)="setStatusFilter('MASTERED')"
+              class="px-3.5 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer"
+              [class.bg-emerald-600]="statusFilter() === 'MASTERED'"
+              [class.text-white]="statusFilter() === 'MASTERED'"
+              [class.border-emerald-600]="statusFilter() === 'MASTERED'"
+              [class.bg-surface-bg]="statusFilter() !== 'MASTERED'"
+              [class.border-surface-border]="statusFilter() !== 'MASTERED'"
+              [class.text-text-secondary]="statusFilter() !== 'MASTERED'"
+            >
+              {{ langService.isArabic() ? ('المتقَنة (' + summary().masteredCount + ')') : ('Mastered (' + summary().masteredCount + ')') }}
+            </button>
+          </div>
+
+          @if (hasActiveFilters()) {
+            <button
+              type="button"
+              (click)="clearAllFilters()"
+              class="text-xs font-bold text-rose-500 hover:underline inline-flex items-center gap-1 cursor-pointer"
+            >
+              <app-icon name="x" [size]="13" />
+              <span>{{ langService.isArabic() ? 'مسح الفلاتر' : 'Clear Filters' }}</span>
+            </button>
+          }
+        </div>
+
+        <!-- Multi-Select Filter Pills by Quiz / Homework -->
+        @if (byAssessment().length > 0) {
+          <div class="space-y-2">
+            <h2 class="text-xs font-black text-text-secondary flex items-center gap-1.5">
+              <app-icon name="file-text" [size]="14" className="text-brand-primary" />
+              <span>{{ langService.isArabic() ? 'تصفية حسب الكويز أو الواجب (اختيار متعدد):' : 'Filter by Quiz / Homework (Multi-Select):' }}</span>
+            </h2>
+            <div class="flex flex-wrap gap-2">
+              @for (group of byAssessment(); track group.assessmentId) {
+                <label
+                  data-testid="mistake-quiz-filter-pill"
+                  class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer transition-all select-none"
+                  [class.border-brand-primary]="isAssessmentSelected(group.assessmentId)"
+                  [class.bg-brand-primary/10]="isAssessmentSelected(group.assessmentId)"
+                  [class.text-brand-primary]="isAssessmentSelected(group.assessmentId)"
+                  [class.border-surface-border]="!isAssessmentSelected(group.assessmentId)"
+                  [class.bg-surface-bg]="!isAssessmentSelected(group.assessmentId)"
+                  [class.text-text-primary]="!isAssessmentSelected(group.assessmentId)"
+                >
+                  <input
+                    type="checkbox"
+                    [checked]="isAssessmentSelected(group.assessmentId)"
+                    (change)="toggleAssessmentSelection(group.assessmentId)"
+                    class="rounded border-surface-border accent-brand-primary cursor-pointer"
+                  />
+                  <span>{{ langService.isArabic() ? group.titleAr : (group.titleEn || group.titleAr) }}</span>
+                  <span class="px-1.5 py-0.5 rounded-md bg-surface-card border border-surface-border font-numeric text-[10px]">
+                    {{ group.activeCount }}/{{ group.totalCount }}
+                  </span>
+                </label>
+              }
+            </div>
+          </div>
+        }
+
+        <!-- Multi-Select Filter Pills by Math Topic / Branch -->
+        @if (byTopic().length > 0) {
+          <div class="space-y-2">
+            <h2 class="text-xs font-black text-text-secondary flex items-center gap-1.5">
+              <app-icon name="grid" [size]="14" className="text-amber-500" />
+              <span>{{ langService.isArabic() ? 'تصفية حسب فرع الرياضيات (اختيار متعدد):' : 'Filter by Math Topic (Multi-Select):' }}</span>
+            </h2>
+            <div class="flex flex-wrap gap-2">
+              @for (topic of byTopic(); track topic.topicKey) {
+                <label
+                  data-testid="mistake-topic-filter-pill"
+                  class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer transition-all select-none"
+                  [class.border-amber-500]="isTopicSelected(topic.topicKey)"
+                  [class.bg-amber-500/15]="isTopicSelected(topic.topicKey)"
+                  [class.text-amber-700]="isTopicSelected(topic.topicKey)"
+                  [class.dark:text-amber-300]="isTopicSelected(topic.topicKey)"
+                  [class.border-surface-border]="!isTopicSelected(topic.topicKey)"
+                  [class.bg-surface-bg]="!isTopicSelected(topic.topicKey)"
+                  [class.text-text-primary]="!isTopicSelected(topic.topicKey)"
+                >
+                  <input
+                    type="checkbox"
+                    [checked]="isTopicSelected(topic.topicKey)"
+                    (change)="toggleTopicSelection(topic.topicKey)"
+                    class="rounded border-surface-border accent-amber-500 cursor-pointer"
+                  />
+                  <span>{{ langService.isArabic() ? topic.nameAr : topic.nameEn }}</span>
+                  <span class="px-1.5 py-0.5 rounded-md bg-surface-card border border-surface-border font-numeric text-[10px]">
+                    {{ topic.activeCount }}/{{ topic.totalCount }}
+                  </span>
+                </label>
+              }
+            </div>
+          </div>
+        }
+      </section>
+
+      <!-- Filtered Mistakes List -->
+      @if (filteredItems().length === 0) {
+        <div class="p-8 rounded-2xl border border-surface-border bg-surface-card text-center space-y-3">
+          <p class="text-sm font-bold text-text-primary">
+            {{ langService.isArabic() ? 'لا توجد أخطاء مطابقة للفلاتر الحالية.' : 'No mistakes match the selected filters.' }}
+          </p>
+          <button
+            type="button"
+            (click)="clearAllFilters()"
+            class="px-4 py-2 rounded-xl border border-surface-border text-xs font-bold text-brand-primary cursor-pointer"
+          >
+            {{ langService.isArabic() ? 'إظهار جميع الأخطاء' : 'Show All Mistakes' }}
+          </button>
+        </div>
+      } @else {
+        <section class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          @for (item of filteredItems(); track item.mistakeId) {
+            <article
+              data-testid="mistake-bank-item-card"
+              class="p-5 rounded-2xl border bg-surface-card flex flex-col justify-between gap-4 transition-all hover:border-brand-accent/60"
+              [class.border-emerald-500/35]="item.status === 'MASTERED'"
+              [class.border-surface-border]="item.status !== 'MASTERED'"
+            >
+              <div class="space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="px-2.5 py-0.5 rounded-lg text-[11px] font-bold bg-brand-primary/10 text-brand-primary">
+                      {{ getAssessmentTypeLabel(item.assessmentType) }}:
+                      {{ langService.isArabic() ? item.assessmentTitleAr : (item.assessmentTitleEn || item.assessmentTitleAr) }}
+                    </span>
+                    <span class="px-2.5 py-0.5 rounded-lg text-[11px] font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400">
+                      {{ langService.isArabic() ? item.topicNameAr : item.topicNameEn }}
+                    </span>
+                  </div>
+
+                  <span
+                    class="px-2.5 py-0.5 rounded-full text-[11px] font-black"
+                    [class.bg-emerald-500/15]="item.status === 'MASTERED'"
+                    [class.text-emerald-600]="item.status === 'MASTERED'"
+                    [class.dark:text-emerald-400]="item.status === 'MASTERED'"
+                    [class.bg-rose-500/15]="item.status === 'ACTIVE'"
+                    [class.text-rose-500]="item.status === 'ACTIVE'"
+                  >
+                    {{ item.status === 'MASTERED'
+                      ? (langService.isArabic() ? 'تم إتقانه' : 'Mastered')
+                      : (langService.isArabic() ? 'نشط' : 'Active') }}
+                  </span>
+                </div>
+
+                <div class="text-sm font-bold text-text-primary leading-relaxed line-clamp-3">
+                  <app-math-formula [text]="item.questionText" />
+                </div>
+              </div>
+
+              <div class="flex items-center justify-between gap-2 pt-3 border-t border-surface-border/70 text-[11px] text-text-muted">
+                <span class="font-numeric font-bold">
+                  {{ langService.isArabic()
+                    ? ('محاولات التدريب: ' + item.attemptsCount)
+                    : ('Retake attempts: ' + item.attemptsCount) }}
+                </span>
+
+                <button
+                  type="button"
+                  (click)="startCustomRetake({ assessmentIds: [item.assessmentId], status: 'ALL' })"
+                  class="px-3 py-1 rounded-lg border border-surface-border bg-surface-bg hover:border-brand-primary text-text-primary hover:text-brand-primary font-bold transition-all cursor-pointer"
+                >
+                  {{ langService.isArabic() ? 'تدريب على أخطاء هذا الاختبار' : 'Practice This Quiz' }}
+                </button>
+              </div>
+            </article>
+          }
+        </section>
+      }
+    }
+  }
+</div>

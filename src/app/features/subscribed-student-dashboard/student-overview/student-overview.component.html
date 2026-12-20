@@ -47,6 +47,26 @@
             <app-icon name="home" [size]="13" className="text-brand-primary dark:text-brand-accent" />
             <span>{{ langService.isArabic() ? 'الصفحة الرئيسية' : 'Main Page' }}</span>
           </a>
+
+          <a
+            routerLink="/student/mistake-bank"
+            data-testid="overview-mistake-bank-link"
+            class="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-500/10 hover:bg-rose-500/15 border border-rose-500/25 text-rose-600 dark:text-rose-400 transition-all flex items-center gap-1.5 cursor-pointer shadow-sm"
+            [title]="langService.isArabic() ? 'مراجعة الأخطاء والتدريب عليها' : 'Review & practice missed questions'"
+          >
+            <app-icon name="alert-circle" [size]="13" />
+            <span>{{ langService.isArabic() ? 'بنك الأخطاء' : 'Mistake Bank' }}</span>
+          </a>
+
+          <a
+            routerLink="/student/analytics"
+            data-testid="overview-analytics-link"
+            class="px-2.5 py-1 rounded-full text-xs font-bold bg-surface-card hover:bg-surface-bg border border-surface-border hover:border-brand-primary/40 text-text-primary transition-colors flex items-center gap-1.5 cursor-pointer"
+            [title]="langService.isArabic() ? 'تحليل الأداء والتقدم الدراسي' : 'Academic performance analytics'"
+          >
+            <app-icon name="bar-chart-2" [size]="13" className="text-brand-primary dark:text-brand-accent" />
+            <span>{{ langService.isArabic() ? 'تحليل الأداء' : 'Analytics' }}</span>
+          </a>
         </div>
 
         <h1 class="text-2xl sm:text-3xl font-black text-text-primary tracking-tight font-academic-serif">
@@ -58,6 +78,8 @@
       </div>
     </div>
   </header>
+
+  <app-daily-motivational-banner [message]="dailyMessage()" />
 
   <!-- ========================================================================= -->
   <!-- 2. Academic Summary Metrics Bar (4 Responsive Metric Cards — 2x2 Mobile)  -->
@@ -210,6 +232,11 @@
       [isLoading]="isLoadingXpBreakdown()"
       [compact]="true"
     />
+  }
+
+  <!-- Live Attendance Card (Smart Visibility Rule: rendered strictly for active Live Group members only) -->
+  @if (liveAttendance(); as liveAtt) {
+    <app-live-attendance-card [summary]="liveAtt" role="STUDENT" />
   }
 
   <!-- ========================================================================= -->

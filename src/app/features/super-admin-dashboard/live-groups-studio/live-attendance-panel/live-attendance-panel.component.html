@@ -1,0 +1,179 @@
+<div data-testid="live-attendance-panel" class="space-y-4">
+  <!-- Controls Bar: Select Group + Date (defaults to Today) + Quick Save -->
+  <div class="spider-rim-glass-card rounded-2xl p-4 sm:p-5 border border-surface-border bg-surface-card space-y-4">
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
+      <div>
+        <label class="block text-xs font-bold text-text-secondary mb-1.5">
+          {{ langService.isArabic() ? 'مجموعة اللايف' : 'Live Group' }}
+        </label>
+        <select
+          data-testid="attendance-group-select"
+          [ngModel]="selectedGroupId()"
+          (ngModelChange)="onGroupChange($event)"
+          class="w-full px-3.5 py-2.5 rounded-xl bg-surface-bg border border-surface-border text-sm font-bold text-text-primary focus:outline-none focus:border-brand-primary"
+        >
+          @for (g of groups(); track g.id) {
+            <option [value]="g.id">{{ g.name }} — {{ g.scheduleLabel }}</option>
+          }
+        </select>
+      </div>
+
+      <div>
+        <label class="block text-xs font-bold text-text-secondary mb-1.5">
+          {{ langService.isArabic() ? 'تاريخ الحصة' : 'Session Date' }}
+        </label>
+        <input
+          type="date"
+          data-testid="attendance-date-input"
+          [ngModel]="selectedDateKey()"
+          (ngModelChange)="onDateChange($event)"
+          class="w-full px-3.5 py-2.5 rounded-xl bg-surface-bg border border-surface-border text-sm font-bold text-text-primary focus:outline-none focus:border-brand-primary"
+        />
+      </div>
+
+      <div class="flex items-center justify-end gap-2">
+        <button
+          type="button"
+          (click)="markAllPresent()"
+          [disabled]="entries().length === 0 || isSaving()"
+          class="px-3.5 py-2.5 rounded-xl border border-surface-border bg-surface-bg hover:border-emerald-500/50 text-xs font-bold text-text-primary cursor-pointer disabled:opacity-50"
+        >
+          {{ langService.isArabic() ? 'الكل حاضر' : 'All Present' }}
+        </button>
+
+        <button
+          type="button"
+          data-testid="save-attendance-btn"
+          (click)="saveAttendance()"
+          [disabled]="entries().length === 0 || isSaving()"
+          class="btn-gold-metallic px-5 py-2.5 rounded-xl text-slate-950 text-xs sm:text-sm font-black flex items-center gap-2 cursor-pointer disabled:opacity-50"
+        >
+          <app-icon [name]="isSaving() ? 'loader' : 'check'" [size]="15" [className]="isSaving() ? 'animate-spin' : ''" />
+          <span>{{ isSaving() ? (langService.isArabic() ? 'جاري الحفظ...' : 'Saving...') : (langService.isArabic() ? 'حفظ الحضور' : 'Save Attendance') }}</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Summary Counters + Instruction -->
+    <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-surface-border text-xs">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-bold">
+          {{ langService.isArabic() ? 'حاضر:' : 'Present:' }} {{ counts().present }}
+        </span>
+        <span class="px-2.5 py-1 rounded-full bg-rose-500/15 text-rose-600 dark:text-rose-400 font-bold">
+          {{ langService.isArabic() ? 'غائب:' : 'Absent:' }} {{ counts().absent }}
+        </span>
+        <span class="px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 font-bold">
+          {{ langService.isArabic() ? 'متأخر:' : 'Late:' }} {{ counts().late }}
+        </span>
+        <span class="px-2.5 py-1 rounded-full bg-sky-500/15 text-sky-600 dark:text-sky-400 font-bold">
+          {{ langService.isArabic() ? 'بعذر:' : 'Excused:' }} {{ counts().excused }}
+        </span>
+        @if (isAlreadySaved()) {
+          <span class="px-2.5 py-1 rounded-full bg-brand-primary/10 text-brand-primary font-bold">
+            {{ langService.isArabic() ? 'محفوظ مسبقاً لهذا التاريخ' : 'Saved for this date' }}
+          </span>
+        }
+      </div>
+
+      <p class="text-[11px] text-text-muted font-semibold">
+        {{
+          langService.isArabic()
+            ? 'اضغط على أي طالب لتبديل الحالة: حاضر -> غائب -> متأخر -> بعذر (يُرسل إشعار فوري لولي أمر الغائب فقط)'
+            : 'Tap any student row to cycle: Present -> Absent -> Late -> Excused (instant parent alert for Absent only)'
+        }}
+      </p>
+    </div>
+  </div>
+
+  <!-- Roster List -->
+  @if (isLoadingRoster()) {
+    <div class="p-10 rounded-2xl border border-surface-border bg-surface-card flex items-center justify-center">
+      <div class="w-8 h-8 rounded-full border-2 border-brand-primary border-t-transparent animate-spin"></div>
+    </div>
+  } @else if (groups().length === 0) {
+    <div class="p-10 rounded-2xl border border-surface-border bg-surface-card text-center text-sm text-text-muted font-bold">
+      {{ langService.isArabic() ? 'أنشئ مجموعة لايف وأضف طلاباً أولاً لتسجيل الحضور.' : 'Create a live group and add students first to record attendance.' }}
+    </div>
+  } @else if (entries().length === 0) {
+    <div class="p-10 rounded-2xl border border-surface-border bg-surface-card text-center text-sm text-text-muted font-bold">
+      {{ langService.isArabic() ? 'لا يوجد طلاب مضافون في هذه المجموعة حالياً.' : 'No active students in this live group yet.' }}
+    </div>
+  } @else {
+    <div class="space-y-2">
+      @for (row of entries(); track row.studentId; let idx = $index) {
+        <div
+          data-testid="attendance-student-row"
+          (click)="cycleStudentStatus(row.studentId)"
+          class="p-3.5 sm:p-4 rounded-2xl border bg-surface-card transition-all cursor-pointer select-none hover:shadow-md"
+          [class.border-emerald-500/35]="row.status === 'PRESENT'"
+          [class.border-rose-500/45]="row.status === 'ABSENT'"
+          [class.bg-rose-500/5]="row.status === 'ABSENT'"
+          [class.border-amber-500/45]="row.status === 'LATE'"
+          [class.bg-amber-500/5]="row.status === 'LATE'"
+          [class.border-sky-500/45]="row.status === 'EXCUSED'"
+          [class.bg-sky-500/5]="row.status === 'EXCUSED'"
+        >
+          <div class="flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="w-7 h-7 rounded-xl bg-surface-bg border border-surface-border text-xs font-mono font-bold text-text-muted flex items-center justify-center shrink-0">
+                {{ idx + 1 }}
+              </span>
+              <div class="min-w-0">
+                <div class="text-sm font-black text-text-primary truncate">{{ row.fullName }}</div>
+                <div class="text-[11px] font-mono text-text-muted">{{ row.studentCode || '—' }}</div>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                (click)="toggleNoteRow(row.studentId, $event)"
+                class="p-2 rounded-xl border border-surface-border bg-surface-bg text-text-muted hover:text-brand-primary hover:border-brand-primary/50 cursor-pointer"
+                [title]="langService.isArabic() ? 'إضافة ملاحظة' : 'Add note'"
+              >
+                <app-icon name="edit" [size]="13" />
+              </button>
+
+              <span
+                data-testid="attendance-status-pill"
+                class="min-w-[82px] text-center px-3.5 py-1.5 rounded-xl text-xs font-black border"
+                [class.bg-emerald-500/15]="row.status === 'PRESENT'"
+                [class.border-emerald-500/30]="row.status === 'PRESENT'"
+                [class.text-emerald-600]="row.status === 'PRESENT'"
+                [class.dark:text-emerald-400]="row.status === 'PRESENT'"
+                [class.bg-rose-500/15]="row.status === 'ABSENT'"
+                [class.border-rose-500/35]="row.status === 'ABSENT'"
+                [class.text-rose-600]="row.status === 'ABSENT'"
+                [class.dark:text-rose-400]="row.status === 'ABSENT'"
+                [class.bg-amber-500/15]="row.status === 'LATE'"
+                [class.border-amber-500/35]="row.status === 'LATE'"
+                [class.text-amber-600]="row.status === 'LATE'"
+                [class.dark:text-amber-400]="row.status === 'LATE'"
+                [class.bg-sky-500/15]="row.status === 'EXCUSED'"
+                [class.border-sky-500/35]="row.status === 'EXCUSED'"
+                [class.text-sky-600]="row.status === 'EXCUSED'"
+                [class.dark:text-sky-400]="row.status === 'EXCUSED'"
+              >
+                {{ statusLabel(row.status) }}
+              </span>
+            </div>
+          </div>
+
+          @if (expandedNoteStudentId() === row.studentId || row.note) {
+            <div class="mt-2.5 pt-2.5 border-t border-surface-border/60" (click)="$event.stopPropagation()">
+              <input
+                type="text"
+                [ngModel]="row.note"
+                (ngModelChange)="updateStudentNote(row.studentId, $event)"
+                maxlength="240"
+                [placeholder]="langService.isArabic() ? 'ملاحظة اختيارية عن الطالب في هذه الحصة...' : 'Optional session note...'"
+                class="w-full px-3 py-1.5 rounded-xl bg-surface-bg border border-surface-border text-xs text-text-primary focus:outline-none focus:border-brand-primary"
+              />
+            </div>
+          }
+        </div>
+      }
+    </div>
+  }
+</div>

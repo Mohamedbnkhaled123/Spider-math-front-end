@@ -37,6 +37,7 @@
             @case ('assessments') { {{ langService.isArabic() ? 'الامتحانات' : 'Exams' }} }
             @case ('grading') { {{ langService.isArabic() ? 'التصحيح' : 'Grading' }} }
             @case ('students') { {{ langService.isArabic() ? 'الطلاب' : 'Students' }} }
+            @case ('live_groups') { {{ langService.isArabic() ? 'اللايف' : 'Live' }} }
             @case ('leads_cms') { {{ langService.isArabic() ? 'المحتوى' : 'CMS' }} }
           }
         </span>
@@ -90,8 +91,8 @@
   <!-- Collapsible Section: Tab Grid + Tools Tray (< 1024px) -->
   @if (!isToolbarCollapsed()) {
     <div id="mobile-admin-toolbar-content" class="animate-fade-in">
-      <!-- Responsive Grid Tab Bar (No horizontal scrolling, cleanly stacked on mobile) -->
-      <div class="grid grid-cols-3 sm:grid-cols-6 gap-1.5 pt-2.5 text-xs font-bold w-full">
+      <!-- Responsive Grid Tab Bar (No horizontal scrolling, cleanly stacked on mobile/tablet) -->
+      <div class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-7 gap-1.5 pt-2.5 text-xs font-bold w-full">
         <button
           type="button"
           (click)="selectTab('analytics')"
@@ -177,6 +178,22 @@
         >
           <app-icon name="user" [size]="14" />
           <span class="truncate">{{ langService.isArabic() ? 'الطلاب' : 'Students' }}</span>
+        </button>
+
+        <button
+          type="button"
+          data-testid="mobile-tab-live-groups"
+          (click)="selectTab('live_groups')"
+          class="px-2 py-2 rounded-xl transition-all cursor-pointer flex flex-col sm:flex-row items-center justify-center text-center gap-1 sm:gap-1.5 w-full min-w-0 text-[11px] sm:text-xs"
+          [class.btn-gold-metallic]="activeTab() === 'live_groups'"
+          [class.text-slate-950]="activeTab() === 'live_groups'"
+          [class.bg-surface-bg]="activeTab() !== 'live_groups'"
+          [class.text-text-secondary]="activeTab() !== 'live_groups'"
+          [class.border]="activeTab() !== 'live_groups'"
+          [class.border-surface-border]="activeTab() !== 'live_groups'"
+        >
+          <app-icon name="video" [size]="14" />
+          <span class="truncate">{{ langService.isArabic() ? 'اللايف' : 'Live' }}</span>
         </button>
 
         <button

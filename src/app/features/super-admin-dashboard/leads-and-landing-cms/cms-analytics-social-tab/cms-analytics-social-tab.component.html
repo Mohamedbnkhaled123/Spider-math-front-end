@@ -1,0 +1,159 @@
+<div class="space-y-6 text-xs animate-fade-in" data-testid="cms-analytics-social-tab">
+  <!-- 1. Public Social Proof Toggle -->
+  <div class="p-5 rounded-2xl border border-surface-border bg-surface-bg space-y-3">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="text-start space-y-1">
+        <label class="font-semibold text-text-primary text-sm flex items-center gap-2">
+          <app-icon name="users" [size]="16" [strokeWidth]="1.75" className="text-brand-primary dark:text-brand-accent" />
+          <span>{{ langService.isArabic() ? 'إظهار شريط الثقة والإحصائيات للزوار' : 'Public Landing Social Proof' }}</span>
+        </label>
+        <p class="text-xs text-text-secondary">
+          {{ langService.isArabic()
+            ? 'يتحكم في إظهار أو إخفاء عدادات الطلاب والاختبارات في الصفحة الرئيسية وصفحة تحديد المستوى'
+            : 'Shows or hides aggregate platform counters on the landing page and placement section' }}
+        </p>
+      </div>
+
+      <button
+        type="button"
+        role="switch"
+        data-testid="cms-social-proof-toggle"
+        [attr.aria-checked]="isSocialProofEnabled()"
+        (click)="toggleSocialProof()"
+        class="px-4 py-2 rounded-xl font-semibold text-xs border cursor-pointer transition-colors shrink-0"
+        [class.bg-emerald-500/10]="isSocialProofEnabled()"
+        [class.text-emerald-600]="isSocialProofEnabled()"
+        [class.dark:text-emerald-400]="isSocialProofEnabled()"
+        [class.border-emerald-500/30]="isSocialProofEnabled()"
+        [class.bg-surface-card]="!isSocialProofEnabled()"
+        [class.text-text-muted]="!isSocialProofEnabled()"
+        [class.border-surface-border]="!isSocialProofEnabled()"
+      >
+        {{ isSocialProofEnabled()
+          ? (langService.isArabic() ? 'ظاهر للزوار' : 'Visible')
+          : (langService.isArabic() ? 'مخفي عن الزوار' : 'Hidden') }}
+      </button>
+    </div>
+  </div>
+
+  <!-- 2. Daily Motivational Messages Editor -->
+  <div class="p-5 rounded-2xl border border-surface-border bg-surface-bg space-y-4">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="text-start space-y-1">
+        <h4 class="font-semibold text-text-primary text-sm flex items-center gap-2">
+          <app-icon name="book-open" [size]="16" [strokeWidth]="1.75" className="text-brand-primary dark:text-brand-accent" />
+          <span>{{ langService.isArabic() ? 'الرسائل التحفيزية اليومية للطلاب' : 'Daily Motivational Messages' }}</span>
+        </h4>
+        <p class="text-xs text-text-secondary">
+          {{ langService.isArabic()
+            ? 'تتبدل تلقائياً كل يوم في لوحة الطالب وصفحة تحليل الأداء (بدون رموز تعبيرية)'
+            : 'Rotates deterministically each day on the student overview and analytics page' }}
+        </p>
+      </div>
+
+      <button
+        type="button"
+        data-testid="cms-restore-default-messages-btn"
+        (click)="restoreDefaultMessages()"
+        class="px-4 py-2 rounded-xl border border-surface-border bg-surface-card hover:border-brand-primary text-xs font-medium text-text-secondary hover:text-text-primary transition-colors cursor-pointer shrink-0"
+      >
+        {{ langService.isArabic() ? 'استعادة الـ 15 رسالة الافتراضية' : 'Restore 15 Defaults' }}
+      </button>
+    </div>
+
+    <!-- Add New Message Form -->
+    <div class="p-4 rounded-xl border border-surface-border bg-surface-card space-y-3">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div class="space-y-1 text-start">
+          <label class="block text-xs font-medium text-text-secondary">
+            {{ langService.isArabic() ? 'النص العربي (حد أقصى 280 حرف)' : 'Arabic Text (max 280 chars)' }}
+          </label>
+          <input
+            type="text"
+            maxlength="280"
+            data-testid="cms-new-message-ar"
+            [ngModel]="newMessageAr()"
+            (ngModelChange)="newMessageAr.set($event)"
+            [placeholder]="langService.isArabic() ? 'رسالة تحفيزية هادئة مرتبطة بالرياضيات' : 'Arabic motivational message'"
+            class="w-full px-3 py-2 rounded-xl border border-surface-border bg-surface-bg text-text-primary text-xs focus:outline-none focus:border-brand-primary"
+          />
+        </div>
+
+        <div class="space-y-1 text-start">
+          <label class="block text-xs font-medium text-text-secondary">
+            {{ langService.isArabic() ? 'النص الإنجليزي (حد أقصى 280 حرف)' : 'English Text (max 280 chars)' }}
+          </label>
+          <input
+            type="text"
+            maxlength="280"
+            dir="ltr"
+            data-testid="cms-new-message-en"
+            [ngModel]="newMessageEn()"
+            (ngModelChange)="newMessageEn.set($event)"
+            [placeholder]="langService.isArabic() ? 'English motivational message' : 'Concise motivational message'"
+            class="w-full px-3 py-2 rounded-xl border border-surface-border bg-surface-bg text-text-primary text-xs focus:outline-none focus:border-brand-primary"
+          />
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-xs text-text-muted font-numeric">
+          {{ messages().length }} / 100
+        </span>
+        <button
+          type="button"
+          data-testid="cms-add-message-btn"
+          (click)="addMessage()"
+          [disabled]="newMessageAr().trim().length < 2 || newMessageEn().trim().length < 2 || messages().length >= 100"
+          class="px-4 py-2 rounded-xl bg-brand-primary text-white text-xs font-semibold hover:opacity-95 transition-opacity cursor-pointer disabled:opacity-50 inline-flex items-center gap-1.5"
+        >
+          <app-icon name="plus" [size]="14" [strokeWidth]="1.75" />
+          <span>{{ langService.isArabic() ? 'إضافة رسالة' : 'Add Message' }}</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Existing Messages List -->
+    <div class="space-y-3 max-h-96 overflow-y-auto custom-scrollbar">
+      @for (msg of messages(); track $index) {
+        <div
+          data-testid="cms-motivational-message-row"
+          class="p-4 rounded-xl border border-surface-border bg-surface-card space-y-2"
+        >
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-numeric font-semibold text-text-muted">
+              #{{ $index + 1 }}
+            </span>
+            <button
+              type="button"
+              (click)="removeMessage($index)"
+              [disabled]="messages().length <= 1"
+              class="p-2 rounded-lg text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer disabled:opacity-40"
+              [attr.aria-label]="langService.isArabic() ? 'حذف الرسالة' : 'Remove message'"
+            >
+              <app-icon name="trash" [size]="14" [strokeWidth]="1.75" />
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <input
+              type="text"
+              maxlength="280"
+              [ngModel]="msg.ar"
+              (ngModelChange)="updateMessageField($index, 'ar', $event)"
+              class="w-full px-3 py-2 rounded-xl border border-surface-border bg-surface-bg text-text-primary text-xs focus:outline-none focus:border-brand-primary"
+            />
+            <input
+              type="text"
+              maxlength="280"
+              dir="ltr"
+              [ngModel]="msg.en"
+              (ngModelChange)="updateMessageField($index, 'en', $event)"
+              class="w-full px-3 py-2 rounded-xl border border-surface-border bg-surface-bg text-text-primary text-xs focus:outline-none focus:border-brand-primary"
+            />
+          </div>
+        </div>
+      }
+    </div>
+  </div>
+</div>

@@ -11,6 +11,7 @@ import {
 import { CommonModule } from '@angular/common';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
 import { XpSourceBreakdownComponent } from '../../../../shared/components/xp-source-breakdown/xp-source-breakdown.component';
+import { StudentAdminInsightsPanelComponent } from './student-admin-insights-panel/student-admin-insights-panel.component';
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
 import {
   IStudentXpBreakdown,
@@ -28,7 +29,7 @@ import { buildStudentWhatsAppUrl } from '../students-grouping.util';
 @Component({
   selector: 'app-student-details-modal',
   standalone: true,
-  imports: [CommonModule, AppIconComponent, XpSourceBreakdownComponent],
+  imports: [CommonModule, AppIconComponent, XpSourceBreakdownComponent, StudentAdminInsightsPanelComponent],
   templateUrl: './student-details-modal.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush
 })

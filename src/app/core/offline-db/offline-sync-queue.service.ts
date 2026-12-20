@@ -81,7 +81,12 @@ export class OfflineSyncQueueService implements OnDestroy {
     clientStartedAt: string,
     elapsedTimeSec: number,
     customIdempotencyKey?: string,
-    textAnswers?: Array<{ question_id: string; text_answer: string }>
+    textAnswers?: Array<{ question_id: string; text_answer: string }>,
+    telemetry?: {
+      question_timings?: Array<{ question_id: string; time_spent_sec: number }>;
+      tab_switch_count?: number;
+      last_tab_switch_at?: string | null;
+    }
   ): Promise<string> {
     const idempotencyKey = customIdempotencyKey || this.generateUUIDv4();
     const isOffline = !this.isOnline();
@@ -95,6 +100,9 @@ export class OfflineSyncQueueService implements OnDestroy {
       clientStartedAt,
       clientSubmittedAt: new Date().toISOString(),
       elapsedTimeSec,
+      questionTimings: telemetry?.question_timings || [],
+      tabSwitchCount: telemetry?.tab_switch_count || 0,
+      lastTabSwitchAt: telemetry?.last_tab_switch_at || null,
       isOfflineCached: isOffline,
       offlineDisconnectCount: this.disconnectCount,
       status: 'QUEUED_OFFLINE',
@@ -176,6 +184,9 @@ export class OfflineSyncQueueService implements OnDestroy {
       client_started_at: item.clientStartedAt,
       client_submitted_at: item.clientSubmittedAt,
       elapsed_time_sec: item.elapsedTimeSec,
+      question_timings: item.questionTimings || [],
+      tab_switch_count: item.tabSwitchCount || 0,
+      last_tab_switch_at: item.lastTabSwitchAt || null,
       is_offline_cached: item.isOfflineCached,
       offline_disconnect_count: item.offlineDisconnectCount
     };

@@ -14,11 +14,12 @@ import {
   AnalyticsSnapshot,
   PendingDeviceRequest
 } from '../../super-admin-dashboard.models';
+import { AdminAnalyticsHubComponent } from '../../admin-analytics-hub/admin-analytics-hub.component';
 
 @Component({
   selector: 'app-admin-analytics-overview',
   standalone: true,
-  imports: [CommonModule, RouterLink, AppIconComponent],
+  imports: [CommonModule, RouterLink, AppIconComponent, AdminAnalyticsHubComponent],
   templateUrl: './admin-analytics-overview.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
@@ -32,4 +33,5 @@ export class AdminAnalyticsOverviewComponent {
   readonly tabRequested = output<AdminTab>();
   readonly deviceApproved = output<PendingDeviceRequest>();
   readonly deviceRejected = output<PendingDeviceRequest>();
+  readonly socialProofToggled = output<boolean>();
 }

@@ -26,6 +26,22 @@ export const STUDENT_ROUTES: Routes = [
     title: 'Grade Log & Feedback | سجل الدرجات والتصحيح — سبايدر ماث'
   },
   {
+    path: 'mistake-bank',
+    loadComponent: () =>
+      import('./student-mistake-bank-page/student-mistake-bank-page.component').then(
+        m => m.StudentMistakeBankPageComponent
+      ),
+    title: 'Mistake Bank | بنك الأخطاء — سبايدر ماث'
+  },
+  {
+    path: 'analytics',
+    loadComponent: () =>
+      import('./student-analytics-page/student-analytics-page.component').then(
+        m => m.StudentAnalyticsPageComponent
+      ),
+    title: 'Performance Analytics | تحليل الأداء — سبايدر ماث'
+  },
+  {
     path: 'units/:id',
     loadComponent: () =>
       import('./unit-study-workspace/unit-study-workspace.component').then(

@@ -124,6 +124,23 @@
     }
 
     <!-- ========================================================================= -->
+    <!-- 1.6 Live Attendance Card (Smart Visibility Rule: hidden if not in group)  -->
+    <!-- ========================================================================= -->
+    @if (rep.liveAttendance; as liveAtt) {
+      <app-live-attendance-card [summary]="liveAtt" role="PARENT" />
+    }
+
+    <!-- ========================================================================= -->
+    <!-- 1.7 Monthly Insights, 4-Week Trend, Teacher Note & Print/Share Actions    -->
+    <!-- ========================================================================= -->
+    <app-parent-insights-panel
+      [report]="rep"
+      [shareFeedback]="shareFeedback()"
+      (downloadReportRequested)="downloadParentReport()"
+      (shareReportRequested)="shareReportSummary()"
+    />
+
+    <!-- ========================================================================= -->
     <!-- 2. Enrolled Units & Lecture Watch Percentages (Shared Card Component)     -->
     <!-- ========================================================================= -->
     <section class="space-y-4">

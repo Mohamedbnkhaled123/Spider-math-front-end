@@ -18,5 +18,25 @@
       <app-icon name="book-open" [size]="14" />
       <span>{{ langService.isArabic() ? 'المذاكرة' : 'Dashboard' }}</span>
     </a>
+
+    <a
+      routerLink="/student/mistake-bank"
+      data-testid="header-student-mistake-bank-link"
+      class="px-3 py-1.5 rounded-lg border border-surface-border bg-surface-card/60 hover:border-rose-400/50 text-text-secondary hover:text-rose-500 transition-all flex items-center gap-1.5 shadow-sm"
+      [title]="langService.isArabic() ? 'بنك الأخطاء' : 'Mistake Bank'"
+    >
+      <app-icon name="alert-circle" [size]="14" />
+      <span>{{ langService.isArabic() ? 'بنك الأخطاء' : 'Mistake Bank' }}</span>
+    </a>
+
+    <a
+      routerLink="/student/analytics"
+      data-testid="header-student-analytics-link"
+      class="px-3 py-1.5 rounded-lg border border-surface-border bg-surface-card/60 hover:border-brand-gold/40 text-text-secondary hover:text-brand-gold transition-all flex items-center gap-1.5 shadow-sm"
+      [title]="langService.isArabic() ? 'تحليل الأداء' : 'Analytics'"
+    >
+      <app-icon name="bar-chart-2" [size]="14" />
+      <span>{{ langService.isArabic() ? 'تحليل الأداء' : 'Analytics' }}</span>
+    </a>
   }
 </nav>

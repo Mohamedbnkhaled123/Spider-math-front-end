@@ -2,12 +2,13 @@ import { ChangeDetectionStrategy, Component, inject, input, output, signal } fro
 import { CommonModule } from '@angular/common';
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
+import { MathFormulaComponent } from '../../../../shared/components/math-formula/math-formula.component';
 import { AssessmentStudioService, IQuestionIssueReportItem } from '../services/assessment-studio.service';
 
 @Component({
   selector: 'app-assessment-issue-reports-modal',
   standalone: true,
-  imports: [CommonModule, AppIconComponent],
+  imports: [CommonModule, AppIconComponent, MathFormulaComponent],
   templateUrl: './assessment-issue-reports-modal.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush
 })

@@ -173,9 +173,9 @@
                       <span class="text-[11px] font-bold text-text-muted block mb-1">
                         {{ langService.isArabic() ? 'الإجابات النموذجية المقبولة:' : 'Accepted Model Answers:' }}
                       </span>
-                      <span class="text-sm font-bold text-emerald-600 dark:text-emerald-400 block font-mono">
-                        {{ q.correctAnswerText }}
-                      </span>
+                      <div class="text-sm font-bold text-emerald-600 dark:text-emerald-400">
+                        <app-math-formula [text]="q.correctAnswerText" />
+                      </div>
                     </div>
                   }
                 </div>
