@@ -23,6 +23,31 @@ import { LiveGroupsApiService } from '../live-groups-studio/live-groups-api.serv
 import { LiveGroupAdminItem } from '../live-groups-studio/live-groups.models';
 import { AnalyticsHubAcademicPanelComponent } from './analytics-hub-academic-panel/analytics-hub-academic-panel.component';
 import { AnalyticsHubUsagePanelComponent } from './analytics-hub-usage-panel/analytics-hub-usage-panel.component';
+import { AnalyticsCategorySelectorComponent } from './charts/analytics-category-selector.component';
+import {
+  ALL_ANALYTICS_WIDGET_KEYS,
+  AnalyticsCategoryKey,
+  AnalyticsWidgetKey,
+  hasAnyWidgetVisible,
+  loadSavedAnalyticsSelection,
+  saveAnalyticsSelection,
+  toggleCategoryKeys,
+  toggleWidgetKey
+} from './analytics-hub-categories.config';
+
+const ACADEMIC_PANEL_WIDGETS: readonly AnalyticsWidgetKey[] = [
+  'TOP_MISTAKES',
+  'CONTENT_TRACKER',
+  'AT_RISK',
+  'EXAM_INTEGRITY'
+];
+
+const USAGE_PANEL_WIDGETS: readonly AnalyticsWidgetKey[] = [
+  'CURRICULUM_BREAKDOWN',
+  'CONVERSION_FUNNEL',
+  'LANDING_BOUNCE',
+  'RESOURCE_ENGAGEMENT'
+];
 
 @Component({
   selector: 'app-admin-analytics-hub',
@@ -31,12 +56,14 @@ import { AnalyticsHubUsagePanelComponent } from './analytics-hub-usage-panel/ana
     CommonModule,
     FormsModule,
     AppIconComponent,
+    AnalyticsCategorySelectorComponent,
     AnalyticsHubAcademicPanelComponent,
     AnalyticsHubUsagePanelComponent
   ],
   templateUrl: './admin-analytics-hub.component.html',
   styleUrl: './admin-analytics-hub.component.scss',
-  changeDetection: ChangeDetectionStrategy.OnPush
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'block' }
 })
 export class AdminAnalyticsHubComponent implements OnInit {
   private readonly platformId = inject(PLATFORM_ID);
@@ -50,6 +77,7 @@ export class AdminAnalyticsHubComponent implements OnInit {
   readonly selectedGrade = signal<string>('');
   readonly selectedGroupId = signal<string>('');
   readonly selectedDays = signal<7 | 30 | 90>(30);
+  readonly selectedWidgets = signal<Set<AnalyticsWidgetKey>>(new Set(ALL_ANALYTICS_WIDGET_KEYS));
 
   readonly liveGroups = signal<LiveGroupAdminItem[]>([]);
   readonly hubData = signal<IAdminAnalyticsHubResponse | null>(null);
@@ -58,6 +86,13 @@ export class AdminAnalyticsHubComponent implements OnInit {
 
   readonly showPublicSocialProof = signal<boolean>(true);
   readonly isTogglingSocialProof = signal<boolean>(false);
+
+  readonly hasAcademicPanelVisible = computed(() =>
+    hasAnyWidgetVisible(this.selectedWidgets(), ACADEMIC_PANEL_WIDGETS)
+  );
+  readonly hasUsagePanelVisible = computed(() =>
+    hasAnyWidgetVisible(this.selectedWidgets(), USAGE_PANEL_WIDGETS)
+  );
 
   readonly curriculumOptions = [
     { value: 'ALL', labelAr: 'كل المناهج', labelEn: 'All Curricula' },
@@ -79,8 +114,32 @@ export class AdminAnalyticsHubComponent implements OnInit {
       this.isLoading.set(false);
       return;
     }
+    this.selectedWidgets.set(loadSavedAnalyticsSelection());
     this.loadLiveGroups();
     this.loadHub();
+  }
+
+  private persistSelection(next: Set<AnalyticsWidgetKey>): void {
+    this.selectedWidgets.set(next);
+    if (isPlatformBrowser(this.platformId)) {
+      saveAnalyticsSelection(next);
+    }
+  }
+
+  onToggleWidget(key: AnalyticsWidgetKey): void {
+    this.persistSelection(toggleWidgetKey(this.selectedWidgets(), key));
+  }
+
+  onToggleCategory(category: AnalyticsCategoryKey): void {
+    this.persistSelection(toggleCategoryKeys(this.selectedWidgets(), category));
+  }
+
+  onSelectAllWidgets(): void {
+    this.persistSelection(new Set(ALL_ANALYTICS_WIDGET_KEYS));
+  }
+
+  onClearAllWidgets(): void {
+    this.persistSelection(new Set<AnalyticsWidgetKey>());
   }
 
   private loadLiveGroups(): void {

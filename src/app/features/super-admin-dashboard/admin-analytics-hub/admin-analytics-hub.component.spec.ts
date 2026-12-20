@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { AdminAnalyticsHubComponent } from './admin-analytics-hub.component';
+import { ANALYTICS_SELECTION_STORAGE_KEY } from './analytics-hub-categories.config';
 import { IAdminAnalyticsHubResponse } from '../../../core/services/analytics.models';
 
 function buildMockHubResponse(): IAdminAnalyticsHubResponse {
@@ -134,6 +135,7 @@ describe('AdminAnalyticsHubComponent', () => {
   let httpMock: HttpTestingController;
 
   beforeEach(async () => {
+    localStorage.removeItem(ANALYTICS_SELECTION_STORAGE_KEY);
     await TestBed.configureTestingModule({
       imports: [AdminAnalyticsHubComponent],
       providers: [provideHttpClient(), provideHttpClientTesting()]
@@ -235,5 +237,46 @@ describe('AdminAnalyticsHubComponent', () => {
     expect(req2.request.method).toBe('GET');
     req2.flush({ success: true, data: buildMockHubResponse() });
     expect(component.selectedDays()).toBe(7);
+  });
+
+  it('should filter analytics sections by category toggle and multi-select checkboxes with empty recovery', () => {
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[data-testid="analytics-category-selector"]')).toBeTruthy();
+
+    // Deselect entire GROWTH category (3 widgets) -> hides curriculum, funnel, bounce
+    const growthBtn = el.querySelector('[data-testid="analytics-cat-GROWTH"]') as HTMLButtonElement;
+    growthBtn.click();
+    fixture.detectChanges();
+
+    expect(el.querySelector('[data-testid="hub-curriculum-breakdown"]')).toBeNull();
+    expect(el.querySelector('[data-testid="hub-conversion-funnel"]')).toBeNull();
+    expect(el.querySelector('[data-testid="hub-landing-bounce"]')).toBeNull();
+    expect(el.querySelector('[data-testid="hub-top-mistakes"]')).toBeTruthy();
+
+    // Multi-select a single widget back inside GROWTH (CONVERSION_FUNNEL) alongside ACADEMIC
+    const funnelToggle = el.querySelector('[data-testid="analytics-widget-toggle-CONVERSION_FUNNEL"]') as HTMLButtonElement;
+    funnelToggle.click();
+    fixture.detectChanges();
+
+    expect(el.querySelector('[data-testid="hub-conversion-funnel"]')).toBeTruthy();
+    expect(el.querySelector('[data-testid="hub-curriculum-breakdown"]')).toBeNull();
+    expect(el.querySelector('[data-testid="hub-top-mistakes"]')).toBeTruthy();
+
+    // Clear all -> shows empty state with restore button
+    const clearBtn = el.querySelector('[data-testid="analytics-clear-selection"]') as HTMLButtonElement;
+    clearBtn.click();
+    fixture.detectChanges();
+
+    expect(el.querySelector('[data-testid="hub-empty-selection"]')).toBeTruthy();
+    expect(el.querySelector('[data-testid="hub-top-mistakes"]')).toBeNull();
+
+    // Restore all -> brings every section back
+    const restoreBtn = el.querySelector('[data-testid="hub-restore-all-btn"]') as HTMLButtonElement;
+    restoreBtn.click();
+    fixture.detectChanges();
+
+    expect(el.querySelector('[data-testid="hub-empty-selection"]')).toBeNull();
+    expect(el.querySelector('[data-testid="hub-curriculum-breakdown"]')).toBeTruthy();
+    expect(el.querySelector('[data-testid="hub-top-mistakes"]')).toBeTruthy();
   });
 });

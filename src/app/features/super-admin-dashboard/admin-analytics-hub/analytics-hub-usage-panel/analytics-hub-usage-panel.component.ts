@@ -13,6 +13,10 @@ import {
 } from '../charts/analytics-funnel-chart.component';
 import { AnalyticsRadialGaugeComponent } from '../charts/analytics-radial-gauge.component';
 import { AnalyticsResourceComparisonChartComponent } from '../charts/analytics-resource-comparison-chart.component';
+import {
+  ALL_ANALYTICS_WIDGET_KEYS,
+  AnalyticsWidgetKey
+} from '../analytics-hub-categories.config';
 
 @Component({
   selector: 'app-analytics-hub-usage-panel',
@@ -26,12 +30,35 @@ import { AnalyticsResourceComparisonChartComponent } from '../charts/analytics-r
     AnalyticsResourceComparisonChartComponent
   ],
   templateUrl: './analytics-hub-usage-panel.component.html',
-  changeDetection: ChangeDetectionStrategy.OnPush
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'block' }
 })
 export class AnalyticsHubUsagePanelComponent {
   readonly langService = inject(LangService);
 
   readonly usageAndFunnel = input.required<IAdminUsageAndFunnel>();
+  readonly selectedWidgets = input<ReadonlySet<AnalyticsWidgetKey>>(
+    new Set(ALL_ANALYTICS_WIDGET_KEYS)
+  );
+
+  readonly showCurriculum = computed(() => this.selectedWidgets().has('CURRICULUM_BREAKDOWN'));
+  readonly showFunnel = computed(() => this.selectedWidgets().has('CONVERSION_FUNNEL'));
+  readonly showBounce = computed(() => this.selectedWidgets().has('LANDING_BOUNCE'));
+  readonly showResources = computed(() => this.selectedWidgets().has('RESOURCE_ENGAGEMENT'));
+
+  readonly growthVisibleCount = computed(
+    () =>
+      (this.showCurriculum() ? 1 : 0) +
+      (this.showFunnel() ? 1 : 0) +
+      (this.showBounce() ? 1 : 0)
+  );
+
+  getGrowthSpanClass(defaultSpan: string): string {
+    const count = this.growthVisibleCount();
+    if (count <= 1) return 'lg:col-span-12';
+    if (count === 2) return 'lg:col-span-6';
+    return defaultSpan;
+  }
 
   readonly curriculumSlices = computed<IDonutChartSlice[]>(() => {
     const b = this.usageAndFunnel().curriculumBreakdown;

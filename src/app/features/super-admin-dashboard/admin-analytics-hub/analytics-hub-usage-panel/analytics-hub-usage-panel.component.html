@@ -1,11 +1,13 @@
 <div class="space-y-6">
   <!-- Curriculum Donut + Visitor Conversion Funnel + Landing Drop-off Gauge -->
-  <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-    <!-- Curriculum Breakdown (Part-to-Whole Donut Chart) -->
-    <section
-      data-testid="hub-curriculum-breakdown"
-      class="lg:col-span-4 rounded-2xl border border-surface-border bg-surface-card p-5 space-y-4 flex flex-col justify-between"
-    >
+  @if (growthVisibleCount() > 0) {
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      @if (showCurriculum()) {
+        <section
+          data-testid="hub-curriculum-breakdown"
+          [ngClass]="getGrowthSpanClass('lg:col-span-4')"
+          class="rounded-2xl border border-surface-border bg-surface-card p-5 space-y-4 flex flex-col justify-between"
+        >
       <div class="flex items-center justify-between gap-2">
         <div class="text-start space-y-0.5">
           <h3 class="text-sm sm:text-base font-semibold text-text-primary flex items-center gap-2">
@@ -27,13 +29,15 @@
         [centerLabel]="langService.isArabic() ? 'طالب نشط' : 'Active'"
         [ariaLabel]="langService.isArabic() ? 'مخطط توزيع الطلاب حسب المنهج' : 'Students by curriculum donut chart'"
       />
-    </section>
+        </section>
+      }
 
-    <!-- Visitor Conversion Funnel (Sequential Funnel Chart) -->
-    <section
-      data-testid="hub-conversion-funnel"
-      class="lg:col-span-5 rounded-2xl border border-surface-border bg-surface-card p-5 space-y-4 flex flex-col justify-between"
-    >
+      @if (showFunnel()) {
+        <section
+          data-testid="hub-conversion-funnel"
+          [ngClass]="getGrowthSpanClass('lg:col-span-5')"
+          class="rounded-2xl border border-surface-border bg-surface-card p-5 space-y-4 flex flex-col justify-between"
+        >
       <div class="text-start space-y-0.5">
         <h3 class="text-sm sm:text-base font-semibold text-text-primary flex items-center gap-2">
           <app-icon name="trending-up" [size]="18" [strokeWidth]="1.75" className="text-brand-primary dark:text-brand-accent" />
@@ -48,13 +52,15 @@
         [stages]="funnelStages()"
         [ariaLabel]="langService.isArabic() ? 'مخطط مسار تحويل الزوار' : 'Visitor conversion funnel chart'"
       />
-    </section>
+        </section>
+      }
 
-    <!-- Landing Page Engagement & Drop-off (Radial Gauge) -->
-    <section
-      data-testid="hub-landing-bounce"
-      class="lg:col-span-3 rounded-2xl border border-surface-border bg-surface-card p-5 flex flex-col justify-between space-y-4"
-    >
+      @if (showBounce()) {
+        <section
+          data-testid="hub-landing-bounce"
+          [ngClass]="getGrowthSpanClass('lg:col-span-3')"
+          class="rounded-2xl border border-surface-border bg-surface-card p-5 flex flex-col justify-between space-y-4"
+        >
       <div class="text-start space-y-0.5">
         <h3 class="text-sm sm:text-base font-semibold text-text-primary flex items-center gap-2">
           <app-icon name="eye" [size]="18" [strokeWidth]="1.75" className="text-brand-primary dark:text-brand-accent" />
@@ -87,14 +93,17 @@
           <strong class="font-numeric text-text-primary">{{ usageAndFunnel().landingBounce.landingEngagedClicks }}</strong>
         </span>
       </div>
-    </section>
-  </div>
+        </section>
+      }
+    </div>
+  }
 
   <!-- Resource Engagement Comparison Chart + Table (Handouts & Quizzes) -->
-  <section
-    data-testid="hub-resource-engagement"
-    class="rounded-2xl border border-surface-border bg-surface-card p-5 space-y-4"
-  >
+  @if (showResources()) {
+    <section
+      data-testid="hub-resource-engagement"
+      class="rounded-2xl border border-surface-border bg-surface-card p-5 space-y-4"
+    >
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
       <div class="text-start space-y-0.5">
         <h3 class="text-sm sm:text-base font-semibold text-text-primary flex items-center gap-2">
@@ -173,5 +182,6 @@
         </table>
       </div>
     }
-  </section>
+    </section>
+  }
 </div>

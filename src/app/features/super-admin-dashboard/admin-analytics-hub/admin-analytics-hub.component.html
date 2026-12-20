@@ -148,6 +148,16 @@
         </div>
       </div>
     </div>
+
+    <!-- Multi-Select Analytics Categories & Widgets -->
+    <app-analytics-category-selector
+      [selectedWidgets]="selectedWidgets()"
+      [hubData]="hubData()"
+      (widgetToggled)="onToggleWidget($event)"
+      (categoryToggled)="onToggleCategory($event)"
+      (selectAllRequested)="onSelectAllWidgets()"
+      (clearAllRequested)="onClearAllWidgets()"
+    />
   </div>
 
   <!-- Loading / Error / Content -->
@@ -175,15 +185,44 @@
       </button>
     </div>
   } @else if (hubData(); as hub) {
-    <app-analytics-hub-academic-panel
-      [topGroupMistakes]="hub.topGroupMistakes"
-      [contentTracker]="hub.contentTracker"
-      [atRiskStudents]="hub.atRiskStudents"
-      [examIntegrity]="hub.examIntegrity"
-    />
+    @if (selectedWidgets().size === 0) {
+      <div
+        data-testid="hub-empty-selection"
+        class="rounded-2xl border border-dashed border-surface-border bg-surface-card p-8 text-center space-y-3"
+      >
+        <app-icon name="bar-chart-2" [size]="24" [strokeWidth]="1.75" className="text-text-muted mx-auto" />
+        <p class="text-sm font-semibold text-text-primary">
+          {{ langService.isArabic() ? 'لم يتم اختيار أي تحليلات للعرض حالياً' : 'No analytics panels selected' }}
+        </p>
+        <p class="text-xs text-text-secondary">
+          {{ langService.isArabic() ? 'اختاري تصنيفاً أو أكثر من الأعلى لعرض الرسوم البيانية الخاصة به' : 'Pick one or more categories above to display their charts' }}
+        </p>
+        <button
+          type="button"
+          data-testid="hub-restore-all-btn"
+          (click)="onSelectAllWidgets()"
+          class="px-4 py-2 rounded-xl bg-brand-primary text-white text-xs font-semibold transition-colors cursor-pointer"
+        >
+          {{ langService.isArabic() ? 'إظهار جميع التحليلات' : 'Show All Analytics' }}
+        </button>
+      </div>
+    } @else {
+      @if (hasAcademicPanelVisible()) {
+        <app-analytics-hub-academic-panel
+          [topGroupMistakes]="hub.topGroupMistakes"
+          [contentTracker]="hub.contentTracker"
+          [atRiskStudents]="hub.atRiskStudents"
+          [examIntegrity]="hub.examIntegrity"
+          [selectedWidgets]="selectedWidgets()"
+        />
+      }
 
-    <app-analytics-hub-usage-panel
-      [usageAndFunnel]="hub.usageAndFunnel"
-    />
+      @if (hasUsagePanelVisible()) {
+        <app-analytics-hub-usage-panel
+          [usageAndFunnel]="hub.usageAndFunnel"
+          [selectedWidgets]="selectedWidgets()"
+        />
+      }
+    }
   }
 </section>

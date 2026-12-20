@@ -14,14 +14,15 @@ import {
   ContentPillarKey,
   IContentPillarMetric
 } from '../charts/analytics-completeness-chart.component';
-
-interface ISegmentItem {
-  readonly key: string;
-  readonly label: string;
-  readonly count: number;
-  readonly pct: number;
-  readonly color: string;
-}
+import {
+  AnalyticsSegmentedBarComponent,
+  IAnalyticsSegmentBarItem
+} from '../charts/analytics-segmented-bar.component';
+import {
+  ALL_ANALYTICS_WIDGET_KEYS,
+  AnalyticsWidgetKey,
+  resolveTwoColumnSpan
+} from '../analytics-hub-categories.config';
 
 @Component({
   selector: 'app-analytics-hub-academic-panel',
@@ -30,10 +31,12 @@ interface ISegmentItem {
     CommonModule,
     AppIconComponent,
     MathFormulaComponent,
-    AnalyticsCompletenessChartComponent
+    AnalyticsCompletenessChartComponent,
+    AnalyticsSegmentedBarComponent
   ],
   templateUrl: './analytics-hub-academic-panel.component.html',
-  changeDetection: ChangeDetectionStrategy.OnPush
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'block' }
 })
 export class AnalyticsHubAcademicPanelComponent {
   readonly langService = inject(LangService);
@@ -42,8 +45,23 @@ export class AnalyticsHubAcademicPanelComponent {
   readonly contentTracker = input.required<IAdminContentTracker>();
   readonly atRiskStudents = input.required<IAdminAtRiskStudent[]>();
   readonly examIntegrity = input.required<IAdminExamIntegrityItem[]>();
+  readonly selectedWidgets = input<ReadonlySet<AnalyticsWidgetKey>>(
+    new Set(ALL_ANALYTICS_WIDGET_KEYS)
+  );
 
   readonly activeContentTab = signal<ContentPillarKey>('MISSING_PDF');
+
+  readonly showTopMistakes = computed(() => this.selectedWidgets().has('TOP_MISTAKES'));
+  readonly showContentTracker = computed(() => this.selectedWidgets().has('CONTENT_TRACKER'));
+  readonly showAtRisk = computed(() => this.selectedWidgets().has('AT_RISK'));
+  readonly showIntegrity = computed(() => this.selectedWidgets().has('EXAM_INTEGRITY'));
+
+  readonly row1SpanClass = computed(() =>
+    resolveTwoColumnSpan(this.selectedWidgets(), 'TOP_MISTAKES', 'CONTENT_TRACKER')
+  );
+  readonly row2SpanClass = computed(() =>
+    resolveTwoColumnSpan(this.selectedWidgets(), 'AT_RISK', 'EXAM_INTEGRITY')
+  );
 
   readonly contentPillars = computed<IContentPillarMetric[]>(() => {
     const s = this.contentTracker().summary;
@@ -70,7 +88,7 @@ export class AnalyticsHubAcademicPanelComponent {
     ];
   });
 
-  readonly atRiskBreakdown = computed<ISegmentItem[]>(() => {
+  readonly atRiskBreakdown = computed<IAnalyticsSegmentBarItem[]>(() => {
     const list = this.atRiskStudents();
     const total = list.length;
     if (total === 0) return [];
@@ -103,7 +121,7 @@ export class AnalyticsHubAcademicPanelComponent {
     ].filter((seg) => seg.count > 0);
   });
 
-  readonly integrityBreakdown = computed<ISegmentItem[]>(() => {
+  readonly integrityBreakdown = computed<IAnalyticsSegmentBarItem[]>(() => {
     const list = this.examIntegrity();
     if (list.length === 0) return [];
     const isAr = this.langService.isArabic();

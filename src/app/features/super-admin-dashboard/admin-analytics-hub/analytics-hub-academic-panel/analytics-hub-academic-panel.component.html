@@ -1,11 +1,13 @@
 <div class="space-y-6">
-  <!-- Row 1: Top 5 Anonymized Group Mistakes (Ranked Severity Bars) + Content Completeness (Stacked Bars) -->
-  <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-    <!-- Top 5 Group Mistakes -->
-    <section
-      data-testid="hub-top-mistakes"
-      class="lg:col-span-6 rounded-2xl border border-surface-border bg-surface-card p-5 space-y-4 flex flex-col justify-between"
-    >
+  <!-- Row 1: Top 5 Anonymized Group Mistakes + Content Completeness -->
+  @if (showTopMistakes() || showContentTracker()) {
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      @if (showTopMistakes()) {
+        <section
+          data-testid="hub-top-mistakes"
+          [ngClass]="row1SpanClass()"
+          class="rounded-2xl border border-surface-border bg-surface-card p-5 space-y-4 flex flex-col justify-between"
+        >
       <div class="space-y-4">
         <div class="flex items-center justify-between gap-3">
           <div class="text-start space-y-0.5">
@@ -91,13 +93,15 @@
           </div>
         }
       </div>
-    </section>
+        </section>
+      }
 
-    <!-- Content Completeness Tracker (Interactive Stacked Completion Bars) -->
-    <section
-      data-testid="hub-content-tracker"
-      class="lg:col-span-6 rounded-2xl border border-surface-border bg-surface-card p-5 space-y-4 flex flex-col justify-between"
-    >
+      @if (showContentTracker()) {
+        <section
+          data-testid="hub-content-tracker"
+          [ngClass]="row1SpanClass()"
+          class="rounded-2xl border border-surface-border bg-surface-card p-5 space-y-4 flex flex-col justify-between"
+        >
       <div class="space-y-4">
         <div class="flex items-center justify-between gap-3">
           <div class="text-start space-y-0.5">
@@ -175,16 +179,20 @@
           }
         </div>
       </div>
-    </section>
-  </div>
+        </section>
+      }
+    </div>
+  }
 
-  <!-- Row 2: At-Risk Students + Exam Integrity (With Segmented Breakdown Strips — Strictly NO Excel Export) -->
-  <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-    <!-- At-Risk Students -->
-    <section
-      data-testid="hub-at-risk-students"
-      class="lg:col-span-6 rounded-2xl border border-surface-border bg-surface-card p-5 space-y-4"
-    >
+  <!-- Row 2: At-Risk Students + Exam Integrity (Strictly NO Excel Export) -->
+  @if (showAtRisk() || showIntegrity()) {
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      @if (showAtRisk()) {
+        <section
+          data-testid="hub-at-risk-students"
+          [ngClass]="row2SpanClass()"
+          class="rounded-2xl border border-surface-border bg-surface-card p-5 space-y-4"
+        >
       <div class="flex items-center justify-between gap-3">
         <div class="text-start space-y-0.5">
           <h3 class="text-sm sm:text-base font-semibold text-text-primary flex items-center gap-2">
@@ -205,27 +213,10 @@
           {{ langService.isArabic() ? 'لا توجد حالات تراجع مرصودة ضمن النطاق المحدد' : 'No at-risk students flagged in this scope' }}
         </div>
       } @else {
-        <!-- Segmented Risk Breakdown Chart -->
-        <div class="space-y-2" data-testid="at-risk-breakdown-bar">
-          <div class="h-2.5 w-full rounded-full bg-surface-border/50 overflow-hidden flex gap-0.5">
-            @for (seg of atRiskBreakdown(); track seg.key) {
-              <div
-                class="h-full transition-[width] duration-300"
-                [style.width.%]="seg.pct"
-                [style.background-color]="seg.color"
-              ></div>
-            }
-          </div>
-          <div class="flex flex-wrap items-center gap-3 text-xs text-text-secondary">
-            @for (seg of atRiskBreakdown(); track seg.key) {
-              <span class="inline-flex items-center gap-1.5">
-                <span class="w-2 h-2 rounded-full" [style.background-color]="seg.color" aria-hidden="true"></span>
-                <span>{{ seg.label }}</span>
-                <strong class="font-numeric text-text-primary">{{ seg.count }}</strong>
-              </span>
-            }
-          </div>
-        </div>
+        <app-analytics-segmented-bar
+          [segments]="atRiskBreakdown()"
+          testId="at-risk-breakdown-bar"
+        />
 
         <div class="max-h-72 overflow-y-auto custom-scrollbar divide-y divide-surface-border/60 rounded-xl border border-surface-border bg-surface-bg/50">
           @for (st of atRiskStudents(); track st.studentId) {
@@ -270,13 +261,15 @@
           }
         </div>
       }
-    </section>
+        </section>
+      }
 
-    <!-- Exam Integrity (Strictly NO Excel Export) -->
-    <section
-      data-testid="hub-exam-integrity"
-      class="lg:col-span-6 rounded-2xl border border-surface-border bg-surface-card p-5 space-y-4"
-    >
+      @if (showIntegrity()) {
+        <section
+          data-testid="hub-exam-integrity"
+          [ngClass]="row2SpanClass()"
+          class="rounded-2xl border border-surface-border bg-surface-card p-5 space-y-4"
+        >
       <div class="flex items-center justify-between gap-3">
         <div class="text-start space-y-0.5">
           <h3 class="text-sm sm:text-base font-semibold text-text-primary flex items-center gap-2">
@@ -297,27 +290,10 @@
           {{ langService.isArabic() ? 'لا توجد تنبيهات نزاهة مرصودة في هذا النطاق' : 'No integrity anomalies flagged' }}
         </div>
       } @else {
-        <!-- Segmented Integrity Flags Chart -->
-        <div class="space-y-2" data-testid="integrity-breakdown-bar">
-          <div class="h-2.5 w-full rounded-full bg-surface-border/50 overflow-hidden flex gap-0.5">
-            @for (seg of integrityBreakdown(); track seg.key) {
-              <div
-                class="h-full transition-[width] duration-300"
-                [style.width.%]="seg.pct"
-                [style.background-color]="seg.color"
-              ></div>
-            }
-          </div>
-          <div class="flex flex-wrap items-center gap-3 text-xs text-text-secondary">
-            @for (seg of integrityBreakdown(); track seg.key) {
-              <span class="inline-flex items-center gap-1.5">
-                <span class="w-2 h-2 rounded-full" [style.background-color]="seg.color" aria-hidden="true"></span>
-                <span>{{ seg.label }}</span>
-                <strong class="font-numeric text-text-primary">{{ seg.count }}</strong>
-              </span>
-            }
-          </div>
-        </div>
+        <app-analytics-segmented-bar
+          [segments]="integrityBreakdown()"
+          testId="integrity-breakdown-bar"
+        />
 
         <div class="max-h-72 overflow-y-auto custom-scrollbar divide-y divide-surface-border/60 rounded-xl border border-surface-border bg-surface-bg/50">
           @for (item of examIntegrity(); track item.submissionId) {
@@ -357,6 +333,8 @@
           }
         </div>
       }
-    </section>
-  </div>
+        </section>
+      }
+    </div>
+  }
 </div>
