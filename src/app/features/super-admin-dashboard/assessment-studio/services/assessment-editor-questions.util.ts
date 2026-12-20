@@ -192,11 +192,19 @@ export function buildAssessmentDraftPayload(
 export function reconcileQuestionsWithServerIds(
   questions: readonly IAdminAssessmentQuestion[],
   serverQuestions: readonly any[],
-  currentEditId: string | null
+  currentEditId: string | null,
+  skippedIndices?: ReadonlySet<number>
 ): { updatedQuestions: IAdminAssessmentQuestion[]; nextEditId: string | null } {
   let nextEditId = currentEditId;
+  let serverCursor = 0;
+  const hasSkipped = Boolean(skippedIndices && skippedIndices.size > 0);
   const updatedQuestions = questions.map((q, idx) => {
-    const matched = serverQuestions.find((sq: any) => sq.order === q.order) || serverQuestions[idx];
+    if (hasSkipped && skippedIndices!.has(idx)) {
+      return q;
+    }
+    const matched = hasSkipped
+      ? serverQuestions[serverCursor++]
+      : serverQuestions.find((sq: any) => sq.order === q.order) || serverQuestions[idx];
     if (matched && (matched._id || matched.id)) {
       const newId = (matched._id || matched.id).toString();
       if (currentEditId === q.id && newId !== q.id) nextEditId = newId;

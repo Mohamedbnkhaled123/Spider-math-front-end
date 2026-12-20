@@ -76,32 +76,56 @@ export function validateAssessmentBeforeSaveHelper(
     };
   }
 
-  for (const q of asm.questions) {
-    if (q.type === 'MCQ') {
+  let firstQuestionError: string | null = null;
+  let validQuestionsCount = 0;
+
+  for (let i = 0; i < asm.questions.length; i++) {
+    const q = asm.questions[i];
+    const order = q.order || i + 1;
+    let qErr: string | null = null;
+
+    const text = (q.textAr || '').trim();
+    const imgUrl = (q.questionImageUrl || '').trim();
+    if (!text && !imgUrl) {
+      qErr = isArabic ? `س${order}: أدخل نص السؤال أو صورته` : `Q${order}: Enter text or image`;
+    } else if (imgUrl && !/^https:\/\//i.test(imgUrl)) {
+      qErr = isArabic
+        ? `س${order}: صورة السؤال لم تكتمل عملية رفعها، يرجى إعادة رفع الصورة`
+        : `Q${order}: Question image was not uploaded properly`;
+    } else if (q.type === 'MCQ') {
       const opts = (q.options || []).map((o) => (o || '').trim());
       if (opts.length < 2) {
-        return { error: `س${q.order}: أضف خيارين على الأقل`, tab: 'QUESTIONS' };
-      }
-      if (opts.some((o) => !o)) {
-        return { error: `س${q.order}: املأ جميع الخيارات`, tab: 'QUESTIONS' };
-      }
-      if (new Set(opts).size < opts.length) {
-        return { error: `س${q.order}: الخيارات متطابقة`, tab: 'QUESTIONS' };
-      }
-      if (
+        qErr = `س${order}: أضف خيارين على الأقل`;
+      } else if (opts.some((o) => !o)) {
+        qErr = `س${order}: املأ جميع الخيارات`;
+      } else if (new Set(opts).size < opts.length) {
+        qErr = `س${order}: الخيارات متطابقة`;
+      } else if (
         q.correctOptionIndex === undefined ||
         q.correctOptionIndex === null ||
         q.correctOptionIndex < 0 ||
         q.correctOptionIndex >= opts.length
       ) {
-        return { error: `س${q.order}: حدد الإجابة الصحيحة`, tab: 'QUESTIONS' };
+        qErr = `س${order}: حدد الإجابة الصحيحة`;
       }
     } else if (q.type === 'INPUT_TEXT') {
       const answers = (q.acceptedAnswers || []).map((a) => (a || '').trim()).filter(Boolean);
       if (answers.length === 0) {
-        return { error: `س${q.order}: أضف إجابة مقبولة`, tab: 'QUESTIONS' };
+        qErr = `س${order}: أضف إجابة مقبولة`;
       }
     }
+
+    if (qErr) {
+      if (!firstQuestionError) firstQuestionError = qErr;
+    } else {
+      validQuestionsCount++;
+    }
+  }
+
+  // Only block save when EVERY question is invalid; if at least one question is valid,
+  // allow backend partial save to persist valid questions and report skipped broken ones.
+  if (validQuestionsCount === 0 && firstQuestionError) {
+    return { error: firstQuestionError, tab: 'QUESTIONS' };
   }
 
   return null;

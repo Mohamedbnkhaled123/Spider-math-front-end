@@ -519,7 +519,8 @@ export class AssessmentEditorStore {
       setEditorError: (msg) => this.editorErrorMessage.set(msg),
       setEditorActiveTab: (tab) => this.editorActiveTab.set(tab),
       closeEditor: () => this.closeEditor(),
-      reconcileServerQuestionIds: (id, sqs) => this.reconcileServerQuestionIds(id, sqs),
+      reconcileServerQuestionIds: (id, sqs, skipped) => this.reconcileServerQuestionIds(id, sqs, skipped),
+      onSyncItem: (item) => this.callbacks?.onSyncItem(item),
       onToast: (t) => this.callbacks?.onToast(t),
       onSavedSuccess: (item, regrade) => this.callbacks?.onSavedSuccess(item, regrade),
       getAutoPersistSub: () => this.autoPersistSub,
@@ -557,18 +558,25 @@ export class AssessmentEditorStore {
     );
   }
 
-  private reconcileServerQuestionIds(assessmentId: string, serverQuestions: any[]): void {
+  private reconcileServerQuestionIds(
+    assessmentId: string,
+    serverQuestions: any[],
+    skippedIndices?: ReadonlySet<number>
+  ): void {
     const currentAsm = this.activeAssessment();
     if (!currentAsm || currentAsm.id !== assessmentId) return;
     const { updatedQuestions, nextEditId } = reconcileQuestionsWithServerIds(
       currentAsm.questions,
       serverQuestions,
-      this.editingQuestionId()
+      this.editingQuestionId(),
+      skippedIndices
     );
     if (nextEditId !== this.editingQuestionId()) this.editingQuestionId.set(nextEditId);
     const refreshed = { ...currentAsm, questions: updatedQuestions };
     this.activeAssessment.set(refreshed);
-    this.callbacks?.onSyncItem(refreshed);
+    if (!skippedIndices?.size) {
+      this.callbacks?.onSyncItem(refreshed);
+    }
   }
 
   scrollElementIntoView(id: string, block: ScrollLogicalPosition = 'nearest'): void {

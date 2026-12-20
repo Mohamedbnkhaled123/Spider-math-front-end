@@ -1,7 +1,10 @@
 import { Subscription } from 'rxjs';
 import { AssessmentDraftService } from '../../../../core/offline-db/assessment-draft.service';
 import { AssessmentItem } from '../assessment-studio.models';
-import { AssessmentStudioService } from './assessment-studio.service';
+import {
+  AssessmentStudioService,
+  ISkippedQuestionReport
+} from './assessment-studio.service';
 
 export interface EditorPersistenceHost {
   readonly isDestroyed: () => boolean;
@@ -18,11 +21,37 @@ export interface EditorPersistenceHost {
   readonly setEditorError: (msg: string | null) => void;
   readonly setEditorActiveTab: (tab: 'SETTINGS' | 'QUESTIONS') => void;
   readonly closeEditor: () => void;
-  readonly reconcileServerQuestionIds: (assessmentId: string, serverQuestions: any[]) => void;
+  readonly reconcileServerQuestionIds: (
+    assessmentId: string,
+    serverQuestions: any[],
+    skippedIndices?: ReadonlySet<number>
+  ) => void;
+  readonly onSyncItem?: (asm: AssessmentItem) => void;
   readonly onToast: (toast: { text: string; type: 'success' | 'warning' | 'error' }) => void;
   readonly onSavedSuccess: (savedAsm: AssessmentItem, wasRegrade: boolean) => void;
   getAutoPersistSub: () => Subscription | null;
   setAutoPersistSub: (sub: Subscription | null) => void;
+}
+
+export function formatPartialSaveWarning(
+  savedCount: number,
+  skipped: readonly ISkippedQuestionReport[],
+  isAr: boolean
+): string {
+  const details = skipped
+    .slice(0, 3)
+    .map((s) => `${isAr ? 'س' : 'Q'}${s.order}: ${s.reason}`)
+    .join(' — ');
+  const moreSuffix =
+    skipped.length > 3
+      ? isAr
+        ? ` (+${skipped.length - 3} أخرى)`
+        : ` (+${skipped.length - 3} more)`
+      : '';
+  if (isAr) {
+    return `تم حفظ ${savedCount} سؤال بنجاح، وتم استبعاد ${skipped.length} سؤال لوجود مشكلة به (${details}${moreSuffix}). يمكنك إصلاحه وإعادة الحفظ أو إغلاق النافذة.`;
+  }
+  return `Saved ${savedCount} questions successfully, skipped ${skipped.length} invalid question(s) (${details}${moreSuffix}). You can fix and save again or close the window.`;
 }
 
 export function runAutoPersistAssessment(
@@ -43,10 +72,16 @@ export function runAutoPersistAssessment(
       syncDone = true;
       host.setAutoPersistSub(null);
       draftService.lastSavedTimestamp.set(Date.now());
+      const skipped = Array.isArray(res?.skipped_questions) ? res.skipped_questions : [];
+      const skippedIndices =
+        skipped.length > 0 ? new Set<number>(skipped.map((s) => s.index)) : undefined;
       if (!host.isDestroyed() && Array.isArray(res?.data?.questions)) {
-        host.reconcileServerQuestionIds(asm.id, res.data.questions);
+        host.reconcileServerQuestionIds(asm.id, res.data.questions, skippedIndices);
       }
-      if (host.isDestroyed() || !host.hasUnsavedComposerInput()) {
+      if (skipped.length > 0 && res?.data && (res.data._id || res.data.id) && !host.activeAssessment()) {
+        host.onSyncItem?.(api.mapDocToAssessmentItem(res.data));
+      }
+      if (skipped.length === 0 && (host.isDestroyed() || !host.hasUnsavedComposerInput())) {
         draftService.deleteDraft(asm.id).catch(() => {});
       }
     },
@@ -100,14 +135,30 @@ export function runSaveAssessmentEditor(
   api.patchAssessment(currentAsm.id, payload, true).subscribe({
     next: (res) => {
       host.setSaving(false);
-      host.setClosingFromExplicitSave(true);
-      host.closeEditor();
-      host.setClosingFromExplicitSave(false);
       api.invalidateAllCaches();
       const savedItem =
         res?.data && (res.data._id || res.data.id)
           ? api.mapDocToAssessmentItem(res.data)
           : currentAsm;
+      const skipped = Array.isArray(res?.skipped_questions) ? res.skipped_questions : [];
+
+      if (skipped.length > 0) {
+        const skippedIndices = new Set<number>(skipped.map((s) => s.index));
+        if (!host.isDestroyed() && Array.isArray(res?.data?.questions)) {
+          host.reconcileServerQuestionIds(currentAsm.id, res.data.questions, skippedIndices);
+        }
+        host.onSyncItem?.(savedItem);
+        const savedCount = res?.saved_questions_count ?? savedItem.questions.length;
+        const warningMsg = formatPartialSaveWarning(savedCount, skipped, isAr);
+        host.setEditorActiveTab('QUESTIONS');
+        host.setEditorError(warningMsg);
+        host.onToast({ text: warningMsg, type: 'warning' });
+        return;
+      }
+
+      host.setClosingFromExplicitSave(true);
+      host.closeEditor();
+      host.setClosingFromExplicitSave(false);
       host.onSavedSuccess(savedItem, wasRegrade);
       draftService.deleteDraft(currentAsm.id).catch(() => {});
     },

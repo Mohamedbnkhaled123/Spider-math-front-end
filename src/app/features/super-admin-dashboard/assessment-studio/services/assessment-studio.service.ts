@@ -47,6 +47,20 @@ export interface IQuestionIssueReportItem {
   createdAt: string;
 }
 
+export interface ISkippedQuestionReport {
+  index: number;
+  order: number;
+  clientId?: string | null;
+  reason: string;
+}
+
+export interface IAssessmentSaveResponse {
+  success: boolean;
+  data: any;
+  skipped_questions?: ISkippedQuestionReport[];
+  saved_questions_count?: number;
+}
+
 @Injectable({ providedIn: 'root' })
 export class AssessmentStudioService {
   private readonly http = inject(HttpClient);
@@ -104,16 +118,16 @@ export class AssessmentStudioService {
     );
   }
 
-  createAssessment(payload: Record<string, any>): Observable<{ success: boolean; data: any }> {
-    return this.http.post<{ success: boolean; data: any }>('/api/v1/admin/assessments', payload);
+  createAssessment(payload: Record<string, any>): Observable<IAssessmentSaveResponse> {
+    return this.http.post<IAssessmentSaveResponse>('/api/v1/admin/assessments', payload);
   }
 
   patchAssessment(
     id: string,
     payload: Record<string, any>,
     withTimeout = false
-  ): Observable<{ success: boolean; data: any }> {
-    const req$ = this.http.patch<{ success: boolean; data: any }>(
+  ): Observable<IAssessmentSaveResponse> {
+    const req$ = this.http.patch<IAssessmentSaveResponse>(
       `/api/v1/admin/assessments/${id}`,
       payload
     );

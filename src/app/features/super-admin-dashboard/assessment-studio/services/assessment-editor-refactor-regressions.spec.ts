@@ -5,8 +5,11 @@ import { Subject } from 'rxjs';
 import { AssessmentItem } from '../assessment-studio.models';
 import {
   EditorPersistenceHost,
-  runAutoPersistAssessment
+  runAutoPersistAssessment,
+  runSaveAssessmentEditor
 } from './assessment-editor-persistence.helper';
+import { reconcileQuestionsWithServerIds } from './assessment-editor-questions.util';
+import { validateAssessmentBeforeSaveHelper } from './assessment-studio-validators.helper';
 import {
   ExtractionHydrationHost,
   hydrateExtractionSessionHelper
@@ -204,5 +207,102 @@ describe('God-file refactor regression guards', () => {
     const quizzesFixture = TestBed.createComponent(GradePreviewQuizzesTabComponent);
     quizzesFixture.detectChanges();
     expect(quizzesFixture.nativeElement.classList.contains('block')).toBeTrue();
+  });
+
+  it('reconciles server question IDs without off-by-one shift when middle question is skipped', () => {
+    const localQuestions = [
+      { id: 'local_1', order: 1, type: 'MCQ' as const, textAr: 'Q1', options: ['1', '2'], correctOptionIndex: 0, points: 1, moduleIndex: 1 as const },
+      { id: 'local_2_bad', order: 2, type: 'MCQ' as const, textAr: 'Q2', options: ['1', '2'], correctOptionIndex: 0, points: 1, moduleIndex: 1 as const },
+      { id: 'local_3', order: 3, type: 'MCQ' as const, textAr: 'Q3', options: ['1', '2'], correctOptionIndex: 0, points: 1, moduleIndex: 1 as const }
+    ];
+    const serverQuestions = [{ _id: 'srv_1' }, { _id: 'srv_3' }];
+    const { updatedQuestions } = reconcileQuestionsWithServerIds(
+      localQuestions,
+      serverQuestions,
+      null,
+      new Set([1])
+    );
+
+    expect(updatedQuestions[0].id).toBe('srv_1');
+    expect(updatedQuestions[1].id).toBe('local_2_bad');
+    expect(updatedQuestions[2].id).toBe('srv_3');
+  });
+
+  it('allows partial save when at least one question is valid and surfaces skipped question warning', () => {
+    const asm = createSampleAssessment();
+    asm.questions = [
+      asm.questions[0],
+      {
+        id: 'q_bad_img',
+        order: 2,
+        type: 'MCQ',
+        textAr: 'سؤال بصورة تالفة',
+        questionImageUrl: 'blob:https://spider-math.com/broken',
+        options: ['أ', 'ب', 'ج', 'د'],
+        correctOptionIndex: 0,
+        points: 5,
+        moduleIndex: 1
+      }
+    ];
+
+    expect(validateAssessmentBeforeSaveHelper(asm, true)).toBeNull();
+
+    const response$ = new Subject<any>();
+    const closeSpy = jasmine.createSpy('closeEditor');
+    const toastSpy = jasmine.createSpy('onToast');
+    const errorSpy = jasmine.createSpy('setEditorError');
+    const syncSpy = jasmine.createSpy('onSyncItem');
+    const reconcileSpy = jasmine.createSpy('reconcileServerQuestionIds');
+    const deleteDraftSpy = jasmine.createSpy('deleteDraft').and.returnValue(Promise.resolve());
+
+    const apiStub = {
+      validateAssessmentBeforeSave: (a: AssessmentItem, isAr: boolean) =>
+        validateAssessmentBeforeSaveHelper(a, isAr),
+      buildUpdatePayload: () => ({ title_ar: asm.titleAr, questions: asm.questions }),
+      patchAssessment: () => response$.asObservable(),
+      invalidateAllCaches: () => {},
+      mapDocToAssessmentItem: () => ({ ...asm, questions: [asm.questions[0]] })
+    } as any;
+    const draftStub = { deleteDraft: deleteDraftSpy } as any;
+
+    let currentSub: any = null;
+    const host: EditorPersistenceHost = {
+      isDestroyed: () => false,
+      isArabic: () => true,
+      isSaving: () => false,
+      setSaving: () => {},
+      setClosingFromExplicitSave: () => {},
+      activeAssessment: () => asm,
+      autoRegradeWarning: () => false,
+      hasUnsavedComposerInput: () => false,
+      editingQuestionId: () => null,
+      saveQuestionWithoutPersist: () => true,
+      clearTransientOverlays: () => {},
+      setEditorError: errorSpy,
+      setEditorActiveTab: () => {},
+      closeEditor: closeSpy,
+      reconcileServerQuestionIds: reconcileSpy,
+      onSyncItem: syncSpy,
+      onToast: toastSpy,
+      onSavedSuccess: () => {},
+      getAutoPersistSub: () => currentSub,
+      setAutoPersistSub: (sub) => (currentSub = sub)
+    };
+
+    runSaveAssessmentEditor(apiStub, draftStub, host);
+    response$.next({
+      success: true,
+      data: { _id: asm.id, questions: [{ _id: 'srv_1' }] },
+      skipped_questions: [{ index: 1, order: 2, reason: 'صورة السؤال غير صالحة' }],
+      saved_questions_count: 1
+    });
+    response$.complete();
+
+    expect(closeSpy).not.toHaveBeenCalled();
+    expect(syncSpy).toHaveBeenCalled();
+    expect(reconcileSpy).toHaveBeenCalledWith(asm.id, [{ _id: 'srv_1' }], new Set([1]));
+    expect(deleteDraftSpy).not.toHaveBeenCalled();
+    expect(errorSpy).toHaveBeenCalled();
+    expect(toastSpy).toHaveBeenCalledWith(jasmine.objectContaining({ type: 'warning' }));
   });
 });
