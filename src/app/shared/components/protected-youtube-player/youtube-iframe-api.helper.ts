@@ -208,13 +208,14 @@ export function buildPlaybackProgressSnapshot(
   durationSec: number,
   watchPercentage: number,
   thresholdPct: number,
-  completedOverride?: boolean
+  completedOverride?: boolean,
+  watchedChunksCountOverride?: number
 ): IPlaybackProgress {
   return {
     currentPositionSec: currentSec,
     videoDurationSec: durationSec,
     watchPercentage,
-    watchedChunksCount: Math.floor(currentSec / 5),
+    watchedChunksCount: watchedChunksCountOverride ?? Math.floor(currentSec / 5),
     isCompleted: Boolean(completedOverride) || watchPercentage >= thresholdPct
   };
 }

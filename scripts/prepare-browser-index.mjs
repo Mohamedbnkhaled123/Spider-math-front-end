@@ -389,6 +389,20 @@ function verifyCspIntegrity() {
       }
     }
   }
+
+  const serverSecurityPath = path.resolve('src/app/core/security/server-security.util.ts');
+  if (fs.existsSync(serverSecurityPath)) {
+    const serverSecurityText = fs.readFileSync(serverSecurityPath, 'utf8');
+    const missingInServer = hashList.filter((h) => !serverSecurityText.includes(h));
+    if (missingInServer.length > 0) {
+      console.error(
+        `[CSP-CHECK] Missing inline script hash(es) in server-security.util.ts CSP: ${missingInServer.join(' ')}`
+      );
+      if (process.env.ALLOW_CSP_HASH_MISMATCH !== '1') {
+        process.exit(1);
+      }
+    }
+  }
 }
 
 verifyCspIntegrity();

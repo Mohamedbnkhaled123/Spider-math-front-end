@@ -504,6 +504,12 @@ describe('StudentsSubscriptionsDevicesComponent', () => {
     gulfCard.click();
     fixture.detectChanges();
 
+    const notesReqs = httpTesting.match((r) =>
+      r.url === '/api/v1/admin/analytics/parent-notes/st_gulf_1'
+    );
+    expect(notesReqs.length).toBe(1);
+    notesReqs[0].flush({ success: true, data: { note: null } });
+
     const modal = hostEl.querySelector('[data-testid="student-details-modal"]') as HTMLElement;
     expect(modal).toBeTruthy();
     const stWa = modal.querySelector('[data-testid="student-whatsapp-btn"]') as HTMLAnchorElement;
@@ -741,6 +747,12 @@ describe('StudentsSubscriptionsDevicesComponent', () => {
       expect(archivedCard).toBeTruthy();
       archivedCard.click();
       fixture.detectChanges();
+
+      const archNotesReqs = httpTesting.match((r) =>
+        r.url === '/api/v1/admin/analytics/parent-notes/s_arch'
+      );
+      expect(archNotesReqs.length).toBe(1);
+      archNotesReqs[0].flush({ success: true, data: { note: null } });
 
       // Restore archived student
       const updated: any[] = [];

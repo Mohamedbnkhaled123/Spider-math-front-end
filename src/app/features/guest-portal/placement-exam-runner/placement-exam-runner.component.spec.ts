@@ -246,7 +246,9 @@ describe('PlacementExamRunnerComponent', () => {
       const essaySection = hostEl.querySelector('[data-testid="placement-essay-section"]');
       expect(essaySection).toBeTruthy();
 
-      component.onHomeworkImagesUploaded('q9_essay', ['https://cdn.example.com/spider-math-homework/q9.webp']);
+      component.onHomeworkImagesUploaded('q9_essay', [
+        { url: 'https://cdn.example.com/spider-math-homework/q9.webp', sizeKb: 55, rotationDeg: 0 }
+      ]);
       fixture.detectChanges();
       expect(component.answeredQuestionsCount()).toBe(2);
 

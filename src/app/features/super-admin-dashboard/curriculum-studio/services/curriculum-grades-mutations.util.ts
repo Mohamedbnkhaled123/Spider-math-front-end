@@ -50,6 +50,32 @@ export function resolveCanonicalGradeForSelection(
       );
 }
 
+export function generateUniqueCustomGradeCode(
+  tracks: readonly ICurriculumTrack[],
+  trackCode: CurriculumCode,
+  titleEn: string
+): string {
+  const existingCodes = new Set(
+    (tracks.find((t) => t.code === trackCode)?.grades || []).map((g) => g.code.toUpperCase())
+  );
+  const slug = (titleEn || '')
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 24);
+  const base = slug
+    ? `CUSTOM_${slug}`
+    : `CUSTOM_${Date.now().toString(36).toUpperCase()}`;
+  let candidate = base;
+  let suffix = 2;
+  while (existingCodes.has(candidate)) {
+    candidate = `${base}_${suffix}`;
+    suffix++;
+  }
+  return candidate;
+}
+
 export function buildSavedGradeOption(
   tracks: readonly ICurriculumTrack[],
   gm: GradeModalState,

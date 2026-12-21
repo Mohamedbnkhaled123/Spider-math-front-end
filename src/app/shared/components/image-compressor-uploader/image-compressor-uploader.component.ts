@@ -18,12 +18,17 @@ import { CommonModule, DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { AppIconComponent } from '../app-icon/app-icon.component';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
-import { CompressedImageItem, UploadTarget } from './image-compressor-uploader.models';
+import {
+  CompressedImageItem,
+  UploadTarget,
+  UploadedHomeworkImage
+} from './image-compressor-uploader.models';
 import {
   fetchCloudinaryUploadSignature,
   uploadBlobWithCloudinarySignature
 } from '../../../core/utils/cloudinary-upload.util';
 import {
+  calculateImageSizeKb,
   captureVideoFrameToFile,
   compressImageFileToWebP,
   isAllowedRasterImageFile,
@@ -64,7 +69,7 @@ export class ImageCompressorUploaderComponent implements OnDestroy {
 
   // Outputs
   readonly imageUploaded = output<string>();
-  readonly homeworkUploaded = output<string[]>();
+  readonly homeworkUploaded = output<UploadedHomeworkImage[]>();
 
   // State Signals
   readonly items = signal<CompressedImageItem[]>([]);
@@ -262,7 +267,7 @@ export class ImageCompressorUploaderComponent implements OnDestroy {
 
     try {
       const processedItems: CompressedImageItem[] = files.map((file) => {
-        const originalSizeKb = Math.round(file.size / 1024);
+        const originalSizeKb = calculateImageSizeKb(file.size);
         const previewUrl = isPlatformBrowser(this.platformId) ? URL.createObjectURL(file) : '';
         return {
           id: `img_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
@@ -325,6 +330,9 @@ export class ImageCompressorUploaderComponent implements OnDestroy {
 
   cancelClarityModal(): void {
     this.showClarityModal.set(false);
+    if (isPlatformBrowser(this.platformId)) {
+      revokeBlobPreviewUrls(this.items());
+    }
     this.items.set([]);
   }
 
@@ -345,6 +353,7 @@ export class ImageCompressorUploaderComponent implements OnDestroy {
       );
       const maxW = target === 'question' ? 960 : 1280;
       const uploadedUrls: string[] = [];
+      const uploadedHomeworkItems: UploadedHomeworkImage[] = [];
 
       for (let i = 0; i < list.length; i++) {
         const item = list[i];
@@ -353,15 +362,22 @@ export class ImageCompressorUploaderComponent implements OnDestroy {
 
         const optimizedUrl = await uploadBlobWithCloudinarySignature({
           blob: item.compressedBlob,
-          filename: `upload_${Date.now()}.webp`,
+          filename: this.buildUploadFilename(item.compressedBlob.type),
           signatureData: sigData,
           http: this.http,
           maxWidth: maxW
         });
 
+        const actualSizeKb = calculateImageSizeKb(item.compressedBlob.size);
+        item.compressedSizeKb = actualSizeKb;
         item.remoteUrl = optimizedUrl;
         item.uploadStatus = 'SUCCESS';
         uploadedUrls.push(optimizedUrl);
+        uploadedHomeworkItems.push({
+          url: optimizedUrl,
+          sizeKb: actualSizeKb,
+          rotationDeg: item.rotationDeg
+        });
         this.uploadProgress.set(Math.round(((i + 1) / list.length) * 100));
         this.items.set([...list]);
       }
@@ -369,7 +385,7 @@ export class ImageCompressorUploaderComponent implements OnDestroy {
       if (target === 'question') {
         this.imageUploaded.emit(uploadedUrls[0]);
       } else {
-        this.homeworkUploaded.emit(uploadedUrls);
+        this.homeworkUploaded.emit(uploadedHomeworkItems);
       }
 
       if (this.clearOnSuccess()) {
@@ -389,8 +405,28 @@ export class ImageCompressorUploaderComponent implements OnDestroy {
 
   removeItem(index: number): void {
     const current = this.items();
-    current.splice(index, 1);
-    this.items.set([...current]);
+    const removed = current[index];
+    if (removed && isPlatformBrowser(this.platformId)) {
+      revokeBlobPreviewUrls([removed]);
+    }
+    this.items.set(current.filter((_, idx) => idx !== index));
+  }
+
+  private buildUploadFilename(mimeType: string | undefined): string {
+    const normalized = (mimeType || '').split(';', 1)[0].trim().toLowerCase();
+    const extMap: Record<string, string> = {
+      'image/jpeg': 'jpg',
+      'image/jpg': 'jpg',
+      'image/png': 'png',
+      'image/webp': 'webp',
+      'image/gif': 'gif',
+      'image/bmp': 'bmp',
+      'image/avif': 'avif',
+      'image/heic': 'heic',
+      'image/heif': 'heif'
+    };
+    const ext = extMap[normalized] || 'webp';
+    return `upload_${Date.now()}.${ext}`;
   }
 
   private async initCameraStream(): Promise<void> {
@@ -436,13 +472,28 @@ export class ImageCompressorUploaderComponent implements OnDestroy {
             maxDimensionPx: maxDim,
             rotationDeg: item.rotationDeg
           });
-          item.compressedSizeKb = Math.round(item.compressedBlob.size / 1024);
+          item.compressedSizeKb = calculateImageSizeKb(item.compressedBlob.size);
         }
       }
       this.items.set([...list]);
     } catch (err) {
       console.warn('Compression error:', err);
-      this.errorMessage.set('تعذر معالجة الصورة. يرجى اختيار صورة صالحة.');
+      if (isPlatformBrowser(this.platformId)) {
+        revokeBlobPreviewUrls(list);
+      }
+      this.items.set([]);
+      const errMsg = err instanceof Error ? err.message : '';
+      const isTooLarge = /150KB|exceeds maximum allowed size/i.test(errMsg);
+      const isArabic = this.langService.isArabic();
+      this.errorMessage.set(
+        isTooLarge
+          ? isArabic
+            ? 'حجم الصورة كبير جداً، يرجى اختيار صورة أوضح وأصغر حجماً.'
+            : 'Image is too large. Please choose a clearer, smaller photo.'
+          : isArabic
+            ? 'تعذر معالجة الصورة. يرجى اختيار صورة صالحة.'
+            : 'Could not process the image. Please choose a valid photo.'
+      );
       return;
     } finally {
       this.isProcessing.set(false);

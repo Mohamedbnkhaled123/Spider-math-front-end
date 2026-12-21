@@ -15,10 +15,10 @@ import { IPlaybackProgress, PlaybackRate, VideoQuality } from './protected-youtu
 import { ITamperEvent } from '../anti-tamper-watermark/anti-tamper-watermark.models';
 import * as ytApi from './youtube-iframe-api.helper';
 import {
-  attachTimelineScrubDrag, computeScrubTargetSeconds, formatVideoDuration,
+  attachTimelineScrubDrag, computeScrubTargetSeconds, decodeWatchedChunksBitmap, formatVideoDuration,
   isDocumentInFullscreen, ISeekFeedbackState, PlayerOverlayGestureController,
-  postLectureWatchHeartbeat, setBodyOverflowLock, toggleContainerFullscreen,
-  VideoWatchTracker, YOUTUBE_AVAILABLE_QUALITIES, YOUTUBE_AVAILABLE_SPEEDS
+  postLectureWatchHeartbeat, recordPlaybackChunks, setBodyOverflowLock, toggleContainerFullscreen,
+  VideoWatchTracker, WATCH_CHUNK_SIZE_SEC, YOUTUBE_AVAILABLE_QUALITIES, YOUTUBE_AVAILABLE_SPEEDS
 } from './video-watch-tracker.helper';
 
 @Component({
@@ -43,6 +43,7 @@ export class ProtectedYoutubePlayerComponent implements OnInit, OnDestroy {
   readonly resumePositionSec = input<number>(0);
   readonly completionThresholdPct = input<number>(85);
   readonly watermarkText = input<string>('');
+  readonly initialWatchedChunksBitmap = input<string>('');
 
   readonly progressUpdated = output<IPlaybackProgress>();
   readonly chunkCompleted = output<number>();
@@ -114,6 +115,10 @@ export class ProtectedYoutubePlayerComponent implements OnInit, OnDestroy {
   private pendingPlay = false;
   private readonly watchTracker = new VideoWatchTracker();
   private readonly overlayGestures = new PlayerOverlayGestureController();
+  private readonly watchedChunks = new Set<number>();
+  private lastTrackedLectureId: string | null = null;
+  private lastPlaybackSampledSec: number | null = null;
+  private completionHeartbeatDispatched = false;
   private detachScrubDrag: (() => void) | null = null;
 
   private readonly handleFullscreenChange = () => {
@@ -122,10 +127,30 @@ export class ProtectedYoutubePlayerComponent implements OnInit, OnDestroy {
 
   constructor() {
     effect(() => {
-      this.lectureId();
+      const currentLectureId = this.lectureId();
+      const prevLectureId = this.lastTrackedLectureId;
+      if (prevLectureId !== currentLectureId) {
+        if (prevLectureId && this.hasStarted() && this.watchedChunks.size > 0) {
+          this.dispatchHeartbeat(undefined, prevLectureId);
+        }
+        this.lastTrackedLectureId = currentLectureId;
+        this.watchedChunks.clear();
+        this.lastPlaybackSampledSec = null;
+        this.completionHeartbeatDispatched = false;
+        this.isCelebrationVisible.set(false);
+        this.hasStarted.set(false);
+      }
       this.xpAwarded.set(false);
       this.currentTimeSec.set(this.resumePositionSec());
       if (this.videoDurationSec() > 0) this.duration.set(this.videoDurationSec());
+    });
+
+    effect(() => {
+      const bitmap = this.initialWatchedChunksBitmap();
+      if (!bitmap) return;
+      for (const idx of decodeWatchedChunksBitmap(bitmap)) {
+        this.watchedChunks.add(idx);
+      }
     });
 
     effect(() => {
@@ -164,7 +189,7 @@ export class ProtectedYoutubePlayerComponent implements OnInit, OnDestroy {
       document.removeEventListener('fullscreenchange', this.handleFullscreenChange);
       document.removeEventListener('webkitfullscreenchange', this.handleFullscreenChange);
     }
-    this.dispatchHeartbeat();
+    if (this.hasStarted()) this.dispatchHeartbeat();
     this.cleanup();
   }
 
@@ -204,6 +229,7 @@ export class ProtectedYoutubePlayerComponent implements OnInit, OnDestroy {
 
   pauseVideo(): void {
     this.pendingPlay = false;
+    this.lastPlaybackSampledSec = null;
     this.ytPlayer?.pauseVideo?.();
     if (this.isPlaying()) {
       this.isPlaying.set(false);
@@ -224,6 +250,7 @@ export class ProtectedYoutubePlayerComponent implements OnInit, OnDestroy {
     event.preventDefault();
     event.stopPropagation();
     this.isScrubbing.set(true);
+    this.lastPlaybackSampledSec = null;
     this.onMouseMove();
     this.applyScrubPosition(event.clientX, trackEl, true);
 
@@ -254,6 +281,7 @@ export class ProtectedYoutubePlayerComponent implements OnInit, OnDestroy {
       deltaSec
     );
     this.currentTimeSec.set(clampedTarget);
+    this.lastPlaybackSampledSec = null;
     this.ytPlayer?.seekTo?.(clampedTarget, true);
     this.showControls.set(true);
     this.onMouseMove();
@@ -359,32 +387,33 @@ export class ProtectedYoutubePlayerComponent implements OnInit, OnDestroy {
     this.tamperAlert.emit(event.reason);
   }
 
-  public dispatchHeartbeat(forceCompleted?: boolean): void {
-    if (
-      this.isPublicHeroPromo() ||
-      this.isPreviewMode() ||
-      !this.lectureId() ||
-      !isPlatformBrowser(this.platformId)
-    ) {
-      return;
-    }
+  public dispatchHeartbeat(forceCompleted?: boolean, lectureIdOverride?: string): void {
+    const targetLectureId = lectureIdOverride ?? this.lectureId();
+    if (this.isPublicHeroPromo() || this.isPreviewMode() || !targetLectureId || !isPlatformBrowser(this.platformId)) return;
+    const isCurrentLecture = targetLectureId === this.lectureId();
     const currentPlaybackSec = this.currentTimeSec();
-    const isCompleted = forceCompleted ?? this.watchPercentage() >= this.completionThresholdPct();
+    const isCompleted = forceCompleted ?? this.computeLocalChunkCoveragePct() >= this.completionThresholdPct();
+    const watchedChunks = Array.from(this.watchedChunks).sort((a, b) => a - b);
 
-    postLectureWatchHeartbeat(this.http, this.lectureId(), currentPlaybackSec, isCompleted, (data) => {
-      if (data.watchPercentage !== undefined) {
-        this.progressUpdated.emit(
-          ytApi.buildPlaybackProgressSnapshot(
-            currentPlaybackSec,
-            this.duration(),
-            data.watchPercentage,
-            this.completionThresholdPct(),
-            data.isCompleted
-          )
-        );
-      }
-      if (data.xpAwarded && !this.xpAwarded()) this.triggerXpCelebration();
-    });
+    postLectureWatchHeartbeat(
+      this.http, targetLectureId, currentPlaybackSec, isCompleted,
+      (data) => {
+        if (!isCurrentLecture || targetLectureId !== this.lectureId()) return;
+        if (data.watchPercentage !== undefined) {
+          this.progressUpdated.emit(
+            ytApi.buildPlaybackProgressSnapshot(
+              currentPlaybackSec, this.duration(), data.watchPercentage,
+              this.completionThresholdPct(), data.isCompleted, data.watchedChunksCount ?? this.watchedChunks.size
+            )
+          );
+        }
+        if (data.xpJustAwarded && !this.xpAwarded()) this.triggerXpCelebration();
+        else if (data.xpAwarded) this.xpAwarded.set(true);
+        else if (data.isCompleted === false) this.completionHeartbeatDispatched = false;
+      },
+      watchedChunks,
+      () => { if (isCurrentLecture && targetLectureId === this.lectureId()) this.completionHeartbeatDispatched = false; }
+    );
   }
 
   private initYouTubeIframe(autoPlay = false): void {
@@ -440,6 +469,14 @@ export class ProtectedYoutubePlayerComponent implements OnInit, OnDestroy {
             this.startTracking();
           },
           onPausedOrEnded: () => {
+            if (this.ytPlayer && this.lastPlaybackSampledSec !== null && !this.isScrubbing()) {
+              const endSec = Math.round(this.ytPlayer.getCurrentTime?.() || this.currentTimeSec());
+              this.currentTimeSec.set(endSec);
+              for (const idx of recordPlaybackChunks(this.watchedChunks, endSec, this.lastPlaybackSampledSec, this.playbackRate(), this.duration())) {
+                this.chunkCompleted.emit(idx);
+              }
+            }
+            this.lastPlaybackSampledSec = null;
             this.isPlaying.set(false);
             this.watchTracker.stop();
             this.dispatchHeartbeat();
@@ -457,14 +494,41 @@ export class ProtectedYoutubePlayerComponent implements OnInit, OnDestroy {
         const realDur = Math.round(this.ytPlayer.getDuration?.() || 0);
         if (realDur > 0 && Math.abs(this.duration() - realDur) > 2) this.duration.set(realDur);
 
-        const pct = this.watchPercentage();
+        for (const idx of recordPlaybackChunks(this.watchedChunks, currentSec, this.lastPlaybackSampledSec, this.playbackRate(), this.duration())) {
+          this.chunkCompleted.emit(idx);
+        }
+        this.lastPlaybackSampledSec = currentSec;
+
+        const coveragePct = this.computeLocalChunkCoveragePct();
         this.progressUpdated.emit(
-          ytApi.buildPlaybackProgressSnapshot(currentSec, this.duration(), pct, this.completionThresholdPct())
+          ytApi.buildPlaybackProgressSnapshot(
+            currentSec,
+            this.duration(),
+            coveragePct,
+            this.completionThresholdPct(),
+            undefined,
+            this.watchedChunks.size
+          )
         );
-        if (pct >= this.completionThresholdPct() && !this.xpAwarded()) this.triggerXpCelebration();
+        if (
+          this.duration() > 0 &&
+          coveragePct >= this.completionThresholdPct() &&
+          !this.xpAwarded() &&
+          !this.completionHeartbeatDispatched
+        ) {
+          this.completionHeartbeatDispatched = true;
+          this.dispatchHeartbeat(false);
+        }
       },
       () => { if (this.isPlaying()) this.dispatchHeartbeat(); }
     );
+  }
+
+  private computeLocalChunkCoveragePct(): number {
+    const dur = this.duration();
+    if (dur <= 0) return 0;
+    const totalChunks = Math.max(1, Math.ceil(dur / WATCH_CHUNK_SIZE_SEC));
+    return Math.min(100, Math.round((this.watchedChunks.size / totalChunks) * 100));
   }
 
   private triggerXpCelebration(): void {
@@ -472,7 +536,6 @@ export class ProtectedYoutubePlayerComponent implements OnInit, OnDestroy {
     this.xpAwarded.set(true);
     this.isCelebrationVisible.set(true);
     this.thresholdReached.emit(50);
-    this.dispatchHeartbeat(true);
     this.overlayGestures.scheduleCelebrationHide(() => this.isCelebrationVisible.set(false));
   }
 

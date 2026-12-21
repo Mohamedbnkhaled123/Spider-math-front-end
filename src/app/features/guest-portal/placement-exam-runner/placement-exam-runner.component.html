@@ -243,6 +243,17 @@
         <app-placement-social-proof-chip [compact]="true" />
       </div>
 
+      @if (submitError(); as errMsg) {
+        <div
+          class="mb-4 rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs sm:text-sm font-bold text-rose-600 dark:text-rose-400 flex items-start gap-2.5"
+          role="alert"
+          data-testid="placement-submit-error-banner"
+        >
+          <app-icon name="alert-triangle" [size]="16" class="shrink-0 mt-0.5" />
+          <span>{{ errMsg }}</span>
+        </div>
+      }
+
       <!-- Current Question Card (Shared ExamQuestionCardComponent) -->
       @if (currentQuestion(); as q) {
         <div #questionCardAnchor class="mb-8 scroll-mt-20 sm:scroll-mt-24">

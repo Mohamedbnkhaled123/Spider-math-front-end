@@ -7,6 +7,12 @@ import {
 
 export const YOUTUBE_AVAILABLE_SPEEDS: PlaybackRate[] = [0.75, 1, 1.25, 1.5, 1.75, 2];
 
+/** 5-second chunk granularity matching backend watched_chunks_bitmap verification. */
+export const WATCH_CHUNK_SIZE_SEC = 5;
+
+/** 30-second heartbeat cadence strictly below the backend 45-second presence cache TTL. */
+export const WATCH_HEARTBEAT_INTERVAL_MS = 30000;
+
 export const YOUTUBE_AVAILABLE_QUALITIES: IVideoQualityOption[] = [
   { code: 'auto', labelAr: 'تلقائي', labelEn: 'Auto', shortLabel: 'Auto' },
   { code: 'hd1080', labelAr: '1080p HD', labelEn: '1080p HD', shortLabel: '1080p' },
@@ -158,7 +164,8 @@ export function toggleContainerFullscreen(
 }
 
 /**
- * Manages the 1-second progress polling interval and 60-second backend watch heartbeat loop.
+ * Manages the 1-second progress polling interval and 30-second backend watch heartbeat loop
+ * (aligned strictly below the backend 45-second real-time presence cache TTL).
  */
 export class VideoWatchTracker {
   private trackingInterval: ReturnType<typeof setInterval> | null = null;
@@ -167,7 +174,7 @@ export class VideoWatchTracker {
   start(onSecondTick: () => void, onHeartbeatTick: () => void): void {
     this.stop();
     this.trackingInterval = setInterval(onSecondTick, 1000);
-    this.heartbeatInterval = setInterval(onHeartbeatTick, 60000);
+    this.heartbeatInterval = setInterval(onHeartbeatTick, WATCH_HEARTBEAT_INTERVAL_MS);
   }
 
   stop(): void {
@@ -182,24 +189,80 @@ export class VideoWatchTracker {
   }
 }
 
+export function decodeWatchedChunksBitmap(
+  bitmap: string | null | undefined,
+  maxChunks = 14400
+): number[] {
+  if (typeof bitmap !== 'string' || bitmap.length === 0 || maxChunks <= 0) return [];
+  const limit = Math.min(bitmap.length, maxChunks);
+  const indices: number[] = [];
+  for (let i = 0; i < limit; i++) {
+    if (bitmap.charCodeAt(i) === 49) indices.push(i);
+  }
+  return indices;
+}
+
+/**
+ * Records the played 5-second chunk(s) into `watchedChunks`.
+ * Bridges tiny timer-jitter gaps during continuous playback (e.g., 2x speed under throttled intervals)
+ * while strictly ignoring seeks/skips larger than `ceil(playbackRate * 3.5)` seconds.
+ */
+export function recordPlaybackChunks(
+  watchedChunks: Set<number>,
+  currentSec: number,
+  lastSampledSec: number | null,
+  playbackRate: number,
+  maxDurationSec: number
+): number[] {
+  const safeCurrent = Math.max(0, Math.floor(currentSec));
+  const maxChunk = maxDurationSec > 0 ? Math.max(0, Math.ceil(maxDurationSec / WATCH_CHUNK_SIZE_SEC) - 1) : Number.POSITIVE_INFINITY;
+  const maxContinuousGap = Math.max(4, Math.ceil((playbackRate || 1) * 3.5));
+  const startSec =
+    lastSampledSec !== null && safeCurrent > lastSampledSec && safeCurrent - lastSampledSec <= maxContinuousGap
+      ? Math.max(0, Math.floor(lastSampledSec))
+      : safeCurrent;
+
+  const startChunk = Math.min(maxChunk, Math.floor(startSec / WATCH_CHUNK_SIZE_SEC));
+  const endChunk = Math.min(maxChunk, Math.floor(safeCurrent / WATCH_CHUNK_SIZE_SEC));
+  const added: number[] = [];
+  for (let idx = startChunk; idx <= endChunk; idx++) {
+    if (!watchedChunks.has(idx)) {
+      watchedChunks.add(idx);
+      added.push(idx);
+    }
+  }
+  return added;
+}
+
 export function postLectureWatchHeartbeat(
   http: HttpClient,
   lectureId: string,
   currentPlaybackSec: number,
   isCompleted: boolean,
-  onSuccess: (data: IPlaybackHeartbeatResponse) => void
+  onSuccess: (data: IPlaybackHeartbeatResponse) => void,
+  watchedChunks?: number[],
+  onError?: () => void
 ): void {
+  const payload: {
+    currentPlaybackSec: number;
+    isCompleted: boolean;
+    watchedChunks?: number[];
+  } = { currentPlaybackSec, isCompleted };
+  if (Array.isArray(watchedChunks) && watchedChunks.length > 0) {
+    payload.watchedChunks = watchedChunks;
+  }
+
   http
     .post<{ success: boolean; data: IPlaybackHeartbeatResponse }>(
       `/api/v1/lectures/${lectureId}/watch-heartbeat`,
-      { currentPlaybackSec, isCompleted }
+      payload
     )
     .subscribe({
       next: (res) => {
         if (res?.data) onSuccess(res.data);
       },
       error: () => {
-        // Gracefully continue offline tracking
+        onError?.();
       }
     });
 }

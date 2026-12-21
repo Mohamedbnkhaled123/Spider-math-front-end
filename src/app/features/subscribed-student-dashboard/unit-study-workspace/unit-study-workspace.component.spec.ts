@@ -165,7 +165,8 @@ describe('UnitStudyWorkspaceComponent', () => {
     expect(component.activeTab()).toBe('video');
 
     const tokenReq = httpMock.expectOne('/api/v1/lectures/lec_target/secure-playback');
-    tokenReq.flush({ success: true, data: { token: 'mock_token' } });
+    tokenReq.flush({ success: true, data: { token: 'mock_token', watchedChunksBitmap: '1100' } });
+    expect(component.initialWatchedBitmap()).toBe('1100');
   });
 
   it('should scroll lecture viewport into view when selecting a lecture interactively', () => {

@@ -44,6 +44,7 @@ describe('StudentProfileCompletionComponent', () => {
   });
 
   it('should disable governorate requirement when country is SA', () => {
+    component.curriculum.set('GULF');
     component.country.set('SA');
     expect(component.isEgypt()).toBeFalse();
   });

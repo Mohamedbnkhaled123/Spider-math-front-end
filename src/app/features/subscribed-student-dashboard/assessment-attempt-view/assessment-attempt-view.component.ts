@@ -30,6 +30,7 @@ import { IStudentAssessmentQuestion } from '@core/models';
 import { AssessmentAttemptBundle } from './assessment-attempt-view.models';
 import { ExamTelemetryTracker } from '../../../shared/utils/exam-telemetry-tracker.util';
 import { clearExamStudyToolsState } from '../../../shared/utils/exam-study-tools.util';
+import { UploadedHomeworkImage } from '../../../shared/components/image-compressor-uploader/image-compressor-uploader.models';
 import {
   buildAssessmentSubmissionPayload,
   clearSavedExamQuestionIndex,
@@ -339,16 +340,17 @@ export class AssessmentAttemptViewComponent implements OnInit, OnDestroy {
     return (active?.uploadedImages || []).filter(img => img.questionId === questionId);
   }
 
-  onHomeworkUploaded(urls: string[]): void {
+  onHomeworkUploaded(items: UploadedHomeworkImage[]): void {
     const curr = this.currentQuestion();
     if (!curr) return;
-    this.onQuestionHomeworkUploaded(curr.id, urls);
+    this.onQuestionHomeworkUploaded(curr.id, items);
   }
 
-  onQuestionHomeworkUploaded(questionId: string, urls: string[]): void {
+  onQuestionHomeworkUploaded(questionId: string, items: UploadedHomeworkImage[]): void {
+    if (!items || items.length === 0) return;
     const currQuestion = this.bundle().questions.find(q => q.id === questionId) || this.currentQuestion();
     const isMcq = currQuestion?.type === 'MCQ';
-    const allItems = mergeUploadedQuestionImages(this.getQuestionImages(questionId), questionId, urls, isMcq);
+    const allItems = mergeUploadedQuestionImages(this.getQuestionImages(questionId), questionId, items, isMcq);
     this.submissionWarning.set('');
     this.quizCache.recordHomeworkImages(allItems, questionId);
   }
@@ -498,7 +500,7 @@ export class AssessmentAttemptViewComponent implements OnInit, OnDestroy {
       const returnToHome = this.route.snapshot.queryParamMap.get('returnToHome') === 'true';
       const navExtras = returnToHome ? { queryParams: { returnToHome: 'true' } } : undefined;
 
-      if (typeof navigator !== 'undefined' && navigator.onLine) {
+      if (!isAutoSubmit && typeof navigator !== 'undefined' && navigator.onLine) {
         try {
           const res = await firstValueFrom(
             this.http.post<{ success: boolean; data: any }>(
@@ -527,7 +529,8 @@ export class AssessmentAttemptViewComponent implements OnInit, OnDestroy {
         built.totalElapsedSec,
         idempotencyKey,
         built.textAnswers,
-        telemetrySnapshot
+        telemetrySnapshot,
+        isAutoSubmit
       );
       await this.quizCache.clearQuiz(this.bundle().assessmentId);
       clearSavedExamQuestionIndex(this.bundle().assessmentId);
@@ -535,7 +538,10 @@ export class AssessmentAttemptViewComponent implements OnInit, OnDestroy {
       this.telemetryTracker.stop(true);
 
       this.isSubmissionCompleted.set(true);
-      this.router.navigate(['/student/submissions', this.bundle().assessmentId, 'feedback'], navExtras);
+      this.router.navigate(
+        ['/student/submissions', this.bundle().assessmentId, 'feedback'],
+        { queryParams: { ...(returnToHome ? { returnToHome: 'true' } : {}), queued: 'true' } }
+      );
     } finally {
       this.isSubmitting.set(false);
     }

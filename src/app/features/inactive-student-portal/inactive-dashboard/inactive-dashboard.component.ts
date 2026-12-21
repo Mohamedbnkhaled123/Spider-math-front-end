@@ -88,7 +88,6 @@ export class InactiveDashboardComponent implements OnInit, OnDestroy {
   });
 
   activateAndOpenDashboard(): void {
-    this.authService.updateCurrentUser({ has_active_subscription: true });
     this.router.navigateByUrl('/student');
   }
 

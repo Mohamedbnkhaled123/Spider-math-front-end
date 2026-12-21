@@ -40,7 +40,7 @@ import {
   resolvePlacementQuestionCardType, mapPlacementQuestionOptions, formatExamCountdown,
   resolveExamTimerUrgency, isPlacementQuestionAnswered, countAnsweredPlacementQuestions,
   buildPlacementSubmitAnswers, createEmptyPlacementTestFallback,
-  createPlacementSubmitFallback, buildPendingPlacementSnapshot, buildGuestPlacementLoginQueryParams,
+  buildPendingPlacementSnapshot, buildGuestPlacementLoginQueryParams,
   buildPlacementSubmitConfirmConfig, loadPlacementProgress, savePlacementProgress,
   clearPlacementProgress, resolveRestoredPlacementTimerSec, mapPlacementResultSnapshot,
   buildPlacementAttemptToolsKey, resolvePlacementRouteTrackSelection,
@@ -49,6 +49,7 @@ import {
 } from './placement-exam-runner.helpers';
 import { ExamTelemetryTracker } from '../../../shared/utils/exam-telemetry-tracker.util';
 import { clearExamStudyToolsState } from '../../../shared/utils/exam-study-tools.util';
+import { UploadedHomeworkImage } from '../../../shared/components/image-compressor-uploader/image-compressor-uploader.models';
 
 @Component({
   selector: 'app-placement-exam-runner',
@@ -137,6 +138,7 @@ export class PlacementExamRunnerComponent implements OnInit, OnDestroy {
   readonly timeRemainingSec = signal<number>(15 * 60);
   readonly isLoading = signal<boolean>(true);
   readonly isSubmitting = signal<boolean>(false);
+  readonly submitError = signal<string | null>(null);
   readonly isDesmosActive = signal<boolean>(false);
   readonly isTimerVisible = signal<boolean>(true);
   readonly submissionResult = signal<ISubmitPlacementResult | null>(null);
@@ -195,8 +197,10 @@ export class PlacementExamRunnerComponent implements OnInit, OnDestroy {
 
   getQuestionImages(questionId: string): string[] { return this.uploadedImages()[questionId] ?? []; }
 
-  onHomeworkImagesUploaded(questionId: string, urls: string[]): void {
-    if (!urls || urls.length === 0) return;
+  onHomeworkImagesUploaded(questionId: string, items: UploadedHomeworkImage[]): void {
+    if (!items || items.length === 0) return;
+    const urls = items.map((item) => item.url).filter(Boolean);
+    if (urls.length === 0) return;
     this.uploadedImages.update((prev) => {
       const existing = prev[questionId] ?? [];
       return { ...prev, [questionId]: [...existing, ...urls.filter((u) => !existing.includes(u))].slice(-2) };
@@ -439,6 +443,7 @@ export class PlacementExamRunnerComponent implements OnInit, OnDestroy {
       this.confirmDialogService.close();
     }
 
+    this.submitError.set(null);
     this.isSubmitting.set(true);
     this.clearTimer();
     const telemetry = this.telemetryTracker.getSnapshot();
@@ -455,7 +460,15 @@ export class PlacementExamRunnerComponent implements OnInit, OnDestroy {
       })
       .subscribe({
         next: (result) => this.handleSubmissionOutcome(result),
-        error: () => this.handleSubmissionOutcome(createPlacementSubmitFallback(this.totalQuestionsCount()))
+        error: (err) => {
+          this.isSubmitting.set(false);
+          this.submitError.set(
+            err?.error?.error?.message ||
+              (this.langService.isArabic()
+                ? 'تعذر إرسال إجاباتك حالياً. يرجى التأكد من الاتصال بالإنترنت والمحاولة مرة أخرى.'
+                : 'Could not submit your answers right now. Please check your connection and try again.')
+          );
+        }
       });
   }
 

@@ -31,4 +31,14 @@ describe('InactiveDashboardComponent', () => {
   it('should provide trial lectures', () => {
     expect(component.trialLectures().length).toBeGreaterThan(0);
   });
+
+  it('should not spoof has_active_subscription when calling activateAndOpenDashboard', () => {
+    const authSpy = spyOn((component as any).authService, 'updateCurrentUser');
+    const routerSpy = spyOn((component as any).router, 'navigateByUrl');
+
+    component.activateAndOpenDashboard();
+
+    expect(authSpy).not.toHaveBeenCalled();
+    expect(routerSpy).toHaveBeenCalledWith('/student');
+  });
 });

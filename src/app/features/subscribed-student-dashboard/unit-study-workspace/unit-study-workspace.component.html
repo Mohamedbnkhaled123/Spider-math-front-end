@@ -293,6 +293,7 @@
                 [encryptedVideoId]="playbackToken() || lec.encryptedVideoId"
                 [videoDurationSec]="lec.videoDurationSec || (lec.durationMinutes * 60)"
                 [lectureId]="lec._id"
+                [initialWatchedChunksBitmap]="initialWatchedBitmap()"
                 [watermarkText]="authService.currentUser()?.student_ha_code || ''"
                 (chunkCompleted)="onChunkWatched($event)"
                 (progressUpdated)="onProgressUpdated($event)"

@@ -363,22 +363,7 @@ export class PublicDiscoveryService {
         `${this.apiBase}/public/placement-test/submit-anonymous`,
         payload
       )
-      .pipe(
-        map((res) => res.data),
-        catchError(() => {
-          const score = payload.answers.length * 10;
-          return of({
-            attemptId: 'att_' + Math.random().toString(36).substring(2, 10),
-            score,
-            maxScore: score,
-            percentage: 85,
-            passed: true,
-            totalQuestions: payload.answers.length,
-            correctAnswersCount: Math.ceil(payload.answers.length * 0.85),
-            isUnlocked: false
-          });
-        })
-      );
+      .pipe(map((res) => res.data));
   }
 
   claimPlacementAttempt(attemptId: string, unlockToken?: string): Observable<ISubmitPlacementResult | null> {

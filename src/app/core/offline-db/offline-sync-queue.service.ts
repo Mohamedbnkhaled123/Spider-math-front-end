@@ -33,6 +33,8 @@ export class OfflineSyncQueueService implements OnDestroy {
 
   // Disconnect tracker
   private disconnectCount = 0;
+  private hasPendingDrainRequest = false;
+  private readonly maxRetryAttempts = 4;
   private onlineListener: (() => void) | null = null;
   private offlineListener: (() => void) | null = null;
 
@@ -41,6 +43,9 @@ export class OfflineSyncQueueService implements OnDestroy {
       this.isOnline.set(navigator.onLine);
       this.setupNetworkListeners();
       this.refreshQueueCount();
+      if (this.isOnline()) {
+        void this.processQueue();
+      }
     }
   }
 
@@ -86,7 +91,8 @@ export class OfflineSyncQueueService implements OnDestroy {
       question_timings?: Array<{ question_id: string; time_spent_sec: number }>;
       tab_switch_count?: number;
       last_tab_switch_at?: string | null;
-    }
+    },
+    isAutoSubmit: boolean = false
   ): Promise<string> {
     const idempotencyKey = customIdempotencyKey || this.generateUUIDv4();
     const isOffline = !this.isOnline();
@@ -103,6 +109,7 @@ export class OfflineSyncQueueService implements OnDestroy {
       questionTimings: telemetry?.question_timings || [],
       tabSwitchCount: telemetry?.tab_switch_count || 0,
       lastTabSwitchAt: telemetry?.last_tab_switch_at || null,
+      isAutoSubmit,
       isOfflineCached: isOffline,
       offlineDisconnectCount: this.disconnectCount,
       status: 'QUEUED_OFFLINE',
@@ -124,9 +131,11 @@ export class OfflineSyncQueueService implements OnDestroy {
       this.syncMessage.set(
         'تم حفظ إجاباتك محلياً بأمان! سيتم الإرسال التلقائي فور عودة الاتصال بدون فقدان أي بيانات.'
       );
+    } else if (this.isSyncing()) {
+      this.hasPendingDrainRequest = true;
     } else {
       // Dispatches with 500-request jitter shield
-      this.processQueue();
+      void this.processQueue();
     }
 
     return idempotencyKey;
@@ -165,11 +174,15 @@ export class OfflineSyncQueueService implements OnDestroy {
     } finally {
       this.isSyncing.set(false);
       await this.refreshQueueCount();
+      if (this.hasPendingDrainRequest && this.isOnline()) {
+        this.hasPendingDrainRequest = false;
+        void this.processQueue();
+      }
     }
   }
 
   /**
-   * Syncs a single item with 1s–15s randomized jitter and exponential backoff.
+   * Syncs a single item with 1s–15s randomized jitter and bounded exponential backoff retry.
    */
   private async syncItemWithJitterAndBackoff(item: SyncQueueRecord): Promise<void> {
     // 1s–15s spread randomized jitter (RULES.md Section 5.3)
@@ -187,56 +200,90 @@ export class OfflineSyncQueueService implements OnDestroy {
       question_timings: item.questionTimings || [],
       tab_switch_count: item.tabSwitchCount || 0,
       last_tab_switch_at: item.lastTabSwitchAt || null,
+      is_auto_submit: Boolean(item.isAutoSubmit),
       is_offline_cached: item.isOfflineCached,
       offline_disconnect_count: item.offlineDisconnectCount
     };
 
-    try {
-      const url = `${this.apiBase}/${item.assessmentId}/sync-submission`;
-      const response = await firstValueFrom(
-        this.http.post<{ success: boolean; data: SubmissionSyncResponse }>(url, payload)
-      );
+    const url = `${this.apiBase}/${item.assessmentId}/sync-submission`;
+    let attemptRetry = item.retryCount || 0;
 
-      // Success: update Dexie record to SYNCED_ONLINE
-      await spiderMathDb.syncQueue.update(item.idempotencyKey, {
-        status: 'SYNCED_ONLINE',
-        lastAttemptAt: Date.now()
-      });
-
-      this.syncShieldState.set('SYNCED_ONLINE');
-      this.syncMessage.set(
-        response.data?.message || 'تمت مزامنة وتسليم إجاباتك بنجاح وحساب نقاط الـ XP.'
-      );
-    } catch (error: any) {
-      const status = error instanceof HttpErrorResponse ? error.status : 0;
-
-      // Exponential backoff for HTTP 429 (Too Many Requests) or 503 (Service Unavailable)
-      if (status === 429 || status === 503) {
-        const nextRetry = item.retryCount + 1;
-        const backoffMs = Math.min(16000, Math.pow(2, nextRetry) * 1000); // 2s -> 4s -> 8s -> 16s
-
-        console.warn(
-          `Server load spike (HTTP ${status}). Backing off for ${backoffMs}ms (retry ${nextRetry})`
+    while (attemptRetry < this.maxRetryAttempts) {
+      try {
+        const response = await firstValueFrom(
+          this.http.post<{ success: boolean; data: SubmissionSyncResponse }>(url, payload)
         );
+
+        // Success: update Dexie record to SYNCED_ONLINE
         await spiderMathDb.syncQueue.update(item.idempotencyKey, {
-          status: 'FAILED',
-          retryCount: nextRetry,
-          lastAttemptAt: Date.now(),
-          errorMessage: `Rate limit hit (HTTP ${status}). Backoff ${backoffMs}ms`
+          status: 'SYNCED_ONLINE',
+          lastAttemptAt: Date.now()
         });
 
-        await this.delay(backoffMs);
-      } else {
+        this.syncShieldState.set('SYNCED_ONLINE');
+        this.syncMessage.set(
+          response.data?.message || 'تمت مزامنة وتسليم إجاباتك بنجاح وحساب نقاط الـ XP.'
+        );
+        return;
+      } catch (error: any) {
+        const status = error instanceof HttpErrorResponse ? error.status : 0;
+
+        // Exponential backoff with retry loop for temporary server load spikes (429 / 503)
+        if (status === 429 || status === 503) {
+          attemptRetry += 1;
+          const backoffMs = Math.min(16000, Math.pow(2, attemptRetry) * 1000); // 2s -> 4s -> 8s -> 16s
+
+          console.warn(
+            `Temporary server load spike (status ${status}). Backing off for ${backoffMs}ms (retry ${attemptRetry}/${this.maxRetryAttempts})`
+          );
+          await spiderMathDb.syncQueue.update(item.idempotencyKey, {
+            status: 'FAILED',
+            retryCount: attemptRetry,
+            lastAttemptAt: Date.now(),
+            errorMessage: `Temporary load spike (${status}). Retry ${attemptRetry}`
+          });
+
+          if (attemptRetry < this.maxRetryAttempts) {
+            await this.delay(backoffMs);
+            continue;
+          }
+
+          this.syncShieldState.set('FAILED');
+          this.syncMessage.set('الخادم مزدحم حالياً، وتم حفظ إجاباتك بأمان لإعادة المحاولة لاحقاً.');
+          return;
+        }
+
         // Non-rate-limit error
         await spiderMathDb.syncQueue.update(item.idempotencyKey, {
           status: 'FAILED',
-          retryCount: item.retryCount + 1,
+          retryCount: attemptRetry + 1,
           lastAttemptAt: Date.now(),
           errorMessage: error?.message || 'Submission sync failed'
         });
         this.syncShieldState.set('FAILED');
-        this.syncMessage.set('تعذر الإرسال مؤقتاً، سيتم إعادة المحاولة تلقائياً.');
+        this.syncMessage.set('تعذر الإرسال مؤقتاً، وتم حفظ إجاباتك بأمان لإعادة المحاولة.');
+        return;
       }
+    }
+
+    this.syncShieldState.set('FAILED');
+    this.syncMessage.set('تعذر الإرسال مؤقتاً، وتم حفظ إجاباتك بأمان لإعادة المحاولة.');
+  }
+
+  /**
+   * Returns true if there is an unsynced queued or failed submission for the given assessment.
+   */
+  async hasPendingForAssessment(assessmentId: string): Promise<boolean> {
+    if (!isPlatformBrowser(this.platformId) || !assessmentId) return false;
+    try {
+      const pending = await spiderMathDb.syncQueue
+        .where('status')
+        .anyOf('QUEUED_OFFLINE', 'FAILED')
+        .filter((item) => item.assessmentId === assessmentId)
+        .count();
+      return pending > 0;
+    } catch {
+      return false;
     }
   }
 

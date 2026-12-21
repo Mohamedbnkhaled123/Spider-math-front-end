@@ -1372,10 +1372,18 @@ describe('AiQuestionExtractionModalComponent', () => {
         );
       });
 
-      component.handleSelectedFile(pdfFile);
-      await new Promise((r) => setTimeout(r, 30));
+      const waitForRequest = async (url: string, timeoutMs = 1500) => {
+        const deadline = Date.now() + timeoutMs;
+        while (Date.now() < deadline) {
+          const matches = httpTestingController.match(url);
+          if (matches.length > 0) return matches[0];
+          await new Promise((r) => setTimeout(r, 10));
+        }
+        return httpTestingController.expectOne(url);
+      };
 
-      const sigReq = httpTestingController.expectOne('/api/v1/assessments/upload-signature?target=extraction_pdf');
+      component.handleSelectedFile(pdfFile);
+      const sigReq = await waitForRequest('/api/v1/assessments/upload-signature?target=extraction_pdf');
       expect(sigReq.request.method).toBe('GET');
       sigReq.flush({
         success: true,
@@ -1390,9 +1398,7 @@ describe('AiQuestionExtractionModalComponent', () => {
         }
       });
 
-      await new Promise((r) => setTimeout(r, 50));
-
-      const patchReq = httpTestingController.expectOne(`/api/v1/admin/assessments/${validMongoId}/extraction-source`);
+      const patchReq = await waitForRequest(`/api/v1/admin/assessments/${validMongoId}/extraction-source`);
       expect(patchReq.request.method).toBe('PATCH');
       expect(patchReq.request.body.extraction_source.file_url).toContain('spider-math-extraction-sources/source_99.bin');
       expect(patchReq.request.body.extraction_source.file_type).toBe('pdf');

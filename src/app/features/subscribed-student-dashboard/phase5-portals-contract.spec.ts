@@ -798,21 +798,22 @@ describe('Phase 5 Portals Deliverable & Behavioral Contract Verification', () =>
       expect(component.isSubmissionCompleted()).toBeFalse();
       expect(completeSpy).not.toHaveBeenCalled();
 
-      // Now expire Module 2 timer -> auto-submit with offline queue fallback when POST fails
+      // Now expire Module 2 timer -> auto-submit routes strictly through offline sync queue (no raw unqueued POST)
       quizCache.elapsedSeconds.set(35 * 60);
       fixture.detectChanges();
-      await Promise.resolve();
-      await Promise.resolve();
-      const postReq = httpMock.expectOne('/api/v1/assessments/asm_phase5_test/sync-submission');
-      postReq.error(new ProgressEvent('network_error'));
       await new Promise((resolve) => setTimeout(resolve, 0));
       await fixture.whenStable();
 
+      httpMock.expectNone('/api/v1/assessments/asm_phase5_test/sync-submission');
       expect(completeSpy).toHaveBeenCalled();
       expect(queueSpy).toHaveBeenCalled();
+      expect(queueSpy.calls.mostRecent().args[8]).toBeTrue();
       expect(clearSpy).toHaveBeenCalledWith('asm_phase5_test');
       expect(component.isSubmissionCompleted()).toBeTrue();
-      expect(navSpy).toHaveBeenCalledWith(['/student/submissions', 'asm_phase5_test', 'feedback'], undefined);
+      expect(navSpy).toHaveBeenCalledWith(
+        ['/student/submissions', 'asm_phase5_test', 'feedback'],
+        { queryParams: { queued: 'true' } }
+      );
       quizCache.elapsedSeconds.set(0);
     });
   });

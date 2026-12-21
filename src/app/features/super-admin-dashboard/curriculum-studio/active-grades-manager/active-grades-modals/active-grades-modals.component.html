@@ -110,18 +110,6 @@
             <option value="__CUSTOM__">{{ langService.isArabic() ? '+ صف مخصص جديد...' : '+ Custom Grade...' }}</option>
           </select>
         </div>
-
-        @if (gm.selectedCanonicalCode === '__CUSTOM__') {
-          <div>
-            <label class="block font-bold text-text-secondary mb-1">{{ langService.isArabic() ? 'كود الصف (إنجليزي):' : 'Custom Grade Code:' }}</label>
-            <input
-              type="text"
-              [ngModel]="gm.code"
-              (ngModelChange)="store.onCustomGradeCodeChange($event)"
-              class="w-full px-3.5 py-2 rounded-xl border border-surface-border bg-surface-bg text-xs font-mono text-text-primary dir-ltr text-left"
-            />
-          </div>
-        }
       }
 
       <div>
@@ -129,7 +117,8 @@
         <input
           type="text"
           [(ngModel)]="gm.titleAr"
-          class="w-full px-3.5 py-2 rounded-xl border border-surface-border bg-surface-bg text-xs text-text-primary"
+          [placeholder]="langService.isArabic() ? 'مثال: الصف الثاني الإعدادي (لغات)' : 'e.g. Prep 2 (Languages)'"
+          class="w-full px-3.5 py-2 rounded-xl border border-surface-border bg-surface-bg text-xs text-text-primary placeholder:text-text-muted"
         />
       </div>
 
@@ -138,7 +127,8 @@
         <input
           type="text"
           [(ngModel)]="gm.titleEn"
-          class="w-full px-3.5 py-2 rounded-xl border border-surface-border bg-surface-bg text-xs text-text-primary dir-ltr text-left"
+          [placeholder]="langService.isArabic() ? 'مثال: Prep 2 Languages (اختياري)' : 'e.g. Prep 2 Languages (Optional)'"
+          class="w-full px-3.5 py-2 rounded-xl border border-surface-border bg-surface-bg text-xs text-text-primary dir-ltr text-left placeholder:text-text-muted"
         />
       </div>
 

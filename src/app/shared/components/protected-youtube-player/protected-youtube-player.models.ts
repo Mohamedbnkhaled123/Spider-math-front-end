@@ -10,12 +10,16 @@ export interface IPlaybackHeartbeatPayload {
   currentPlaybackSec: number;
   isCompleted?: boolean;
   chunkIndex?: number;
+  watchedChunks?: number[];
 }
 
 export interface IPlaybackHeartbeatResponse {
   watchPercentage: number;
+  watchedChunksCount?: number;
+  totalChunks?: number;
   isCompleted: boolean;
   xpAwarded: boolean;
+  xpJustAwarded?: boolean;
   totalXp?: number;
 }
 

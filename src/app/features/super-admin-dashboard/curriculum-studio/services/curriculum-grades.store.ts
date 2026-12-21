@@ -53,6 +53,7 @@ import {
 import {
   applyTitleEditToTracks,
   buildSavedGradeOption,
+  generateUniqueCustomGradeCode,
   resolveCanonicalGradeForSelection,
   upsertGradeInTracks
 } from './curriculum-grades-mutations.util';
@@ -378,9 +379,9 @@ export class CurriculumGradesStore {
       this.gradeModal.update((s) => ({
         ...s,
         selectedCanonicalCode: '__CUSTOM__',
-        code: 'GRADE_CUSTOM',
-        titleAr: this.langService.isArabic() ? 'صف دراسي مخصص' : 'Custom Grade',
-        titleEn: 'Custom Grade'
+        code: '',
+        titleAr: '',
+        titleEn: ''
       }));
       return;
     }
@@ -399,20 +400,25 @@ export class CurriculumGradesStore {
       }));
     }
   }
-  onCustomGradeCodeChange(val: string): void {
-    this.gradeModal.update((s) => ({ ...s, code: (val || '').replace(/[^a-zA-Z0-9_]/g, '').toUpperCase() }));
-  }
   closeGradeModal = () => this.gradeModal.update((s) => ({ ...s, isOpen: false }));
 
   saveGradeModal(): void {
     const gm = this.gradeModal();
-    const cleanCode = gm.code.trim().toUpperCase();
     const cleanTitleAr = gm.titleAr.trim();
-    const cleanTitleEn = gm.titleEn.trim() || cleanCode;
-    if (!cleanCode || !cleanTitleAr) {
-      this.callbacks?.onToast({ text: 'أدخل كود الصف واسمه بالعربية', type: 'error' });
+    if (!cleanTitleAr) {
+      this.callbacks?.onToast({ text: 'أدخل اسم الصف بالعربية', type: 'error' });
       return;
     }
+    const rawCode = gm.code.trim().toUpperCase();
+    const cleanCode =
+      gm.mode === 'add' && gm.selectedCanonicalCode === '__CUSTOM__' && !rawCode
+        ? generateUniqueCustomGradeCode(this.allCurriculaTracks(), gm.trackCode, gm.titleEn)
+        : rawCode || gm.originalCode.trim().toUpperCase();
+    if (!cleanCode) {
+      this.callbacks?.onToast({ text: 'تعذر حفظ الصف، يرجى إعادة المحاولة', type: 'error' });
+      return;
+    }
+    const cleanTitleEn = gm.titleEn.trim() || cleanTitleAr;
     const newGrade = buildSavedGradeOption(
       this.allCurriculaTracks(),
       gm,

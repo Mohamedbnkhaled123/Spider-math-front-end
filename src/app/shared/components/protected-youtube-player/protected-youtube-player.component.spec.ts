@@ -4,6 +4,12 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { By } from '@angular/platform-browser';
 import { ProtectedYoutubePlayerComponent } from './protected-youtube-player.component';
 import { AppIconComponent } from '../app-icon/app-icon.component';
+import {
+  postLectureWatchHeartbeat,
+  recordPlaybackChunks,
+  VideoWatchTracker,
+  WATCH_HEARTBEAT_INTERVAL_MS
+} from './video-watch-tracker.helper';
 
 describe('ProtectedYoutubePlayerComponent', () => {
   let component: ProtectedYoutubePlayerComponent;
@@ -520,6 +526,139 @@ describe('ProtectedYoutubePlayerComponent', () => {
         'https://www.youtube-nocookie.com/embed/AOtzdDq7vrI?autoplay=1&rel=0&playsinline=1&controls=1&fs=1&color=white'
       );
       expect(iframe?.hasAttribute('allowfullscreen')).toBeTrue();
+    });
+
+    it('should schedule watch heartbeats every 30s (strictly under backend 45s presence TTL)', () => {
+      expect(WATCH_HEARTBEAT_INTERVAL_MS).toBe(30000);
+      expect(WATCH_HEARTBEAT_INTERVAL_MS).toBeLessThan(45000);
+
+      jasmine.clock().install();
+      try {
+        const tracker = new VideoWatchTracker();
+        let secondTicks = 0;
+        let heartbeatTicks = 0;
+        tracker.start(
+          () => { secondTicks++; },
+          () => { heartbeatTicks++; }
+        );
+
+        jasmine.clock().tick(29999);
+        expect(heartbeatTicks).toBe(0);
+        expect(secondTicks).toBe(29);
+
+        jasmine.clock().tick(1);
+        expect(heartbeatTicks).toBe(1);
+        expect(secondTicks).toBe(30);
+
+        jasmine.clock().tick(30000);
+        expect(heartbeatTicks).toBe(2);
+        tracker.stop();
+      } finally {
+        jasmine.clock().uninstall();
+      }
+    });
+
+    it('should send watchedChunks, avoid optimistic celebration on skip, and celebrate only on xpJustAwarded', () => {
+      const httpMock = TestBed.inject(HttpTestingController);
+      fixture.componentRef.setInput('isPreviewMode', false);
+      fixture.componentRef.setInput('lectureId', 'lec_anti_skip');
+      component.duration.set(100);
+      component.currentTimeSec.set(90);
+      component.isPlaying.set(true);
+      component.isScrubbing.set(false);
+      (component as any).ytPlayer = {
+        getCurrentTime: () => 90,
+        getDuration: () => 100
+      };
+      fixture.detectChanges();
+
+      // Simulate single 1s playback tick after skipping to 90s: only chunk 18 recorded, no false celebration
+      (component as any).watchedChunks.add(18);
+      component.dispatchHeartbeat();
+
+      const req1 = httpMock.expectOne('/api/v1/lectures/lec_anti_skip/watch-heartbeat');
+      expect(req1.request.body.watchedChunks).toEqual([18]);
+      req1.flush({
+        success: true,
+        data: { watchPercentage: 5, watchedChunksCount: 1, totalChunks: 20, isCompleted: false, xpAwarded: false, xpJustAwarded: false }
+      });
+      expect(component.isCelebrationVisible()).toBeFalse();
+      expect(component.xpAwarded()).toBeFalse();
+
+      // Switching lecture resets tracked watchedChunks and flushes active session first
+      component.hasStarted.set(true);
+      fixture.componentRef.setInput('lectureId', 'lec_other');
+      fixture.detectChanges();
+      const flushReq = httpMock.expectOne('/api/v1/lectures/lec_anti_skip/watch-heartbeat');
+      expect(flushReq.request.body.watchedChunks).toEqual([18]);
+      flushReq.flush({ success: true, data: { watchPercentage: 5, isCompleted: false, xpAwarded: false } });
+      expect((component as any).watchedChunks.size).toBe(0);
+      expect(component.isCelebrationVisible()).toBeFalse();
+      expect(component.hasStarted()).toBeFalse();
+
+      // Server confirms xpJustAwarded -> celebration shown once
+      (component as any).watchedChunks.add(0);
+      component.dispatchHeartbeat();
+      const req2 = httpMock.expectOne('/api/v1/lectures/lec_other/watch-heartbeat');
+      expect(req2.request.body.watchedChunks).toEqual([0]);
+      req2.flush({
+        success: true,
+        data: { watchPercentage: 85, watchedChunksCount: 17, totalChunks: 20, isCompleted: true, xpAwarded: true, xpJustAwarded: true }
+      });
+      expect(component.isCelebrationVisible()).toBeTrue();
+      expect(component.xpAwarded()).toBeTrue();
+
+      // Already-awarded lecture does not re-trigger celebration
+      component.isCelebrationVisible.set(false);
+      component.xpAwarded.set(false);
+      component.dispatchHeartbeat();
+      const req3 = httpMock.expectOne('/api/v1/lectures/lec_other/watch-heartbeat');
+      req3.flush({
+        success: true,
+        data: { watchPercentage: 100, watchedChunksCount: 20, totalChunks: 20, isCompleted: true, xpAwarded: true, xpJustAwarded: false }
+      });
+      expect(component.isCelebrationVisible()).toBeFalse();
+      expect(component.xpAwarded()).toBeTrue();
+
+      // Helper omits watchedChunks when none supplied
+      const httpClient = (component as any).http;
+      postLectureWatchHeartbeat(httpClient, 'lec_empty', 10, false, () => {});
+      const req4 = httpMock.expectOne('/api/v1/lectures/lec_empty/watch-heartbeat');
+      expect('watchedChunks' in req4.request.body).toBeFalse();
+      req4.flush({ success: true, data: { watchPercentage: 0, isCompleted: false, xpAwarded: false } });
+    });
+
+    it('should hydrate initialWatchedChunksBitmap, bridge 2x jitter without filling seeks, retry on error, and skip idle destroy heartbeat', () => {
+      const httpMock = TestBed.inject(HttpTestingController);
+      fixture.componentRef.setInput('isPreviewMode', false);
+      fixture.componentRef.setInput('lectureId', 'lec_resume');
+      fixture.componentRef.setInput('initialWatchedChunksBitmap', '1110000000');
+      component.duration.set(100);
+      fixture.detectChanges();
+      expect(Array.from((component as any).watchedChunks).sort()).toEqual([0, 1, 2]);
+
+      // Continuous playback jitter at 2x speed (4s -> 10s, gap=6 <= ceil(2*3.5)=7) bridges chunk 1
+      const jitterSet = new Set<number>([0]);
+      const bridged = recordPlaybackChunks(jitterSet, 10, 4, 2, 100);
+      expect(bridged).toEqual([1, 2]);
+
+      // Real seek jump (4s -> 50s) MUST NOT fill intermediate chunks
+      const seekSet = new Set<number>([0]);
+      const jumped = recordPlaybackChunks(seekSet, 50, 4, 2, 100);
+      expect(jumped).toEqual([10]);
+      expect(seekSet.has(5)).toBeFalse();
+
+      // Failed completion heartbeat resets completionHeartbeatDispatched for retry
+      (component as any).completionHeartbeatDispatched = true;
+      component.dispatchHeartbeat(false);
+      const errReq = httpMock.expectOne('/api/v1/lectures/lec_resume/watch-heartbeat');
+      errReq.flush('error', { status: 500, statusText: 'Server Error' });
+      expect((component as any).completionHeartbeatDispatched).toBeFalse();
+
+      // Idle destroy (hasStarted === false) must NOT send empty heartbeat
+      component.hasStarted.set(false);
+      component.ngOnDestroy();
+      httpMock.expectNone('/api/v1/lectures/lec_resume/watch-heartbeat');
     });
   });
 });

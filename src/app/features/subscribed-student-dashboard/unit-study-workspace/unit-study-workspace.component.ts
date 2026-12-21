@@ -97,6 +97,7 @@ export class UnitStudyWorkspaceComponent implements OnInit, OnDestroy {
   readonly playlistFilter = signal<'ALL' | 'VIDEOS' | 'FILES'>('ALL');
   readonly isLoading = signal<boolean>(true);
   readonly playbackToken = signal<string>('');
+  readonly initialWatchedBitmap = signal<string>('');
   readonly isLectureLocked = signal<boolean>(false);
   readonly returnToHome = computed<boolean>(() => this.route.snapshot.queryParamMap.get('returnToHome') === 'true');
 
@@ -420,6 +421,7 @@ export class UnitStudyWorkspaceComponent implements OnInit, OnDestroy {
 
     this.viewTransition.run(() => {
       this.selectedLectureId.set(lectureId);
+      this.initialWatchedBitmap.set('');
       this.selectedPdfFileId.set(targetLecture?.pdfMaterials?.[0]?.fileId || targetLecture?.googleDrivePdfFileId || '');
       if (targetLecture && targetLecture.isAccessible === false) {
         this.isLectureLocked.set(true);
@@ -452,6 +454,7 @@ export class UnitStudyWorkspaceComponent implements OnInit, OnDestroy {
     this.viewTransition.run(() => {
       this.selectedLectureId.set('');
       this.playbackToken.set('');
+      this.initialWatchedBitmap.set('');
       this.isLectureLocked.set(false);
     });
     if (isPlatformBrowser(this.platformId) && this.route.snapshot.queryParams['lectureId']) {
@@ -487,6 +490,7 @@ export class UnitStudyWorkspaceComponent implements OnInit, OnDestroy {
       next: (res) => {
         if (this.selectedLectureId() !== lectureId) return;
         this.isLectureLocked.set(false);
+        this.initialWatchedBitmap.set(typeof res?.data?.watchedChunksBitmap === 'string' ? res.data.watchedChunksBitmap : '');
         if (res?.data?.videoId) {
           this.playbackToken.set(res.data.videoId);
         } else if (res?.data?.sessionVideoToken) {
@@ -538,23 +542,14 @@ export class UnitStudyWorkspaceComponent implements OnInit, OnDestroy {
   onProgressUpdated(progress: IPlaybackProgress): void {
     const activeId = this.selectedLectureId();
     if (!activeId) return;
-
-    this.workspaceData.update(data => {
-      const updatedLectures = data.lectures.map(lec => {
-        if (lec._id === activeId) {
-          return {
-            ...lec,
-            watchPercentage: progress.watchPercentage,
-            isCompleted: progress.isCompleted || lec.isCompleted
-          };
-        }
-        return lec;
-      });
-      return {
-        ...data,
-        lectures: updatedLectures
-      };
-    });
+    this.workspaceData.update(data => ({
+      ...data,
+      lectures: data.lectures.map(lec =>
+        lec._id === activeId
+          ? { ...lec, watchPercentage: progress.watchPercentage, isCompleted: progress.isCompleted || lec.isCompleted }
+          : lec
+      )
+    }));
   }
 
   pickText(arVal?: string | null, enVal?: string | null, englishFallback = ''): string {

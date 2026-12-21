@@ -38,3 +38,9 @@ export interface UploadedHomeworkPayload {
   size_kb: number;
   rotation_deg: number;
 }
+
+export interface UploadedHomeworkImage {
+  readonly url: string;
+  readonly sizeKb: number;
+  readonly rotationDeg: number;
+}

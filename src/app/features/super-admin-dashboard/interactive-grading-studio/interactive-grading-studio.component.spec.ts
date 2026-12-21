@@ -427,10 +427,11 @@ describe('InteractiveGradingStudioComponent', () => {
       expect(lightbox?.classList.contains('pt-16')).toBeTrue();
       expect(lightbox?.classList.contains('sm:pt-20')).toBeTrue();
 
-      // Verify toolbar is positioned below the navbar (top-18 / top-24)
-      const toolbar = lightbox?.querySelector('.absolute.top-18');
+      // Verify toolbar renders in flex flow below the navbar clearance padding
+      const toolbar = lightbox?.querySelector('.shrink-0.w-full.max-w-4xl');
+      expect(lightbox?.classList.contains('flex-col')).toBeTrue();
       expect(toolbar).toBeTruthy();
-      expect(toolbar?.classList.contains('sm:top-24')).toBeTrue();
+      expect(toolbar?.classList.contains('shrink-0')).toBeTrue();
 
       // Close button inside toolbar (4th button in toolbar controls)
       const allButtons = toolbar?.querySelectorAll('button');

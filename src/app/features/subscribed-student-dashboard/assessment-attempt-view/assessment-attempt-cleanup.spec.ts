@@ -79,8 +79,9 @@ describe('Challenger 2: AssessmentAttemptViewComponent Storage Cleanup Verificat
 
     component.quizCache.activeQuiz.set(record as any);
 
-    // Call submitAssessment(true) to trigger submission
-    const submitPromise = component.submitAssessment(true);
+    // Manual (non-auto) submit goes directly online; auto-submit is routed through the jittered sync queue.
+    spyOn(component.confirmDialogService, 'confirm').and.resolveTo(true);
+    const submitPromise = component.submitAssessment(false);
 
     // Give microtask queue / completeQuizLocally IndexedDB time to resolve before HTTP post
     await new Promise(resolve => setTimeout(resolve, 50));

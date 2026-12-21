@@ -210,13 +210,11 @@ describe('CurriculumStudioComponent', () => {
       expect(grade12?.titleEn).toBe('Grade 12 Advanced Math - UAE');
     });
 
-    it('should support selecting custom grade code via __CUSTOM__ in Add mode', () => {
+    it('should auto-generate a unique internal code for __CUSTOM__ grades without exposing GRADE_CUSTOM', () => {
       component.openAddGrade('GULF');
       component.onModalGradeChange('__CUSTOM__');
       expect(component.gradeModal().selectedCanonicalCode).toBe('__CUSTOM__');
-
-      component.onCustomGradeCodeChange('GRADE_SAT_GULF');
-      expect(component.gradeModal().code).toBe('GRADE_SAT_GULF');
+      expect(component.gradeModal().code).toBe('');
 
       component.gradeModal.update((s) => ({
         ...s,
@@ -226,9 +224,24 @@ describe('CurriculumStudioComponent', () => {
 
       component.saveGradeModal();
       const gulfTrack = component.allCurriculaTracks().find((t) => t.code === 'GULF');
-      const added = gulfTrack?.grades.find((g) => g.code === 'GRADE_SAT_GULF');
+      const added = gulfTrack?.grades.find((g) => g.titleAr === 'سات خليجي تمهيدي');
       expect(added).toBeDefined();
-      expect(added?.titleAr).toBe('سات خليجي تمهيدي');
+      expect(added?.code).toBe('CUSTOM_SAT_GULF_PREP');
+      expect(added?.code).not.toBe('GRADE_CUSTOM');
+
+      // Adding a second custom grade with the same title must generate a distinct code without collision
+      component.openAddGrade('GULF');
+      component.onModalGradeChange('__CUSTOM__');
+      component.gradeModal.update((s) => ({
+        ...s,
+        titleAr: 'سات خليجي تمهيدي 2',
+        titleEn: 'SAT Gulf Prep'
+      }));
+      component.saveGradeModal();
+      const gulfTrackAfter = component.allCurriculaTracks().find((t) => t.code === 'GULF');
+      const addedSecond = gulfTrackAfter?.grades.find((g) => g.titleAr === 'سات خليجي تمهيدي 2');
+      expect(addedSecond).toBeDefined();
+      expect(addedSecond?.code).toBe('CUSTOM_SAT_GULF_PREP_2');
     });
 
     it('should sync modalGulfCountry with selectedGulfCountry when opening grades modal', () => {

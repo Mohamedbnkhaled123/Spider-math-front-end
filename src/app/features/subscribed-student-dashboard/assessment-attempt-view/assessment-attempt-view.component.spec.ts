@@ -42,7 +42,11 @@ describe('AssessmentAttemptViewComponent', () => {
     expect(component.activeQuestionIdx()).toBe(0);
   });
 
-  it('should toggle Desmos modal', () => {
+  it('should toggle Desmos modal only when the exam enables Desmos', () => {
+    component.toggleDesmos();
+    expect(component.isDesmosOpen()).toBeFalse();
+
+    component.bundle.set({ ...component.bundle(), graphCalculator: 'DESMOS' } as any);
     expect(component.isDesmosOpen()).toBeFalse();
     component.toggleDesmos();
     expect(component.isDesmosOpen()).toBeTrue();
@@ -204,17 +208,27 @@ describe('AssessmentAttemptViewComponent', () => {
       });
 
       // Upload page 1
-      component.onQuestionHomeworkUploaded(qEssayId, ['https://cdn.example.com/page1.webp']);
+      component.onQuestionHomeworkUploaded(qEssayId, [
+        { url: 'https://cdn.example.com/page1.webp', sizeKb: 42, rotationDeg: 90 }
+      ]);
       let images = component.getQuestionImages(qEssayId);
       expect(images.length).toBe(1);
       expect(images[0].imageUrl).toBe('https://cdn.example.com/page1.webp');
+      expect(images[0].sizeKb).toBe(42);
+      expect(images[0].rotationDeg).toBe(90);
 
       // Upload page 2 sequentially
-      component.onQuestionHomeworkUploaded(qEssayId, ['https://cdn.example.com/page2.webp']);
+      component.onQuestionHomeworkUploaded(qEssayId, [
+        { url: 'https://cdn.example.com/page2.webp', sizeKb: 87, rotationDeg: 180 }
+      ]);
       images = component.getQuestionImages(qEssayId);
       expect(images.length).toBe(2);
       expect(images[0].imageUrl).toBe('https://cdn.example.com/page1.webp');
+      expect(images[0].sizeKb).toBe(42);
+      expect(images[0].rotationDeg).toBe(90);
       expect(images[1].imageUrl).toBe('https://cdn.example.com/page2.webp');
+      expect(images[1].sizeKb).toBe(87);
+      expect(images[1].rotationDeg).toBe(180);
     });
 
     it('should replace previous image when a new image is uploaded for an MCQ question', () => {
@@ -240,14 +254,20 @@ describe('AssessmentAttemptViewComponent', () => {
       });
 
       // Upload first attempt
-      component.onQuestionHomeworkUploaded(qMcqId, ['https://cdn.example.com/mcq_sol1.webp']);
+      component.onQuestionHomeworkUploaded(qMcqId, [
+        { url: 'https://cdn.example.com/mcq_sol1.webp', sizeKb: 31, rotationDeg: 0 }
+      ]);
       expect(component.getQuestionImages(qMcqId).length).toBe(1);
 
       // Upload replacement image
-      component.onQuestionHomeworkUploaded(qMcqId, ['https://cdn.example.com/mcq_sol2.webp']);
+      component.onQuestionHomeworkUploaded(qMcqId, [
+        { url: 'https://cdn.example.com/mcq_sol2.webp', sizeKb: 65, rotationDeg: 270 }
+      ]);
       const images = component.getQuestionImages(qMcqId);
       expect(images.length).toBe(1);
       expect(images[0].imageUrl).toBe('https://cdn.example.com/mcq_sol2.webp');
+      expect(images[0].sizeKb).toBe(65);
+      expect(images[0].rotationDeg).toBe(270);
     });
   });
 });

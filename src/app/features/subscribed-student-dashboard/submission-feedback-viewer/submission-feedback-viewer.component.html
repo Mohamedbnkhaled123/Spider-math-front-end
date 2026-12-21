@@ -81,6 +81,36 @@
         </div>
       }
     </div>
+  } @else if (isQueuedSync()) {
+    <div class="p-10 sm:p-12 text-center rounded-3xl border border-amber-500/30 bg-surface-card shadow-sm" data-testid="queued-sync-feedback-card">
+      <div class="w-16 h-16 rounded-3xl bg-amber-500/10 border border-amber-500/20 text-amber-500 flex items-center justify-center mx-auto mb-4">
+        <app-icon name="clock" [size]="32" />
+      </div>
+      <h2 class="text-lg font-black text-text-primary mb-2">
+        {{ langService.isArabic() ? 'تم حفظ إجاباتك بأمان' : 'Your answers are safely saved' }}
+      </h2>
+      <p class="text-xs sm:text-sm text-text-secondary max-w-md mx-auto mb-6 leading-relaxed">
+        {{
+          langService.isArabic()
+            ? 'تم حفظ إجاباتك بأمان وجارٍ إرسالها الآن. ستظهر النتيجة تلقائياً فور اكتمال التسليم.'
+            : 'Your answers are safely saved and being sent now. Your result will appear automatically once submission completes.'
+        }}
+      </p>
+      <div class="flex flex-wrap items-center justify-center gap-3">
+        <button
+          type="button"
+          (click)="fetchFeedback(submissionId())"
+          class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl btn-gold-metallic text-slate-950 text-xs font-black shadow-gold-glow cursor-pointer"
+        >
+          <app-icon name="rotate-ccw" [size]="14" />
+          <span>{{ langService.isArabic() ? 'تحديث النتيجة' : 'Refresh Result' }}</span>
+        </button>
+        <a [routerLink]="returnToHome() ? '/' : '/student'" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-surface-border bg-surface-bg text-text-primary text-xs font-bold hover:border-brand-accent transition-all">
+          <app-icon name="arrow-right" [size]="14" />
+          <span>{{ returnToHome() ? (langService.isArabic() ? 'الرئيسية' : 'Home') : (langService.isArabic() ? 'لوحة الطالب' : 'Dashboard') }}</span>
+        </a>
+      </div>
+    </div>
   } @else if (loadError()) {
     <div class="p-12 text-center rounded-3xl border border-surface-border bg-surface-card shadow-sm">
       <div class="w-16 h-16 rounded-3xl bg-amber-500/10 border border-amber-500/20 text-amber-500 flex items-center justify-center mx-auto mb-4">

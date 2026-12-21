@@ -1,6 +1,7 @@
 import { ISolutionImageItem, IStudentAssessmentQuestion, StudentQuestionType } from '@core/models';
 import { ActiveQuizRecord } from '../../../core/offline-db/quiz-cache.models';
 import { normalizeCachedQuestion, resolveCanonicalQuestionType } from '../../../core/utils/quiz-question-normalizer.util';
+import { UploadedHomeworkImage } from '../../../shared/components/image-compressor-uploader/image-compressor-uploader.models';
 import { IExamTelemetrySnapshot, IQuestionTimingEntry } from '../../../shared/utils/exam-telemetry-tracker.util';
 
 export interface IBuiltAssessmentSubmission {
@@ -9,7 +10,7 @@ export interface IBuiltAssessmentSubmission {
   readonly homeworkImgs: Array<{
     question_id?: string;
     image_url: string;
-    size_kb: number;
+    size_kb?: number;
     rotation_deg: number;
   }>;
   readonly totalElapsedSec: number;
@@ -21,7 +22,7 @@ export interface IBuiltAssessmentSubmission {
     uploaded_solution_imgs: Array<{
       question_id?: string;
       image_url: string;
-      size_kb: number;
+      size_kb?: number;
       rotation_deg: number;
     }>;
     client_started_at: string;
@@ -69,35 +70,73 @@ export function mapCachedQuestionsToStudentQuestions(
   });
 }
 
+function normalizePositiveSizeKb(value: unknown): number | undefined {
+  if (typeof value !== 'number' && typeof value !== 'string') return undefined;
+  if (typeof value === 'string' && !value.trim()) return undefined;
+  const numeric = Number(value);
+  return Number.isFinite(numeric) && numeric > 0 ? numeric : undefined;
+}
+
+function normalizeNonNegativeElapsedSec(value: unknown): number {
+  const numeric = Number(value);
+  return Number.isFinite(numeric) && numeric > 0 ? numeric : 0;
+}
+
+function normalizeRotationDeg(value: unknown): number {
+  const numeric = Number(value);
+  return Number.isFinite(numeric) ? numeric : 0;
+}
+
 /**
- * Merges newly uploaded solution photo URLs into existing per-question images.
- * MCQ keeps only the latest photo; Essay preserves up to 2 pages.
+ * Merges newly uploaded solution photos (with real size and rotation metadata)
+ * into existing per-question images. MCQ keeps only the latest photo; Essay preserves up to 2 pages.
  */
 export function mergeUploadedQuestionImages(
   existingImages: ReadonlyArray<ISolutionImageItem>,
   questionId: string,
-  urls: ReadonlyArray<string>,
+  uploadedItems: ReadonlyArray<UploadedHomeworkImage>,
   isMcq: boolean
 ): ISolutionImageItem[] {
-  const newItems: ISolutionImageItem[] = urls.map((url) => ({
-    questionId,
-    imageUrl: url,
-    rotationDeg: 0,
-    sizeKb: 120
-  }));
+  const newItems: ISolutionImageItem[] = uploadedItems
+    .filter((item) => typeof item?.url === 'string' && item.url.trim().length > 0)
+    .map((item) => {
+      const sizeKb = normalizePositiveSizeKb(item.sizeKb);
+      return {
+        questionId,
+        imageUrl: item.url.trim(),
+        rotationDeg: normalizeRotationDeg(item.rotationDeg),
+        ...(sizeKb !== undefined ? { sizeKb } : {})
+      };
+    });
+
+  if (newItems.length === 0) {
+    return existingImages.map((ex) => {
+      const sizeKb = normalizePositiveSizeKb(ex.sizeKb);
+      return {
+        questionId,
+        imageUrl: ex.imageUrl,
+        rotationDeg: normalizeRotationDeg(ex.rotationDeg ?? (ex as any).rotation),
+        ...(sizeKb !== undefined ? { sizeKb } : {})
+      };
+    });
+  }
 
   if (isMcq) {
     return newItems.slice(-1);
   }
 
+  const newUrls = new Set(newItems.map((item) => item.imageUrl));
   const existingFiltered: ISolutionImageItem[] = existingImages
-    .filter((ex) => !urls.includes(ex.imageUrl))
-    .map((ex) => ({
-      questionId,
-      imageUrl: ex.imageUrl,
-      rotationDeg: ex.rotationDeg ?? (ex as any).rotation ?? 0,
-      sizeKb: ex.sizeKb || 120
-    }));
+    .filter((ex) => !newUrls.has(ex.imageUrl))
+    .map((ex) => {
+      const sizeKb = normalizePositiveSizeKb(ex.sizeKb);
+      return {
+        questionId,
+        imageUrl: ex.imageUrl,
+        rotationDeg: normalizeRotationDeg(ex.rotationDeg ?? (ex as any).rotation),
+        ...(sizeKb !== undefined ? { sizeKb } : {})
+      };
+    });
 
   return [...existingFiltered, ...newItems].slice(-2);
 }
@@ -125,21 +164,26 @@ export function buildAssessmentSubmissionPayload(
     })
   );
 
-  const homeworkImgs = (record?.uploadedImages ?? []).map((img) => ({
-    question_id: img.questionId,
-    image_url: img.imageUrl,
-    size_kb: img.sizeKb ?? 120,
-    rotation_deg: img.rotationDeg ?? (img as any).rotation ?? 0
-  }));
+  const homeworkImgs = (record?.uploadedImages ?? []).map((img) => {
+    const sizeKb = normalizePositiveSizeKb(img.sizeKb);
+    return {
+      question_id: img.questionId,
+      image_url: img.imageUrl,
+      ...(sizeKb !== undefined ? { size_kb: sizeKb } : {}),
+      rotation_deg: normalizeRotationDeg(img.rotationDeg ?? (img as any).rotation)
+    };
+  });
 
-  const totalElapsedSec = (record?.module1ElapsedSeconds || 0) + (record?.elapsedSeconds || 0);
+  const module1Elapsed = normalizeNonNegativeElapsedSec(record?.module1ElapsedSeconds);
+  const currentModuleElapsed = normalizeNonNegativeElapsedSec(record?.elapsedSeconds);
+  const totalElapsedSec = Math.round(module1Elapsed + currentModuleElapsed);
   const clientStartedAt = record?.clientStartedAt ?? new Date().toISOString();
 
   return {
     mcqAnswers,
     textAnswers,
     homeworkImgs,
-    totalElapsedSec: totalElapsedSec || 120,
+    totalElapsedSec,
     clientStartedAt,
     payload: {
       idempotency_key: idempotencyKey,
@@ -148,7 +192,7 @@ export function buildAssessmentSubmissionPayload(
       uploaded_solution_imgs: homeworkImgs,
       client_started_at: clientStartedAt,
       client_submitted_at: new Date().toISOString(),
-      elapsed_time_sec: totalElapsedSec || 120,
+      elapsed_time_sec: totalElapsedSec,
       question_timings: telemetry?.question_timings ?? [],
       tab_switch_count: telemetry?.tab_switch_count ?? 0,
       last_tab_switch_at: telemetry?.last_tab_switch_at ?? null,

@@ -43,11 +43,6 @@
               {
                 "glob": "**/*",
                 "input": "node_modules/katex/dist/fonts",
-                "output": "media"
-              },
-              {
-                "glob": "**/*",
-                "input": "node_modules/katex/dist/fonts",
                 "output": "fonts"
               },
               {
@@ -59,6 +54,11 @@
                 "glob": "cropper.min.css",
                 "input": "node_modules/cropperjs/dist",
                 "output": "/"
+              },
+              {
+                "glob": "browser-image-compression.js",
+                "input": "node_modules/browser-image-compression/dist",
+                "output": "assets/libs"
               },
               {
                 "glob": "*.svg",
@@ -164,11 +164,6 @@
               {
                 "glob": "**/*",
                 "input": "node_modules/katex/dist/fonts",
-                "output": "media"
-              },
-              {
-                "glob": "**/*",
-                "input": "node_modules/katex/dist/fonts",
                 "output": "fonts"
               },
               {
@@ -180,6 +175,11 @@
                 "glob": "cropper.min.css",
                 "input": "node_modules/cropperjs/dist",
                 "output": "/"
+              },
+              {
+                "glob": "browser-image-compression.js",
+                "input": "node_modules/browser-image-compression/dist",
+                "output": "assets/libs"
               },
               {
                 "glob": "*.svg",

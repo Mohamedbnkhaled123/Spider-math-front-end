@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   signal,
   computed,
+  effect,
   inject,
   OnInit,
   OnDestroy,
@@ -29,6 +30,7 @@ import {
   safeYoutubeEmbedUrl
 } from '../../../core/utils/youtube-url.util';
 import { AuthService } from '../../../core/auth/auth.service';
+import { OfflineSyncQueueService } from '../../../core/offline-db/offline-sync-queue.service';
 import { SubmissionFeedbackData } from './submission-feedback-viewer.models';
 import { FeedbackQuestionReviewListComponent } from './feedback-question-review-list/feedback-question-review-list.component';
 
@@ -69,12 +71,26 @@ export class SubmissionFeedbackViewerComponent implements OnInit, OnDestroy {
   readonly langService = inject(LangService);
   private readonly swrCache = inject(SwrCacheService);
   private readonly authService = inject(AuthService);
+  private readonly syncQueue = inject(OfflineSyncQueueService);
   private readonly platformId = inject(PLATFORM_ID);
   private feedbackSub?: Subscription;
 
   readonly isLoading = signal<boolean>(true);
   readonly loadError = signal<string | null>(null);
+  readonly isQueuedSync = signal<boolean>(false);
+  readonly submissionId = signal<string>('');
   readonly returnToHome = computed<boolean>(() => this.route.snapshot.queryParamMap.get('returnToHome') === 'true');
+
+  constructor() {
+    effect(() => {
+      const shieldState = this.syncQueue.syncShieldState();
+      const currentId = this.submissionId();
+      if (this.isQueuedSync() && shieldState === 'SYNCED_ONLINE' && currentId) {
+        this.isQueuedSync.set(false);
+        this.fetchFeedback(currentId);
+      }
+    });
+  }
 
   // Celebration / Encouragement Modal State
   readonly isCelebrationOpen = signal<boolean>(false);
@@ -249,7 +265,14 @@ export class SubmissionFeedbackViewerComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     const id = this.route.snapshot.paramMap.get('id');
+    const isQueued = this.route.snapshot.queryParamMap.get('queued') === 'true';
     if (id) {
+      this.submissionId.set(id);
+      if (isQueued) {
+        this.isQueuedSync.set(true);
+        this.isLoading.set(false);
+        return;
+      }
       this.fetchFeedback(id);
     } else {
       this.isLoading.set(false);
@@ -383,6 +406,7 @@ export class SubmissionFeedbackViewerComponent implements OnInit, OnDestroy {
       onData: (data, fromCache) => {
         const normalized = fromCache ? this.normalizeFeedbackData(data, id) : data;
         this.feedback.set(normalized);
+        this.isQueuedSync.set(false);
         this.loadError.set(null);
         this.isLoading.set(false);
 
@@ -406,8 +430,15 @@ export class SubmissionFeedbackViewerComponent implements OnInit, OnDestroy {
         }
       },
       onError: (err) => {
-        console.warn('Failed to load real submission feedback:', err);
-        this.loadError.set(err?.error?.error?.message || 'لا يوجد تسليم معتمد.');
+        void this.syncQueue.hasPendingForAssessment(id).then((hasPending) => {
+          if (hasPending) {
+            this.isQueuedSync.set(true);
+            this.loadError.set(null);
+            return;
+          }
+          console.warn('Failed to load real submission feedback:', err);
+          this.loadError.set(err?.error?.error?.message || 'لا يوجد تسليم معتمد.');
+        });
       }
     });
   }

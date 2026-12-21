@@ -35,7 +35,7 @@ app.use(compression({ threshold: 1024 }));
 app.use((req, res, next) => {
   const isHttps = req.secure || req.headers['x-forwarded-proto'] === 'https';
   if (isHttps) {
-    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains; preload');
+    res.setHeader('Strict-Transport-Security', 'max-age=63072000; includeSubDomains; preload');
     res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
   }
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');

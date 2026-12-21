@@ -450,7 +450,6 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
   onModalAddGradeCountryChange = (code: AdminGulfCountryCode) =>
     this.gradesStore.onModalAddGradeCountryChange(code);
   onModalGradeChange = (code: string) => this.gradesStore.onModalGradeChange(code);
-  onCustomGradeCodeChange = (val: string) => this.gradesStore.onCustomGradeCodeChange(val);
   saveGradeModal = () => this.gradesStore.saveGradeModal();
   openEditTrackName = (trackCode: CurriculumCode) => this.gradesStore.openEditTrackName(trackCode);
   openEditDivisionName = (trackCode: CurriculumCode, divisionCode: string) =>

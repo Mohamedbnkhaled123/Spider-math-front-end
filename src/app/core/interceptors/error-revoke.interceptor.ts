@@ -22,8 +22,16 @@ export const errorRevokeInterceptor: HttpInterceptorFn = (req, next) => {
         return throwError(() => error);
       }
 
-      // HTTP 423: Device Pending Teacher Approval
+      // HTTP 423: Account Suspended OR Device Pending Teacher Approval
       if (error.status === 423) {
+        const errorCode = error.error?.error?.code;
+        if (errorCode === 'ACCOUNT_SUSPENDED_423') {
+          if (!router.url.includes('/login')) {
+            authService.clearSession('/login');
+          }
+          return throwError(() => error);
+        }
+
         const details = error.error?.error?.details;
         const pendingStudentId =
           typeof details?.studentId === 'string' && details.studentId.trim()
@@ -65,6 +73,13 @@ export const errorRevokeInterceptor: HttpInterceptorFn = (req, next) => {
         const isAuthExempt =
           req.url.includes('/api/v1/auth/google') ||
           req.url.includes('/api/v1/auth/parent-login') ||
+          req.url.includes('/api/v1/auth/parent-activate-login') ||
+          req.url.includes('/api/v1/auth/admin-login') ||
+          req.url.includes('/api/v1/auth/teacher-google-login') ||
+          req.url.includes('/api/v1/auth/dev-device-login') ||
+          req.url.includes('/api/v1/auth/dev-setup-code') ||
+          req.url.includes('/api/v1/auth/teacher-setup-code') ||
+          req.url.includes('/api/v1/auth/register-student-direct') ||
           req.url.includes('/api/v1/auth/device-status') ||
           req.url.includes('/api/v1/auth/check-device-status') ||
           req.url.includes('/api/v1/auth/student-code-login');

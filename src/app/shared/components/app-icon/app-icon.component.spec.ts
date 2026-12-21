@@ -16,8 +16,8 @@ describe('AppIconComponent', () => {
     expect(fixture.componentInstance).toBeTruthy();
   });
 
-  it('should keep eager core icon registry strictly to the 10 core header/landing icons', () => {
-    expect(Object.keys(APP_ICON_CORE_REGISTRY).length).toBe(10);
+  it('should keep eager core icon registry strictly to the 11 core header/landing icons', () => {
+    expect(Object.keys(APP_ICON_CORE_REGISTRY).length).toBe(11);
   });
 
   it('should render the target placement icon with concentric circles and an arrow hitting the center', () => {

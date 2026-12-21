@@ -15,6 +15,7 @@ import { AppIconComponent } from '../app-icon/app-icon.component';
 import { MathFormulaComponent } from '../math-formula/math-formula.component';
 import { QuestionStemHighlighterComponent } from './question-stem-highlighter/question-stem-highlighter.component';
 import { ImageCompressorUploaderComponent } from '../image-compressor-uploader/image-compressor-uploader.component';
+import { UploadedHomeworkImage } from '../image-compressor-uploader/image-compressor-uploader.models';
 import { ImageLightboxModalComponent } from '../image-lightbox-modal/image-lightbox-modal.component';
 import { ProgressiveBlurImgDirective } from '../../directives/progressive-blur-img.directive';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
@@ -78,7 +79,7 @@ export class ExamQuestionCardComponent {
   readonly optionSelected = output<number>();
   readonly optionCleared = output<void>();
   readonly textAnswerChanged = output<string>();
-  readonly photosUploaded = output<string[]>();
+  readonly photosUploaded = output<UploadedHomeworkImage[]>();
   readonly photoRemoved = output<string>();
 
   readonly enlargedImageUrl = signal<string | null>(null);
@@ -186,8 +187,8 @@ export class ExamQuestionCardComponent {
     this.textAnswerChanged.emit(value);
   }
 
-  onPhotosUploaded(urls: string[]): void {
-    this.photosUploaded.emit(urls);
+  onPhotosUploaded(items: UploadedHomeworkImage[]): void {
+    this.photosUploaded.emit(items);
   }
 
   onRemovePhoto(url: string): void {

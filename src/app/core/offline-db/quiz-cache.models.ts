@@ -86,6 +86,7 @@ export interface SyncQueueRecord {
   }>;
   tabSwitchCount?: number;
   lastTabSwitchAt?: string | null;
+  isAutoSubmit?: boolean;
   isOfflineCached: boolean;
   offlineDisconnectCount: number;
   status: SyncStatus;
