@@ -94,7 +94,10 @@ export function loadAdminAtlasDataFlow(params: {
 }
 
 export function loadAdminUnitsFlow(ctx: AdminUnitsLoadContext): Subscription | null {
-  if (!ctx.grade) return null;
+  if (!ctx.grade) {
+    ctx.unitsList.set([]);
+    return null;
+  }
   const cached = ctx.swrCache.get<UnitPackageAdminItem[]>(ctx.unitsKey);
   if (cached && cached.length > 0) {
     ctx.unitsList.set(cached);

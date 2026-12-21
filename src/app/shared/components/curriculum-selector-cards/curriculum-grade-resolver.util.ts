@@ -165,6 +165,7 @@ export function buildCurriculumUiCards(
         publishedUnitsCount: count,
         hasPlacementTest: hasPlacement,
         countryCode: (configuredGrade as any).countryCode,
+        countryTitles: (configuredGrade as any).countryTitles,
         divisionCode: (configuredGrade as any).divisionCode,
         isCustom: (configuredGrade as any).isCustom ?? !canonicalMeta
       };
@@ -217,10 +218,13 @@ export function resolveGulfStageGrades(
       const isActive = availGrade?.isActive ?? isGradeActiveFn(code);
       const isAvailable = availGrade?.isAvailable ?? false;
 
+      const mapped = availGrade?.countryTitles?.[country.code];
+      const customAr = mapped?.titleAr || '';
+      const customEn = mapped ? mapped.titleEn || mapped.titleAr : '';
       return {
         code,
-        titleAr: countryGradeMeta?.titleAr || availGrade?.titleAr || code,
-        titleEn: countryGradeMeta?.titleEn || availGrade?.titleEn || code,
+        titleAr: customAr || countryGradeMeta?.titleAr || availGrade?.titleAr || code,
+        titleEn: customEn || countryGradeMeta?.titleEn || availGrade?.titleEn || code,
         shortLabelAr: countryGradeMeta?.shortLabelAr || availGrade?.shortLabelAr || code,
         shortLabelEn: countryGradeMeta?.shortLabelEn || availGrade?.shortLabelEn || code,
         stageAr: stage.nameAr,
@@ -231,7 +235,7 @@ export function resolveGulfStageGrades(
         publishedUnitsCount: availGrade?.publishedUnitsCount ?? 0,
         hasPlacementTest: availGrade?.hasPlacementTest ?? false,
         countryCode: country.code,
-        isCustom: false
+        isCustom: Boolean(customAr)
       } as IGradeLevelAvailability;
     })
     .filter((grade) => {

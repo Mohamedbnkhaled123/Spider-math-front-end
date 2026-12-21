@@ -21,8 +21,10 @@ import { ViewTransitionService } from '../../../../core/services/view-transition
 import { AppIconName } from '../../../../shared/components/app-icon/app-icon.component';
 import {
   ADMIN_GULF_COUNTRIES,
+  AdminCurriculumCatalogService,
   AdminGulfCountryCode,
-  AdminIntlDivisionCode
+  AdminIntlDivisionCode,
+  isCanonicalGulfGradeCode
 } from '../../shared/admin-curriculum-catalog.service';
 import {
   applyMoveGradeToTracks,
@@ -52,6 +54,7 @@ import {
 } from './curriculum-grades-catalog.util';
 import {
   applyTitleEditToTracks,
+  buildDeleteGradeConfirmCopy,
   buildSavedGradeOption,
   generateUniqueCustomGradeCode,
   resolveCanonicalGradeForSelection,
@@ -92,6 +95,7 @@ export interface CurriculumGradesCallbacks {
     cancelLabel?: string
   ) => void;
   onGradeAutoSelect: (gradeCode: string) => void;
+  onGradeDeleted?: (trackCode: CurriculumCode, gradeCode: string, nextGradeCode: string) => void;
 }
 
 @Injectable()
@@ -99,6 +103,7 @@ export class CurriculumGradesStore {
   readonly langService = inject(LangService);
   private readonly http = inject(HttpClient);
   private readonly discoveryService = inject(PublicDiscoveryService);
+  private readonly adminCatalog = inject(AdminCurriculumCatalogService);
   private readonly viewTransition = inject(ViewTransitionService);
   private callbacks: CurriculumGradesCallbacks | null = null;
 
@@ -122,26 +127,12 @@ export class CurriculumGradesStore {
   readonly allCurriculaTracks = signal<ICurriculumTrack[]>(buildInitialCurriculaTracks());
 
   readonly titleEditModal = signal<TitleEditModalState>({
-    isOpen: false,
-    type: 'division',
-    trackCode: 'INTERNATIONAL',
-    divisionCode: '',
-    stageCode: '',
-    titleAr: '',
-    titleEn: '',
-    labelAr: '',
-    labelEn: ''
+    isOpen: false, type: 'division', trackCode: 'INTERNATIONAL',
+    divisionCode: '', stageCode: '', titleAr: '', titleEn: '', labelAr: '', labelEn: ''
   });
-
   readonly gradeModal = signal<GradeModalState>({
-    isOpen: false,
-    mode: 'add',
-    trackCode: 'EGYPTIAN',
-    selectedCanonicalCode: '',
-    originalCode: '',
-    code: '',
-    titleAr: '',
-    titleEn: ''
+    isOpen: false, mode: 'add', trackCode: 'EGYPTIAN',
+    selectedCanonicalCode: '', originalCode: '', code: '', titleAr: '', titleEn: ''
   });
 
   readonly canonicalGradesForModal = computed(() => {
@@ -188,10 +179,16 @@ export class CurriculumGradesStore {
 
   selectGulfCountry(code: AdminGulfCountryCode, currentSelectedGrade: string): void {
     this.selectedGulfCountry.set(code);
-    const countryData = findGulfCountry(code);
-    if (countryData?.grades.length && !countryData.grades.some((g) => g.code === currentSelectedGrade)) {
-      this.callbacks?.onGradeAutoSelect(countryData.grades[0].code);
+    const liveGrades = this.getGradeOptionsForCurriculum('GULF');
+    if (liveGrades.length && !liveGrades.some((g) => g.code === currentSelectedGrade)) {
+      this.callbacks?.onGradeAutoSelect(liveGrades[0].code);
     }
+  }
+  isCanonicalGulfGrade = (code: string): boolean => isCanonicalGulfGradeCode(code);
+  getModalAddGradeCountryLabel(): string {
+    const match = this.GULF_COUNTRIES.find((c) => c.code === this.modalAddGradeCountry());
+    if (!match) return this.modalAddGradeCountry();
+    return this.langService.isArabic() ? match.shortNameAr : match.shortNameEn;
   }
   selectModalGulfCountry = (code: AdminGulfCountryCode) => this.modalGulfCountry.set(code);
   selectModalIntlDivision(code: string): void {
@@ -230,28 +227,19 @@ export class CurriculumGradesStore {
     resolveOverviewGradesForTrack(track, this.overviewGulfCountry(), this.overviewIntlDivision());
   getGulfStagesForModal = (track?: ICurriculumTrack): ICurriculumStage[] =>
     resolveGulfStagesForModal(this.allCurriculaTracks(), this.modalGulfCountry(), track);
-  getGradesForGulfStage = (stage: { gradeCodes?: readonly string[] }, track: ICurriculumTrack): IGradeOption[] =>
-    resolveGradesForGulfStage(stage, track, this.modalGulfCountry());
-  getOtherGulfGrades = (track: ICurriculumTrack): IGradeOption[] =>
-    resolveOtherGulfGrades(track, this.modalGulfCountry());
-  getGulfStagesForAddModal = (): readonly IGulfStageDefinition[] =>
-    findGulfCountry(this.modalAddGradeCountry())?.stages || [];
-  getGradesForStageInAddModal = (stage: IGulfStageDefinition): readonly IGradeLevelMeta[] =>
-    findGulfCountry(this.modalAddGradeCountry())?.grades.filter((g) => stage.gradeCodes.includes(g.code)) || [];
-  getIntlDivisionsForModal = (track: ICurriculumTrack): ICurriculumDivision[] =>
-    resolveIntlDivisionsForModal(track);
-  getStagesForModalIntlDivision = (track: ICurriculumTrack): ICurriculumStage[] =>
-    resolveStagesForModalIntlDivision(track, this.modalIntlDivision());
-  getGradesForIntlStage = (stage: ICurriculumStage, track: ICurriculumTrack): IGradeOption[] =>
-    resolveGradesForIntlStage(stage, track, this.modalIntlDivision());
-  getOtherIntlGrades = (track: ICurriculumTrack): IGradeOption[] =>
-    resolveOtherIntlGrades(track, this.modalIntlDivision());
+  getGradesForGulfStage = (stage: { gradeCodes?: readonly string[] }, track: ICurriculumTrack): IGradeOption[] => resolveGradesForGulfStage(stage, track, this.modalGulfCountry());
+  getOtherGulfGrades = (track: ICurriculumTrack): IGradeOption[] => resolveOtherGulfGrades(track, this.modalGulfCountry());
+  getGulfStagesForAddModal = (): readonly IGulfStageDefinition[] => findGulfCountry(this.modalAddGradeCountry())?.stages || [];
+  getGradesForStageInAddModal = (stage: IGulfStageDefinition): readonly IGradeLevelMeta[] => findGulfCountry(this.modalAddGradeCountry())?.grades.filter((g) => stage.gradeCodes.includes(g.code)) || [];
+  getIntlDivisionsForModal = (track: ICurriculumTrack): ICurriculumDivision[] => resolveIntlDivisionsForModal(track);
+  getStagesForModalIntlDivision = (track: ICurriculumTrack): ICurriculumStage[] => resolveStagesForModalIntlDivision(track, this.modalIntlDivision());
+  getGradesForIntlStage = (stage: ICurriculumStage, track: ICurriculumTrack): IGradeOption[] => resolveGradesForIntlStage(stage, track, this.modalIntlDivision());
+  getOtherIntlGrades = (track: ICurriculumTrack): IGradeOption[] => resolveOtherIntlGrades(track, this.modalIntlDivision());
   getIntlDivisionsForAddModal = (): ICurriculumDivision[] => {
     const track = this.allCurriculaTracks().find((t) => t.code === 'INTERNATIONAL');
     return track ? resolveIntlDivisionsForModal(track) : [];
   };
-  getGradeCodesForIntlStage = (divCode: string, stageCode: string): readonly string[] =>
-    resolveGradeCodesForIntlStage(divCode, stageCode);
+  getGradeCodesForIntlStage = (divCode: string, stageCode: string): readonly string[] => resolveGradeCodesForIntlStage(divCode, stageCode);
   getCanonicalGradeMeta = (code: string): IGradeLevelMeta | undefined => resolveCanonicalGradeMeta(code);
   formatGradeDisplay = (code: string, titleEn?: string): string => formatGradeDisplayLabel(code, titleEn);
 
@@ -291,9 +279,10 @@ export class CurriculumGradesStore {
       this.callbacks?.onToast({ text: 'يرجى إدخال الاسم بالعربية', type: 'error' });
       return;
     }
+    const prevTracks = this.allCurriculaTracks();
     this.allCurriculaTracks.update((tracks) => applyTitleEditToTracks(tracks, modal, cleanAr, cleanEn));
     this.closeTitleEditModal();
-    this.executeSaveActiveGrades('تم حفظ الاسم بنجاح', false);
+    this.executeSaveActiveGrades('تم حفظ الاسم بنجاح', false, undefined, () => this.allCurriculaTracks.set(prevTracks));
   }
   closeTitleEditModal = () => this.titleEditModal.update((s) => ({ ...s, isOpen: false }));
 
@@ -304,11 +293,11 @@ export class CurriculumGradesStore {
   }
   openAddGrade(trackCode: CurriculumCode): void {
     if (trackCode === 'GULF') this.modalAddGradeCountry.set(this.modalGulfCountry());
-    const first = resolveFirstCanonicalGrade(
-      trackCode,
-      this.modalAddGradeCountry(),
-      this.modalAddGradeIntlDivision()
-    );
+    const firstRaw = resolveFirstCanonicalGrade(trackCode, this.modalAddGradeCountry(), this.modalAddGradeIntlDivision());
+    const first =
+      trackCode === 'GULF' && firstRaw
+        ? resolveCanonicalGradeForSelection('GULF', firstRaw.code, this.modalAddGradeCountry(), this.allCurriculaTracks()) || firstRaw
+        : firstRaw;
     this.gradeModal.set({
       isOpen: true,
       mode: 'add',
@@ -351,15 +340,12 @@ export class CurriculumGradesStore {
   onModalAddGradeCountryChange(countryCode: AdminGulfCountryCode): void {
     this.modalAddGradeCountry.set(countryCode);
     const first = findGulfCountry(countryCode)?.grades[0];
-    if (first) {
-      this.gradeModal.update((s) => ({
-        ...s,
-        selectedCanonicalCode: first.code,
-        code: first.code,
-        titleAr: first.titleAr,
-        titleEn: first.titleEn || ''
-      }));
-    }
+    if (!first) return;
+    const prefill = resolveCanonicalGradeForSelection('GULF', first.code, countryCode, this.allCurriculaTracks()) || first;
+    this.gradeModal.update((s) => ({
+      ...s, selectedCanonicalCode: prefill.code, code: prefill.code,
+      titleAr: prefill.titleAr, titleEn: prefill.titleEn || ''
+    }));
   }
   onModalAddGradeIntlDivisionChange(divCode: AdminIntlDivisionCode): void {
     this.modalAddGradeIntlDivision.set(divCode);
@@ -386,9 +372,7 @@ export class CurriculumGradesStore {
       return;
     }
     const grade = resolveCanonicalGradeForSelection(
-      this.gradeModal().trackCode,
-      gradeCode,
-      this.modalAddGradeCountry()
+      this.gradeModal().trackCode, gradeCode, this.modalAddGradeCountry(), this.allCurriculaTracks()
     );
     if (grade) {
       this.gradeModal.update((s) => ({
@@ -428,9 +412,10 @@ export class CurriculumGradesStore {
       this.modalAddGradeCountry(),
       this.modalAddGradeIntlDivision()
     );
-    const { tracks, updatedExisting } = upsertGradeInTracks(this.allCurriculaTracks(), gm, newGrade);
+    const prevTracks = this.allCurriculaTracks();
+    const prevActive = this.activeGrades();
+    const { tracks, updatedExisting } = upsertGradeInTracks(prevTracks, gm, newGrade);
     this.allCurriculaTracks.set(tracks);
-
     if (gm.mode === 'add') {
       this.activeGrades.update((cur) => (cur.includes(newGrade.code) ? cur : [...cur, newGrade.code]));
     } else if (gm.originalCode !== newGrade.code) {
@@ -439,28 +424,41 @@ export class CurriculumGradesStore {
     this.closeGradeModal();
     this.executeSaveActiveGrades(
       gm.mode === 'add' ? (updatedExisting ? 'تم تحديث الصف' : 'تمت إضافة الصف') : 'تم تعديل الصف',
-      false
+      false, undefined, () => { this.allCurriculaTracks.set(prevTracks); this.activeGrades.set(prevActive); }
     );
   }
 
   deleteGrade(trackCode: CurriculumCode, gradeCode: string): void {
     const track = this.allCurriculaTracks().find((t) => t.code === trackCode);
-    const gradeTitle = track?.grades.find((g) => g.code === gradeCode)?.titleAr || gradeCode;
+    const displayed = track ? this.getDisplayedGradesForTrack(track) : [];
+    const matched = displayed.find((g) => g.code === gradeCode) || track?.grades.find((g) => g.code === gradeCode);
+    const gradeTitle = this.langService.isArabic()
+      ? matched?.titleAr || gradeCode
+      : matched?.titleEn || matched?.titleAr || gradeCode;
+    const copy = buildDeleteGradeConfirmCopy(trackCode, gradeCode, gradeTitle, this.langService.isArabic());
     this.callbacks?.onConfirm(
-      'حذف الصف',
-      `حذف "${gradeTitle}" نهائياً؟`,
+      copy.title,
+      copy.message,
       () => {
-        this.allCurriculaTracks.update((tracks) =>
-          tracks.map((t) =>
-            t.code === trackCode ? { ...t, grades: t.grades.filter((g) => g.code !== gradeCode) } : t
-          )
+        const prevTracks = this.allCurriculaTracks();
+        const prevActive = this.activeGrades();
+        const nextTracks = prevTracks.map((t) =>
+          t.code === trackCode ? { ...t, grades: t.grades.filter((g) => g.code !== gradeCode) } : t
         );
-        this.activeGrades.update((cur) => cur.filter((c) => c !== gradeCode));
-        this.executeSaveActiveGrades(`تم حذف "${gradeTitle}"`, false);
+        this.allCurriculaTracks.set(nextTracks);
+        const stillInOtherTrack = nextTracks.some((t) => t.grades.some((g) => g.code === gradeCode));
+        if (!stillInOtherTrack) this.activeGrades.update((cur) => cur.filter((c) => c !== gradeCode));
+        const nextGrade = this.getGradeOptionsForCurriculum(trackCode)[0]?.code || '';
+        this.executeSaveActiveGrades(
+          this.langService.isArabic() ? `تم حذف "${gradeTitle}"` : `Deleted "${gradeTitle}"`,
+          false,
+          () => this.callbacks?.onGradeDeleted?.(trackCode, gradeCode, nextGrade),
+          () => { this.allCurriculaTracks.set(prevTracks); this.activeGrades.set(prevActive); }
+        );
       },
       true,
-      'حذف',
-      'إلغاء'
+      copy.confirmLabel,
+      copy.cancelLabel
     );
   }
 
@@ -474,97 +472,50 @@ export class CurriculumGradesStore {
     const idx = list.findIndex((g) => g.code === gradeCode);
     return idx < 0 || idx >= list.length - 1;
   }
-  moveGrade(
-    trackCode: CurriculumCode,
-    gradeCode: string,
-    delta: -1 | 1,
-    event?: Event,
-    viewGrades?: IGradeOption[]
-  ): void {
-    event?.stopPropagation();
-    event?.preventDefault();
-    const updated = applyMoveGradeToTracks(
-      this.allCurriculaTracks(),
-      trackCode,
-      gradeCode,
-      delta,
-      this.modalGulfCountry(),
-      viewGrades
-    );
+  moveGrade(trackCode: CurriculumCode, gradeCode: string, delta: -1 | 1, event?: Event, viewGrades?: IGradeOption[]): void {
+    event?.stopPropagation(); event?.preventDefault();
+    const prevTracks = this.allCurriculaTracks();
+    const updated = applyMoveGradeToTracks(prevTracks, trackCode, gradeCode, delta, this.modalGulfCountry(), viewGrades);
     if (!updated) return;
     this.allCurriculaTracks.set(updated);
-    this.executeSaveActiveGrades(
-      this.langService.isArabic() ? 'تم تحديث ترتيب الصفوف بنجاح' : 'Grades order updated successfully',
-      false
-    );
+    this.executeSaveActiveGrades(this.langService.isArabic() ? 'تم تحديث ترتيب الصفوف بنجاح' : 'Grades order updated successfully', false, undefined, () => this.allCurriculaTracks.set(prevTracks));
   }
   moveStage(trackCode: CurriculumCode, divisionCode: string, stageCode: string, delta: -1 | 1): void {
-    const updated = applyMoveIntlStageToTracks(
-      this.allCurriculaTracks(),
-      trackCode,
-      divisionCode,
-      stageCode,
-      delta
-    );
+    const prevTracks = this.allCurriculaTracks();
+    const updated = applyMoveIntlStageToTracks(prevTracks, trackCode, divisionCode, stageCode, delta);
     if (!updated) return;
     this.allCurriculaTracks.set(updated);
-    this.executeSaveActiveGrades(
-      this.langService.isArabic() ? 'تم تحديث ترتيب المراحل بنجاح' : 'Stages order updated successfully',
-      false
-    );
+    this.executeSaveActiveGrades(this.langService.isArabic() ? 'تم تحديث ترتيب المراحل بنجاح' : 'Stages order updated successfully', false, undefined, () => this.allCurriculaTracks.set(prevTracks));
   }
   moveGulfStage(trackCode: CurriculumCode, countryCode: string, stageCode: string, delta: -1 | 1): void {
-    const updated = applyMoveGulfStageToTracks(
-      this.allCurriculaTracks(),
-      trackCode,
-      countryCode,
-      stageCode,
-      delta,
-      this.modalGulfCountry()
-    );
+    const prevTracks = this.allCurriculaTracks();
+    const updated = applyMoveGulfStageToTracks(prevTracks, trackCode, countryCode, stageCode, delta, this.modalGulfCountry());
     if (!updated) return;
     this.allCurriculaTracks.set(updated);
-    this.executeSaveActiveGrades(
-      this.langService.isArabic()
-        ? 'تم تحديث ترتيب المراحل الدراسية بنجاح'
-        : 'Stages order updated successfully',
-      false
-    );
+    this.executeSaveActiveGrades(this.langService.isArabic() ? 'تم تحديث ترتيب المراحل الدراسية بنجاح' : 'Stages order updated successfully', false, undefined, () => this.allCurriculaTracks.set(prevTracks));
   }
 
   // Persistence
   loadActiveGrades(): void {
     this.http.get<{ success: boolean; data: any }>('/api/v1/public/active-grades').subscribe({
       next: (res) => {
-        if (Array.isArray(res?.data?.activeGrades)) this.activeGrades.set(res.data.activeGrades);
-        if (Array.isArray(res?.data?.curriculaTracks) && res.data.curriculaTracks.length > 0) {
-          this.allCurriculaTracks.set(normalizeApiCurriculaTracks(res.data.curriculaTracks));
-        }
+        const hasActive = Array.isArray(res?.data?.activeGrades);
+        const hasTracks = Array.isArray(res?.data?.curriculaTracks) && res.data.curriculaTracks.length > 0;
+        if (hasActive) this.activeGrades.set(res.data.activeGrades);
+        const normalized = hasTracks ? normalizeApiCurriculaTracks(res.data.curriculaTracks) : [];
+        if (hasTracks) this.allCurriculaTracks.set(normalized);
+        if (hasActive || hasTracks) this.adminCatalog.syncActiveGradesAndTracks(this.activeGrades(), normalized);
       }
     });
   }
   confirmSectionChanges(trackCode: CurriculumCode): void {
     const track = this.allCurriculaTracks().find((t) => t.code === trackCode);
-    this.callbacks?.onConfirm(
-      'حفظ تعديلات القسم',
-      `حفظ وتطبيق تعديلات "${track?.nameAr}"؟`,
-      () => this.executeSaveActiveGrades(`تم حفظ قسم "${track?.nameAr}"`, true),
-      false,
-      'حفظ',
-      'تراجع'
-    );
+    this.callbacks?.onConfirm('حفظ تعديلات القسم', `حفظ وتطبيق تعديلات "${track?.nameAr}"؟`, () => this.executeSaveActiveGrades(`تم حفظ قسم "${track?.nameAr}"`, true), false, 'حفظ', 'تراجع');
   }
   saveActiveGrades(): void {
-    this.callbacks?.onConfirm(
-      'حفظ الصفوف والمناهج',
-      'حفظ كافة الصفوف والمناهج المفعلة؟',
-      () => this.executeSaveActiveGrades('تم حفظ الصفوف والمناهج', true),
-      false,
-      'حفظ',
-      'تراجع'
-    );
+    this.callbacks?.onConfirm('حفظ الصفوف والمناهج', 'حفظ كافة الصفوف والمناهج المفعلة؟', () => this.executeSaveActiveGrades('تم حفظ الصفوف والمناهج', true), false, 'حفظ', 'تراجع');
   }
-  executeSaveActiveGrades(successMessage: string, closeModal = true): void {
+  executeSaveActiveGrades(successMessage: string, closeModal = true, onAfterSync?: () => void, onErrorRollback?: () => void): void {
     this.isSavingActiveGrades.set(true);
     this.http
       .put<{ success: boolean; data: any }>('/api/v1/admin/cms-config/active-grades', {
@@ -575,14 +526,15 @@ export class CurriculumGradesStore {
         next: () => {
           this.isSavingActiveGrades.set(false);
           if (closeModal) this.isGradesModalOpen.set(false);
-          this.discoveryService.syncActiveGradesAndTracks(
-            this.activeGrades(),
-            this.allCurriculaTracks() as any
-          );
+          const tracks = this.allCurriculaTracks();
+          this.adminCatalog.syncActiveGradesAndTracks(this.activeGrades(), tracks);
+          this.discoveryService.syncActiveGradesAndTracks(this.activeGrades(), tracks as any);
+          onAfterSync?.();
           this.callbacks?.onToast({ text: successMessage, type: 'success' });
         },
         error: (err) => {
           this.isSavingActiveGrades.set(false);
+          onErrorRollback?.();
           this.callbacks?.onToast({ text: err?.error?.message || 'تعذر الحفظ.', type: 'error' });
         }
       });

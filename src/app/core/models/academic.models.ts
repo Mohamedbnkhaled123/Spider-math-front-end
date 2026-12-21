@@ -24,6 +24,17 @@ export type AssessmentKind = 'QUIZ' | 'HOMEWORK' | 'EXAM' | 'COMPREHENSIVE_EXAM'
 export type AccessScope = 'FULL' | 'ASSESSMENTS_ONLY';
 export type UnitPackageCategory = 'STUDY_UNIT';
 
+export type GulfCountryOverrideCode = 'SA' | 'QA' | 'AE' | 'KW';
+
+export interface ICountryGradeTitleOverride {
+  titleAr: string;
+  titleEn?: string;
+}
+
+export type ICountryGradeTitlesMap = Partial<
+  Record<GulfCountryOverrideCode, ICountryGradeTitleOverride>
+>;
+
 export interface IGradeOption {
   code: string;
   order?: number;
@@ -35,6 +46,7 @@ export interface IGradeOption {
   stageAr?: string;
   stageEn?: string;
   countryCode?: string;
+  countryTitles?: ICountryGradeTitlesMap;
   divisionCode?: string;
   isCustom?: boolean;
 }

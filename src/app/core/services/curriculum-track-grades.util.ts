@@ -55,25 +55,33 @@ export function resolveAvailableGradesForCurriculum(
     const standardCodes = new Set(countryData.grades.map((g) => g.code));
 
     // Canonical Gulf countries share GRADE_1..GRADE_12 codes across SA/QA/AE/KW.
-    // Always preserve each country's own canonical titles/stages so one country's
-    // saved override (e.g. UAE) never leaks into another country (e.g. Saudi Arabia).
-    const countryGrades: IGradeItemData[] = countryData.grades.map((g) => ({
-      code: g.code,
-      titleAr: g.titleAr,
-      titleEn: g.titleEn || g.titleAr,
-      shortLabelAr: g.shortLabelAr || g.titleAr,
-      shortLabelEn: g.shortLabelEn || g.titleEn || g.titleAr,
-      stageAr: g.stageAr,
-      stageEn: g.stageEn,
-      countryCode: countryData.code,
-      isCustom: false
-    }));
+    // Only explicit per-country `countryTitles[countryCode]` overrides may replace a
+    // country's canonical label on the student side (legacy flat `countryCode` entries
+    // could be mis-tagged by older saves and must never leak across countries).
+    const configuredByCode = new Map((track?.grades || []).map((g) => [g.code, g]));
+    const countryGrades: IGradeItemData[] = countryData.grades.map((g) => {
+      const conf = configuredByCode.get(g.code);
+      const mapped = conf?.countryTitles?.[countryData.code as 'SA' | 'QA' | 'AE' | 'KW'];
+      const customAr = mapped?.titleAr || '';
+      const customEn = mapped ? mapped.titleEn || mapped.titleAr : '';
+      return {
+        code: g.code,
+        titleAr: customAr || g.titleAr,
+        titleEn: customEn || g.titleEn || g.titleAr,
+        shortLabelAr: g.shortLabelAr || g.titleAr,
+        shortLabelEn: g.shortLabelEn || g.titleEn || g.titleAr,
+        stageAr: g.stageAr,
+        stageEn: g.stageEn,
+        countryCode: countryData.code,
+        isCustom: Boolean(customAr)
+      };
+    });
 
     const customGrades: IGradeItemData[] = (track?.grades || [])
       .filter((g) => {
         if (standardCodes.has(g.code)) return false;
         const anyG = g as any;
-        return anyG.countryCode === countryData.code;
+        return !anyG.countryCode || anyG.countryCode === countryData.code;
       })
       .map((g) => ({
         code: g.code,
@@ -120,7 +128,7 @@ export function resolveAvailableGradesForCurriculum(
       .filter((g) => {
         if (standardCodes.has(g.code)) return false;
         const anyG = g as any;
-        return anyG.divisionCode === divData.code;
+        return !anyG.divisionCode || anyG.divisionCode === divData.code;
       })
       .map((g) => ({
         code: g.code,

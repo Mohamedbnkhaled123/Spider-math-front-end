@@ -1,12 +1,21 @@
-import { CurriculumCode, ICurriculumTrack, IGradeOption } from '@core/models';
+import {
+  CurriculumCode,
+  GulfCountryOverrideCode,
+  ICountryGradeTitlesMap,
+  ICurriculumTrack,
+  IGradeOption
+} from '@core/models';
 import {
   CANONICAL_CURRICULUM_TREE,
+  INTERNATIONAL_DIVISIONS_DATA,
   findGulfCountry,
   normalizeDynamicTrackGrades
 } from '../../../../core/constants/curriculum-tree.constant';
 import {
   AdminGulfCountryCode,
-  AdminIntlDivisionCode
+  AdminIntlDivisionCode,
+  isCanonicalGulfGradeCode,
+  resolveGulfGradesFromTrack
 } from '../../shared/admin-curriculum-catalog.service';
 import { resolveIntlDivisionsForModal } from './curriculum-grades-catalog.util';
 import type { GradeModalState, TitleEditModalState } from './curriculum-grades.store';
@@ -41,13 +50,20 @@ export function applyTitleEditToTracks(
 export function resolveCanonicalGradeForSelection(
   trackCode: CurriculumCode,
   gradeCode: string,
-  modalAddGradeCountry: AdminGulfCountryCode
+  modalAddGradeCountry: AdminGulfCountryCode,
+  tracks?: readonly ICurriculumTrack[]
 ) {
-  return trackCode === 'GULF'
-    ? findGulfCountry(modalAddGradeCountry)?.grades.find((g) => g.code === gradeCode)
-    : CANONICAL_CURRICULUM_TREE.find((c) => c.code === trackCode)?.grades.find(
-        (g) => g.code === gradeCode
-      );
+  if (trackCode === 'GULF') {
+    const gulfTrack = tracks?.find((t) => t.code === 'GULF');
+    const liveMatch = gulfTrack
+      ? resolveGulfGradesFromTrack(gulfTrack, modalAddGradeCountry).find((g) => g.code === gradeCode)
+      : undefined;
+    if (liveMatch) return liveMatch;
+    return findGulfCountry(modalAddGradeCountry)?.grades.find((g) => g.code === gradeCode);
+  }
+  return CANONICAL_CURRICULUM_TREE.find((c) => c.code === trackCode)?.grades.find(
+    (g) => g.code === gradeCode
+  );
 }
 
 export function generateUniqueCustomGradeCode(
@@ -76,6 +92,33 @@ export function generateUniqueCustomGradeCode(
   return candidate;
 }
 
+export function buildDeleteGradeConfirmCopy(
+  trackCode: CurriculumCode,
+  gradeCode: string,
+  gradeTitle: string,
+  isArabic: boolean
+): { title: string; message: string; confirmLabel: string; cancelLabel: string } {
+  const isSharedGulf = trackCode === 'GULF' && isCanonicalGulfGradeCode(gradeCode);
+  if (isArabic) {
+    return {
+      title: 'تحذير: حذف الصف وإخفاء محتواه',
+      message: isSharedGulf
+        ? `هل تريدين حذف "${gradeTitle}"؟ هذا الصف مشترك بين دول الخليج الأربع (السعودية، قطر، الإمارات، الكويت)، وحذفه سيُخفي جميع وحداته واختباراته عن الطلاب في جميع الدول فوراً حتى إعادة إضافته ونشر المحتوى من جديد.`
+        : `هل تريدين حذف "${gradeTitle}"؟ حذف الصف سيُخفي جميع وحداته واختباراته المنشورة عن الطلاب فوراً حتى إعادة إضافته ونشر المحتوى من جديد.`,
+      confirmLabel: 'حذف وإخفاء المحتوى',
+      cancelLabel: 'إلغاء'
+    };
+  }
+  return {
+    title: 'Warning: Delete Grade & Hide Content',
+    message: isSharedGulf
+      ? `Delete "${gradeTitle}"? This grade is shared across all four Gulf countries (Saudi Arabia, Qatar, UAE, Kuwait). Deleting it immediately hides all of its units and exams from students in every Gulf country until the grade is re-added and its content is republished.`
+      : `Delete "${gradeTitle}"? Deleting it immediately hides all of its published units and exams from students until the grade is re-added and its content is republished.`,
+    confirmLabel: 'Delete & Hide Content',
+    cancelLabel: 'Cancel'
+  };
+}
+
 export function buildSavedGradeOption(
   tracks: readonly ICurriculumTrack[],
   gm: GradeModalState,
@@ -96,6 +139,109 @@ export function buildSavedGradeOption(
       (max, g, idx) => Math.max(max, typeof g.order === 'number' ? g.order : idx + 1),
       0
     ) || 0;
+
+  if (isGulf && isCanonicalGulfGradeCode(cleanCode)) {
+    const countryData = findGulfCountry(modalAddGradeCountry);
+    const canonMeta = countryData?.grades.find((g) => g.code === cleanCode);
+    const canonStage = countryData?.stages.find((s) => s.gradeCodes.includes(cleanCode));
+    const isTitleCustomized = canonMeta
+      ? cleanTitleAr !== canonMeta.titleAr ||
+        cleanTitleEn !== (canonMeta.titleEn || canonMeta.titleAr)
+      : true;
+    const nextCountryTitles: ICountryGradeTitlesMap = { ...(existingGrade?.countryTitles || {}) };
+    const isValidGulfKey = (code?: string): code is GulfCountryOverrideCode =>
+      code === 'SA' || code === 'QA' || code === 'AE' || code === 'KW';
+    if (
+      !existingGrade?.countryTitles &&
+      existingGrade?.isCustom &&
+      isValidGulfKey(existingGrade.countryCode) &&
+      existingGrade.titleAr
+    ) {
+      nextCountryTitles[existingGrade.countryCode] = {
+        titleAr: existingGrade.titleAr,
+        titleEn: existingGrade.titleEn || existingGrade.titleAr
+      };
+    }
+    if (isTitleCustomized) {
+      nextCountryTitles[modalAddGradeCountry] = {
+        titleAr: cleanTitleAr,
+        titleEn: cleanTitleEn
+      };
+    } else {
+      delete nextCountryTitles[modalAddGradeCountry];
+    }
+    const overrideEntries = (Object.entries(nextCountryTitles) as [
+      GulfCountryOverrideCode,
+      { titleAr: string; titleEn?: string } | undefined
+    ][]).filter((e): e is [GulfCountryOverrideCode, { titleAr: string; titleEn?: string }] => Boolean(e[1]?.titleAr));
+    const hasOverrides = overrideEntries.length > 0;
+    const primaryOverride = hasOverrides ? overrideEntries[0] : undefined;
+    const neutralMeta = !hasOverrides
+      ? canonMeta
+      : findGulfCountry(primaryOverride![0])?.grades.find((g) => g.code === cleanCode);
+    const neutralStage = !hasOverrides
+      ? canonStage
+      : findGulfCountry(primaryOverride![0])?.stages.find((s) => s.gradeCodes.includes(cleanCode));
+    return {
+      code: cleanCode,
+      titleAr: primaryOverride ? primaryOverride[1].titleAr : cleanTitleAr,
+      titleEn: primaryOverride ? primaryOverride[1].titleEn || primaryOverride[1].titleAr : cleanTitleEn,
+      // Canonical Gulf codes are shared across SA/QA/AE/KW: per-country title overrides are
+      // stored inside `countryTitles` so editing one country never wipes or leaks to another.
+      isCustom: hasOverrides,
+      order: existingGrade?.order ?? maxOrder + 1,
+      countryCode: primaryOverride ? primaryOverride[0] : undefined,
+      ...(hasOverrides ? { countryTitles: nextCountryTitles } : {}),
+      stageCode: neutralStage?.code || canonStage?.code || 'OTHER',
+      stageAr: neutralMeta?.stageAr || canonMeta?.stageAr || canonStage?.nameAr || 'صفوف دراسية أخرى',
+      stageEn: neutralMeta?.stageEn || canonMeta?.stageEn || canonStage?.nameEn || 'Other Grade Levels',
+      shortLabelAr: neutralMeta?.shortLabelAr || canonMeta?.shortLabelAr || cleanTitleAr,
+      shortLabelEn: neutralMeta?.shortLabelEn || canonMeta?.shortLabelEn || cleanTitleEn
+    };
+  }
+
+  if (isIntl) {
+    const canonDiv = INTERNATIONAL_DIVISIONS_DATA.find((d) =>
+      d.grades.some((g) => g.code === cleanCode)
+    );
+    const canonMeta = canonDiv?.grades.find((g) => g.code === cleanCode);
+    const canonStage = canonDiv?.stages.find((s) => s.gradeCodes.includes(cleanCode));
+    if (canonDiv && canonMeta) {
+      return {
+        code: cleanCode,
+        titleAr: cleanTitleAr,
+        titleEn: cleanTitleEn,
+        isCustom: false,
+        order: existingGrade?.order ?? maxOrder + 1,
+        divisionCode: canonDiv.code,
+        stageCode: canonStage?.code || 'OTHER',
+        stageAr: canonMeta.stageAr || canonStage?.nameAr || 'صفوف دراسية دولية أخرى',
+        stageEn: canonMeta.stageEn || canonStage?.nameEn || 'Other International Grade Levels',
+        shortLabelAr: canonMeta.shortLabelAr || cleanTitleAr,
+        shortLabelEn: canonMeta.shortLabelEn || cleanTitleEn
+      };
+    }
+  }
+
+  const canonTrackMeta = !isGulf && !isIntl
+    ? CANONICAL_CURRICULUM_TREE.find((c) => c.code === gm.trackCode)?.grades.find(
+        (g) => g.code === cleanCode
+      )
+    : undefined;
+  if (canonTrackMeta) {
+    return {
+      code: cleanCode,
+      titleAr: cleanTitleAr,
+      titleEn: cleanTitleEn,
+      isCustom: false,
+      order: existingGrade?.order ?? maxOrder + 1,
+      stageCode: existingGrade?.stageCode || 'OTHER',
+      stageAr: canonTrackMeta.stageAr || existingGrade?.stageAr || 'صفوف دراسية أخرى',
+      stageEn: canonTrackMeta.stageEn || existingGrade?.stageEn || 'Other Grade Levels',
+      shortLabelAr: canonTrackMeta.shortLabelAr || cleanTitleAr,
+      shortLabelEn: canonTrackMeta.shortLabelEn || cleanTitleEn
+    };
+  }
 
   return {
     code: cleanCode,

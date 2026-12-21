@@ -112,6 +112,17 @@
         </div>
       }
 
+      @if (gm.trackCode === 'GULF' && store.isCanonicalGulfGrade(gm.mode === 'add' ? gm.selectedCanonicalCode : gm.originalCode)) {
+        <div class="p-2.5 rounded-xl border border-amber-500/35 bg-amber-500/5 text-[11px] font-medium text-text-secondary flex items-start gap-2" data-testid="gulf-modal-shared-warning">
+          <app-icon name="alert-triangle" [size]="14" className="text-amber-500 shrink-0 mt-0.5" />
+          <span>
+            {{ langService.isArabic()
+              ? ('هذا الصف مشترك بين دول الخليج الأربع (السعودية، قطر، الإمارات، الكويت). تعديل الاسم يخص دولة ' + store.getModalAddGradeCountryLabel() + ' فقط، بينما يؤثر الحذف أو التفعيل على جميع دول الخليج.')
+              : ('This grade level is shared across all four Gulf countries (Saudi Arabia, Qatar, UAE, Kuwait). Customizing the name applies to ' + store.getModalAddGradeCountryLabel() + ' only, while deleting or toggling affects all Gulf countries.') }}
+          </span>
+        </div>
+      }
+
       <div>
         <label class="block font-bold text-text-secondary mb-1">{{ langService.isArabic() ? 'اسم العرض للطلاب (بالعربية) *' : 'Student Display Name (Arabic) *' }}</label>
         <input

@@ -11,6 +11,7 @@ import {
 import {
   CANONICAL_CURRICULUM_TREE,
   IGulfStageDefinition,
+  GULF_COUNTRIES_DATA,
   INTERNATIONAL_DIVISIONS_DATA,
   curriculumHasTerms,
   findGulfCountry,
@@ -214,6 +215,77 @@ export function mergeRemoteCurriculumTracks(remoteTracks: any[]): ICurriculumTra
   });
 }
 
+export function isCanonicalGulfGradeCode(code: string): boolean {
+  const clean = (code || '').trim().toUpperCase();
+  if (!clean) return false;
+  return GULF_COUNTRIES_DATA.some((c) => c.grades.some((g) => g.code === clean));
+}
+
+/**
+ * Resolves Gulf grades for a given country from the live configured track.
+ * Canonical shared Gulf codes (GRADE_1..GRADE_12) present in `track.grades` are ALWAYS
+ * visible across all four Gulf countries — even if an entry has `isCustom: true` and a
+ * `countryCode` (which only scopes its custom display title to that country).
+ * If a canonical grade was deleted from `track.grades`, it stays omitted everywhere.
+ */
+export function resolveGulfGradesFromTrack(
+  track: ICurriculumTrack | undefined,
+  countryCode: AdminGulfCountryCode
+): IGradeOption[] {
+  const countryData = findGulfCountry(countryCode);
+  if (!countryData) return track?.grades ? [...track.grades] : [];
+  if (!track) {
+    return countryData.grades.map((g) => ({
+      code: g.code,
+      titleAr: g.titleAr,
+      titleEn: g.titleEn,
+      shortLabelAr: g.shortLabelAr,
+      shortLabelEn: g.shortLabelEn,
+      stageAr: g.stageAr,
+      stageEn: g.stageEn,
+      isCustom: false
+    }));
+  }
+
+  const countryGradeMap = new Map(countryData.grades.map((cg) => [cg.code, cg]));
+  const countryStageByGrade = new Map(
+    countryData.stages.flatMap((s) => s.gradeCodes.map((c) => [c, s.code] as const))
+  );
+  return (track.grades || [])
+    .filter((g) => countryGradeMap.has(g.code) || !g.countryCode || g.countryCode === countryData.code)
+    .map((g) => {
+      const cg = countryGradeMap.get(g.code);
+      if (!cg) return g;
+      const stageCode = countryStageByGrade.get(g.code) || g.stageCode;
+      const mappedOverride = g.countryTitles?.[countryData.code];
+      const hasLegacyOverride =
+        !g.countryTitles &&
+        Boolean(g.isCustom) &&
+        (!g.countryCode || g.countryCode === countryData.code);
+      const overrideTitleAr = mappedOverride?.titleAr || (hasLegacyOverride ? g.titleAr : '');
+      const overrideTitleEn = mappedOverride
+        ? mappedOverride.titleEn || mappedOverride.titleAr
+        : hasLegacyOverride
+          ? g.titleEn || g.titleAr
+          : '';
+      const hasOverride = Boolean(overrideTitleAr);
+      return {
+        ...g,
+        code: g.code,
+        titleAr: hasOverride ? overrideTitleAr : cg.titleAr,
+        titleEn: hasOverride ? overrideTitleEn : cg.titleEn || cg.titleAr,
+        shortLabelAr: cg.shortLabelAr,
+        shortLabelEn: cg.shortLabelEn,
+        stageCode,
+        stageAr: cg.stageAr,
+        stageEn: cg.stageEn,
+        countryCode: hasOverride ? countryData.code : undefined,
+        order: g.order,
+        isCustom: hasOverride
+      };
+    });
+}
+
 @Injectable({ providedIn: 'root' })
 export class AdminCurriculumCatalogService {
   private readonly http = inject(HttpClient);
@@ -237,6 +309,21 @@ export class AdminCurriculumCatalogService {
       }),
       catchError(() => of(null))
     );
+  }
+
+  syncActiveGradesAndTracks(
+    activeGrades: readonly string[],
+    curriculaTracks: readonly ICurriculumTrack[]
+  ): void {
+    this.activeGrades.set([...activeGrades]);
+    if (Array.isArray(curriculaTracks) && curriculaTracks.length > 0) {
+      this.curriculaTracks.set(
+        curriculaTracks.map((t) => ({
+          ...t,
+          grades: normalizeDynamicTrackGrades(t.grades || [])
+        }))
+      );
+    }
   }
 
   curriculumHasTerms(curr: 'ALL' | CurriculumCode): boolean {
@@ -296,25 +383,7 @@ export class AdminCurriculumCatalogService {
     const track = tracks.find((t) => t.code === curr);
     if (curr === 'GULF') {
       if (gulfCountry !== 'ALL') {
-        const countryData = findGulfCountry(gulfCountry);
-        if (countryData) {
-          const standardCodes = new Set(countryData.grades.map((g) => g.code));
-          const customForCountry = (track?.grades || []).filter(
-            (g) =>
-              g.isCustom &&
-              !standardCodes.has(g.code) &&
-              g.countryCode === countryData.code
-          );
-          return [
-            ...countryData.grades.map((g) => ({
-              code: g.code,
-              titleAr: g.titleAr,
-              titleEn: g.titleEn,
-              isCustom: false
-            })),
-            ...customForCountry
-          ];
-        }
+        return resolveGulfGradesFromTrack(track, gulfCountry);
       }
       return track ? track.grades : [];
     }
@@ -325,11 +394,14 @@ export class AdminCurriculumCatalogService {
         if (divData) {
           const divCodes = new Set(divData.stages.flatMap((s) => s.gradeCodes));
           const customForDiv = (track?.grades || []).filter(
-            (g) => g.isCustom && !divCodes.has(g.code) && g.divisionCode === intlDiv
+            (g) =>
+              g.isCustom &&
+              !divCodes.has(g.code) &&
+              (!g.divisionCode || g.divisionCode === intlDiv)
           );
-          if (track) {
+          if (track && (track.grades || []).length > 0) {
             const filtered = track.grades.filter((g) => divCodes.has(g.code));
-            if (filtered.length > 0) return [...filtered, ...customForDiv];
+            return [...filtered, ...customForDiv];
           }
           return [
             ...divData.grades.map((g) => ({
@@ -472,6 +544,13 @@ export class AdminCurriculumCatalogService {
       normCurr === 'GULF' &&
       (normCountry === 'SA' || normCountry === 'QA' || normCountry === 'AE' || normCountry === 'KW')
     ) {
+      const gulfTrack = tracks.find((t) => t.code === 'GULF');
+      const liveGulfMatch = resolveGulfGradesFromTrack(gulfTrack, normCountry).find(
+        (g) => g.code === clean
+      );
+      if (liveGulfMatch) {
+        return isArabic ? liveGulfMatch.titleAr : liveGulfMatch.titleEn || liveGulfMatch.titleAr;
+      }
       const countryData = findGulfCountry(normCountry);
       const found = countryData?.grades.find((g) => g.code === clean);
       if (found) return isArabic ? found.titleAr : found.titleEn;

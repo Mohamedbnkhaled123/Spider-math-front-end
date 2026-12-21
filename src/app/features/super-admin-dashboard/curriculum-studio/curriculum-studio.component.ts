@@ -27,7 +27,6 @@ import {
 } from '@core/models';
 import {
   curriculumHasTerms,
-  findGulfCountry,
   sortGradesDescending
 } from '../../../core/constants/curriculum-tree.constant';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
@@ -268,7 +267,12 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
     this.gradesStore.bindCallbacks({
       onToast,
       onConfirm,
-      onGradeAutoSelect: (code) => this.gradeChange.emit(code)
+      onGradeAutoSelect: (code) => this.gradeChange.emit(code),
+      onGradeDeleted: (trackCode, gradeCode, nextGradeCode) => {
+        if (this.selectedCurriculum() === trackCode && this.selectedGrade() === gradeCode) {
+          this.gradeChange.emit(nextGradeCode);
+        }
+      }
     });
 
     this.contentStore.bindCallbacks({
@@ -387,8 +391,8 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
     this.visibleAssessmentsByUnit.set({});
     this.curriculumChange.emit(curr);
     if (curr === 'GULF') {
-      const c = findGulfCountry(this.selectedGulfCountry());
-      if (c?.grades.length) this.gradeChange.emit(c.grades[0].code);
+      const gulfGrades = this.gradesStore.getGradeOptionsForCurriculum('GULF');
+      if (gulfGrades.length) this.gradeChange.emit(gulfGrades[0].code);
     } else if (curr === 'INTERNATIONAL') {
       const stages = this.gradesStore.getIntlStagesForSelectedDivision();
       if (stages.length > 0) {

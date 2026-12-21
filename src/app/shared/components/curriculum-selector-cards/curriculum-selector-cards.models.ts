@@ -26,6 +26,7 @@ export interface IGradeLevelAvailability extends IGradeLevelMeta {
   hasPlacementTest?: boolean;
   isActive?: boolean;
   countryCode?: string;
+  countryTitles?: Record<string, { titleAr: string; titleEn?: string }>;
   divisionCode?: string;
   isCustom?: boolean;
 }

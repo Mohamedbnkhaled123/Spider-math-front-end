@@ -18,7 +18,8 @@ import {
 import { AppIconName } from '../../../../shared/components/app-icon/app-icon.component';
 import {
   AdminGulfCountryCode,
-  AdminIntlDivisionCode
+  AdminIntlDivisionCode,
+  resolveGulfGradesFromTrack
 } from '../../shared/admin-curriculum-catalog.service';
 
 export function swapAdjacent<T>(arr: readonly T[], idx: number, delta: -1 | 1): T[] | null {
@@ -185,30 +186,20 @@ export function resolveGradeOptionsForCurriculum(
 ): IGradeOption[] {
   const track = tracks.find((t) => t.code === curr);
   if (curr === 'GULF') {
-    const countryData = findGulfCountry(selectedGulfCountry);
-    if (countryData) {
-      const canonical = countryData.grades.map((g) => ({
-        code: g.code,
-        titleAr: g.titleAr,
-        titleEn: g.titleEn,
-        isCustom: false
-      }));
-      const custom = (track?.grades || []).filter(
-        (g) => g.isCustom && (!g.countryCode || g.countryCode === countryData.code)
-      );
-      return [...canonical, ...custom];
-    }
+    return resolveGulfGradesFromTrack(track, selectedGulfCountry);
   }
   if (curr === 'INTERNATIONAL') {
     const divData = findInternationalDivision(selectedIntlDivision);
     if (divData) {
       const divGradeCodes = new Set(divData.stages.flatMap((s) => s.gradeCodes));
       const custom = (track?.grades || []).filter(
-        (g) => g.isCustom && (!g.divisionCode || g.divisionCode === selectedIntlDivision)
+        (g) =>
+          g.isCustom &&
+          !divGradeCodes.has(g.code) &&
+          (!g.divisionCode || g.divisionCode === selectedIntlDivision)
       );
-      if (track) {
-        const filtered = track.grades.filter((g) => divGradeCodes.has(g.code));
-        if (filtered.length > 0) return [...filtered, ...custom];
+      if (track && track.grades.length > 0) {
+        return [...track.grades.filter((g) => divGradeCodes.has(g.code)), ...custom];
       }
       return [
         ...divData.grades.map((g) => ({
@@ -229,23 +220,7 @@ export function resolveDisplayedGradesForTrack(
   modalGulfCountry: AdminGulfCountryCode
 ): IGradeOption[] {
   if (track.code === 'GULF') {
-    const countryData = findGulfCountry(modalGulfCountry);
-    if (countryData) {
-      return track.grades
-        .filter((g) => !g.isCustom || !g.countryCode || g.countryCode === countryData.code)
-        .map((g) => {
-          if (g.isCustom) return g;
-          const cg = countryData.grades.find((item) => item.code === g.code);
-          return {
-            ...g,
-            code: g.code,
-            titleAr: cg ? cg.titleAr : g.titleAr,
-            titleEn: cg ? cg.titleEn || cg.titleAr : g.titleEn || g.titleAr,
-            order: g.order,
-            isCustom: false
-          };
-        });
-    }
+    return resolveGulfGradesFromTrack(track, modalGulfCountry);
   }
   return track.grades;
 }
@@ -256,27 +231,7 @@ export function resolveOverviewGradesForTrack(
   overviewIntlDivision: AdminIntlDivisionCode
 ): IGradeOption[] {
   if (track.code === 'GULF') {
-    const countryData = findGulfCountry(overviewGulfCountry);
-    if (countryData) {
-      const countryCodes = new Set(countryData.grades.map((cg) => cg.code));
-      return track.grades
-        .filter(
-          (g) =>
-            countryCodes.has(g.code) ||
-            (g.isCustom && (!g.countryCode || g.countryCode === countryData.code))
-        )
-        .map((g) => {
-          const cg = countryData.grades.find((item) => item.code === g.code);
-          return {
-            ...g,
-            code: g.code,
-            titleAr: cg ? cg.titleAr : g.titleAr,
-            titleEn: cg ? cg.titleEn || cg.titleAr : g.titleEn || g.titleAr,
-            order: g.order,
-            isCustom: g.isCustom
-          };
-        });
-    }
+    return resolveGulfGradesFromTrack(track, overviewGulfCountry);
   }
   if (track.code === 'INTERNATIONAL') {
     const divData = findInternationalDivision(overviewIntlDivision);

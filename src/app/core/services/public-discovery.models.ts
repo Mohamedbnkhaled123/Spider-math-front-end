@@ -28,6 +28,7 @@ export interface IGradeLevelTreeItem {
   stageAr?: string;
   stageEn?: string;
   countryCode?: string;
+  countryTitles?: Record<string, { titleAr: string; titleEn?: string }>;
   divisionCode?: string;
   isCustom?: boolean;
   terms: ITermTreeItem[];

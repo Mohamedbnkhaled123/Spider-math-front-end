@@ -385,7 +385,12 @@ export class SuperAdminDashboardComponent implements OnInit {
     this.hasUserSelectedGrade = true;
     this.selectedCurriculum.set(curr);
     if (isPlatformBrowser(this.platformId)) persistAdminStorageKey('spider_admin_selected_curriculum', curr);
-    const newGrade = resolveDefaultGradeForCurriculum(curr, this.curriculumCatalog.curriculaTracks(), this.activeGrades());
+    const liveActive = this.curriculumCatalog.activeGrades();
+    const newGrade = resolveDefaultGradeForCurriculum(
+      curr,
+      this.curriculumCatalog.curriculaTracks(),
+      liveActive.length > 0 ? liveActive : this.activeGrades()
+    );
     if (newGrade) {
       this.selectedGrade.set(newGrade);
       if (isPlatformBrowser(this.platformId)) persistAdminStorageKey('spider_admin_selected_grade', newGrade);

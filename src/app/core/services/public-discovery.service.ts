@@ -225,6 +225,11 @@ export class PublicDiscoveryService {
     }
     this.isTracksLoaded.set(true);
     this.activeGrades$ = undefined;
+    this.curriculumTree$ = undefined;
+    this.landingData$ = undefined;
+    this.unitsCatalogCache.clear();
+    this.gradeQuizzesCache.clear();
+    this.swrCache.remove('public_landing_data');
     this.swrCache.set('public_active_grades_tracks', { activeGrades, curriculaTracks });
   }
 
