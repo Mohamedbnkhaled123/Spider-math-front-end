@@ -68,6 +68,7 @@ export class LoginStudentSignupTabComponent {
   readonly placementAttemptId = input<string | null>(null);
   readonly isGoogleAuthenticating = input<boolean>(false);
   readonly googleAuthErrorMessage = input<string | null>(null);
+  readonly errorMessage = input<string | null>(null);
 
   // Outputs back to LoginPageComponent shell
   readonly curriculumChanged = output<CurriculumCode>();
@@ -122,6 +123,7 @@ export class LoginStudentSignupTabComponent {
   }
 
   async submitDirectRegistration(): Promise<void> {
+    if (this.isSubmitting()) return;
     const name = this.regFullName().trim();
     const stRawPhone = this.regPhone().trim();
     const prRawPhone = this.regParentPhone().trim();

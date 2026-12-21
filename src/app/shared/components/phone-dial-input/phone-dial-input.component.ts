@@ -73,13 +73,22 @@ export class PhoneDialInputComponent implements OnDestroy {
   readonly searchQuery = signal<string>('');
   readonly dropdownPosition = signal<IDialDropdownStyle | null>(null);
 
-  private readonly allGroups: CountryGroup[] = getAvailableCountryGroups();
+  private allGroups: CountryGroup[] | null = null;
+
+  private getGroups(): CountryGroup[] {
+    if (!this.allGroups) {
+      this.allGroups = getAvailableCountryGroups();
+    }
+    return this.allGroups;
+  }
 
   readonly filteredGroups = computed<CountryGroup[]>(() => {
+    if (!this.isDropdownOpen()) return [];
+    const groups = this.getGroups();
     const q = this.searchQuery().trim().toLowerCase();
-    if (!q) return this.allGroups;
+    if (!q) return groups;
     const cleanQ = q.replace(/^\+/, '');
-    return this.allGroups
+    return groups
       .map((group) => ({
         ...group,
         countries: group.countries.filter(

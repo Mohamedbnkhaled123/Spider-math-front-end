@@ -344,4 +344,53 @@ describe('LoginPageComponent', () => {
       component.closePendingApprovalModal();
     });
   });
+
+  describe('Duplicate Submit Guard & Inline Signup Error Visibility', () => {
+    it('should ignore repeat calls to submitStudentLogin while already submitting', async () => {
+      const httpMock = TestBed.inject(HttpTestingController);
+      component.studentHaCode.set('HA7777');
+
+      const first = component.submitStudentLogin();
+      const second = component.submitStudentLogin();
+      await Promise.all([first, second]);
+
+      const reqs = httpMock.match('/api/v1/auth/student-code-login');
+      expect(reqs.length).toBe(1);
+      reqs[0].flush({ success: false, error: { message: 'Invalid' } }, { status: 401, statusText: 'Unauthorized' });
+    });
+
+    it('should render inline error message near signup submit button and guard double submit in signup tab', async () => {
+      const httpMock = TestBed.inject(HttpTestingController);
+      component.setStudentAuthMode('signup');
+      component.errorMessage.set('رقم هاتف الطالب مسجل مسبقاً');
+      fixture.detectChanges();
+
+      const inlineErr = fixture.nativeElement.querySelector('[data-testid="signup-inline-error"]');
+      expect(inlineErr).toBeTruthy();
+      expect(inlineErr.textContent).toContain('رقم هاتف الطالب مسجل مسبقاً');
+
+      const signupDebug = fixture.debugElement.query(
+        (el) => el.name === 'app-login-student-signup-tab'
+      );
+      const signupComp = signupDebug.componentInstance;
+      signupComp.regFullName.set('ملك علاء شلبي');
+      signupComp.regPhone.set('01012345678');
+      signupComp.regParentPhone.set('01198765432');
+      signupComp.regStudentPin.set('123456');
+      signupComp.regConfirmStudentPin.set('123456');
+      signupComp.regGovernorate.set('CAIRO');
+
+      const p1 = signupComp.submitDirectRegistration();
+      const p2 = signupComp.submitDirectRegistration();
+      await Promise.all([p1, p2]);
+
+      const regReqs = httpMock.match('/api/v1/auth/register-student-direct');
+      expect(regReqs.length).toBe(1);
+      regReqs[0].flush(
+        { success: false, error: { code: 'PHONE_ALREADY_REGISTERED_409', message: 'Duplicate' } },
+        { status: 409, statusText: 'Conflict' }
+      );
+      expect(signupComp.isSubmitting()).toBeFalse();
+    });
+  });
 });

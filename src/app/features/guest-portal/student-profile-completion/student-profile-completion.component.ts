@@ -208,6 +208,7 @@ export class StudentProfileCompletionComponent implements OnInit {
   }
 
   submitProfile(): void {
+    if (this.isSubmitting()) return;
     const name = this.fullName().trim();
     const stRawPhone = this.phone().trim();
     const prRawPhone = this.parentPhone().trim();

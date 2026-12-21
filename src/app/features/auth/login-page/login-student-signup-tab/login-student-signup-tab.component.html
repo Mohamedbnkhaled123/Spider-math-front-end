@@ -300,6 +300,19 @@
       </div>
     }
 
+    <!-- Inline Error Alert near submit button for mobile visibility -->
+    @if (errorMessage()) {
+      <div
+        role="alert"
+        aria-live="polite"
+        data-testid="signup-inline-error"
+        class="p-3 rounded-xl bg-rose-500/10 border border-rose-500/25 text-xs sm:text-sm font-bold text-rose-500 flex items-center gap-2"
+      >
+        <app-icon name="alert-circle" [size]="16" className="shrink-0" />
+        <span>{{ errorMessage() }}</span>
+      </div>
+    }
+
     <!-- Submit Button -->
     <button
       type="submit"

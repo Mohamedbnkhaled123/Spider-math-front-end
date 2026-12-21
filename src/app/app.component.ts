@@ -67,6 +67,7 @@ export class AppComponent implements OnInit, OnDestroy {
   private lastNavigationTrigger: 'imperative' | 'popstate' | 'hashchange' = 'imperative';
 
   readonly isExamOrQuizPage = signal<boolean>(false);
+  readonly isAuthPage = signal<boolean>(false);
   readonly isRouteNavigating = signal<boolean>(false);
   readonly navigatingUrl = signal<string>('');
   readonly showAmbientMathLayer = signal<boolean>(false);
@@ -217,5 +218,11 @@ export class AppComponent implements OnInit, OnDestroy {
       url.includes('/admin')
     );
     this.isExamOrQuizPage.set(isExam);
+    const isAuth = !!url && (
+      url.includes('/login') ||
+      url.includes('/parent-login') ||
+      url.includes('/complete-profile')
+    );
+    this.isAuthPage.set(isAuth);
   }
 }

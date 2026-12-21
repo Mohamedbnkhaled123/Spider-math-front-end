@@ -127,8 +127,14 @@ function buildCountryGroups(): readonly CountryGroup[] {
   ];
 }
 
-export const COUNTRY_GROUPS: readonly CountryGroup[] = buildCountryGroups();
-export const ALL_COUNTRY_OPTIONS: readonly CountryOption[] = COUNTRY_GROUPS.flatMap((g) => [...g.countries]);
+let cachedCountryGroups: readonly CountryGroup[] | null = null;
+
+function getOrBuildCountryGroups(): readonly CountryGroup[] {
+  if (!cachedCountryGroups) {
+    cachedCountryGroups = buildCountryGroups();
+  }
+  return cachedCountryGroups;
+}
 
 export function isIsoCountryCode(code?: string | null): code is CountryCode {
   if (!code) return false;
@@ -138,10 +144,10 @@ export function isIsoCountryCode(code?: string | null): code is CountryCode {
 
 /**
  * Returns all world country groups with EG, SA, QA, AE, KW pinned first (excluding IL).
- * Phone numbers are independent of curriculum track so every country is always selectable.
+ * Built lazily on first call so initial auth page load avoids eager Intl.DisplayNames work.
  */
 export function getAvailableCountryGroups(): CountryGroup[] {
-  return COUNTRY_GROUPS.map((group) => ({ ...group, countries: [...group.countries] }));
+  return getOrBuildCountryGroups().map((group) => ({ ...group, countries: [...group.countries] }));
 }
 
 export function getDialCodeByCountry(country: string = 'EG'): string {

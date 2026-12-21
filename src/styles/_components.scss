@@ -137,8 +137,10 @@
   }
 
   @media (max-width: 639px) {
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    -webkit-backface-visibility: visible;
+    backface-visibility: visible;
   }
 
   @media (hover: hover) {

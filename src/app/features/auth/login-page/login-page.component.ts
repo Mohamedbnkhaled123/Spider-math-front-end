@@ -146,7 +146,9 @@ export class LoginPageComponent implements OnInit, OnDestroy {
       }
     });
     if (isPlatformBrowser(this.platformId)) {
-      ensureGoogleGsiScriptLoaded().catch(() => {});
+      this.ngZone.runOutsideAngular(() => {
+        ensureGoogleGsiScriptLoaded().catch(() => {});
+      });
     }
 
     if (this.authService.isPendingDeviceApproval()) {
@@ -372,6 +374,7 @@ export class LoginPageComponent implements OnInit, OnDestroy {
   }
 
   async submitStudentLogin(): Promise<void> {
+    if (this.isSubmitting()) return;
     const code = this.studentHaCode().trim().toUpperCase();
     const pin = this.studentPin().trim();
     if (!code) {
@@ -469,6 +472,7 @@ export class LoginPageComponent implements OnInit, OnDestroy {
   }
 
   async submitParentLogin(): Promise<void> {
+    if (this.isSubmitting()) return;
     const phone = this.parentPhone().trim();
     const code = this.parentStudentCode().trim().toUpperCase();
     const pin = this.parentPin().trim();
