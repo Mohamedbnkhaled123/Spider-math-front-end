@@ -1,24 +1,7 @@
-import {
-  Component,
-  ChangeDetectionStrategy,
-  computed,
-  effect,
-  signal,
-  inject,
-  OnInit,
-  OnDestroy,
-  output,
-  HostListener
-} from '@angular/core';
+import { Component, ChangeDetectionStrategy, computed, effect, signal, inject, OnInit, OnDestroy, output, HostListener } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Subscription } from 'rxjs';
-import {
-  AcademicTermCode,
-  CurriculumCode,
-  IAdminAssessmentQuestion,
-  IAssessmentExtractionSource,
-  ICachedFileSession
-} from '@core/models';
+import { AcademicTermCode, CurriculumCode, IAdminAssessmentQuestion, IAssessmentExtractionSource, ICachedFileSession } from '@core/models';
 import { curriculumHasTerms } from '../../../core/constants/curriculum-tree.constant';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
 import { AssessmentDraftService } from '../../../core/offline-db/assessment-draft.service';
@@ -45,6 +28,8 @@ import {
 import { AssessmentStudioService, IQuestionIssueReportItem } from './services/assessment-studio.service';
 import { AssessmentEditorStore } from './services/assessment-editor.store';
 import { AssessmentStudioCatalogStore } from './services/assessment-studio-catalog.store';
+import { AssessmentStudioFiltersStore } from './services/assessment-studio-filters.store';
+import { AssessmentStudioFilterBarComponent } from './assessment-studio-filter-bar/assessment-studio-filter-bar.component';
 import { AssessmentCreateModalComponent } from './assessment-create-modal/assessment-create-modal.component';
 import { AssessmentEditorModalComponent } from './assessment-editor-modal/assessment-editor-modal.component';
 import { MathTopicsManagerModalComponent } from './math-topics-manager-modal/math-topics-manager-modal.component';
@@ -62,9 +47,10 @@ import { AssessmentIssueReportsModalComponent } from './assessment-issue-reports
     AssessmentCreateModalComponent,
     AssessmentEditorModalComponent,
     MathTopicsManagerModalComponent,
-    AssessmentIssueReportsModalComponent
+    AssessmentIssueReportsModalComponent,
+    AssessmentStudioFilterBarComponent
   ],
-  providers: [AssessmentEditorStore, AssessmentStudioCatalogStore],
+  providers: [AssessmentEditorStore, AssessmentStudioCatalogStore, AssessmentStudioFiltersStore],
   templateUrl: './assessment-studio.component.html',
   styleUrl: './assessment-studio.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -80,6 +66,7 @@ export class AssessmentStudioComponent implements OnInit, OnDestroy {
   private readonly topicsService = inject(MathTopicsService);
   readonly editorStore = inject(AssessmentEditorStore);
   readonly catalogStore = inject(AssessmentStudioCatalogStore);
+  readonly filtersStore = inject(AssessmentStudioFiltersStore);
 
   // Phase 1 Modals & Counters (Topics, Issue Reports Inbox, Reveal-Now)
   readonly isTopicsManagerOpen = signal<boolean>(false);
@@ -398,11 +385,11 @@ export class AssessmentStudioComponent implements OnInit, OnDestroy {
   // Catalog & Create Modal Facade
   hasCurriculumTerms = (curr: string | null | undefined) => curriculumHasTerms(curr);
   getSelectedGradeTitle = () => this.catalogStore.getSelectedGradeTitle();
-  selectCurriculum = (curr: CurriculumCode | 'ALL') => this.catalogStore.selectCurriculum(curr);
-  selectGulfCountry = (code: AdminGulfCountryCode | 'ALL') => this.catalogStore.selectGulfCountry(code);
-  selectIntlDivision = (code: AdminIntlDivisionCode | 'ALL') => this.catalogStore.selectIntlDivision(code);
-  selectGrade = (grade: string) => this.catalogStore.selectGrade(grade);
-  selectTerm = (term: AcademicTermCode | 'ALL') => this.catalogStore.selectTerm(term);
+  selectCurriculum = (curr: CurriculumCode | 'ALL') => { this.filtersStore.resetUnitAndSearchOnScopeChange(); this.catalogStore.selectCurriculum(curr); };
+  selectGulfCountry = (code: AdminGulfCountryCode | 'ALL') => { this.filtersStore.resetUnitAndSearchOnScopeChange(); this.catalogStore.selectGulfCountry(code); };
+  selectIntlDivision = (code: AdminIntlDivisionCode | 'ALL') => { this.filtersStore.resetUnitAndSearchOnScopeChange(); this.catalogStore.selectIntlDivision(code); };
+  selectGrade = (grade: string) => { this.filtersStore.resetUnitAndSearchOnScopeChange(); this.catalogStore.selectGrade(grade); };
+  selectTerm = (term: AcademicTermCode | 'ALL') => { this.filtersStore.resetUnitAndSearchOnScopeChange(); this.catalogStore.selectTerm(term); };
   showMoreAssessments = () => this.catalogStore.showMoreAssessments();
   showLessAssessments = () => this.catalogStore.showLessAssessments();
   loadAssessments = (forceRefresh = false) => this.catalogStore.loadAssessments(forceRefresh);

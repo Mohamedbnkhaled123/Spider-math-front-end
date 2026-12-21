@@ -69,6 +69,23 @@
       (gulfCountryChange)="selectGulfCountry($event)"
       (intlDivisionChange)="selectIntlDivision($event)"
     />
+
+    <app-assessment-studio-filter-bar
+      [searchQuery]="filtersStore.searchQuery()"
+      [selectedUnit]="filtersStore.selectedUnitFilter()"
+      [selectedCategory]="filtersStore.selectedCategoryFilter()"
+      [groupMode]="filtersStore.groupMode()"
+      [unitOptions]="filtersStore.unitFilterOptions()"
+      [categoryOptions]="filtersStore.categoryFilterOptions()"
+      [totalCount]="scopedAssessments().length"
+      [filteredCount]="filtersStore.filteredAssessments().length"
+      [activeFiltersCount]="filtersStore.activeFiltersCount()"
+      (searchQueryChange)="filtersStore.setSearchQuery($event)"
+      (unitChange)="filtersStore.setUnitFilter($event)"
+      (categoryChange)="filtersStore.setCategoryFilter($event)"
+      (groupModeChange)="filtersStore.setGroupMode($event)"
+      (resetRequested)="filtersStore.resetFilters()"
+    />
   </div>
 
   <!-- 2. Assessments Grid -->
@@ -109,10 +126,136 @@
           </div>
         }
       </div>
+    } @else if (filtersStore.groupedDisplayedAssessments().length === 0) {
+      <div class="p-12 text-center rounded-3xl border border-surface-border bg-surface-card space-y-3" data-testid="assessment-studio-empty-state">
+        <div class="w-12 h-12 rounded-2xl bg-surface-bg mx-auto flex items-center justify-center text-text-muted">
+          <app-icon [name]="filtersStore.hasActiveFilters() ? 'search' : 'file-text'" [size]="24" />
+        </div>
+        <h4 class="text-sm font-bold text-text-primary">
+          @if (filtersStore.hasActiveFilters()) {
+            {{ langService.isArabic() ? 'لا توجد امتحانات مطابقة للبحث أو الفلتر' : 'No assessments match your search or filter' }}
+          } @else {
+            {{ currentCurriculumHasTerms()
+              ? (langService.isArabic() ? 'لا توجد امتحانات لهذا الترم' : 'No assessments for this term.')
+              : (langService.isArabic() ? 'لا توجد امتحانات لهذا الصف' : 'No assessments for this grade.') }}
+          }
+        </h4>
+        <p class="text-xs text-text-muted max-w-sm mx-auto">
+          @if (filtersStore.hasActiveFilters()) {
+            {{ langService.isArabic() ? 'جربي تغيير كلمة البحث أو مسح الفلاتر لعرض جميع امتحانات الصف.' : 'Try adjusting your search or resetting filters to view all assessments.' }}
+          } @else {
+            {{ langService.isArabic() ? ('اضغطي "إنشاء امتحان جديد" لإضافة كويز لـ (' + selectedGrade() + ').') : ('Click "Create New Assessment" to add a quiz.') }}
+          }
+        </p>
+        @if (filtersStore.hasActiveFilters()) {
+          <button
+            type="button"
+            (click)="filtersStore.resetFilters()"
+            class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold border border-brand-primary/40 bg-brand-primary/10 text-brand-primary hover:bg-brand-primary/20 transition-colors cursor-pointer"
+          >
+            <app-icon name="rotate-ccw" [size]="13" />
+            <span>{{ langService.isArabic() ? 'مسح الفلاتر' : 'Reset Filters' }}</span>
+          </button>
+        }
+      </div>
     } @else {
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        @for (item of visibleAssessments(); track item.id) {
-          <div class="p-4 sm:p-5 rounded-3xl spider-rim-glass-card shadow-sm hover:shadow-md transition-all flex flex-col justify-between space-y-4 min-w-0">
+      @if (filtersStore.groupMode() === 'FLAT') {
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          @for (item of filtersStore.displayedAssessments(); track item.id) {
+            <ng-container *ngTemplateOutlet="assessmentCard; context: { $implicit: item }" />
+          }
+        </div>
+      } @else {
+        <div class="space-y-4">
+          @for (group of filtersStore.groupedDisplayedAssessments(); track group.key) {
+            <div
+              class="rounded-3xl border border-surface-border bg-surface-card/40 overflow-hidden"
+              [attr.data-testid]="'assessment-group-' + group.key"
+            >
+              <button
+                type="button"
+                (click)="filtersStore.toggleGroupCollapsed(group.key)"
+                class="w-full px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 bg-surface-card/80 hover:bg-surface-card transition-colors cursor-pointer text-start"
+              >
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <span
+                    class="w-8 h-8 rounded-xl flex items-center justify-center shrink-0 border"
+                    [ngClass]="
+                      group.kind === 'UNIT'
+                        ? 'bg-brand-primary/10 text-brand-primary border-brand-primary/25'
+                        : group.kind === 'UNASSIGNED'
+                          ? 'bg-amber-500/10 text-amber-500 border-amber-500/25'
+                          : 'bg-brand-gold/15 text-brand-gold border-brand-gold/30'
+                    "
+                  >
+                    <app-icon [name]="group.kind === 'UNIT' ? 'book-open' : group.kind === 'UNASSIGNED' ? 'file-text' : 'grid'" [size]="15" />
+                  </span>
+                  <div class="min-w-0">
+                    <h4 class="text-sm font-black text-text-primary truncate">
+                      {{ langService.isArabic() ? group.labelAr : group.labelEn }}
+                    </h4>
+                  </div>
+                  <span class="px-2 py-0.5 rounded-full text-[11px] font-mono font-bold bg-surface-bg border border-surface-border text-text-secondary shrink-0">
+                    {{ group.items.length }}
+                  </span>
+                </div>
+
+                <app-icon
+                  [name]="filtersStore.isGroupCollapsed(group.key) ? 'chevron-down' : 'chevron-up'"
+                  [size]="16"
+                  className="text-text-muted shrink-0"
+                />
+              </button>
+
+              @if (!filtersStore.isGroupCollapsed(group.key)) {
+                <div class="p-3 sm:p-4 grid grid-cols-1 md:grid-cols-2 gap-4 border-t border-surface-border/60">
+                  @for (item of group.items; track item.id) {
+                    <ng-container *ngTemplateOutlet="assessmentCard; context: { $implicit: item }" />
+                  }
+                </div>
+              }
+            </div>
+          }
+        </div>
+      }
+
+      @if (filtersStore.canShowMore() || filtersStore.canShowLess()) {
+        <div class="pt-2 flex flex-col sm:flex-row items-center justify-center gap-2.5">
+          @if (filtersStore.canShowMore()) {
+            <button
+              type="button"
+              (click)="showMoreAssessments()"
+              data-testid="assessment-studio-see-more-btn"
+              class="px-5 py-2.5 rounded-2xl text-xs font-extrabold border border-brand-primary/40 bg-brand-primary/10 hover:bg-brand-primary/20 text-brand-primary transition-all flex items-center gap-2 cursor-pointer shadow-xs"
+            >
+              <app-icon name="chevron-down" [size]="15" />
+              <span>
+                @if (langService.isArabic()) {
+                  {{ filtersStore.remainingCount() > visibleStep ? ('عرض المزيد (+' + filtersStore.nextBatchCount() + ') • متبقي ' + filtersStore.remainingCount()) : ('عرض المزيد (+' + filtersStore.remainingCount() + ')') }}
+                } @else {
+                  {{ filtersStore.remainingCount() > visibleStep ? ('See More (+' + filtersStore.nextBatchCount() + ') • ' + filtersStore.remainingCount() + ' left') : ('See More (+' + filtersStore.remainingCount() + ')') }}
+                }
+              </span>
+            </button>
+          }
+
+          @if (filtersStore.canShowLess()) {
+            <button
+              type="button"
+              (click)="showLessAssessments()"
+              data-testid="assessment-studio-show-less-btn"
+              class="px-4 py-2.5 rounded-2xl text-xs font-bold border border-surface-border bg-surface-card hover:border-brand-primary/50 text-text-secondary hover:text-text-primary transition-all flex items-center gap-1.5 cursor-pointer"
+            >
+              <app-icon name="chevron-up" [size]="14" />
+              <span>{{ langService.isArabic() ? 'عرض أقل' : 'Show Less' }}</span>
+            </button>
+          }
+        </div>
+      }
+    }
+
+    <ng-template #assessmentCard let-item>
+      <div class="p-4 sm:p-5 rounded-3xl spider-rim-glass-card shadow-sm hover:shadow-md transition-all flex flex-col justify-between space-y-4 min-w-0">
             <div class="space-y-3 min-w-0">
               <!-- Top Badges -->
               <div class="space-y-2 min-w-0">
@@ -326,57 +469,7 @@
               </div>
             </div>
           </div>
-        } @empty {
-          <div class="col-span-full p-12 text-center rounded-3xl border border-surface-border bg-surface-card space-y-3">
-            <div class="w-12 h-12 rounded-2xl bg-surface-bg mx-auto flex items-center justify-center text-text-muted">
-              <app-icon name="file-text" [size]="24" />
-            </div>
-            <h4 class="text-sm font-bold text-text-primary">
-              {{ currentCurriculumHasTerms()
-                ? (langService.isArabic() ? 'لا توجد امتحانات لهذا الترم' : 'No assessments for this term.')
-                : (langService.isArabic() ? 'لا توجد امتحانات لهذا الصف' : 'No assessments for this grade.') }}
-            </h4>
-            <p class="text-xs text-text-muted max-w-sm mx-auto">
-              {{ langService.isArabic() ? ('اضغطي "إنشاء امتحان جديد" لإضافة كويز لـ (' + selectedGrade() + ').') : ('Click "Create New Assessment" to add a quiz.') }}
-            </p>
-          </div>
-        }
-      </div>
-
-      @if (canShowMoreAssessments() || canShowLessAssessments()) {
-        <div class="pt-2 flex flex-col sm:flex-row items-center justify-center gap-2.5">
-          @if (canShowMoreAssessments()) {
-            <button
-              type="button"
-              (click)="showMoreAssessments()"
-              data-testid="assessment-studio-see-more-btn"
-              class="px-5 py-2.5 rounded-2xl text-xs font-extrabold border border-brand-primary/40 bg-brand-primary/10 hover:bg-brand-primary/20 text-brand-primary transition-all flex items-center gap-2 cursor-pointer shadow-xs"
-            >
-              <app-icon name="chevron-down" [size]="15" />
-              <span>
-                @if (langService.isArabic()) {
-                  {{ remainingAssessmentsCount() > visibleStep ? ('عرض المزيد (+' + nextAssessmentsBatchCount() + ') • متبقي ' + remainingAssessmentsCount()) : ('عرض المزيد (+' + remainingAssessmentsCount() + ')') }}
-                } @else {
-                  {{ remainingAssessmentsCount() > visibleStep ? ('See More (+' + nextAssessmentsBatchCount() + ') • ' + remainingAssessmentsCount() + ' left') : ('See More (+' + remainingAssessmentsCount() + ')') }}
-                }
-              </span>
-            </button>
-          }
-
-          @if (canShowLessAssessments()) {
-            <button
-              type="button"
-              (click)="showLessAssessments()"
-              data-testid="assessment-studio-show-less-btn"
-              class="px-4 py-2.5 rounded-2xl text-xs font-bold border border-surface-border bg-surface-card hover:border-brand-primary/50 text-text-secondary hover:text-text-primary transition-all flex items-center gap-1.5 cursor-pointer"
-            >
-              <app-icon name="chevron-up" [size]="14" />
-              <span>{{ langService.isArabic() ? 'عرض أقل' : 'Show Less' }}</span>
-            </button>
-          }
-        </div>
-      }
-    }
+    </ng-template>
   </div>
 
   <!-- 3. Unified Create Assessment Modal -->

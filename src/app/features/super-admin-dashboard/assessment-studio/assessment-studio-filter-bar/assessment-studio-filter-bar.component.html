@@ -1,0 +1,153 @@
+<div
+  class="p-3.5 sm:p-4 rounded-2xl border border-surface-border bg-surface-card/90 space-y-3"
+  data-testid="assessment-studio-filter-bar"
+>
+  <!-- Top Row: Search Input + Unit Select + Group Mode Switcher -->
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-2.5 sm:gap-3 items-stretch">
+    <!-- Search by Name -->
+    <div class="lg:col-span-5 relative flex items-center">
+      <app-icon
+        name="search"
+        [size]="16"
+        className="text-text-muted absolute start-3.5 pointer-events-none"
+      />
+      <input
+        type="text"
+        [value]="searchQuery()"
+        (input)="onSearchInput($event)"
+        [placeholder]="
+          langService.isArabic()
+            ? 'ابحث باسم الكويز أو الوحدة أو الدرس...'
+            : 'Search by quiz, unit, or lesson name...'
+        "
+        data-testid="assessment-search-input"
+        class="w-full ps-10 pe-9 py-2.5 rounded-xl border border-surface-border bg-surface-bg text-xs sm:text-sm font-medium text-text-primary placeholder:text-text-muted focus:outline-none focus:border-brand-primary transition-colors"
+      />
+      @if (searchQuery().trim()) {
+        <button
+          type="button"
+          (click)="clearSearch()"
+          [attr.aria-label]="langService.isArabic() ? 'مسح البحث' : 'Clear search'"
+          data-testid="assessment-search-clear-btn"
+          class="absolute end-2.5 p-1 rounded-lg text-text-muted hover:text-text-primary hover:bg-surface-border/50 transition-colors cursor-pointer"
+        >
+          <app-icon name="x" [size]="14" />
+        </button>
+      }
+    </div>
+
+    <!-- Unit Filter Dropdown -->
+    <div class="lg:col-span-4 relative flex items-center">
+      <select
+        [value]="selectedUnit()"
+        (change)="onUnitSelect($event)"
+        [attr.aria-label]="langService.isArabic() ? 'تصفية حسب الوحدة' : 'Filter by unit'"
+        data-testid="assessment-unit-filter-select"
+        class="w-full px-3.5 py-2.5 rounded-xl border border-surface-border bg-surface-bg text-xs sm:text-sm font-bold text-text-primary focus:outline-none focus:border-brand-primary transition-colors cursor-pointer"
+      >
+        @for (opt of unitOptions(); track opt.value) {
+          <option [value]="opt.value" class="bg-surface-card text-text-primary">
+            {{ langService.isArabic() ? opt.labelAr : opt.labelEn }} ({{ opt.count }})
+          </option>
+        }
+      </select>
+    </div>
+
+    <!-- Group Mode Switcher -->
+    <div
+      class="lg:col-span-3 flex items-center gap-1 p-1 rounded-xl border border-surface-border bg-surface-bg"
+      role="group"
+      [attr.aria-label]="langService.isArabic() ? 'طريقة تقسيم العرض' : 'Group assessments by'"
+    >
+      <button
+        type="button"
+        (click)="selectGroupMode('UNIT')"
+        data-testid="assessment-group-mode-unit"
+        class="flex-1 px-2 py-1.5 rounded-lg text-[11px] font-bold transition-all duration-300 cursor-pointer whitespace-nowrap"
+        [ngClass]="
+          groupMode() === 'UNIT'
+            ? 'bg-brand-primary text-white shadow-sm'
+            : 'text-text-secondary hover:text-text-primary'
+        "
+      >
+        {{ langService.isArabic() ? 'حسب الوحدة' : 'By Unit' }}
+      </button>
+      <button
+        type="button"
+        (click)="selectGroupMode('CATEGORY')"
+        data-testid="assessment-group-mode-category"
+        class="flex-1 px-2 py-1.5 rounded-lg text-[11px] font-bold transition-all duration-300 cursor-pointer whitespace-nowrap"
+        [ngClass]="
+          groupMode() === 'CATEGORY'
+            ? 'bg-brand-primary text-white shadow-sm'
+            : 'text-text-secondary hover:text-text-primary'
+        "
+      >
+        {{ langService.isArabic() ? 'حسب النوع' : 'By Type' }}
+      </button>
+      <button
+        type="button"
+        (click)="selectGroupMode('FLAT')"
+        data-testid="assessment-group-mode-flat"
+        class="flex-1 px-2 py-1.5 rounded-lg text-[11px] font-bold transition-all duration-300 cursor-pointer whitespace-nowrap"
+        [ngClass]="
+          groupMode() === 'FLAT'
+            ? 'bg-brand-primary text-white shadow-sm'
+            : 'text-text-secondary hover:text-text-primary'
+        "
+      >
+        {{ langService.isArabic() ? 'الكل' : 'Flat' }}
+      </button>
+    </div>
+  </div>
+
+  <!-- Bottom Row: Quiz Type / Category Filter Chips + Reset -->
+  <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-surface-border/60">
+    <div class="flex flex-wrap items-center gap-1.5">
+      @for (cat of categoryOptions(); track cat.value) {
+        <button
+          type="button"
+          (click)="selectCategory(cat.value)"
+          [attr.data-testid]="'assessment-category-chip-' + cat.value"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-bold border transition-all duration-300 cursor-pointer whitespace-nowrap"
+          [ngClass]="
+            selectedCategory() === cat.value
+              ? 'bg-brand-gold text-slate-950 border-brand-gold font-black shadow-sm'
+              : 'bg-surface-bg text-text-secondary border-surface-border hover:border-brand-primary/50 hover:text-text-primary'
+          "
+        >
+          <span>{{ langService.isArabic() ? cat.labelAr : cat.labelEn }}</span>
+          <span
+            class="px-1.5 py-0.5 rounded-full text-[10px] font-mono leading-none"
+            [ngClass]="
+              selectedCategory() === cat.value
+                ? 'bg-slate-950/15 text-slate-950'
+                : 'bg-surface-card text-text-muted'
+            "
+          >
+            {{ cat.count }}
+          </span>
+        </button>
+      }
+    </div>
+
+    <div class="flex items-center gap-2 ms-auto">
+      @if (activeFiltersCount() > 0) {
+        <span class="text-[11px] font-bold text-text-secondary font-mono">
+          {{ langService.isArabic()
+            ? ('النتائج: ' + filteredCount() + ' / ' + totalCount())
+            : ('Matches: ' + filteredCount() + ' / ' + totalCount()) }}
+        </span>
+        <button
+          type="button"
+          (click)="resetRequested.emit()"
+          data-testid="assessment-reset-filters-btn"
+          class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold border border-surface-border bg-surface-bg hover:border-rose-500/60 hover:text-rose-500 text-text-secondary transition-colors cursor-pointer"
+        >
+          <app-icon name="rotate-ccw" [size]="12" />
+          <span>{{ langService.isArabic() ? 'مسح الفلاتر' : 'Reset' }}</span>
+        </button>
+      }
+    </div>
+  </div>
+</div>
