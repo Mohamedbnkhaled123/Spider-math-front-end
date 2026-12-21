@@ -175,6 +175,7 @@ const UNWRAPPED_LATEX_PATTERN = new RegExp(
   `(?:` +
     `\\\\begin\\{([a-zA-Z]+\\*?)\\}[\\s\\S]*?\\\\end\\{\\1\\}|` +
     `\\\\not\\s*\\\\[a-zA-Z]+|` +
+    `\\\\\\{(?:[^\\n{}]|\\\\\\{[^\\n{}]*\\\\\\}|\\{[^\\n{}]*\\})*\\\\\\}|` +
     `(?:\\\\left\\s*)?\\\\lfloor[^\\n]*?(?:\\\\right\\s*)?\\\\rfloor|` +
     `(?:\\\\left\\s*)?\\\\lceil[^\\n]*?(?:\\\\right\\s*)?\\\\rceil|` +
     `\\{\\}\\^(?:${NESTED_BRACE_BLOCK}|[0-9a-zA-Z])[PC]_(?:${NESTED_BRACE_BLOCK}|[0-9a-zA-Z])|` +
@@ -212,7 +213,7 @@ function tokenizeUnwrappedLatex(text: string): IMathToken[] {
 
   while ((match = regex.exec(text)) !== null) {
     if (match.index > lastIndex) {
-      const plain = text.slice(lastIndex, match.index);
+      const plain = text.slice(lastIndex, match.index).replace(/\\([{}])/g, '$1');
       if (plain) {
         tokens.push({ type: 'TEXT', raw: plain });
       }
@@ -230,13 +231,13 @@ function tokenizeUnwrappedLatex(text: string): IMathToken[] {
   }
 
   if (lastIndex < text.length) {
-    const trailing = text.slice(lastIndex);
+    const trailing = text.slice(lastIndex).replace(/\\([{}])/g, '$1');
     if (trailing) {
       tokens.push({ type: 'TEXT', raw: trailing });
     }
   }
 
-  return tokens.length > 0 ? tokens : [{ type: 'TEXT', raw: text }];
+  return tokens.length > 0 ? tokens : [{ type: 'TEXT', raw: text.replace(/\\([{}])/g, '$1') }];
 }
 
 /**

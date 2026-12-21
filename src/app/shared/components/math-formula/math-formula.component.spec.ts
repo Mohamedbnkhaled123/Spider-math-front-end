@@ -330,5 +330,33 @@ describe('MathFormulaComponent', () => {
       fixture.detectChanges();
       expect(hostEl.getAttribute('dir')).toBe('ltr');
     });
+
+    it('should parse and render unwrapped LaTeX set braces without leaking backslashes', () => {
+      const optionText = '\\{5, -2, -1\\} ، ليست دالة';
+      const tokens = parseMathTokens(optionText);
+      expect(tokens[0]).toEqual({ type: 'INLINE_MATH', raw: '\\{5, -2, -1\\}' });
+      expect(tokens[1]).toEqual({ type: 'TEXT', raw: ' ، ليست دالة' });
+
+      const strayTokens = parseMathTokens('مجموعة غير مغلقة \\{5, 3');
+      expect(strayTokens[0].raw).not.toContain('\\');
+      expect(strayTokens[0].raw).toContain('{5, 3');
+
+      fixture.componentRef.setInput('text', optionText);
+      fixture.detectChanges();
+
+      const el: HTMLElement = fixture.nativeElement;
+      const wrap = el.querySelector('.math-katex-wrap');
+      expect(wrap?.getAttribute('dir')).toBe('ltr');
+      expect(el.querySelectorAll('.katex').length).toBe(1);
+      expect(el.querySelectorAll('.katex-error').length).toBe(0);
+
+      const visibleClone = el.cloneNode(true) as HTMLElement;
+      visibleClone.querySelectorAll('.katex-mathml').forEach((n) => n.remove());
+      const visibleText = visibleClone.textContent || '';
+      expect(visibleText).not.toContain('\\');
+      expect(visibleText).toContain('{');
+      expect(visibleText).toContain('}');
+      expect(visibleText).toContain('ليست دالة');
+    });
   });
 });
