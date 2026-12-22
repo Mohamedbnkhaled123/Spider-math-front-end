@@ -6,6 +6,7 @@ export interface AdminQuestionComposerDraft {
   textAr: string;
   imageUrl: string | null;
   options: string[];
+  optionImageUrls?: (string | null)[];
   correctIndex: number;
   acceptedAnswers: string[];
   youtubeUrl: string;

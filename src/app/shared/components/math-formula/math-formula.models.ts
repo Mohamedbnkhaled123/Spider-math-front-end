@@ -339,6 +339,107 @@ function preprocessRawMathText(input: string): string {
     .replace(/\\r(?![a-zA-Z])/g, '');
 }
 
+const MATH_CONNECTOR_TEXT_RE =
+  /^[ \t]*[+\-\u2212=<>≤≥≠≈×÷±∓/()0-9.,]*[+\-\u2212=<>≤≥≠≈×÷±∓/][+\-\u2212=<>≤≥≠≈×÷±∓/()0-9., \t]*$/;
+
+const TRAILING_MATH_OP_TERM_RE =
+  /^([ \t]*[+\-\u2212=<>≤≥≠≈×÷±∓/][ \t]*(?:\([^()\n\u0600-\u06FF]+\)|[0-9]+(?:\.[0-9]+)?|[a-zA-Z](?![a-zA-Z]))(?:[ \t]*[+\-\u2212=<>≤≥≠≈×÷±∓/][ \t]*(?:\([^()\n\u0600-\u06FF]+\)|[0-9]+(?:\.[0-9]+)?|[a-zA-Z](?![a-zA-Z])))*)([\s\S]*)$/;
+
+const LEADING_MATH_TERM_OP_RE =
+  /^([\s\S]*?[ \t])((?:\([^()\n\u0600-\u06FF]+\)|[0-9]+(?:\.[0-9]+)?|[a-zA-Z](?![a-zA-Z]))[ \t]*[+\-\u2212=<>≤≥≠≈×÷±∓/][ \t]*)$/;
+
+/**
+ * Coalesces adjacent INLINE_MATH tokens separated only by math operators/numbers
+ * (e.g. "$\sqrt{50}$ + $\sqrt{18}$ - $\sqrt{8}$" or "√50 + √18 - √8") into ONE
+ * LTR-isolated INLINE_MATH token so Arabic RTL layout never mirrors multi-term expressions.
+ */
+function coalesceAdjacentMathTokens(tokens: IMathToken[]): IMathToken[] {
+  if (tokens.length <= 1) return tokens;
+  const merged: IMathToken[] = [];
+
+  for (let i = 0; i < tokens.length; i++) {
+    const current = tokens[i];
+
+    // Case 1: INLINE_MATH + pure math operator connector TEXT + INLINE_MATH -> combine into ONE INLINE_MATH
+    if (
+      merged.length > 0 &&
+      merged[merged.length - 1].type === 'INLINE_MATH' &&
+      current.type === 'TEXT' &&
+      i + 1 < tokens.length &&
+      tokens[i + 1].type === 'INLINE_MATH' &&
+      !current.raw.includes('\n') &&
+      MATH_CONNECTOR_TEXT_RE.test(current.raw)
+    ) {
+      const connector = current.raw.replace(/\u2212/g, '-').trim();
+      const nextMath = tokens[i + 1];
+      merged[merged.length - 1] = {
+        type: 'INLINE_MATH',
+        raw: `${merged[merged.length - 1].raw.trim()} ${connector} ${nextMath.raw.trim()}`
+      };
+      i += 1;
+      continue;
+    }
+
+    // Case 2: Adjacent INLINE_MATH directly touching another INLINE_MATH -> merge
+    if (
+      merged.length > 0 &&
+      merged[merged.length - 1].type === 'INLINE_MATH' &&
+      current.type === 'INLINE_MATH'
+    ) {
+      merged[merged.length - 1] = {
+        type: 'INLINE_MATH',
+        raw: `${merged[merged.length - 1].raw.trim()} ${current.raw.trim()}`
+      };
+      continue;
+    }
+
+    // Case 3: Leading operand + operator right before INLINE_MATH (e.g. "للمقدار 5 - " + "√8")
+    if (
+      merged.length > 0 &&
+      merged[merged.length - 1].type === 'TEXT' &&
+      current.type === 'INLINE_MATH'
+    ) {
+      const prevRaw = merged[merged.length - 1].raw;
+      const leadMatch = !prevRaw.includes('\n') ? LEADING_MATH_TERM_OP_RE.exec(prevRaw) : null;
+      if (leadMatch) {
+        const prefixText = leadMatch[1];
+        const mathLead = leadMatch[2].replace(/\u2212/g, '-').trim();
+        merged[merged.length - 1] = { type: 'TEXT', raw: prefixText };
+        merged.push({
+          type: 'INLINE_MATH',
+          raw: `${mathLead} ${current.raw.trim()}`
+        });
+        continue;
+      }
+    }
+
+    // Case 4: Trailing operator + simple numeric/single-variable operand right after INLINE_MATH (e.g. "√8" + " - 5 هي:")
+    if (
+      merged.length > 0 &&
+      merged[merged.length - 1].type === 'INLINE_MATH' &&
+      current.type === 'TEXT'
+    ) {
+      const trailMatch = TRAILING_MATH_OP_TERM_RE.exec(current.raw);
+      if (trailMatch) {
+        const mathTail = trailMatch[1].replace(/\u2212/g, '-').trim();
+        const remainder = trailMatch[2];
+        merged[merged.length - 1] = {
+          type: 'INLINE_MATH',
+          raw: `${merged[merged.length - 1].raw.trim()} ${mathTail}`
+        };
+        if (remainder) {
+          merged.push({ type: 'TEXT', raw: remainder });
+        }
+        continue;
+      }
+    }
+
+    merged.push(current);
+  }
+
+  return merged;
+}
+
 export function parseMathTokens(rawText: string | null | undefined): IMathToken[] {
   if (!rawText) return [];
   const normalizedText = preprocessRawMathText(rawText);
@@ -349,8 +450,8 @@ export function parseMathTokens(rawText: string | null | undefined): IMathToken[
     if (isPureLatex(normalizedText)) {
       return [{ type: 'INLINE_MATH', raw: normalizedText.trim() }];
     }
-    // Tokenize unwrapped LaTeX commands inside text
-    return tokenizeUnwrappedLatex(normalizedText.replace(/\\\$/g, '$'));
+    // Tokenize unwrapped LaTeX commands inside text and coalesce multi-term expressions
+    return coalesceAdjacentMathTokens(tokenizeUnwrappedLatex(normalizedText.replace(/\\\$/g, '$')));
   }
 
   // Matches unescaped $$...$$ (block), \[...\] (block), $...$ (inline), or \(...\) (inline)
@@ -398,5 +499,5 @@ export function parseMathTokens(rawText: string | null | undefined): IMathToken[
     }
   }
 
-  return tokens;
+  return coalesceAdjacentMathTokens(tokens);
 }

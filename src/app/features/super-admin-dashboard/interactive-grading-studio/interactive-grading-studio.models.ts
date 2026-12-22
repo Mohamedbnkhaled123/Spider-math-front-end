@@ -25,6 +25,7 @@ export interface QuestionAnswerDetail {
   selectedOptionIndex?: number;
   correctOptionIndex?: number;
   options?: string[];
+  optionImageUrls?: (string | null)[];
   // INPUT_TEXT fields
   studentTextAnswer?: string;
   acceptedAnswers?: string[];

@@ -224,8 +224,23 @@
                         {{ ['a', 'b', 'c', 'd'][optIdx] || (optIdx + 1) }}
                       </div>
 
-                      <div class="text-xs sm:text-sm font-bold text-text-primary">
-                        <app-math-formula [text]="opt" />
+                      <div class="text-xs sm:text-sm font-bold text-text-primary min-w-0 flex-1 space-y-1.5">
+                        @if (opt) {
+                          <app-math-formula [text]="opt" />
+                        }
+                        @if (q.optionImageUrls?.[optIdx]; as optImg) {
+                          <div class="inline-flex flex-col items-start gap-1 max-w-full">
+                            <img [src]="optImg" [alt]="langService.isArabic() ? 'صورة الاختيار' : 'Option image'" class="max-h-32 max-w-full rounded-xl border border-surface-border bg-surface-card object-contain p-1" />
+                            <button
+                              type="button"
+                              (click)="openImageLightbox(optImg); $event.stopPropagation()"
+                              class="inline-flex items-center gap-1 text-[10px] font-bold text-text-muted hover:text-brand-primary cursor-pointer"
+                            >
+                              <app-icon name="maximize" [size]="11" />
+                              <span>{{ langService.isArabic() ? 'تكبير الصورة' : 'Zoom image' }}</span>
+                            </button>
+                          </div>
+                        }
                       </div>
                     </div>
                   }

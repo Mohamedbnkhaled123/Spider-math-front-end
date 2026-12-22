@@ -61,7 +61,8 @@ export function mapCachedQuestionsToStudentQuestions(
       options: (normalized.options || []).map((opt) => ({
         optionIndex: opt.option_index,
         textAr: opt.text_ar,
-        textEn: opt.text_en
+        textEn: opt.text_en,
+        ...(opt.image_url ? { imageUrl: opt.image_url } : {})
       })),
       points: normalized.points || 1,
       requiresDesmos: !!normalized.requires_desmos,

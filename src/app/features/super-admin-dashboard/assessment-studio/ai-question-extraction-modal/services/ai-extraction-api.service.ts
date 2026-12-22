@@ -112,9 +112,13 @@ export class AiExtractionApiService {
       headers['x-gemini-api-key'] = customKey;
     }
 
+    const imageBase64 = this.getOptimizedAiBase64(ctx.pageCanvas, ctx.pageDataUrl);
+    const detectedMimeMatch = /^data:(image\/(?:webp|jpeg|png));base64,/i.exec(imageBase64);
+    const detectedMimeType = detectedMimeMatch ? detectedMimeMatch[1].toLowerCase() : 'image/webp';
+
     const payload: Record<string, any> = {
-      imageBase64: this.getOptimizedAiBase64(ctx.pageCanvas, ctx.pageDataUrl),
-      mimeType: 'image/webp',
+      imageBase64,
+      mimeType: detectedMimeType,
       mode: ctx.extractionMode,
       curriculum: ctx.curriculum,
       gradeLevel: ctx.gradeLevel,
@@ -178,12 +182,51 @@ export class AiExtractionApiService {
         }
       }
 
+      let localOptionCropBlobs: Array<Blob | null> | undefined;
+      let localOptionCropPreviewUrls: Array<string | null> | undefined;
+      if (
+        !isTextOnlyMode &&
+        Array.isArray(rawQ.option_boxes_2d) &&
+        rawQ.option_boxes_2d.some(Boolean) &&
+        ctx.pageCanvas &&
+        isPlatformBrowser(this.platformId)
+      ) {
+        const optBlobs: Array<Blob | null> = [];
+        const optPreviews: Array<string | null> = [];
+        for (const optBox of rawQ.option_boxes_2d) {
+          if (!optBox) {
+            optBlobs.push(null);
+            optPreviews.push(null);
+            continue;
+          }
+          try {
+            const paddedOptBox = applyBoundingBoxPadding(optBox, 0.03, 6);
+            const optCrop = await cropBoundingBoxToBlob(ctx.pageCanvas, paddedOptBox);
+            optBlobs.push(optCrop.blob);
+            optPreviews.push(optCrop.dataUrl);
+          } catch {
+            optBlobs.push(null);
+            optPreviews.push(null);
+          }
+        }
+        if (optPreviews.some(Boolean)) {
+          localOptionCropBlobs = optBlobs;
+          localOptionCropPreviewUrls = optPreviews;
+        }
+      }
+
       const validRawOptions = Array.isArray(rawQ.options)
         ? rawQ.options.map((o) => (o || '').trim()).filter((o) => o.length > 0)
         : [];
-      const isActuallyMcq = validRawOptions.length >= 2;
+      const croppedOptionImgCount = (localOptionCropPreviewUrls || []).filter(Boolean).length;
+      const isActuallyMcq = validRawOptions.length >= 2 || croppedOptionImgCount >= 2;
       const resolvedType = isActuallyMcq ? 'MCQ' : 'ESSAY';
-      const resolvedOptions = isActuallyMcq ? [...rawQ.options] : ['', '', '', ''];
+      const optSlotCount = isActuallyMcq
+        ? Math.max(rawQ.options?.length || 0, localOptionCropPreviewUrls?.length || 0, 2)
+        : 4;
+      const resolvedOptions = isActuallyMcq
+        ? Array.from({ length: optSlotCount }, (_, idx) => rawQ.options?.[idx] || '')
+        : ['', '', '', ''];
       const resolvedCorrectIndex = rawQ.correct_option_index ?? 0;
       const resolvedPoints = rawQ.points > 0 ? rawQ.points : 1;
       const resolvedModuleIndex: 1 | 2 =
@@ -211,6 +254,10 @@ export class AiExtractionApiService {
         type: resolvedType,
         question_text: rawQ.question_text || '',
         options: [...resolvedOptions],
+        ...(localOptionCropBlobs ? { localOptionCropBlobs: [...localOptionCropBlobs] } : {}),
+        ...(localOptionCropPreviewUrls
+          ? { localOptionCropPreviewUrls: [...localOptionCropPreviewUrls] }
+          : {}),
         correct_option_index: resolvedCorrectIndex,
         points: resolvedPoints,
         moduleIndex: resolvedModuleIndex,
@@ -235,6 +282,11 @@ export class AiExtractionApiService {
         question_text: rawQ.question_text || '',
         type: resolvedType,
         options: [...resolvedOptions],
+        ...(rawQ.option_boxes_2d && !isTextOnlyMode ? { option_boxes_2d: rawQ.option_boxes_2d } : {}),
+        ...(localOptionCropBlobs ? { localOptionCropBlobs: [...localOptionCropBlobs] } : {}),
+        ...(localOptionCropPreviewUrls
+          ? { localOptionCropPreviewUrls: [...localOptionCropPreviewUrls] }
+          : {}),
         correct_option_index: resolvedCorrectIndex,
         points: resolvedPoints,
         model_answer_text: resolvedModelAnswer,
@@ -265,8 +317,8 @@ export class AiExtractionApiService {
       const isMcq = q.type === 'MCQ';
       const isInputText = q.type === 'INPUT_TEXT';
       const sanitizedMcq = isMcq
-        ? sanitizeMcqOptionsForSave(q.options, q.correct_option_index, isArabic)
-        : { options: [] as string[], correctIndex: 0 };
+        ? sanitizeMcqOptionsForSave(q.options, q.correct_option_index, isArabic, q.option_image_urls)
+        : { options: [] as string[], optionImageUrls: undefined, correctIndex: 0 };
 
       const validAccepted = isInputText
         ? (q.acceptedAnswers || q.accepted_answers || [])
@@ -287,6 +339,7 @@ export class AiExtractionApiService {
             : ''),
         questionImageUrl: finalImageUrl,
         options: sanitizedMcq.options,
+        ...(sanitizedMcq.optionImageUrls ? { optionImageUrls: sanitizedMcq.optionImageUrls } : {}),
         correctOptionIndex: sanitizedMcq.correctIndex,
         acceptedAnswers: isInputText
           ? validAccepted && validAccepted.length > 0
@@ -364,6 +417,41 @@ export class AiExtractionApiService {
         } catch {
           q.question_image_url = q.localCropPreviewUrl || null;
         }
+      }
+
+      if (
+        q.type === 'MCQ' &&
+        (q.localOptionCropBlobs?.some(Boolean) || q.localOptionCropPreviewUrls?.some(Boolean))
+      ) {
+        const optLen = Math.max(
+          q.options?.length || 0,
+          q.localOptionCropBlobs?.length || 0,
+          q.localOptionCropPreviewUrls?.length || 0,
+          q.option_image_urls?.length || 0
+        );
+        const nextOptUrls: Array<string | null> = Array.from(
+          { length: optLen },
+          (_, idx) => q.option_image_urls?.[idx] || null
+        );
+        for (let optIdx = 0; optIdx < optLen; optIdx++) {
+          if (nextOptUrls[optIdx]) continue;
+          const localBlob = q.localOptionCropBlobs?.[optIdx] || null;
+          const localPreview = q.localOptionCropPreviewUrls?.[optIdx] || null;
+          if (!localBlob && !localPreview?.startsWith('data:image/')) continue;
+          const blobToUpload = localBlob || (await this.dataUrlToBlob(localPreview));
+          if (!blobToUpload) continue;
+          try {
+            nextOptUrls[optIdx] = await uploadBlobToCloudinary(
+              blobToUpload,
+              'question',
+              this.http,
+              { maxWidth: 900 }
+            );
+          } catch {
+            nextOptUrls[optIdx] = null;
+          }
+        }
+        q.option_image_urls = nextOptUrls.some(Boolean) ? nextOptUrls : undefined;
       }
     }
 

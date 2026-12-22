@@ -302,9 +302,9 @@ describe('MathFormulaComponent', () => {
       expect(visibleText).not.toContain('\\lfloor');
       expect(visibleText).not.toContain('\\mid');
 
-      // Cohesive LTR tokenization prevents Arabic RTL reordering of sin⁻¹(0.5), f''(x), and 45°30′15″
+      // Cohesive LTR tokenization prevents Arabic RTL reordering of sin⁻¹(0.5) = 30°, f''(x), and 45°30′15″
       const cohesiveTokens = parseMathTokens("إذا كان sin⁻¹(0.5) = 30° و f''(x) و الزاوية 45°30′15″");
-      expect(cohesiveTokens.some((t) => t.type === 'INLINE_MATH' && t.raw === 'sin⁻¹(0.5)')).toBeTrue();
+      expect(cohesiveTokens.some((t) => t.type === 'INLINE_MATH' && t.raw === 'sin⁻¹(0.5) = 30°')).toBeTrue();
       expect(cohesiveTokens.some((t) => t.type === 'INLINE_MATH' && t.raw === "f''(x)")).toBeTrue();
       expect(cohesiveTokens.some((t) => t.type === 'INLINE_MATH' && t.raw === '45°30′15″')).toBeTrue();
     });
@@ -384,6 +384,28 @@ describe('MathFormulaComponent', () => {
       expect(text2).not.toContain('dots');
       expect(text2).not.toContain('\\');
       expect(text2).toContain('......');
+    });
+
+    it('should coalesce split multi-term Arabic radical expressions into ONE LTR math block to prevent RTL mirroring', () => {
+      const variants = [
+        'أبسط صورة للمقدار √50 + √18 - √8 هي:',
+        'أبسط صورة للمقدار $\\sqrt{50}$ + $\\sqrt{18}$ - $\\sqrt{8}$ هي:',
+        'أبسط صورة للمقدار \\sqrt{50} + \\sqrt{18} - \\sqrt{8} هي:'
+      ];
+
+      for (const variant of variants) {
+        const tokens = parseMathTokens(variant);
+        const mathTokens = tokens.filter((t) => t.type === 'INLINE_MATH');
+        expect(mathTokens.length).toBe(1);
+        expect(mathTokens[0].raw).toMatch(/(?:√|\\sqrt\{?)50\}?\s*\+\s*(?:√|\\sqrt\{?)18\}?\s*-\s*(?:√|\\sqrt\{?)8\}?/);
+
+        fixture.componentRef.setInput('text', variant);
+        fixture.detectChanges();
+        const el: HTMLElement = fixture.nativeElement;
+        const wraps = el.querySelectorAll('.math-katex-wrap');
+        expect(wraps.length).toBe(1);
+        expect(wraps[0].getAttribute('dir')).toBe('ltr');
+      }
     });
   });
 });

@@ -11,6 +11,7 @@ import { FormsModule } from '@angular/forms';
 import { StudentAssessmentApiService } from '../../services/student-assessment-api.service';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
 import { MathFormulaComponent } from '../../../../shared/components/math-formula/math-formula.component';
+import { QuestionReviewCardComponent } from '../../../../shared/components/question-review-card/question-review-card.component';
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
 import { isYoutubeCommunityPost } from '../../../../core/utils/youtube-url.util';
 import { CustomMistakeItem, QuestionReviewItem } from '../submission-feedback-viewer.models';
@@ -21,7 +22,7 @@ export type { ISolutionModalRequest } from './feedback-question-review-list.mode
 @Component({
   selector: 'app-feedback-question-review-list',
   standalone: true,
-  imports: [CommonModule, FormsModule, AppIconComponent, MathFormulaComponent],
+  imports: [CommonModule, FormsModule, AppIconComponent, MathFormulaComponent, QuestionReviewCardComponent],
   templateUrl: './feedback-question-review-list.component.html',
   styleUrl: './feedback-question-review-list.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -42,9 +43,6 @@ export class FeedbackQuestionReviewListComponent {
   readonly imagePreviewRequested = output<string>();
   readonly solutionRequested = output<ISolutionModalRequest>();
 
-  // R2: Expandable model answers for correct questions (wrong questions auto-expanded)
-  readonly expandedSolutionIds = signal<Set<string>>(new Set());
-
   // R4: Post-exam question issue report state
   readonly reportingQuestionId = signal<string | null>(null);
   readonly reportNoteText = signal<string>('');
@@ -62,25 +60,6 @@ export class FeedbackQuestionReviewListComponent {
 
   requestSolution(url: string, title?: string): void {
     this.solutionRequested.emit({ url, title });
-  }
-
-  isModelAnswerExpanded(q: QuestionReviewItem): boolean {
-    if (q.isCorrect === false) return true;
-    return this.expandedSolutionIds().has(q.questionId);
-  }
-
-  toggleModelAnswer(questionId: string): void {
-    this.expandedSolutionIds.update((prev) => {
-      const next = new Set(prev);
-      if (next.has(questionId)) next.delete(questionId);
-      else next.add(questionId);
-      return next;
-    });
-  }
-
-  isEssayWithPhotos(q: QuestionReviewItem): boolean {
-    const isEssay = q.questionType === 'ESSAY' || q.questionType === 'ESSAY_PHOTO';
-    return isEssay && (q.studentSolutionImages?.length ?? 0) > 0;
   }
 
   openReportForm(questionId: string): void {

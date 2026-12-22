@@ -82,9 +82,17 @@ export function isTextAnswerMatch(studentAns: string, acceptedAns: string): bool
 export function sanitizeMcqOptionsForSave(
   rawOptions: string[] | undefined,
   rawCorrectIndex: number | undefined,
-  isArabic = true
-): { options: string[]; correctIndex: number } {
-  const trimmedAll = (rawOptions || []).map((o) => (o || '').trim());
+  isArabic = true,
+  rawOptionImageUrls?: Array<string | null>
+): { options: string[]; optionImageUrls?: (string | null)[]; correctIndex: number } {
+  const rawList = rawOptions || [];
+  const rawImgs = rawOptionImageUrls || [];
+  const slotCount = Math.max(rawList.length, rawImgs.length);
+  const trimmedAll = Array.from({ length: slotCount }, (_, i) => (rawList[i] || '').trim());
+  const cleanedImgsAll = Array.from({ length: slotCount }, (_, i) => {
+    const u = (rawImgs[i] || '').trim();
+    return u || null;
+  });
   const rawSelectedText =
     typeof rawCorrectIndex === 'number' && rawCorrectIndex >= 0 && rawCorrectIndex < trimmedAll.length
       ? trimmedAll[rawCorrectIndex]
@@ -92,32 +100,38 @@ export function sanitizeMcqOptionsForSave(
 
   const seen = new Set<string>();
   const uniqueOptions: string[] = [];
+  const uniqueImages: (string | null)[] = [];
   let resolvedCorrectIndex = -1;
 
   for (let i = 0; i < trimmedAll.length; i++) {
     const opt = trimmedAll[i];
-    if (!opt) continue;
+    const img = cleanedImgsAll[i];
+    if (!opt && !img) continue;
     let candidate = opt;
     let suffix = 2;
-    while (seen.has(candidate)) {
-      candidate = `${opt} (${suffix++})`;
+    let key = `${candidate}||${img || ''}`;
+    while (seen.has(key)) {
+      candidate = opt ? `${opt} (${suffix++})` : (isArabic ? `الخيار ${suffix++}` : `Option ${suffix++}`);
+      key = `${candidate}||${img || ''}`;
     }
-    seen.add(candidate);
+    seen.add(key);
     if (i === rawCorrectIndex) {
       resolvedCorrectIndex = uniqueOptions.length;
     }
     uniqueOptions.push(candidate);
+    uniqueImages.push(img);
   }
 
   let padIdx = 1;
   while (uniqueOptions.length < 2) {
     let fallback = isArabic ? `الخيار ${padIdx}` : `Option ${padIdx}`;
     padIdx++;
-    while (seen.has(fallback)) {
+    while (seen.has(`${fallback}||`)) {
       fallback = isArabic ? `الخيار ${padIdx++}` : `Option ${padIdx++}`;
     }
-    seen.add(fallback);
+    seen.add(`${fallback}||`);
     uniqueOptions.push(fallback);
+    uniqueImages.push(null);
   }
 
   if (resolvedCorrectIndex === -1) {
@@ -128,7 +142,11 @@ export function sanitizeMcqOptionsForSave(
         : Math.min(uniqueOptions.length - 1, Math.max(0, Number(rawCorrectIndex ?? 0)));
   }
 
-  return { options: uniqueOptions, correctIndex: resolvedCorrectIndex };
+  return {
+    options: uniqueOptions,
+    ...(uniqueImages.some(Boolean) ? { optionImageUrls: uniqueImages } : {}),
+    correctIndex: resolvedCorrectIndex
+  };
 }
 
 export interface AdminFilterableUserRecord {

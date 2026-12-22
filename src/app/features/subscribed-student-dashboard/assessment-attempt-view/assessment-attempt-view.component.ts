@@ -169,7 +169,8 @@ export class AssessmentAttemptViewComponent implements OnInit, OnDestroy {
     if (!curr) return [];
     return (curr.options || []).map((o) => ({
       optionIndex: o.optionIndex,
-      text: o.textAr
+      text: o.textAr,
+      ...(o.imageUrl ? { imageUrl: o.imageUrl } : {})
     }));
   });
 

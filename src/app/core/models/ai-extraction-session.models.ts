@@ -27,6 +27,9 @@ export interface IStagedQuestionOriginalSnapshot {
   type: StudentQuestionType;
   question_text: string;
   options: string[];
+  option_image_urls?: (string | null)[];
+  localOptionCropBlobs?: (Blob | null)[];
+  localOptionCropPreviewUrls?: (string | null)[];
   correct_option_index: number;
   acceptedAnswers?: string[];
   points: number;
@@ -50,6 +53,10 @@ export interface IStagedQuestion {
   question_text: string;
   type: StudentQuestionType;
   options: string[];
+  option_boxes_2d?: Array<[number, number, number, number] | null>;
+  option_image_urls?: (string | null)[];
+  localOptionCropBlobs?: (Blob | null)[];
+  localOptionCropPreviewUrls?: (string | null)[];
   correct_option_index: number;
   accepted_answers?: string[];
   acceptedAnswers?: string[];

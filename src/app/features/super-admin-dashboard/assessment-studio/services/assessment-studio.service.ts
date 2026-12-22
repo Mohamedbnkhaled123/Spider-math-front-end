@@ -270,6 +270,14 @@ export class AssessmentStudioService {
         textAr: q.question_text || q.text_ar || q.textAr || '',
         questionImageUrl: q.question_image_url || null,
         options: (q.options || []).map((o: any) => (o || '').toString()),
+        ...(Array.isArray(q.option_image_urls || q.optionImageUrls) &&
+        (q.option_image_urls || q.optionImageUrls).some(Boolean)
+          ? {
+              optionImageUrls: (q.option_image_urls || q.optionImageUrls).map((u: unknown) =>
+                typeof u === 'string' && u.trim() ? u.trim() : null
+              )
+            }
+          : {}),
         correctOptionIndex: q.correct_option_index ?? 0,
         acceptedAnswers: (q.accepted_answers || q.acceptedAnswers || []).map((ans: any) =>
           (ans || '').toString()
@@ -474,15 +482,26 @@ export class AssessmentStudioService {
     const validId = q.id && /^[0-9a-fA-F]{24}$/.test(q.id) ? q.id : undefined;
 
     let options: string[] = [];
+    let optionImageUrls: (string | null)[] | undefined;
     let correctOptionIndex = 0;
     if (!isEssay && !isInputText) {
       if (sanitizeDuplicateMcq) {
         const cleaned = (q.options || []).map((o) => cleanOptionText(o));
-        const sanitized = sanitizeMcqOptionsForSave(cleaned, q.correctOptionIndex, isArabic);
+        const sanitized = sanitizeMcqOptionsForSave(
+          cleaned,
+          q.correctOptionIndex,
+          isArabic,
+          q.optionImageUrls
+        );
         options = sanitized.options;
+        optionImageUrls = sanitized.optionImageUrls;
         correctOptionIndex = sanitized.correctIndex;
       } else {
         options = (q.options || []).map((o) => (o || '').trim());
+        optionImageUrls =
+          Array.isArray(q.optionImageUrls) && q.optionImageUrls.some(Boolean)
+            ? q.optionImageUrls.map((u) => (typeof u === 'string' && u.trim() ? u.trim() : null))
+            : undefined;
         correctOptionIndex = Math.max(0, Number(q.correctOptionIndex ?? 0));
       }
     }
@@ -499,6 +518,7 @@ export class AssessmentStudioService {
         (q.textAr || '').trim() || (isArabic ? 'مسألة رياضية مصورة' : 'Visual Math Problem'),
       question_image_url: q.questionImageUrl || null,
       options,
+      ...(optionImageUrls ? { option_image_urls: optionImageUrls } : {}),
       correct_option_index: correctOptionIndex,
       accepted_answers: isInputText ? (accepted ?? []) : undefined,
       points: Math.max(1, Math.min(50, Number(q.points || 1))),

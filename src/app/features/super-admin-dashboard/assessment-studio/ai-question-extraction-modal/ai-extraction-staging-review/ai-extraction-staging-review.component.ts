@@ -1,8 +1,9 @@
-import { ChangeDetectionStrategy, Component, inject, input, output, viewChildren } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, output, signal, viewChildren } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { IStagedQuestion } from '@core/models';
 import { AppIconComponent } from '../../../../../shared/components/app-icon/app-icon.component';
+import { ImageCompressorUploaderComponent } from '../../../../../shared/components/image-compressor-uploader/image-compressor-uploader.component';
 import {
   IVisualAtomEditRequest,
   VisualMathEditorComponent
@@ -15,7 +16,7 @@ import { AiExtractionWizardStore } from '../services/ai-extraction-wizard.store'
 @Component({
   selector: 'app-ai-extraction-staging-review',
   standalone: true,
-  imports: [CommonModule, FormsModule, AppIconComponent, VisualMathEditorComponent],
+  imports: [CommonModule, FormsModule, AppIconComponent, VisualMathEditorComponent, ImageCompressorUploaderComponent],
   templateUrl: './ai-extraction-staging-review.component.html',
   styleUrl: './ai-extraction-staging-review.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -52,6 +53,32 @@ export class AiExtractionStagingReviewComponent {
   readonly atomEditRequested = output<IVisualAtomEditRequest>();
 
   readonly optionPrefixes = ['a:', 'b:', 'c:', 'd:'];
+  readonly openOptionUploaderKey = signal<string | null>(null);
+
+  getStagedOptionImage(q: IStagedQuestion, index: number): string | null {
+    return q.option_image_urls?.[index] || q.localOptionCropPreviewUrls?.[index] || null;
+  }
+
+  toggleStagedOptionUploader(q: IStagedQuestion, index: number): void {
+    const key = `${q.id}:${index}`;
+    this.openOptionUploaderKey.update((cur) => (cur === key ? null : key));
+  }
+
+  onStagedOptionImageUploaded(q: IStagedQuestion, index: number, url: string | null): void {
+    const len = Math.max(4, q.options.length, index + 1);
+    const nextUrls = Array.from({ length: len }, (_, i) => q.option_image_urls?.[i] || null);
+    nextUrls[index] = url || null;
+    q.option_image_urls = nextUrls.some(Boolean) ? nextUrls : undefined;
+    if (q.localOptionCropPreviewUrls) {
+      q.localOptionCropPreviewUrls[index] = null;
+    }
+    if (q.localOptionCropBlobs) {
+      q.localOptionCropBlobs[index] = null;
+    }
+    if (url) {
+      this.openOptionUploaderKey.set(null);
+    }
+  }
 
   isQuestionModified(q: IStagedQuestion): boolean {
     const snap = q.originalSnapshot;

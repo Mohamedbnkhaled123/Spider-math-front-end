@@ -13,6 +13,7 @@ export interface CachedQuestionOption {
   option_index: number;
   text_ar: string;
   text_en: string;
+  image_url?: string | null;
 }
 
 export interface CachedQuestion {

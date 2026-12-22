@@ -24,6 +24,7 @@ import {
 import { extractSpiderMathPayloadFromHtml } from '../../utils/question-copy.util';
 import {
   decomposeMathExpression,
+  parseVisualEditorNodes,
   renderAtomKatexHtml,
   nextVisualAtomId,
   VisualEditorNode
@@ -255,62 +256,7 @@ export class VisualMathEditorComponent implements IVisualMathEditorTarget {
       /[\\$^_⁰¹²³⁴⁵⁶⁷⁸⁹ⁿⁱ₀₁₂₃₄₅₆₇₈₉ᵣ½√∫∑△⊥∥⌊⌋⌈⌉\u0304]|P\([^()|]+?(?:\\mid|\|)[^()|]+?\)|lim\([^→()]+→[^()]+\)|\([^/()]+\/[^/()]+\)/;
 
     if (hasMathTokens || visualMathRegex.test(effectivePaste)) {
-      const nodes: VisualEditorNode[] = [];
-
-      if (hasMathTokens) {
-        for (const token of tokens) {
-          if (token.type === 'TEXT') {
-            if (token.raw) {
-              const last = nodes[nodes.length - 1];
-              if (last && last.kind === 'TEXT') {
-                last.text += token.raw;
-              } else {
-                nodes.push({ kind: 'TEXT', text: token.raw });
-              }
-            }
-            continue;
-          }
-
-          const normalizedMath = normalizeForKaTeX(token.raw);
-          const parts = decomposeMathExpression(normalizedMath);
-          if (parts.length === 0) continue;
-
-          if (parts.length === 1 && parts[0].kind === 'ATOM') {
-            nodes.push(parts[0]);
-          } else if (parts.length === 1 && parts[0].kind === 'TEXT') {
-            if (/[=<>+\-*/]/.test(parts[0].text)) {
-              nodes.push({ kind: 'MATH_RUN', children: parts });
-            } else {
-              const last = nodes[nodes.length - 1];
-              if (last && last.kind === 'TEXT') {
-                last.text += parts[0].text;
-              } else {
-                nodes.push(parts[0]);
-              }
-            }
-          } else {
-            nodes.push({ kind: 'MATH_RUN', children: parts });
-          }
-        }
-      } else if (
-        !/[\u0600-\u06FF]/.test(effectivePaste) &&
-        /[\^_⁰¹²³⁴⁵⁶⁷⁸⁹ⁿⁱ₀₁₂₃₄₅₆₇₈₉ᵣ½√∫∑△⊥∥⌊⌋⌈⌉\u0304]|P\([^()|]+?(?:\\mid|\|)[^()|]+?\)|lim\([^→()]+→[^()]+\)|\([^/()]+\/[^/()]+\)/.test(
-          effectivePaste
-        )
-      ) {
-        const decomposed = decomposeMathExpression(normalizeForKaTeX(effectivePaste));
-        if (decomposed.some((n) => n.kind === 'ATOM')) {
-          nodes.push(...decomposed);
-        } else {
-          for (const t of tokens) {
-            if (t.raw) nodes.push({ kind: 'TEXT', text: t.raw });
-          }
-        }
-      } else {
-        for (const t of tokens) {
-          if (t.raw) nodes.push({ kind: 'TEXT', text: t.raw });
-        }
-      }
+      const nodes: VisualEditorNode[] = parseVisualEditorNodes(effectivePaste);
 
       if (nodes.length > 0) {
         for (const node of nodes) {

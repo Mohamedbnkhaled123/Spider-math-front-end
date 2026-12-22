@@ -1,7 +1,10 @@
 import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
-import { MathFormulaComponent } from '../../../../shared/components/math-formula/math-formula.component';
+import {
+  IQuestionReviewCardItem,
+  QuestionReviewCardComponent
+} from '../../../../shared/components/question-review-card/question-review-card.component';
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
 import {
   AllQuizSubmissionItem,
@@ -23,7 +26,7 @@ export type {
 @Component({
   selector: 'app-submission-answers-inspector-modal',
   standalone: true,
-  imports: [CommonModule, AppIconComponent, MathFormulaComponent],
+  imports: [CommonModule, AppIconComponent, QuestionReviewCardComponent],
   templateUrl: './submission-answers-inspector-modal.component.html',
   styleUrl: './submission-answers-inspector-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -61,6 +64,29 @@ export class SubmissionAnswersInspectorModalComponent {
 
   getTypeBadge(type?: 'QUIZ' | 'EXAM' | 'HOMEWORK') {
     return getAssessmentTypeBadge(type, this.langService.isArabic());
+  }
+
+  toReviewCardItem(q: QuestionAnswerDetail, questionOrder: number): IQuestionReviewCardItem {
+    return {
+      questionId: q.questionId,
+      questionOrder,
+      questionType: q.questionType,
+      questionText: q.questionText,
+      questionImageUrl: q.imageUrl,
+      points: q.points,
+      pointsEarned: q.pointsEarned,
+      isCorrect: q.isCorrect,
+      options: q.options,
+      optionImageUrls: q.optionImageUrls,
+      selectedOptionIndex: q.selectedOptionIndex,
+      correctOptionIndex: q.correctOptionIndex,
+      studentTextAnswer: q.studentTextAnswer,
+      acceptedAnswers: q.acceptedAnswers,
+      isPendingManualGrading: q.isPendingManualGrading,
+      gradingDecision: q.gradingDecision,
+      studentSolutionImages: q.studentSolutionImages,
+      modelAnswerText: q.modelAnswerText
+    };
   }
 
   isQuestionWrongOrIncomplete(q: QuestionAnswerDetail): boolean {

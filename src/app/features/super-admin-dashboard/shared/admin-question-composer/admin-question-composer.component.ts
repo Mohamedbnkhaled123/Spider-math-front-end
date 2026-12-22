@@ -81,6 +81,7 @@ export class AdminQuestionComposerComponent {
   readonly imagePreviewRequested = output<string>();
 
   readonly localLightboxUrl = signal<string | null>(null);
+  readonly openOptionUploaderIdx = signal<number | null>(null);
 
   readonly visualEditors = viewChildren(VisualMathEditorComponent);
   readonly optionLetters = ['a', 'b', 'c', 'd'];
@@ -99,6 +100,25 @@ export class AdminQuestionComposerComponent {
     const nextOptions = [...this.draft().options];
     nextOptions[index] = value;
     this.updateField('options', nextOptions);
+  }
+
+  getOptionImageUrl(index: number): string | null {
+    return this.draft().optionImageUrls?.[index] || null;
+  }
+
+  toggleOptionImageUploader(index: number): void {
+    this.openOptionUploaderIdx.update((cur) => (cur === index ? null : index));
+  }
+
+  onOptionImageChange(index: number, url: string | null): void {
+    const optCount = Math.max(4, this.draft().options.length, index + 1);
+    const current = this.draft().optionImageUrls || [];
+    const nextImgs: (string | null)[] = Array.from({ length: optCount }, (_, i) => current[i] || null);
+    nextImgs[index] = url || null;
+    this.updateField('optionImageUrls', nextImgs.some(Boolean) ? nextImgs : undefined);
+    if (url) {
+      this.openOptionUploaderIdx.set(null);
+    }
   }
 
   onCorrectIndexChange(index: number): void {

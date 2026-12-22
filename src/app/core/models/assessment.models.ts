@@ -31,6 +31,7 @@ export interface IBaseAssessmentQuestion {
  */
 export interface IAdminAssessmentQuestion extends IBaseAssessmentQuestion {
   options: string[];
+  optionImageUrls?: (string | null)[];
   correctOptionIndex: number;
   acceptedAnswers?: string[];
   explanationAr?: string;
@@ -41,6 +42,7 @@ export interface IStudentQuestionOption {
   optionIndex: number;
   textAr: string;
   textEn: string;
+  imageUrl?: string | null;
 }
 
 /**
@@ -82,6 +84,7 @@ export interface IBaseQuestionReview {
   topicId?: string | null;
   topicKey?: string | null;
   options: string[];
+  optionImageUrls?: (string | null)[];
   selectedOptionIndex?: number | null;
   studentTextAnswer: string;
   correctOptionIndex?: number;

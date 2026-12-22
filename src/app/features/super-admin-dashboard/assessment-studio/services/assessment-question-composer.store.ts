@@ -26,6 +26,7 @@ export class AssessmentQuestionComposerStore {
   readonly newQuestionTextAr = signal<string>('');
   readonly newQuestionImageUrl = signal<string | null>(null);
   readonly newQuestionOptions = signal<string[]>(['', '', '', '']);
+  readonly newQuestionOptionImageUrls = signal<(string | null)[]>([null, null, null, null]);
   readonly newQuestionAcceptedAnswers = signal<string[]>(['']);
   readonly newQuestionCorrectIndex = signal<number>(0);
   readonly newQuestionPoints = signal<number>(5);
@@ -48,6 +49,9 @@ export class AssessmentQuestionComposerStore {
       textAr: this.newQuestionTextAr(),
       imageUrl: this.newQuestionImageUrl(),
       options: this.newQuestionOptions(),
+      optionImageUrls: this.newQuestionOptionImageUrls().some(Boolean)
+        ? this.newQuestionOptionImageUrls()
+        : undefined,
       correctIndex: this.newQuestionCorrectIndex(),
       acceptedAnswers: this.newQuestionAcceptedAnswers(),
       youtubeUrl: this.newQuestionYoutubeUrl(),
@@ -77,6 +81,7 @@ export class AssessmentQuestionComposerStore {
     if (cur.options.length !== snap.options.length) return true;
     for (let i = 0; i < cur.options.length; i++) {
       if ((cur.options[i] || '') !== (snap.options[i] || '')) return true;
+      if ((cur.optionImageUrls?.[i] || null) !== (snap.optionImageUrls?.[i] || null)) return true;
     }
     if (cur.acceptedAnswers.length !== snap.acceptedAnswers.length) return true;
     for (let i = 0; i < cur.acceptedAnswers.length; i++) {
@@ -91,6 +96,9 @@ export class AssessmentQuestionComposerStore {
       textAr: draft.textAr || '',
       imageUrl: draft.imageUrl || null,
       options: Array.isArray(draft.options) ? [...draft.options] : ['', '', '', ''],
+      optionImageUrls: Array.isArray(draft.optionImageUrls) && draft.optionImageUrls.some(Boolean)
+        ? [...draft.optionImageUrls]
+        : undefined,
       correctIndex: Number.isFinite(draft.correctIndex) ? draft.correctIndex : 0,
       acceptedAnswers:
         Array.isArray(draft.acceptedAnswers) && draft.acceptedAnswers.length > 0
@@ -111,6 +119,7 @@ export class AssessmentQuestionComposerStore {
       Boolean(this.newQuestionTextAr().trim()) ||
       Boolean(this.newQuestionImageUrl()) ||
       this.newQuestionOptions().some((o) => Boolean((o || '').trim())) ||
+      this.newQuestionOptionImageUrls().some(Boolean) ||
       this.newQuestionAcceptedAnswers().some((a) => Boolean((a || '').trim()))
     );
   }
@@ -125,6 +134,7 @@ export class AssessmentQuestionComposerStore {
     this.newQuestionTextAr.set('');
     this.newQuestionImageUrl.set(null);
     this.newQuestionOptions.set(['', '', '', '']);
+    this.newQuestionOptionImageUrls.set([null, null, null, null]);
     this.newQuestionAcceptedAnswers.set(['']);
     this.newQuestionCorrectIndex.set(0);
     this.newQuestionPoints.set(5);
@@ -155,6 +165,10 @@ export class AssessmentQuestionComposerStore {
           ? [...q.options, '', '', ''].slice(0, 4)
           : ['', '', '', ''];
     this.newQuestionOptions.set(rawOpts);
+    const rawOptImgs = q.optionImageUrls || [];
+    this.newQuestionOptionImageUrls.set(
+      Array.from({ length: rawOpts.length }, (_, i) => rawOptImgs[i] || null)
+    );
     this.newQuestionAcceptedAnswers.set(q.acceptedAnswers?.length ? [...q.acceptedAnswers] : ['']);
     this.newQuestionCorrectIndex.set(q.correctOptionIndex >= 0 ? q.correctOptionIndex : 0);
     this.newQuestionPoints.set(Math.max(1, Math.min(50, Number(q.points) || 5)));
@@ -182,6 +196,9 @@ export class AssessmentQuestionComposerStore {
     this.newQuestionTextAr.set(next.textAr);
     this.newQuestionImageUrl.set(next.imageUrl);
     this.newQuestionOptions.set(next.options);
+    this.newQuestionOptionImageUrls.set(
+      Array.from({ length: Math.max(4, next.options.length) }, (_, i) => next.optionImageUrls?.[i] || null)
+    );
     this.newQuestionCorrectIndex.set(next.correctIndex);
     this.newQuestionAcceptedAnswers.set(next.acceptedAnswers);
     this.newQuestionYoutubeUrl.set(next.youtubeUrl);
@@ -217,6 +234,9 @@ export class AssessmentQuestionComposerStore {
     this.newQuestionTextAr.set(restored.textAr);
     this.newQuestionImageUrl.set(restored.imageUrl);
     this.newQuestionOptions.set(restored.options);
+    this.newQuestionOptionImageUrls.set(
+      Array.from({ length: Math.max(4, restored.options.length) }, (_, i) => restored.optionImageUrls?.[i] || null)
+    );
     this.newQuestionCorrectIndex.set(restored.correctIndex);
     this.newQuestionAcceptedAnswers.set(restored.acceptedAnswers);
     this.newQuestionYoutubeUrl.set(restored.youtubeUrl);
@@ -239,6 +259,9 @@ export class AssessmentQuestionComposerStore {
       textAr: text || (isArabic ? 'مسألة رياضية مصورة' : 'Visual Math Problem'),
       questionImageUrl: this.newQuestionImageUrl(),
       options: qType === 'MCQ' ? this.newQuestionOptions().map((o) => cleanOptionText(o).trim()) : [],
+      ...(qType === 'MCQ' && this.newQuestionOptionImageUrls().some(Boolean)
+        ? { optionImageUrls: [...this.newQuestionOptionImageUrls()] }
+        : { optionImageUrls: undefined }),
       correctOptionIndex: qType === 'MCQ' ? this.newQuestionCorrectIndex() : -1,
       acceptedAnswers:
         qType === 'INPUT_TEXT'

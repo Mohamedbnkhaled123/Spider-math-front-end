@@ -77,7 +77,11 @@ export class MistakeRetakeRunnerComponent {
   readonly currentOptions = computed<IExamQuestionOption[]>(() => {
     const q = this.currentQuestion();
     if (!q) return [];
-    return (q.options || []).map((text, idx) => ({ optionIndex: idx, text }));
+    return (q.options || []).map((text, idx) => ({
+      optionIndex: idx,
+      text,
+      ...(q.optionImageUrls?.[idx] ? { imageUrl: q.optionImageUrls[idx] } : {})
+    }));
   });
 
   readonly answeredCount = computed<number>(() =>

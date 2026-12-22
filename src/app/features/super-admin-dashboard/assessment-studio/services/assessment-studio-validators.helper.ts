@@ -10,11 +10,15 @@ export function validateQuestionDraftHelper(
     return isArabic ? 'أدخل نص السؤال أو صورته' : 'Enter question text or image';
   }
   if (draft.type === 'MCQ') {
-    const trimmedOpts = (draft.options || []).map((o) => (o || '').trim());
-    if (trimmedOpts.some((o) => !o)) {
-      return isArabic ? 'املأ جميع الخيارات الأربعة' : 'Fill all 4 options';
+    const rawOpts = draft.options || [];
+    const rawImgs = draft.optionImageUrls || [];
+    const trimmedOpts = rawOpts.map((o) => (o || '').trim());
+    const trimmedImgs = rawOpts.map((_, idx) => (rawImgs[idx] || '').trim());
+    if (trimmedOpts.some((o, idx) => !o && !trimmedImgs[idx])) {
+      return isArabic ? 'املأ جميع الخيارات الأربعة (نص أو صورة)' : 'Fill all 4 options (text or image)';
     }
-    if (new Set(trimmedOpts).size < trimmedOpts.length) {
+    const uniqueKeys = new Set(trimmedOpts.map((o, idx) => `${o}||${trimmedImgs[idx]}`));
+    if (uniqueKeys.size < trimmedOpts.length) {
       return isArabic ? 'الخيارات يجب أن تكون مختلفة' : 'Options must be unique';
     }
   } else if (draft.type === 'INPUT_TEXT') {
@@ -93,12 +97,19 @@ export function validateAssessmentBeforeSaveHelper(
         ? `س${order}: صورة السؤال لم تكتمل عملية رفعها، يرجى إعادة رفع الصورة`
         : `Q${order}: Question image was not uploaded properly`;
     } else if (q.type === 'MCQ') {
-      const opts = (q.options || []).map((o) => (o || '').trim());
+      const rawOpts = q.options || [];
+      const rawImgs = q.optionImageUrls || [];
+      const opts = rawOpts.map((o) => (o || '').trim());
+      const optImgs = rawOpts.map((_, idx) => (rawImgs[idx] || '').trim());
       if (opts.length < 2) {
         qErr = `س${order}: أضف خيارين على الأقل`;
-      } else if (opts.some((o) => !o)) {
-        qErr = `س${order}: املأ جميع الخيارات`;
-      } else if (new Set(opts).size < opts.length) {
+      } else if (opts.some((o, idx) => !o && !optImgs[idx])) {
+        qErr = `س${order}: املأ جميع الخيارات (نص أو صورة)`;
+      } else if (optImgs.some((u) => Boolean(u) && !/^https:\/\//i.test(u))) {
+        qErr = isArabic
+          ? `س${order}: صورة أحد الاختيارات لم تكتمل عملية رفعها، يرجى إعادة الرفع`
+          : `Q${order}: An option image was not uploaded properly`;
+      } else if (new Set(opts.map((o, idx) => `${o}||${optImgs[idx]}`)).size < opts.length) {
         qErr = `س${order}: الخيارات متطابقة`;
       } else if (
         q.correctOptionIndex === undefined ||

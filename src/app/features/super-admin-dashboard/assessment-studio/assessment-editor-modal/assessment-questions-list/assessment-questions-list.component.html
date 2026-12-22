@@ -239,7 +239,7 @@
                 [class.text-emerald-600]="q.correctOptionIndex === $index"
                 [class.border-surface-border]="q.correctOptionIndex !== $index"
               >
-                <div class="flex items-center gap-2 min-w-0">
+                <div class="flex items-center gap-2 min-w-0 flex-1">
                   <span
                     class="font-bold font-mono text-xs lowercase shrink-0"
                     [class.text-emerald-600]="q.correctOptionIndex === $index"
@@ -247,7 +247,20 @@
                   >
                     {{ optionPrefixes[$index] || (($index + 1) + ':') }}
                   </span>
-                  <app-math-formula [text]="cleanOptionText(opt)" />
+                  <div class="min-w-0 flex-1 space-y-1">
+                    @if (cleanOptionText(opt)) {
+                      <app-math-formula [text]="cleanOptionText(opt)" />
+                    }
+                    @if (q.optionImageUrls?.[$index]; as optImg) {
+                      <button
+                        type="button"
+                        (click)="imagePreviewRequested.emit(optImg)"
+                        class="block rounded-lg overflow-hidden border border-surface-border hover:border-brand-primary bg-surface-bg p-0.5 max-w-[160px] cursor-zoom-in"
+                      >
+                        <img [src]="optImg" [alt]="langService.isArabic() ? 'صورة الاختيار' : 'Option image'" loading="lazy" decoding="async" class="max-h-24 w-auto rounded object-contain" />
+                      </button>
+                    }
+                  </div>
                 </div>
                 @if (q.correctOptionIndex === $index) {
                   <span class="text-[10px] font-bold flex items-center gap-1 shrink-0">

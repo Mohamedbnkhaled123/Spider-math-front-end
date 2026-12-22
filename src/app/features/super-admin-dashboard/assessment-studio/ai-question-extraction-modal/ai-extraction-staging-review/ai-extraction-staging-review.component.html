@@ -359,6 +359,20 @@
                         {{ optionPrefixes[$index] || (($index + 1) + ':') }}
                       </span>
                     </label>
+                    <button
+                      type="button"
+                      (click)="toggleStagedOptionUploader(q, $index)"
+                      data-testid="staged-option-image-toggle-btn"
+                      class="p-1 rounded-lg border text-[10px] transition-colors cursor-pointer"
+                      [class.border-amber-500]="!!getStagedOptionImage(q, $index) || openOptionUploaderKey() === (q.id + ':' + $index)"
+                      [class.bg-amber-500/10]="!!getStagedOptionImage(q, $index) || openOptionUploaderKey() === (q.id + ':' + $index)"
+                      [class.text-amber-500]="!!getStagedOptionImage(q, $index) || openOptionUploaderKey() === (q.id + ':' + $index)"
+                      [class.border-surface-border]="!getStagedOptionImage(q, $index) && openOptionUploaderKey() !== (q.id + ':' + $index)"
+                      [class.text-text-muted]="!getStagedOptionImage(q, $index) && openOptionUploaderKey() !== (q.id + ':' + $index)"
+                      [title]="langService.isArabic() ? 'إرفاق/تغيير صورة الاختيار' : 'Attach/replace option image'"
+                    >
+                      <app-icon name="image" [size]="12" />
+                    </button>
                   </div>
 
                   <div class="px-2.5 py-1.5 rounded-lg border border-surface-border bg-surface-card focus-within:border-brand-primary">
@@ -373,6 +387,38 @@
                       (atomEditRequested)="atomEditRequested.emit($event)"
                     />
                   </div>
+
+                  @if (openOptionUploaderKey() === (q.id + ':' + $index)) {
+                    <div class="pt-1">
+                      <app-image-compressor-uploader
+                        [uploadTarget]="'question'"
+                        [compact]="true"
+                        [existingImageUrl]="getStagedOptionImage(q, $index)"
+                        (imageUploaded)="onStagedOptionImageUploaded(q, $index, $event)"
+                      />
+                    </div>
+                  }
+
+                  @if (getStagedOptionImage(q, $index); as stagedOptImg) {
+                    <div class="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/30 bg-surface-card p-1">
+                      <button
+                        type="button"
+                        (click)="imagePreviewRequested.emit(stagedOptImg)"
+                        class="cursor-zoom-in rounded overflow-hidden"
+                        data-testid="staged-option-image-preview"
+                      >
+                        <img [src]="stagedOptImg" [alt]="langService.isArabic() ? 'صورة الاختيار' : 'Option image'" class="max-h-20 max-w-[140px] rounded object-contain" />
+                      </button>
+                      <button
+                        type="button"
+                        (click)="onStagedOptionImageUploaded(q, $index, null)"
+                        class="p-1 rounded text-rose-500 hover:bg-rose-500/15 cursor-pointer self-start"
+                        [title]="langService.isArabic() ? 'حذف صورة الاختيار' : 'Remove option image'"
+                      >
+                        <app-icon name="trash" [size]="12" />
+                      </button>
+                    </div>
+                  }
                 </div>
               }
             </div>

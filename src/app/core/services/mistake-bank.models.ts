@@ -45,6 +45,7 @@ export interface IMistakeBankItem {
   readonly questionText: string;
   readonly questionImageUrl: string | null;
   readonly options: string[];
+  readonly optionImageUrls?: (string | null)[];
   readonly points: number;
   readonly topicKey: string;
   readonly topicNameAr: string;
@@ -75,6 +76,7 @@ export interface IMistakePracticeQuestion {
   readonly questionText: string;
   readonly questionImageUrl: string | null;
   readonly options: string[];
+  readonly optionImageUrls?: (string | null)[];
   readonly points: number;
   readonly topicKey: string;
   readonly topicNameAr: string;
@@ -109,6 +111,7 @@ export interface IMistakeRetakeResultItem {
   readonly questionText: string;
   readonly questionImageUrl: string | null;
   readonly options: string[];
+  readonly optionImageUrls?: (string | null)[];
   readonly points: number;
   readonly topicKey: string;
   readonly topicNameAr: string;

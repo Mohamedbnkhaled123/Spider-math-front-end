@@ -231,32 +231,82 @@
       </label>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
         @for (opt of draft().options; track $index) {
-          <div class="flex items-center gap-2 p-1.5 rounded-xl border border-surface-border bg-surface-card transition-all">
-            <input
-              type="radio"
-              [name]="radioGroupName()"
-              [checked]="draft().correctIndex === $index"
-              (change)="onCorrectIndexChange($index)"
-              class="accent-brand-primary cursor-pointer w-4 h-4 shrink-0"
-              [title]="langService.isArabic() ? 'تحديد كإجابة صحيحة' : 'Set as Correct Answer'"
-            />
-            <span class="font-bold font-mono text-xs lowercase text-text-muted shrink-0">
-              {{ getOptionPrefix($index) }}
-            </span>
-            <app-visual-math-editor
-              class="flex-1 min-w-0"
-              [multiline]="false"
-              [showKeyboardButton]="true"
-              [keyboardButtonTitle]="langService.isArabic() ? 'فتح لوحة الرموز الرياضية لهذا الخيار' : 'Open Math Keyboard'"
-              [dataOptIndex]="$index"
-              [value]="opt"
-              [placeholder]="getOptionPlaceholder($index)"
-              (valueChange)="onOptionChange($index, $event)"
-              (pasted)="pasted.emit($event)"
-              (editorFocused)="editorFocused.emit($event)"
-              (keyboardRequested)="keyboardRequested.emit($event)"
-              (atomEditRequested)="atomEditRequested.emit($event)"
-            />
+          <div class="p-1.5 rounded-xl border border-surface-border bg-surface-card transition-all space-y-1.5">
+            <div class="flex items-center gap-2">
+              <input
+                type="radio"
+                [name]="radioGroupName()"
+                [checked]="draft().correctIndex === $index"
+                (change)="onCorrectIndexChange($index)"
+                class="accent-brand-primary cursor-pointer w-4 h-4 shrink-0"
+                [title]="langService.isArabic() ? 'تحديد كإجابة صحيحة' : 'Set as Correct Answer'"
+              />
+              <span class="font-bold font-mono text-xs lowercase text-text-muted shrink-0">
+                {{ getOptionPrefix($index) }}
+              </span>
+              <app-visual-math-editor
+                class="flex-1 min-w-0"
+                [multiline]="false"
+                [showKeyboardButton]="true"
+                [keyboardButtonTitle]="langService.isArabic() ? 'فتح لوحة الرموز الرياضية لهذا الخيار' : 'Open Math Keyboard'"
+                [dataOptIndex]="$index"
+                [value]="opt"
+                [placeholder]="getOptionPlaceholder($index)"
+                (valueChange)="onOptionChange($index, $event)"
+                (pasted)="pasted.emit($event)"
+                (editorFocused)="editorFocused.emit($event)"
+                (keyboardRequested)="keyboardRequested.emit($event)"
+                (atomEditRequested)="atomEditRequested.emit($event)"
+              />
+              <button
+                type="button"
+                (click)="toggleOptionImageUploader($index)"
+                data-testid="mcq-option-image-toggle-btn"
+                class="p-1.5 rounded-lg border transition-colors cursor-pointer shrink-0"
+                [class.border-brand-primary]="openOptionUploaderIdx() === $index || !!getOptionImageUrl($index)"
+                [class.bg-brand-primary/10]="openOptionUploaderIdx() === $index || !!getOptionImageUrl($index)"
+                [class.text-brand-primary]="openOptionUploaderIdx() === $index || !!getOptionImageUrl($index)"
+                [class.border-surface-border]="openOptionUploaderIdx() !== $index && !getOptionImageUrl($index)"
+                [class.text-text-muted]="openOptionUploaderIdx() !== $index && !getOptionImageUrl($index)"
+                [title]="langService.isArabic() ? 'إرفاق صورة لهذا الاختيار' : 'Attach image for this option'"
+              >
+                <app-icon name="image" [size]="13" />
+              </button>
+            </div>
+
+            @if (openOptionUploaderIdx() === $index) {
+              <div class="pt-1">
+                <app-image-compressor-uploader
+                  [uploadTarget]="'question'"
+                  [compact]="true"
+                  [existingImageUrl]="getOptionImageUrl($index)"
+                  (imageUploaded)="onOptionImageChange($index, $event)"
+                />
+              </div>
+            }
+
+            @if (getOptionImageUrl($index); as optImgUrl) {
+              <div class="relative inline-flex items-center gap-2 rounded-lg border border-surface-border bg-surface-bg/70 p-1.5 max-w-full">
+                <button
+                  type="button"
+                  (click)="onPreviewAttachedImage(optImgUrl)"
+                  class="cursor-zoom-in rounded overflow-hidden"
+                  [title]="langService.isArabic() ? 'انقر لتكبير صورة الاختيار' : 'Click to enlarge option image'"
+                  data-testid="mcq-option-image-preview"
+                >
+                  <img [src]="optImgUrl" [alt]="langService.isArabic() ? 'صورة الاختيار' : 'Option image'" class="max-h-20 max-w-[160px] rounded object-contain" />
+                </button>
+                <button
+                  type="button"
+                  (click)="onOptionImageChange($index, null)"
+                  data-testid="mcq-option-image-remove-btn"
+                  class="p-1 rounded-md bg-rose-500/10 text-rose-500 hover:bg-rose-500/20 transition-colors cursor-pointer self-start"
+                  [title]="langService.isArabic() ? 'حذف صورة الاختيار' : 'Remove option image'"
+                >
+                  <app-icon name="trash" [size]="12" />
+                </button>
+              </div>
+            }
           </div>
         }
       </div>

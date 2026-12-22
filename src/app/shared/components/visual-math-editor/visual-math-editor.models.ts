@@ -418,7 +418,9 @@ export function parseVisualEditorNodes(rawValue: string | null | undefined): Vis
 
   for (const token of tokens) {
     if (token.type === 'TEXT') {
-      const cleanText = toVisualMath(token.raw);
+      // parseMathTokens already stripped math $ delimiters and unescaped currency \$ -> $,
+      // so preserve literal $ currency symbols while still normalizing any stray math glyphs.
+      const cleanText = token.raw.includes('$') ? token.raw : toVisualMath(token.raw);
       if (cleanText) {
         const last = nodes[nodes.length - 1];
         if (last && last.kind === 'TEXT') {
@@ -430,7 +432,7 @@ export function parseVisualEditorNodes(rawValue: string | null | undefined): Vis
       continue;
     }
 
-    const parts = decomposeMathExpression(token.raw);
+    const parts = decomposeMathExpression(normalizeForKaTeX(token.raw));
     if (parts.length === 0) continue;
 
     if (parts.length === 1 && parts[0].kind === 'ATOM') {

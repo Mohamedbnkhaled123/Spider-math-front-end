@@ -314,4 +314,33 @@ describe('VisualMathEditorComponent', () => {
     expect(serialized).toContain('$-5$');
     expect(serialized).toContain('$∠ K$');
   });
+
+  it('should wrap multi-term radical expressions (√50 + √18 - √8) in a SINGLE LTR vme-math-run so RTL never mirrors them', () => {
+    const inputs = [
+      'أبسط صورة للمقدار √50 + √18 - √8 هي:',
+      'أبسط صورة للمقدار $\\sqrt{50}$ + $\\sqrt{18}$ - $\\sqrt{8}$ هي:',
+      'أبسط صورة للمقدار \\sqrt{50} + \\sqrt{18} - \\sqrt{8} هي:'
+    ];
+
+    for (const raw of inputs) {
+      fixture.componentRef.setInput('value', raw);
+      fixture.detectChanges();
+
+      const surface = fixture.nativeElement.querySelector('[data-testid="visual-math-editor"]') as HTMLElement;
+      expect(surface.getAttribute('dir')).toBe('rtl');
+
+      const runs = surface.querySelectorAll('.vme-math-run');
+      expect(runs.length).toBe(1);
+      expect(runs[0].getAttribute('dir')).toBe('ltr');
+
+      const atomsInRun = runs[0].querySelectorAll('.vme-math-atom');
+      expect(atomsInRun.length).toBe(3);
+      expect(atomsInRun[0].textContent).toContain('50');
+      expect(atomsInRun[1].textContent).toContain('18');
+      expect(atomsInRun[2].textContent).toContain('8');
+
+      const serialized = component.getRawValue();
+      expect(serialized).toContain('$\\sqrt{50} + \\sqrt{18} - \\sqrt{8}$');
+    }
+  });
 });

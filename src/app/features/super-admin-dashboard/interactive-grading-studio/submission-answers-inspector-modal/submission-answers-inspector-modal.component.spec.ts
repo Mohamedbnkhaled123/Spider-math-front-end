@@ -105,4 +105,66 @@ describe('SubmissionAnswersInspectorModalComponent', () => {
     expect(emittedSaves.length).toBe(1);
     expect(emittedSaves[0]).toEqual({ submissionId: 'sub-1', questionId: 'q-wrong' });
   });
+
+  it('displays the unified step-by-step model answer to the teacher for MCQ and essay questions', () => {
+    const submission = {
+      id: 'sub-2',
+      studentId: 'stu-2',
+      studentName: 'سارة',
+      haCode: 'HA1002',
+      curriculum: 'EGYPTIAN',
+      gradeLevel: 'PREP_2',
+      assessmentId: 'asm-2',
+      assessmentTitle: 'اختبار الهندسة',
+      assessmentType: 'QUIZ' as const,
+      attemptNumber: 1,
+      totalPoints: 6,
+      mcqAutoScore: 0,
+      essayManualScore: 0,
+      finalTotalScore: 0,
+      scorePercentage: 0,
+      status: 'PENDING' as const,
+      hasEssayQuestions: true,
+      submittedAt: '2026-12-22',
+      elapsedTimeSec: 180,
+      isSuspiciousFastSolve: false,
+      clockTamperDetected: false,
+      answers: [
+        {
+          questionId: 'q-mcq-model',
+          questionText: 'مجموع زوايا المثلث = ؟',
+          questionType: 'MCQ' as const,
+          points: 2,
+          pointsEarned: 0,
+          isCorrect: false,
+          options: ['90', '180'],
+          selectedOptionIndex: 0,
+          correctOptionIndex: 1,
+          modelAnswerText: 'مجموع قياسات زوايا المثلث الداخلة يساوي 180 درجة'
+        },
+        {
+          questionId: 'q-essay-model',
+          questionText: 'برهن تساوي الزاويتين',
+          questionType: 'ESSAY_PHOTO' as const,
+          points: 4,
+          pointsEarned: 0,
+          isCorrect: false,
+          isPendingManualGrading: true,
+          studentSolutionImages: [{ imageUrl: 'https://cdn.example.com/essay.webp', rotationDeg: 0 }],
+          modelAnswerText: 'بما أن الضلعين متساويان إذن زاويتا القاعدة متساويتان'
+        }
+      ]
+    };
+
+    fixture.componentRef.setInput('isOpen', true);
+    fixture.componentRef.setInput('submission', submission);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const modelBoxes = el.querySelectorAll('[data-testid="question-model-answer-box"]');
+    expect(modelBoxes.length).toBe(2);
+    expect(el.textContent).toContain('مجموع قياسات زوايا المثلث الداخلة يساوي 180 درجة');
+    expect(el.textContent).toContain('بما أن الضلعين متساويان إذن زاويتا القاعدة متساويتان');
+    expect(el.querySelector('[data-testid="essay-side-by-side-review"]')).toBeTruthy();
+  });
 });

@@ -117,6 +117,13 @@ export function mapRawSubmissions(rawList: any[]): AllQuizSubmissionItem[] {
         qType = 'MCQ';
       }
       const points = Number(q.points) || 1;
+      const modelAns = (
+        q.model_answer_text ||
+        q.modelAnswerText ||
+        q.explanationAr ||
+        q.explanation_ar ||
+        ''
+      ).trim();
 
       if (qType === 'MCQ') {
         const ans = mcqLookup.get(qId);
@@ -135,10 +142,19 @@ export function mapRawSubmissions(rawList: any[]): AllQuizSubmissionItem[] {
           options: Array.isArray(q.options)
             ? q.options.map((opt: any) => (typeof opt === 'string' ? opt : opt.text_ar || opt.text || ''))
             : [],
+          ...(Array.isArray(q.option_image_urls || q.optionImageUrls) &&
+          (q.option_image_urls || q.optionImageUrls).some(Boolean)
+            ? {
+                optionImageUrls: (q.option_image_urls || q.optionImageUrls).map((u: unknown) =>
+                  typeof u === 'string' && u.trim() ? u.trim() : null
+                )
+              }
+            : {}),
+          modelAnswerText: modelAns,
           imageUrl: q.question_image_url || q.questionImageUrl || null,
           uploadedImageUrl: null,
           teacherNote: customMeta?.errorNote || '',
-          youtubeSolutionUrl: customMeta?.youtubeSolutionUrl || null
+          youtubeSolutionUrl: customMeta?.youtubeSolutionUrl || q.youtube_solution_url || null
         };
       }
 
@@ -152,8 +168,6 @@ export function mapRawSubmissions(rawList: any[]): AllQuizSubmissionItem[] {
             ? q.acceptedAnswers
             : [];
         const candidates = [...accepted];
-        const modelAns =
-          q.model_answer_text || q.modelAnswerText || q.explanationAr || q.explanation_ar;
         if (modelAns && !candidates.includes(modelAns)) {
           candidates.push(modelAns);
         }
@@ -173,11 +187,11 @@ export function mapRawSubmissions(rawList: any[]): AllQuizSubmissionItem[] {
           isCorrect,
           studentTextAnswer: studentText,
           acceptedAnswers: accepted,
-          modelAnswerText: modelAns || (accepted.length > 0 ? accepted.join(' / ') : ''),
+          modelAnswerText: modelAns,
           imageUrl: q.question_image_url || q.questionImageUrl || null,
           uploadedImageUrl: null,
           teacherNote: customMeta?.errorNote || '',
-          youtubeSolutionUrl: customMeta?.youtubeSolutionUrl || null
+          youtubeSolutionUrl: customMeta?.youtubeSolutionUrl || q.youtube_solution_url || null
         };
       }
 
@@ -242,10 +256,11 @@ export function mapRawSubmissions(rawList: any[]): AllQuizSubmissionItem[] {
         isPendingManualGrading,
         gradingDecision,
         studentSolutionImages: matchingImages,
+        modelAnswerText: modelAns,
         imageUrl: q.question_image_url || null,
         uploadedImageUrl: matchingImages[0]?.imageUrl || null,
         teacherNote: customMeta?.errorNote || essayNote || '',
-        youtubeSolutionUrl: customMeta?.youtubeSolutionUrl || null
+        youtubeSolutionUrl: customMeta?.youtubeSolutionUrl || q.youtube_solution_url || null
       };
     });
 

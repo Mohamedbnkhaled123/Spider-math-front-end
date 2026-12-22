@@ -50,6 +50,11 @@ export function resolveCanonicalQuestionType(rawQuestion: any): NormalizedQuesti
 export function normalizeCachedQuestion(rawQuestion: any, index: number): CachedQuestion {
   const canonicalId = rawQuestion?.id || rawQuestion?._id || `q_${index}`;
   const rawImageUrl = rawQuestion?.question_image_url || rawQuestion?.questionImageUrl || null;
+  const rawOptImgs: Array<string | null> = Array.isArray(rawQuestion?.option_image_urls)
+    ? rawQuestion.option_image_urls
+    : Array.isArray(rawQuestion?.optionImageUrls)
+      ? rawQuestion.optionImageUrls
+      : [];
 
   return {
     id: canonicalId,
@@ -59,11 +64,18 @@ export function normalizeCachedQuestion(rawQuestion: any, index: number): Cached
     question_text_ar: rawQuestion?.question_text_ar || rawQuestion?.question_text || rawQuestion?.textAr || '',
     question_text_en: rawQuestion?.question_text_en || rawQuestion?.textEn || '',
     question_image_url: rawImageUrl ? optimizeCloudinaryUrl(rawImageUrl, 960) : undefined,
-    options: (rawQuestion?.options || []).map((opt: any, oIdx: number) => ({
-      option_index: typeof opt === 'object' ? (opt.optionIndex ?? opt.option_index ?? oIdx) : oIdx,
-      text_ar: typeof opt === 'string' ? opt : (opt?.textAr || opt?.text_ar || opt?.text || ''),
-      text_en: typeof opt === 'string' ? opt : (opt?.textEn || opt?.text_en || opt?.text || '')
-    })),
+    options: (rawQuestion?.options || []).map((opt: any, oIdx: number) => {
+      const optImgRaw =
+        (typeof opt === 'object' ? (opt?.imageUrl || opt?.image_url) : null) ||
+        rawOptImgs[oIdx] ||
+        null;
+      return {
+        option_index: typeof opt === 'object' ? (opt.optionIndex ?? opt.option_index ?? oIdx) : oIdx,
+        text_ar: typeof opt === 'string' ? opt : (opt?.textAr || opt?.text_ar || opt?.text || ''),
+        text_en: typeof opt === 'string' ? opt : (opt?.textEn || opt?.text_en || opt?.text || ''),
+        ...(optImgRaw ? { image_url: optimizeCloudinaryUrl(optImgRaw, 640) } : {})
+      };
+    }),
     points: rawQuestion?.points ?? 1,
     module_index: rawQuestion?.module_index === 2 || rawQuestion?.moduleIndex === 2 ? 2 : 1,
     requires_desmos: !!(rawQuestion?.requires_desmos || rawQuestion?.requiresDesmos)

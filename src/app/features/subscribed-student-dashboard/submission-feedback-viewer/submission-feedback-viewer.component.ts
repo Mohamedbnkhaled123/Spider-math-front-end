@@ -361,6 +361,14 @@ export class SubmissionFeedbackViewerComponent implements OnInit, OnDestroy {
           questionText: q.questionText || '',
           questionImageUrl: q.questionImageUrl || q.question_image_url || q.imageUrl || null,
           options: q.options || [],
+          ...(Array.isArray(q.optionImageUrls || q.option_image_urls) &&
+          (q.optionImageUrls || q.option_image_urls).some(Boolean)
+            ? {
+                optionImageUrls: (q.optionImageUrls || q.option_image_urls).map((u: unknown) =>
+                  typeof u === 'string' && u.trim() ? u.trim() : null
+                )
+              }
+            : {}),
           selectedOptionIndex: q.selectedOptionIndex ?? q.studentSelectedOptionIndex ?? null,
           studentTextAnswer: q.studentTextAnswer ?? q.studentAnswerText ?? '',
           correctOptionIndex: q.correctOptionIndex,

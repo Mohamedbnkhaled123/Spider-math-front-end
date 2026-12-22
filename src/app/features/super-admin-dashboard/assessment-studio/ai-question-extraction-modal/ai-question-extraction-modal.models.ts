@@ -37,6 +37,7 @@ export interface IAiExtractionBackendResponse {
     questions: Array<{
       question_text: string;
       options: string[];
+      option_boxes_2d?: Array<[number, number, number, number] | null>;
       correct_option_index: number;
       has_geometry_diagram: boolean;
       box_2d?: [number, number, number, number];

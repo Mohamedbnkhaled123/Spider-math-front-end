@@ -149,12 +149,37 @@
                 {{ getOptionBadgeLabel(opt.optionIndex) }}
               </div>
 
-              <span
-                class="text-xs sm:text-sm font-bold text-text-primary min-w-0 break-words"
-                [class.text-text-muted]="isCrossed"
-              >
-                <app-math-formula [text]="opt.text" />
-              </span>
+              <div class="min-w-0 flex-1 space-y-2">
+                @if (opt.text) {
+                  <span
+                    class="text-xs sm:text-sm font-bold text-text-primary min-w-0 break-words block"
+                    [class.text-text-muted]="isCrossed"
+                  >
+                    <app-math-formula [text]="opt.text" />
+                  </span>
+                }
+                @if (opt.imageUrl; as optImg) {
+                  <div class="inline-flex flex-col items-start gap-1 max-w-full">
+                    <img
+                      [src]="optImg"
+                      [alt]="langService.isArabic() ? 'صورة الاختيار' : 'Option image'"
+                      loading="lazy"
+                      decoding="async"
+                      class="max-h-36 max-w-full rounded-xl border border-surface-border bg-surface-card object-contain p-1 transition-opacity"
+                      [class.opacity-45]="isCrossed"
+                    />
+                    <button
+                      type="button"
+                      data-testid="exam-mcq-option-image-zoom-btn"
+                      (click)="openImageLightbox(optImg); $event.stopPropagation()"
+                      class="inline-flex items-center gap-1 text-[10px] font-bold text-text-muted hover:text-brand-primary transition-colors cursor-pointer"
+                    >
+                      <app-icon name="maximize" [size]="11" />
+                      <span>{{ langService.isArabic() ? 'تكبير الصورة' : 'Zoom image' }}</span>
+                    </button>
+                  </div>
+                }
+              </div>
             </div>
 
             @if (enableStudyTools()) {

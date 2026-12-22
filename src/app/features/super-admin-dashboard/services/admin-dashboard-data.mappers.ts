@@ -169,6 +169,14 @@ export function mapUnitCurriculumContents(data: any, unitId: string): HydratedUn
         textAr: q.question_text || q.text_ar || q.textAr || '',
         questionImageUrl: q.question_image_url || q.questionImageUrl || null,
         options: q.options || [],
+        ...(Array.isArray(q.option_image_urls || q.optionImageUrls) &&
+        (q.option_image_urls || q.optionImageUrls).some(Boolean)
+          ? {
+              optionImageUrls: (q.option_image_urls || q.optionImageUrls).map((u: unknown) =>
+                typeof u === 'string' && u.trim() ? u.trim() : null
+              )
+            }
+          : {}),
         correctOptionIndex: q.correct_option_index ?? 0,
         acceptedAnswers: q.accepted_answers || q.acceptedAnswers || [],
         points: q.points || 5,

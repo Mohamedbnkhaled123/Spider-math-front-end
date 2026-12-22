@@ -153,7 +153,7 @@ describe('SubmissionFeedbackViewerComponent', () => {
       fixture.detectChanges();
 
       const hostEl: HTMLElement = fixture.nativeElement;
-      const cards = hostEl.querySelectorAll('.space-y-6 > .p-6.rounded-3xl');
+      const cards = hostEl.querySelectorAll('[data-testid="question-review-card"]');
       expect(cards.length).toBe(2);
 
       // Verify half point text shows "نصف درجة" and NOT "درجة كاملة"
