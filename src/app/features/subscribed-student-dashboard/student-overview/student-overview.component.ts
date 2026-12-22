@@ -10,7 +10,7 @@ import {
   PLATFORM_ID
 } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.component';
 import { ComingSoonModalComponent } from '../../../shared/components/coming-soon-modal/coming-soon-modal.component';
 import { DailyMotivationalBannerComponent } from '../../../shared/components/daily-motivational-banner/daily-motivational-banner.component';
@@ -57,7 +57,6 @@ import { StudentUnitsSectionComponent } from './student-units-section/student-un
   standalone: true,
   imports: [
     CommonModule,
-    RouterLink,
     AppIconComponent,
     ComingSoonModalComponent,
     DailyMotivationalBannerComponent,

@@ -194,6 +194,39 @@ describe('BrandHeaderComponent', () => {
       expect(homeLink?.getAttribute('href')).toBe('/student');
       expect(quizzesLink?.getAttribute('href')).toBe('/student/quizzes');
       expect(gradesLink?.getAttribute('href')).toBe('/student/grades');
+      expect(asideEl!.querySelector('[data-testid="aside-student-mistake-bank-link"]')?.getAttribute('href')).toBe('/student/mistake-bank');
+      expect(asideEl!.querySelector('[data-testid="aside-student-analytics-link"]')?.getAttribute('href')).toBe('/student/analytics');
+      expect(asideEl!.querySelector('[data-testid="aside-student-certificates-link"]')?.getAttribute('href')).toBe('/student/certificates');
+
+      // Desktop navbar must NOT duplicate mistake bank, analytics, or certificates links
+      const navEl = fixture.nativeElement.querySelector('app-header-auth-nav nav') as HTMLElement | null;
+      expect(navEl).toBeTruthy();
+      expect(navEl!.classList.contains('whitespace-nowrap')).toBeTrue();
+      expect(navEl!.querySelector('[data-testid="header-student-mistake-bank-link"]')).toBeNull();
+      expect(navEl!.querySelector('[data-testid="header-student-analytics-link"]')).toBeNull();
+      expect(navEl!.querySelector('[data-testid="header-student-certificates-link"]')).toBeNull();
+    });
+
+    it('should hide the redundant portal CTA button when already on /student and show it on other routes', async () => {
+      const { Router } = await import('@angular/router');
+      const router = TestBed.inject(Router);
+      spyOnProperty(router, 'url', 'get').and.returnValue('/student');
+
+      const fixture = TestBed.createComponent(BrandHeaderComponent);
+      const component = fixture.componentInstance;
+      component.authService.currentUser.set({
+        _id: 'std_route_1',
+        role: 'STUDENT',
+        full_name: 'Student On Home',
+        email: 'home@spidermath.edu',
+        student_ha_code: 'HA1036',
+        total_xp: 50
+      });
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('[data-testid="header-active-portal-cta"]')).toBeNull();
     });
   });
 });

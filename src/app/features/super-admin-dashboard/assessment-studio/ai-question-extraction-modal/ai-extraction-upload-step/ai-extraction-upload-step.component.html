@@ -82,7 +82,7 @@
     </div>
   </div>
 
-  <!-- R2: Optional Answer Key Image & Step-by-Step Solutions -->
+  <!-- R2: Optional Answer Key (PDF or Image) & Step-by-Step Solutions -->
   @if (store.extractionMode() !== 'MANUAL_CROP') {
     <div class="p-3.5 bg-surface-card border border-surface-border rounded-2xl space-y-3">
       <div>
@@ -92,8 +92,8 @@
         <span class="text-[11px] text-text-muted">
           {{
             langService.isArabic()
-              ? 'ارفعي صورة نموذج الإجابة ليقوم الذكاء الاصطناعي بمطابقة واستخراج الحل بالخطوات، أو اختاري الحل التلقائي بدون نموذج إجابة.'
-              : 'Attach an answer key image to align step-by-step solutions, or choose automatic solving below.'
+              ? 'ارفعي ملف PDF (حتى 2.5 ميجابايت) أو صورة نموذج الإجابة ليقوم الذكاء الاصطناعي بمطابقة واستخراج الحل بالخطوات، أو اختاري الحل التلقائي بدون نموذج إجابة.'
+              : 'Attach an answer key PDF (up to 2.5 MB) or image to align step-by-step solutions, or choose automatic solving below.'
           }}
         </span>
       </div>
@@ -102,34 +102,65 @@
         <input
           #answerKeyInput
           type="file"
-          accept="image/png,image/jpeg,image/webp,image/jpg"
+          accept="application/pdf,.pdf,image/png,image/jpeg,image/webp,image/jpg,image/*"
           class="hidden"
+          data-testid="answer-key-file-input"
           (change)="onAnswerKeyFileSelected($event)"
         />
         <button
           type="button"
           (click)="answerKeyInput.click()"
-          class="px-3 py-1.5 rounded-xl border border-brand-primary/35 bg-brand-primary/10 text-brand-primary text-xs font-bold hover:bg-brand-primary/20 transition-all inline-flex items-center gap-1.5 cursor-pointer"
+          [disabled]="isReadingAnswerKey()"
+          class="px-3 py-1.5 rounded-xl border border-brand-primary/35 bg-brand-primary/10 text-brand-primary text-xs font-bold hover:bg-brand-primary/20 transition-all inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
           data-testid="upload-answer-key-btn"
         >
-          <app-icon name="image" [size]="13" />
-          <span>{{ langService.isArabic() ? 'إرفاق صورة نموذج الإجابة' : 'Attach Answer Key Image' }}</span>
+          <app-icon [name]="extractionApi.answerKeyMimeType() === 'application/pdf' ? 'file-text' : 'image'" [size]="13" />
+          <span>
+            {{
+              isReadingAnswerKey()
+                ? (langService.isArabic() ? 'جاري قراءة الملف...' : 'Reading file...')
+                : (langService.isArabic() ? 'إرفاق ملف PDF أو صورة نموذج الإجابة' : 'Attach Answer Key PDF or Image')
+            }}
+          </span>
         </button>
 
         @if (extractionApi.answerKeyFileName(); as keyFile) {
-          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-emerald-600 dark:text-emerald-400 text-xs font-bold">
-            <app-icon name="check-circle" [size]="13" />
+          <span
+            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-emerald-600 dark:text-emerald-400 text-xs font-bold"
+            data-testid="answer-key-attached-badge"
+          >
+            <app-icon [name]="extractionApi.answerKeyMimeType() === 'application/pdf' ? 'file-text' : 'check-circle'" [size]="13" />
             <span class="truncate max-w-[200px]">{{ keyFile }}</span>
             <button
               type="button"
-              (click)="extractionApi.clearAnswerKey()"
+              (click)="clearAnswerKeySelection()"
               class="text-rose-500 hover:text-rose-600 cursor-pointer"
+              data-testid="clear-answer-key-btn"
             >
               <app-icon name="x" [size]="12" />
             </button>
           </span>
         }
       </div>
+
+      @if (answerKeyError(); as keyErr) {
+        <div
+          class="px-3 py-2 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-600 dark:text-rose-400 text-[11px] font-bold flex items-center justify-between gap-2"
+          data-testid="answer-key-error-banner"
+        >
+          <div class="flex items-center gap-2 min-w-0">
+            <app-icon name="alert-circle" [size]="14" className="shrink-0" />
+            <span>{{ keyErr }}</span>
+          </div>
+          <button
+            type="button"
+            (click)="answerKeyError.set(null)"
+            class="text-rose-500 hover:text-rose-700 cursor-pointer shrink-0"
+          >
+            <app-icon name="x" [size]="12" />
+          </button>
+        </div>
+      }
 
       @if (extractionApi.answerKeyFileName()) {
         <div class="px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-emerald-600 dark:text-emerald-400 text-[11px] font-bold flex items-center gap-2">

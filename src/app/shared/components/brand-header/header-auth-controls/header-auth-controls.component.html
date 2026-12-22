@@ -1,10 +1,10 @@
-<div class="flex items-center gap-2 pl-1 rtl:pr-1 rtl:pl-0">
+<div class="flex items-center gap-2 pl-1 rtl:pr-1 rtl:pl-0 shrink-0 whitespace-nowrap">
   <!-- Permanent Monospace Student HAxxxx Code with Copy Action -->
   @if (authService.currentUser()?.student_ha_code; as haCode) {
     <button
       type="button"
       (click)="copyHaCodeRequested.emit({ code: haCode, event: $event })"
-      class="ha-code-badge hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-card border border-brand-gold/40 text-xs font-bold text-brand-gold font-numeric shadow-sm hover:border-brand-gold transition-all cursor-pointer group"
+      class="ha-code-badge hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-card border border-brand-gold/40 text-xs font-bold text-brand-gold font-numeric shadow-sm hover:border-brand-gold transition-all cursor-pointer group whitespace-nowrap shrink-0"
       [title]="langService.isArabic() ? 'نسخ الكود' : 'Copy Code'"
     >
       <span>{{ haCode }}</span>
@@ -19,14 +19,15 @@
     </span>
   }
 
-  <!-- Direct Role-Based Dashboard CTA Button -->
-  @if (activePortal(); as portal) {
+  <!-- Direct Role-Based Dashboard CTA Button (hidden when already on portal home) -->
+  @if (showPortalCta() && activePortal(); as portal) {
     <a
       [routerLink]="portal.route"
+      data-testid="header-active-portal-cta"
       class="btn-gold-metallic px-2.5 sm:px-3.5 py-1 sm:py-1.5 text-[11px] sm:text-xs font-bold text-slate-950 rounded-lg shadow-sm hover:scale-[1.02] transition-transform flex items-center gap-1 shrink-0 whitespace-nowrap"
     >
       <span class="hidden sm:inline">{{ portal.label }}</span>
-      <span class="sm:hidden">{{ langService.isArabic() ? 'اللوحة' : 'Admin' }}</span>
+      <span class="sm:hidden">{{ langService.isArabic() ? 'اللوحة' : 'Portal' }}</span>
     </a>
   }
 
@@ -34,7 +35,7 @@
   <button
     type="button"
     (click)="logoutRequested.emit()"
-    class="hidden xl:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-feedback-danger/30 bg-surface-card/60 hover:bg-feedback-danger/10 hover:border-feedback-danger/50 text-xs font-bold text-feedback-danger transition-all cursor-pointer shadow-sm active:scale-95 shrink-0"
+    class="hidden xl:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-feedback-danger/30 bg-surface-card/60 hover:bg-feedback-danger/10 hover:border-feedback-danger/50 text-xs font-bold text-feedback-danger transition-all cursor-pointer shadow-sm active:scale-95 shrink-0 whitespace-nowrap"
     [title]="langService.isArabic() ? 'خروج' : 'Logout'"
   >
     <app-icon name="log-out" [size]="14" />

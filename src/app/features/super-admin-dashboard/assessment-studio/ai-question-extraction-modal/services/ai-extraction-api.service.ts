@@ -29,21 +29,24 @@ export interface ExtractPageRequestContext {
   targetModuleIndex: 1 | 2;
 }
 
+export type AnswerKeyMimeType = 'image/webp' | 'image/jpeg' | 'image/png' | 'application/pdf';
+
 @Injectable({ providedIn: 'root' })
 export class AiExtractionApiService {
   private readonly platformId = inject(PLATFORM_ID);
   private readonly http = inject(HttpClient);
   private readonly topicsService = inject(MathTopicsService);
 
-  // R2: Optional Answer Key image & step-by-step solution mode for extraction runs
+  // R2: Optional Answer Key (image or PDF) & step-by-step solution mode for extraction runs
   readonly answerKeyImageBase64 = signal<string | null>(null);
   readonly answerKeyFileName = signal<string | null>(null);
-  readonly answerKeyMimeType = signal<'image/webp' | 'image/jpeg' | 'image/png'>('image/webp');
+  readonly answerKeyMimeType = signal<AnswerKeyMimeType>('image/webp');
   readonly includeStepByStepSolutions = signal<boolean>(false);
 
   clearAnswerKey(): void {
     this.answerKeyImageBase64.set(null);
     this.answerKeyFileName.set(null);
+    this.answerKeyMimeType.set('image/webp');
     this.includeStepByStepSolutions.set(false);
   }
 

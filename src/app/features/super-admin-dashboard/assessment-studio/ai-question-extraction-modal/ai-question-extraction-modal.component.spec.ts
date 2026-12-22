@@ -2,7 +2,10 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { PLATFORM_ID } from '@angular/core';
+import { By } from '@angular/platform-browser';
 import { AiQuestionExtractionModalComponent } from './ai-question-extraction-modal.component';
+import { AiExtractionUploadStepComponent } from './ai-extraction-upload-step/ai-extraction-upload-step.component';
+import { AiExtractionApiService } from './services/ai-extraction-api.service';
 import { IAdminAssessmentQuestion, ICachedFileSession, IStagedQuestion } from '@core/models';
 import { AiExtractionSessionService } from '../../../../core/offline-db/ai-extraction-session.service';
 import { ModalNavigationService } from '../../../../core/services/modal-navigation.service';
@@ -2317,6 +2320,126 @@ describe('AiQuestionExtractionModalComponent', () => {
       expect(emitted.length).toBe(2);
       expect(emitted[0].questionImageUrl).toContain('w_1600,c_limit');
       expect(emitted[1].questionImageUrl).toContain('w_960,c_limit');
+    });
+  });
+
+  describe('Answer Key Google Drive & PDF Resilience', () => {
+    function getUploadStep(): AiExtractionUploadStepComponent {
+      fixture.componentRef.setInput('isOpen', true);
+      component.currentStep.set('UPLOAD_AND_SELECT');
+      component.extractionMode.set('SMART_HYBRID');
+      fixture.detectChanges();
+      const debugEl = fixture.debugElement.query(By.directive(AiExtractionUploadStepComponent));
+      return debugEl.componentInstance as AiExtractionUploadStepComponent;
+    }
+
+    async function makeRealPngFile(name: string, type: string): Promise<File> {
+      const c = document.createElement('canvas');
+      c.width = 4;
+      c.height = 4;
+      const ctx = c.getContext('2d')!;
+      ctx.fillStyle = '#0ea5e9';
+      ctx.fillRect(0, 0, 4, 4);
+      const blob = await new Promise<Blob>((resolve) => c.toBlob((b) => resolve(b!), 'image/png'));
+      return new File([blob], name, { type });
+    }
+
+    afterEach(() => {
+      TestBed.inject(AiExtractionApiService).clearAnswerKey();
+    });
+
+    it('should include application/pdf, .pdf, and image/* in answer key input accept attribute', () => {
+      getUploadStep();
+      const inputEl: HTMLInputElement | null = fixture.nativeElement.querySelector(
+        '[data-testid="answer-key-file-input"]'
+      );
+      expect(inputEl).toBeTruthy();
+      const accept = inputEl?.getAttribute('accept') || '';
+      expect(accept).toContain('application/pdf');
+      expect(accept).toContain('.pdf');
+      expect(accept).toContain('image/*');
+    });
+
+    it('should materialize and accept a Google Drive PDF answer key with octet-stream MIME and missing extension', async () => {
+      const step = getUploadStep();
+      const api = TestBed.inject(AiExtractionApiService);
+      const drivePdf = new File(['%PDF-1.7\n1 0 obj\n<<>>\nendobj'], 'answer_key_102', {
+        type: 'application/octet-stream'
+      });
+      const fakeInput = { files: [drivePdf], value: 'C:\\fakepath\\answer_key_102' } as unknown as HTMLInputElement;
+
+      await step.onAnswerKeyFileSelected({ target: fakeInput } as unknown as Event);
+      fixture.detectChanges();
+
+      expect(fakeInput.value).toBe('');
+      expect(step.answerKeyError()).toBeNull();
+      expect(api.answerKeyMimeType()).toBe('application/pdf');
+      expect(api.answerKeyFileName()).toBe('answer_key_102.pdf');
+      expect(api.answerKeyImageBase64()).toBeTruthy();
+      expect(api.includeStepByStepSolutions()).toBeTrue();
+    });
+
+    it('should materialize and compress a Google Drive PNG answer key with empty MIME and missing extension', async () => {
+      const step = getUploadStep();
+      const api = TestBed.inject(AiExtractionApiService);
+      const driveImg = await makeRealPngFile('key_photo_77', '');
+
+      await step.onAnswerKeyFileSelected({
+        target: { files: [driveImg], value: 'photo' }
+      } as unknown as Event);
+      fixture.detectChanges();
+
+      expect(step.answerKeyError()).toBeNull();
+      expect(api.answerKeyMimeType()).toBe('image/webp');
+      expect(api.answerKeyFileName()).toBe('key_photo_77.png');
+      expect(api.answerKeyImageBase64()?.startsWith('data:image/webp;base64,')).toBeTrue();
+      expect(api.includeStepByStepSolutions()).toBeTrue();
+    });
+
+    it('should show clear error when answer key file from Google Drive is empty or unreadable', async () => {
+      const step = getUploadStep();
+      const api = TestBed.inject(AiExtractionApiService);
+      const emptyFile = new File([], 'unreadable_key.pdf', { type: 'application/pdf' });
+
+      await step.onAnswerKeyFileSelected({
+        target: { files: [emptyFile], value: 'unreadable_key.pdf' }
+      } as unknown as Event);
+      fixture.detectChanges();
+
+      expect(api.answerKeyImageBase64()).toBeNull();
+      expect(step.answerKeyError()).toBeTruthy();
+      expect(fixture.nativeElement.querySelector('[data-testid="answer-key-error-banner"]')).toBeTruthy();
+    });
+
+    it('should reject oversized answer key PDFs (> 2.5 MB) with a clear error banner', async () => {
+      const step = getUploadStep();
+      const api = TestBed.inject(AiExtractionApiService);
+      const pdfBytes = new Uint8Array(Math.floor(2.6 * 1024 * 1024));
+      pdfBytes.set(new TextEncoder().encode('%PDF-1.4\n%%EOF'));
+      const bigPdf = new File([pdfBytes], 'huge_key', { type: 'application/octet-stream' });
+
+      await step.onAnswerKeyFileSelected({
+        target: { files: [bigPdf], value: 'huge_key' }
+      } as unknown as Event);
+      fixture.detectChanges();
+
+      expect(api.answerKeyImageBase64()).toBeNull();
+      expect(step.answerKeyError()).toContain('2.5');
+      expect(fixture.nativeElement.querySelector('[data-testid="answer-key-error-banner"]')).toBeTruthy();
+    });
+
+    it('should reject unsupported answer key file types and clear state cleanly', async () => {
+      const step = getUploadStep();
+      const txtFile = new File(['hello world'], 'notes.txt', { type: 'text/plain' });
+
+      await step.onAnswerKeyFileSelected({
+        target: { files: [txtFile], value: 'notes.txt' }
+      } as unknown as Event);
+      fixture.detectChanges();
+
+      expect(step.answerKeyError()).toBeTruthy();
+      step.clearAnswerKeySelection();
+      expect(step.answerKeyError()).toBeNull();
     });
   });
 });

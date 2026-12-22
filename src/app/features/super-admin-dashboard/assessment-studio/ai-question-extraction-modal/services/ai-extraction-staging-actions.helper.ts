@@ -238,6 +238,12 @@ export function mutateAcceptedAnswerList(
   return true;
 }
 
+export function getCloudFileReadErrorMessage(isArabic: boolean): string {
+  return isArabic
+    ? 'تعذر قراءة الملف من مصدر التخزين السحابي (مثل Google Drive). تأكد من اتصال الإنترنت أو قم بتنزيل الملف على جهازك ثم أعد المحاولة.'
+    : 'Unable to read the file from cloud storage (e.g. Google Drive). Check your connection or download it locally and try again.';
+}
+
 export async function runIngestUserSelectedFiles(params: {
   files: File[];
   store: AiExtractionWizardStore;
@@ -258,11 +264,7 @@ export async function runIngestUserSelectedFiles(params: {
     params.onFilesReady(materialized);
   } catch {
     store.isProcessing.set(false);
-    store.errorMessage.set(
-      params.isArabic
-        ? 'تعذر قراءة الملف من مصدر التخزين السحابي (مثل Google Drive). تأكد من اتصال الإنترنت أو قم بتنزيل الملف على جهازك ثم أعد المحاولة.'
-        : 'Unable to read the file from cloud storage (e.g. Google Drive). Check your connection or download it locally and try again.'
-    );
+    store.errorMessage.set(getCloudFileReadErrorMessage(params.isArabic));
     params.onMarkForCheck();
   }
 }

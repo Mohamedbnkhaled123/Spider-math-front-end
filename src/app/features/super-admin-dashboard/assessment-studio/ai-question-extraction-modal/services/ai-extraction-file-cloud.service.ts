@@ -446,13 +446,17 @@ export class AiExtractionFileCloudService {
     }
   }
 
-  async loadImageFileToCanvas(file: File): Promise<RenderedImageEntry> {
-    const rawDataUrl = await new Promise<string>((resolve, reject) => {
+  readBlobAsDataUrl(blob: Blob): Promise<string> {
+    return new Promise<string>((resolve, reject) => {
       const reader = new FileReader();
-      reader.onload = () => resolve(reader.result as string);
-      reader.onerror = reject;
-      reader.readAsDataURL(file);
+      reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '');
+      reader.onerror = () => reject(reader.error || new Error('FileReader error'));
+      reader.readAsDataURL(blob);
     });
+  }
+
+  async loadImageFileToCanvas(file: File): Promise<RenderedImageEntry> {
+    const rawDataUrl = await this.readBlobAsDataUrl(file);
 
     const img = new Image();
     await new Promise<void>((resolve, reject) => {

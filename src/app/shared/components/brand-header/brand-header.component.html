@@ -63,13 +63,13 @@
     }
 
     <!-- 3. Global Action Bar Controls -->
-    <div class="flex items-center gap-2 sm:gap-3">
+    <div class="flex items-center gap-2 sm:gap-3 shrink-0">
 
       <!-- Visitor CTA Get Started (Metallic Gold Button) -->
       @if (!authService.isAuthenticated()) {
         <a
           routerLink="/login"
-          class="btn-gold-metallic px-4 sm:px-5 py-2 text-xs sm:text-sm font-bold text-slate-950 rounded-lg shadow-md hover:scale-[1.02] active:scale-95 transition-transform flex items-center gap-1.5 cursor-pointer"
+          class="btn-gold-metallic px-4 sm:px-5 py-2 text-xs sm:text-sm font-bold text-slate-950 rounded-lg shadow-md hover:scale-[1.02] active:scale-95 transition-transform flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
         >
           <span>{{ langService.isArabic() ? 'ابدأ الآن' : 'Get Started' }}</span>
         </a>
@@ -79,7 +79,7 @@
       <button
         type="button"
         (click)="toggleLanguage()"
-        class="hidden xl:flex px-2.5 py-1.5 rounded-lg border border-surface-border/60 bg-surface-card/60 hover:border-brand-gold/50 text-xs font-semibold text-text-primary transition-all items-center gap-1.5 shadow-sm active:scale-95 cursor-pointer"
+        class="hidden xl:flex px-2.5 py-1.5 rounded-lg border border-surface-border/60 bg-surface-card/60 hover:border-brand-gold/50 text-xs font-semibold text-text-primary transition-all items-center gap-1.5 shadow-sm active:scale-95 cursor-pointer whitespace-nowrap shrink-0"
         [attr.aria-label]="langService.isArabic() ? 'تبديل اللغة' : 'Switch Language'"
         [title]="langService.isArabic() ? 'الإنجليزية' : 'Arabic'"
       >
@@ -91,7 +91,7 @@
       <button
         type="button"
         (click)="toggleTheme()"
-        class="hidden xl:flex p-2 rounded-lg border border-surface-border/60 bg-surface-card/60 hover:border-brand-gold/50 text-sm text-text-primary transition-all shadow-sm active:scale-95 items-center justify-center w-8 h-8 cursor-pointer"
+        class="hidden xl:flex p-2 rounded-lg border border-surface-border/60 bg-surface-card/60 hover:border-brand-gold/50 text-sm text-text-primary transition-all shadow-sm active:scale-95 items-center justify-center w-8 h-8 cursor-pointer shrink-0"
         [attr.aria-label]="themeService.isDark() ? (langService.isArabic() ? 'الوضع الفاتح' : 'Light Mode') : (langService.isArabic() ? 'الوضع الليلي' : 'Dark Mode')"
         [title]="themeService.isDark() ? (langService.isArabic() ? 'فاتح' : 'Light') : (langService.isArabic() ? 'ليلي' : 'Dark')"
       >
@@ -142,7 +142,7 @@
         (click)="toggleMobileMenu()"
         data-testid="header-menu-toggle-btn"
         [class]="isActiveStudentMenu
-          ? 'px-2 sm:px-3 py-1.5 rounded-lg border border-surface-border/70 bg-surface-card/70 hover:border-brand-gold text-text-primary transition-all shadow-sm active:scale-95 flex items-center justify-center gap-1.5 h-8 cursor-pointer shrink-0'
+          ? 'px-2 sm:px-3 py-1.5 rounded-lg border border-surface-border/70 bg-surface-card/70 hover:border-brand-gold text-text-primary transition-all shadow-sm active:scale-95 flex items-center justify-center gap-1.5 h-8 cursor-pointer shrink-0 whitespace-nowrap'
           : 'xl:hidden p-1.5 rounded-lg border border-surface-border/60 bg-surface-card/60 hover:border-brand-gold/50 text-text-primary transition-all shadow-sm active:scale-95 flex items-center justify-center w-8 h-8 cursor-pointer shrink-0'"
         [attr.aria-expanded]="isMobileMenuOpen()"
         [attr.aria-label]="langService.isArabic() ? 'فتح القائمة الجانبية' : 'Toggle Navigation Menu'"

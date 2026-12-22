@@ -1,52 +1,11 @@
-<nav class="hidden xl:flex items-center gap-2 text-xs font-semibold text-text-secondary" aria-label="Portal Navigation">
+<nav class="hidden xl:flex items-center gap-2 text-xs font-semibold text-text-secondary shrink-0 whitespace-nowrap" aria-label="Portal Navigation">
   <a
     [routerLink]="['/']"
     [queryParams]="{ view: 'public' }"
-    class="px-3 py-1.5 rounded-lg border border-surface-border bg-surface-card/60 hover:border-brand-gold/40 text-text-secondary hover:text-brand-gold transition-all flex items-center gap-1.5 shadow-sm"
+    class="px-3 py-1.5 rounded-lg border border-surface-border bg-surface-card/60 hover:border-brand-gold/40 text-text-secondary hover:text-brand-gold transition-all inline-flex items-center gap-1.5 shadow-sm whitespace-nowrap shrink-0"
     [title]="langService.isArabic() ? 'الرئيسية' : 'Home'"
   >
     <app-icon name="home" [size]="14" />
     <span>{{ langService.isArabic() ? 'الرئيسية' : 'Home' }}</span>
   </a>
-
-  @if (authService.isStudent()) {
-    <a
-      routerLink="/student"
-      class="px-3 py-1.5 rounded-lg border border-surface-border bg-surface-card/60 hover:border-brand-gold/40 text-text-secondary hover:text-brand-gold transition-all flex items-center gap-1.5 shadow-sm"
-      [title]="langService.isArabic() ? 'المذاكرة' : 'Dashboard'"
-    >
-      <app-icon name="book-open" [size]="14" />
-      <span>{{ langService.isArabic() ? 'المذاكرة' : 'Dashboard' }}</span>
-    </a>
-
-    <a
-      routerLink="/student/mistake-bank"
-      data-testid="header-student-mistake-bank-link"
-      class="px-3 py-1.5 rounded-lg border border-surface-border bg-surface-card/60 hover:border-rose-400/50 text-text-secondary hover:text-rose-500 transition-all flex items-center gap-1.5 shadow-sm"
-      [title]="langService.isArabic() ? 'بنك الأخطاء' : 'Mistake Bank'"
-    >
-      <app-icon name="alert-circle" [size]="14" />
-      <span>{{ langService.isArabic() ? 'بنك الأخطاء' : 'Mistake Bank' }}</span>
-    </a>
-
-    <a
-      routerLink="/student/analytics"
-      data-testid="header-student-analytics-link"
-      class="px-3 py-1.5 rounded-lg border border-surface-border bg-surface-card/60 hover:border-brand-gold/40 text-text-secondary hover:text-brand-gold transition-all flex items-center gap-1.5 shadow-sm"
-      [title]="langService.isArabic() ? 'تحليل الأداء' : 'Analytics'"
-    >
-      <app-icon name="bar-chart-2" [size]="14" />
-      <span>{{ langService.isArabic() ? 'تحليل الأداء' : 'Analytics' }}</span>
-    </a>
-
-    <a
-      routerLink="/student/certificates"
-      data-testid="header-student-certificates-link"
-      class="px-3 py-1.5 rounded-lg border border-surface-border bg-surface-card/60 hover:border-brand-gold/40 text-text-secondary hover:text-brand-gold transition-all flex items-center gap-1.5 shadow-sm"
-      [title]="langService.isArabic() ? 'شهاداتي المعتمدة' : 'My Certificates'"
-    >
-      <app-icon name="award" [size]="14" />
-      <span>{{ langService.isArabic() ? 'شهاداتي' : 'Certificates' }}</span>
-    </a>
-  }
 </nav>

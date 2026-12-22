@@ -615,4 +615,13 @@ describe('StudentOverviewComponent', () => {
     const badge = multiCard?.querySelector('[data-testid="live-renewal-badge"]');
     expect(badge?.textContent).toContain('مطلوب تجديد اشتراك اللايف');
   });
+
+  it('should keep hero header clean with only grade badge, HA code, and edit profile button (no duplicated nav links)', () => {
+    const hostEl: HTMLElement = fixture.nativeElement;
+    expect(hostEl.querySelector('[data-testid="overview-edit-profile-btn"]')).toBeTruthy();
+    expect(hostEl.querySelector('[data-testid="overview-mistake-bank-link"]')).toBeNull();
+    expect(hostEl.querySelector('[data-testid="overview-analytics-link"]')).toBeNull();
+    expect(hostEl.querySelector('[data-testid="overview-certificates-link"]')).toBeNull();
+    expect(hostEl.querySelector('header a[href^="/"]')).toBeNull();
+  });
 });

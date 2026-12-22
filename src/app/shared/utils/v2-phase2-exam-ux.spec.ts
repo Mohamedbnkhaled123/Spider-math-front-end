@@ -128,6 +128,32 @@ describe('V2 Phase 2 — Exam UX Upgrades (Cross-Out, Highlighter, Timings & Tab
       expect(clearedSpy).toHaveBeenCalled();
     });
 
+    it('draws a full continuous strike-through overlay bar across badge and math formula options', () => {
+      fixture.componentRef.setInput('options', [
+        { optionIndex: 0, text: '$2n$' },
+        { optionIndex: 1, text: '$n+2$' }
+      ]);
+      fixture.detectChanges();
+
+      const crossBtn = fixture.nativeElement.querySelector(
+        '[data-testid="exam-mcq-crossout-btn"]'
+      ) as HTMLButtonElement;
+      crossBtn.click();
+      fixture.detectChanges();
+
+      const optionContent = fixture.nativeElement.querySelector(
+        '.mcq-option-content'
+      ) as HTMLElement;
+      expect(optionContent).toBeTruthy();
+      expect(optionContent.classList.contains('mcq-option-content--crossed')).toBeTrue();
+
+      const afterStyle = window.getComputedStyle(optionContent, '::after');
+      expect(afterStyle.position).toBe('absolute');
+      expect(afterStyle.height).toBe('2px');
+      expect(afterStyle.pointerEvents).toBe('none');
+      expect(afterStyle.content).not.toBe('none');
+    });
+
     it('highlights and clears words in the question stem while preserving math tokens', () => {
       const toggleBtn = fixture.nativeElement.querySelector(
         '[data-testid="exam-highlighter-toggle-btn"]'

@@ -23,3 +23,31 @@
 .mcq-option-card:active {
   transform: scale(0.985);
 }
+
+.mcq-option-content {
+  position: relative;
+  isolation: isolate;
+}
+
+.mcq-option-content--crossed > * {
+  opacity: 0.5;
+  transition: opacity 0.15s ease;
+}
+
+.mcq-option-content--crossed::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  inset-inline-start: -0.25rem;
+  inset-inline-end: -0.25rem;
+  height: 2px;
+  transform: translateY(-50%);
+  border-radius: 9999px;
+  background-color: rgba(225, 29, 72, 0.92);
+  pointer-events: none;
+  z-index: 2;
+}
+
+:host-context(.dark) .mcq-option-content--crossed::after {
+  background-color: rgba(251, 113, 133, 0.92);
+}
