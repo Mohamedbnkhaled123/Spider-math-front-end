@@ -149,6 +149,12 @@ export function buildActiveQuizRecordFromStart(
     uploadedImages: preservedImages,
     clientStartedAt,
     serverStartedAt,
+    assessmentUpdatedAt:
+      data.assessmentUpdatedAt ||
+      asm.updatedAt ||
+      asm.updated_at ||
+      cached?.assessmentUpdatedAt ||
+      null,
     cachedAt: cached?.cachedAt || Date.now(),
     lastSavedAt: Date.now(),
     isCompleted: cached?.isCompleted || false
@@ -167,6 +173,7 @@ export function buildActiveQuizRecordFromStart(
 export function buildDraftSyncPayload(quiz: ActiveQuizRecord, elapsedSeconds: number): Record<string, unknown> {
   return {
     idempotency_key: quiz.idempotencyKey,
+    ...(quiz.assessmentUpdatedAt ? { assessment_updated_at: quiz.assessmentUpdatedAt } : {}),
     mcq_answers: Object.entries(quiz.selectedAnswers || {}).map(
       ([question_id, selected_option_index]) => ({ question_id, selected_option_index })
     ),

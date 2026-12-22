@@ -28,6 +28,7 @@ export interface AssessmentItem extends IBaseAdminAssessment {
   type?: 'QUIZ' | 'HOMEWORK' | 'COMPREHENSIVE_EXAM';
   isFree?: boolean;
   xpReward?: number | null;
+  updatedAt?: string | null;
 }
 
 export interface AssessmentLectureOption {

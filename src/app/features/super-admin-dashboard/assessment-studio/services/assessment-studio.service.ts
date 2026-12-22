@@ -90,6 +90,9 @@ export class AssessmentStudioService {
 
   invalidateAllCaches(): void {
     this.swrCache.removeByPrefix(ADMIN_ASM_CACHE_PREFIX);
+    this.swrCache.remove('admin_all_submissions');
+    this.swrCache.remove('admin_submission_stats');
+    this.swrCache.remove('admin_grading_submissions');
   }
 
   invalidateScopeCache(curr: CurriculumCode, grade: string, term: AcademicTermCode): void {
@@ -259,6 +262,7 @@ export class AssessmentStudioService {
       hideYoutubeSolutionInput: !!(a.hide_youtube_solution_input ?? a.hideYoutubeSolutionInput),
       hideQuestionImageInput: !!(a.hide_question_image_input ?? a.hideQuestionImageInput),
       submissionsCount: a.submissions_count || 0,
+      updatedAt: a.updatedAt ? new Date(a.updatedAt).toISOString() : (a.updated_at || null),
       questions: (a.questions || []).map((q: any, idx: number) => ({
         id: q._id ? q._id.toString() : q.id || `q_${idx}`,
         order: q.order || idx + 1,
@@ -444,6 +448,7 @@ export class AssessmentStudioService {
       answers_revealed_manually: !!asm.answersRevealedManually,
       hide_youtube_solution_input: !!asm.hideYoutubeSolutionInput,
       hide_question_image_input: !!asm.hideQuestionImageInput,
+      ...(asm.updatedAt ? { expected_updated_at: asm.updatedAt } : {}),
       questions: asm.questions.map((q, idx) =>
         this.mapQuestionToBackend(q, idx, isMultiMod, isArabic, sanitizeDuplicateMcq)
       )
@@ -495,11 +500,7 @@ export class AssessmentStudioService {
       question_image_url: q.questionImageUrl || null,
       options,
       correct_option_index: correctOptionIndex,
-      accepted_answers: isInputText
-        ? accepted && accepted.length > 0
-          ? accepted
-          : [(q.textAr || '').trim() || 'إجابة']
-        : undefined,
+      accepted_answers: isInputText ? (accepted ?? []) : undefined,
       points: Math.max(1, Math.min(50, Number(q.points || 1))),
       module_index: isMultiMod ? (q.moduleIndex === 2 ? 2 : 1) : 1,
       topic_id: q.topicId && /^[0-9a-fA-F]{24}$/.test(q.topicId) ? q.topicId : null,

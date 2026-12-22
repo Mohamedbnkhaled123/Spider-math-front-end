@@ -29,8 +29,12 @@ export interface EditorPersistenceHost {
   readonly onSyncItem?: (asm: AssessmentItem) => void;
   readonly onToast: (toast: { text: string; type: 'success' | 'warning' | 'error' }) => void;
   readonly onSavedSuccess: (savedAsm: AssessmentItem, wasRegrade: boolean) => void;
+  readonly updateServerUpdatedAt?: (assessmentId: string, updatedAt: string) => void;
+  readonly markClean?: () => void;
   getAutoPersistSub: () => Subscription | null;
   setAutoPersistSub: (sub: Subscription | null) => void;
+  getPendingAutoPersistAsm?: () => AssessmentItem | null;
+  setPendingAutoPersistAsm?: (asm: AssessmentItem | null) => void;
 }
 
 export function formatPartialSaveWarning(
@@ -62,8 +66,13 @@ export function runAutoPersistAssessment(
 ): void {
   if (host.isSaving() || !asm?.id || asm.id === 'new_assessment_draft') return;
   if (!(asm.titleAr || asm.titleEn || '').trim() || !asm.questions?.length) return;
-  host.getAutoPersistSub()?.unsubscribe();
-  host.setAutoPersistSub(null);
+
+  // Serialize background PATCH requests so an older in-flight PATCH can never race or overwrite a newer edit
+  const existingSub = host.getAutoPersistSub();
+  if (existingSub && !existingSub.closed) {
+    host.setPendingAutoPersistAsm?.(asm);
+    return;
+  }
 
   const payload = api.buildUpdatePayload(asm, host.isArabic(), true);
   let syncDone = false;
@@ -71,7 +80,14 @@ export function runAutoPersistAssessment(
     next: (res) => {
       syncDone = true;
       host.setAutoPersistSub(null);
+      api.invalidateAllCaches?.();
       draftService.lastSavedTimestamp.set(Date.now());
+      const freshUpdatedAt = res?.data?.updatedAt
+        ? new Date(res.data.updatedAt).toISOString()
+        : null;
+      if (freshUpdatedAt) {
+        host.updateServerUpdatedAt?.(asm.id, freshUpdatedAt);
+      }
       const skipped = Array.isArray(res?.skipped_questions) ? res.skipped_questions : [];
       const skippedIndices =
         skipped.length > 0 ? new Set<number>(skipped.map((s) => s.index)) : undefined;
@@ -81,13 +97,40 @@ export function runAutoPersistAssessment(
       if (skipped.length > 0 && res?.data && (res.data._id || res.data.id) && !host.activeAssessment()) {
         host.onSyncItem?.(api.mapDocToAssessmentItem(res.data));
       }
+
+      const queuedAsm = host.getPendingAutoPersistAsm?.() ?? null;
+      if (queuedAsm && !host.isDestroyed() && !host.isSaving()) {
+        host.setPendingAutoPersistAsm?.(null);
+        const latestActive = host.activeAssessment();
+        const nextToPersist =
+          latestActive && latestActive.id === queuedAsm.id
+            ? latestActive
+            : freshUpdatedAt
+              ? { ...queuedAsm, updatedAt: freshUpdatedAt }
+              : queuedAsm;
+        runAutoPersistAssessment(api, draftService, host, nextToPersist);
+        return;
+      }
+
+      host.markClean?.();
       if (skipped.length === 0 && (host.isDestroyed() || !host.hasUnsavedComposerInput())) {
         draftService.deleteDraft(asm.id).catch(() => {});
       }
     },
-    error: () => {
+    error: (err) => {
       syncDone = true;
       host.setAutoPersistSub(null);
+      host.setPendingAutoPersistAsm?.(null);
+      if (err?.status === 409) {
+        const msg = api.extractHttpError(
+          err,
+          host.isArabic()
+            ? 'تم حفظ تعديل أحدث لهذا الاختبار. يرجى تحديث النافذة قبل التعديل.'
+            : 'A newer version of this assessment was saved. Please refresh before editing.',
+          host.isArabic()
+        );
+        host.onToast({ text: msg, type: 'warning' });
+      }
     }
   });
   if (!syncDone && !sub.closed) host.setAutoPersistSub(sub);
@@ -99,6 +142,7 @@ export function runSaveAssessmentEditor(
   host: EditorPersistenceHost
 ): void {
   if (host.isSaving() || !host.activeAssessment()) return;
+  host.setPendingAutoPersistAsm?.(null);
   host.getAutoPersistSub()?.unsubscribe();
   host.setAutoPersistSub(null);
 
@@ -156,6 +200,7 @@ export function runSaveAssessmentEditor(
         return;
       }
 
+      host.markClean?.();
       host.setClosingFromExplicitSave(true);
       host.closeEditor();
       host.setClosingFromExplicitSave(false);

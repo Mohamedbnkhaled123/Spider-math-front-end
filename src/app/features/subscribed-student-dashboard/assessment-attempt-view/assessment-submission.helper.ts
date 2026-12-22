@@ -34,6 +34,7 @@ export interface IBuiltAssessmentSubmission {
     is_auto_submit: boolean;
     is_offline_cached: boolean;
     offline_disconnect_count: number;
+    assessment_updated_at?: string | null;
   };
 }
 
@@ -198,7 +199,8 @@ export function buildAssessmentSubmissionPayload(
       last_tab_switch_at: telemetry?.last_tab_switch_at ?? null,
       is_auto_submit: isAutoSubmit,
       is_offline_cached: false,
-      offline_disconnect_count: 0
+      offline_disconnect_count: 0,
+      ...(record?.assessmentUpdatedAt ? { assessment_updated_at: record.assessmentUpdatedAt } : {})
     }
   };
 }

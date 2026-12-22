@@ -189,6 +189,18 @@ export function buildAssessmentDraftPayload(
   };
 }
 
+export function isLocalDraftNewerThanServer(
+  draft: { updatedAt?: number } | undefined | null,
+  serverUpdatedAt: string | null | undefined
+): boolean {
+  if (!draft) return false;
+  if (!serverUpdatedAt) return true;
+  const serverMs = new Date(serverUpdatedAt).getTime();
+  if (!Number.isFinite(serverMs) || serverMs <= 0) return true;
+  const draftMs = Number(draft.updatedAt) || 0;
+  return draftMs > serverMs + 1000;
+}
+
 export function reconcileQuestionsWithServerIds(
   questions: readonly IAdminAssessmentQuestion[],
   serverQuestions: readonly any[],

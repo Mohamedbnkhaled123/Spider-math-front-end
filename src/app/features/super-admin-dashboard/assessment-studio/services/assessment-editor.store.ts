@@ -30,6 +30,7 @@ import {
   buildEditorSettingsFormValue,
   buildExtractedQuestionsAssessment,
   findAdjacentQuestionIndexInScope,
+  isLocalDraftNewerThanServer,
   reconcileQuestionsWithServerIds,
   swapQuestionsAndReindex
 } from './assessment-editor-questions.util';
@@ -79,6 +80,8 @@ export class AssessmentEditorStore {
 
   private callbacks: AssessmentEditorCallbacks | null = null;
   autoPersistSub: Subscription | null = null;
+  private pendingAutoPersistAsm: AssessmentItem | null = null;
+  private hasPendingChanges = false;
   private closingFromExplicitSave = false;
   isDestroyed = false;
 
@@ -174,13 +177,16 @@ export class AssessmentEditorStore {
     defaultIntlDiv: AdminIntlDivisionCode
   ): void {
     let copy = prepareAssessmentEditorCopy(item);
+    this.hasPendingChanges = false;
+    this.pendingAutoPersistAsm = null;
 
     this.moduleFilterTab.set('ALL');
     const syncDraft = this.draftService.getDraftSync(copy.id);
-    if (syncDraft) {
+    if (syncDraft && isLocalDraftNewerThanServer(syncDraft, copy.updatedAt)) {
       copy = this.api.applyDraftToAssessmentItem(copy, syncDraft);
       this.restoreComposerFromSnapshot(syncDraft.composerSnapshot);
     } else {
+      if (syncDraft) this.draftService.deleteDraft(copy.id).catch(() => {});
       this.resetQuestionForm(true);
     }
 
@@ -207,13 +213,14 @@ export class AssessmentEditorStore {
     this.hydrateExtractionSessionForAssessment(copy);
 
     this.draftService.getDraft(copy.id).then((asyncDraft) => {
-      if (
-        asyncDraft &&
-        this.isEditorOpen() &&
-        this.activeAssessment()?.id === copy.id &&
-        (!syncDraft || (asyncDraft.updatedAt || 0) > (syncDraft.updatedAt || 0))
-      ) {
-        const merged = this.api.applyDraftToAssessmentItem(this.activeAssessment()!, asyncDraft);
+      const currentActive = this.activeAssessment();
+      if (!asyncDraft || !this.isEditorOpen() || currentActive?.id !== copy.id) return;
+      if (!isLocalDraftNewerThanServer(asyncDraft, currentActive.updatedAt)) {
+        this.draftService.deleteDraft(copy.id).catch(() => {});
+        return;
+      }
+      if (!syncDraft || (asyncDraft.updatedAt || 0) > (syncDraft.updatedAt || 0)) {
+        const merged = this.api.applyDraftToAssessmentItem(currentActive, asyncDraft);
         this.activeAssessment.set(merged);
         this.callbacks?.onSyncItem(merged);
         this.isRefSheetActiveInEditor.set(Boolean(merged.referenceSheetUrl));
@@ -226,13 +233,14 @@ export class AssessmentEditorStore {
     const currentAsm = this.activeAssessment();
     if (currentAsm) {
       this.callbacks?.onSyncItem(currentAsm);
-      if (!this.closingFromExplicitSave) {
+      if (!this.closingFromExplicitSave && this.hasPendingChanges) {
         this.triggerDraftAutoSave(true);
         if (currentAsm.questions?.length > 0 && !this.isSaving() && !this.autoPersistSub) {
           this.autoPersistAssessmentToBackend(currentAsm);
         }
       }
     }
+    this.hasPendingChanges = false;
     this.viewTransition.run(() => {
       this.isQuestionDrawerOpen.set(false);
       this.isExamOptionsOpen.set(false);
@@ -335,17 +343,13 @@ export class AssessmentEditorStore {
   canMoveQuestionUp(q: IAdminAssessmentQuestion): boolean {
     const asm = this.activeAssessment();
     if (!asm?.questions?.length || this.isSaving()) return false;
-    const idx = asm.questions.findIndex((item) => item.id === q.id);
-    return findAdjacentQuestionIndexInScope(asm.questions, idx, -1, !!asm.isMultiModule) !== -1;
+    return findAdjacentQuestionIndexInScope(asm.questions, asm.questions.findIndex((i) => i.id === q.id), -1, !!asm.isMultiModule) !== -1;
   }
-
   canMoveQuestionDown(q: IAdminAssessmentQuestion): boolean {
     const asm = this.activeAssessment();
     if (!asm?.questions?.length || this.isSaving()) return false;
-    const idx = asm.questions.findIndex((item) => item.id === q.id);
-    return findAdjacentQuestionIndexInScope(asm.questions, idx, 1, !!asm.isMultiModule) !== -1;
+    return findAdjacentQuestionIndexInScope(asm.questions, asm.questions.findIndex((i) => i.id === q.id), 1, !!asm.isMultiModule) !== -1;
   }
-
   moveQuestionUp = (q: IAdminAssessmentQuestion) => this.moveQuestionInDirection(q, -1);
   moveQuestionDown = (q: IAdminAssessmentQuestion) => this.moveQuestionInDirection(q, 1);
 
@@ -448,13 +452,11 @@ export class AssessmentEditorStore {
   getManualSlicerImageSource = () => this.composer.resolveManualSlicerImageSource(this.cachedFileSession());
   openManualSlicerForExistingQuestion(q: IAdminAssessmentQuestion): void {
     if (shouldRedirectSlicerToAiModal(this.cachedFileSession())) { this.isAiExtractionModalOpen.set(true); return; }
-    this.activeQuestionForSlicing.set(q);
-    this.isManualSlicerOpen.set(true);
+    this.activeQuestionForSlicing.set(q); this.isManualSlicerOpen.set(true);
   }
   openManualSlicerForComposer(): void {
     if (shouldRedirectSlicerToAiModal(this.cachedFileSession())) { this.isAiExtractionModalOpen.set(true); return; }
-    this.activeQuestionForSlicing.set(null);
-    this.isManualSlicerOpen.set(true);
+    this.activeQuestionForSlicing.set(null); this.isManualSlicerOpen.set(true);
   }
   onManualSliceSaved(result: ISliceResult): void {
     const q = this.activeQuestionForSlicing();
@@ -480,6 +482,7 @@ export class AssessmentEditorStore {
   }
   hasUnsavedComposerInput = () => this.composer.hasUnsavedComposerInput();
   triggerDraftAutoSave(immediate = false): void {
+    this.hasPendingChanges = true;
     if (this.callbacks?.onTriggerDraftAutoSave) this.callbacks.onTriggerDraftAutoSave(immediate);
     else this.executeDraftAutoSave(immediate);
   }
@@ -511,10 +514,8 @@ export class AssessmentEditorStore {
       editingQuestionId: () => this.editingQuestionId(),
       saveQuestionWithoutPersist: () => this.saveQuestion(false),
       clearTransientOverlays: () => {
-        this.isQuestionDrawerOpen.set(false);
-        this.isExamOptionsOpen.set(false);
-        this.isMathKeyboardOpen.set(false);
-        this.mathKeyboardTarget.set(null);
+        this.isQuestionDrawerOpen.set(false); this.isExamOptionsOpen.set(false);
+        this.isMathKeyboardOpen.set(false); this.mathKeyboardTarget.set(null);
       },
       setEditorError: (msg) => this.editorErrorMessage.set(msg),
       setEditorActiveTab: (tab) => this.editorActiveTab.set(tab),
@@ -523,25 +524,23 @@ export class AssessmentEditorStore {
       onSyncItem: (item) => this.callbacks?.onSyncItem(item),
       onToast: (t) => this.callbacks?.onToast(t),
       onSavedSuccess: (item, regrade) => this.callbacks?.onSavedSuccess(item, regrade),
+      updateServerUpdatedAt: (id, updatedAt) => {
+        const cur = this.activeAssessment();
+        if (cur?.id === id) { const u = { ...cur, updatedAt }; this.activeAssessment.set(u); this.callbacks?.onSyncItem(u); }
+      },
+      markClean: () => (this.hasPendingChanges = false),
       getAutoPersistSub: () => this.autoPersistSub,
-      setAutoPersistSub: (sub) => (this.autoPersistSub = sub)
+      setAutoPersistSub: (sub) => (this.autoPersistSub = sub),
+      getPendingAutoPersistAsm: () => this.pendingAutoPersistAsm,
+      setPendingAutoPersistAsm: (asm) => (this.pendingAutoPersistAsm = asm)
     };
   }
 
-  autoPersistAssessmentToBackend(asm: AssessmentItem): void {
-    runAutoPersistAssessment(this.api, this.draftService, this.getPersistenceHost(), asm);
-  }
-
-  saveAssessmentEditor(): void {
-    runSaveAssessmentEditor(this.api, this.draftService, this.getPersistenceHost());
-  }
-
-  onMathKeyboardValueChange(val: string): void {
-    if (this.composer.applyMathKeyboardValueChange(val)) this.triggerDraftAutoSave(false);
-  }
+  autoPersistAssessmentToBackend = (asm: AssessmentItem) => runAutoPersistAssessment(this.api, this.draftService, this.getPersistenceHost(), asm);
+  saveAssessmentEditor = () => runSaveAssessmentEditor(this.api, this.draftService, this.getPersistenceHost());
+  onMathKeyboardValueChange(val: string): void { if (this.composer.applyMathKeyboardValueChange(val)) this.triggerDraftAutoSave(false); }
   updateOption = (index: number, value: string) => this.composer.updateOption(index, value);
-  updateAcceptedAnswer = (idx: number, eventOrVal: Event | string) =>
-    this.composer.updateAcceptedAnswer(idx, eventOrVal);
+  updateAcceptedAnswer = (idx: number, eventOrVal: Event | string) => this.composer.updateAcceptedAnswer(idx, eventOrVal);
 
   hydrateExtractionSessionForAssessment(asm: AssessmentItem): void {
     hydrateExtractionSessionHelper(

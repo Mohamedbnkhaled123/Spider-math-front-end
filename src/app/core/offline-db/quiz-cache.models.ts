@@ -54,6 +54,7 @@ export interface ActiveQuizRecord {
   uploadedImages: ISolutionImageItem[];
   clientStartedAt: string;
   serverStartedAt?: string;
+  assessmentUpdatedAt?: string | null;
   cachedAt: number;
   lastSavedAt: number;
   isCompleted: boolean;
@@ -105,6 +106,7 @@ export interface AssessmentStartResponse {
   client_started_at?: string;
   server_started_at?: string;
   serverStartedAt?: string;
+  assessmentUpdatedAt?: string | null;
   submissionId?: string;
   attemptNumber?: number;
   idempotencyKey?: string;

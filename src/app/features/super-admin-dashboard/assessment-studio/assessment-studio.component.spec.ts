@@ -891,6 +891,62 @@ describe('AssessmentStudioComponent', () => {
       expect(component.isSaving()).toBeFalse();
     });
 
+    it('should NOT send a blind PATCH when closing the editor without making any changes', () => {
+      component.openEditor(sampleAssessment, 'QUESTIONS');
+      mockHttpClient.patch.calls.reset();
+
+      component.closeEditor();
+
+      expect(mockHttpClient.patch).not.toHaveBeenCalled();
+    });
+
+    it('should ignore stale local drafts older than server updatedAt when reopening editor', () => {
+      const draftSvc = TestBed.inject(AssessmentDraftService);
+      const serverUpdatedAt = '2026-12-22T18:10:00.000Z';
+      const freshServerAsm = {
+        ...sampleAssessment,
+        updatedAt: serverUpdatedAt,
+        questions: [
+          {
+            ...sampleAssessment.questions[0],
+            textAr: 'النسخة الأحدث من السيرفر'
+          }
+        ]
+      };
+      spyOn(draftSvc, 'getDraftSync').and.returnValue({
+        draftId: freshServerAsm.id,
+        assessmentId: freshServerAsm.id,
+        draftType: 'EDIT',
+        titleAr: freshServerAsm.titleAr,
+        titleEn: freshServerAsm.titleEn || '',
+        curriculum: freshServerAsm.curriculum,
+        gradeLevel: freshServerAsm.gradeLevel,
+        term: freshServerAsm.term,
+        calculatorType: 'NONE',
+        durationMinutes: 30,
+        passPercentage: 60,
+        maxAttempts: 1,
+        isScheduled: false,
+        isPlacementTest: false,
+        requiresTeacherReview: false,
+        totalPoints: 5,
+        questions: [
+          {
+            ...sampleAssessment.questions[0],
+            textAr: 'مسودة قديمة جداً يجب تجاهلها'
+          }
+        ],
+        createdAt: new Date('2026-12-22T18:00:00.000Z').getTime(),
+        updatedAt: new Date('2026-12-22T18:00:00.000Z').getTime()
+      });
+      const deleteSpy = spyOn(draftSvc, 'deleteDraft').and.resolveTo();
+
+      component.openEditor(freshServerAsm, 'QUESTIONS');
+
+      expect(component.activeAssessment()?.questions[0].textAr).toBe('النسخة الأحدث من السيرفر');
+      expect(deleteSpy).toHaveBeenCalledWith(freshServerAsm.id);
+    });
+
     it('should successfully update an existing question with a newly uploaded question image and save', () => {
       component.openEditor(sampleAssessment, 'QUESTIONS');
       const targetQ = sampleAssessment.questions[1];
