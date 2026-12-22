@@ -24,6 +24,7 @@ import { getRandomCelebrationPhrase } from '../../../shared/components/celebrati
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
 import { SwrCacheService } from '../../../core/services/swr-cache.service';
 import { hasArabicChars, pickLocalizedLabel } from '../../../core/utils/bilingual-display.util';
+import { formatLocalDateTimeWithZone } from '../../../shared/utils/format-date.util';
 import {
   extractYoutubeVideoId,
   isYoutubeCommunityPost,
@@ -149,16 +150,11 @@ export class SubmissionFeedbackViewerComponent implements OnInit, OnDestroy {
   readonly formattedResultLockedUntil = computed(() => {
     const iso = this.feedback().resultLockedUntil;
     if (!iso) return '';
-    try {
-      const d = new Date(iso);
-      if (isNaN(d.getTime())) return '';
-      return d.toLocaleString(this.langService.isArabic() ? 'ar-EG' : 'en-US', {
-        dateStyle: 'medium',
-        timeStyle: 'short'
-      });
-    } catch {
-      return '';
-    }
+    return formatLocalDateTimeWithZone(iso, this.langService.isArabic(), {
+      includeZone: true,
+      dateStyle: 'medium',
+      timeStyle: 'short'
+    });
   });
 
   readonly canReportIssue = computed(

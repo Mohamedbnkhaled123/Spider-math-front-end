@@ -1,7 +1,9 @@
 import { Injectable, Injector, signal, computed, inject, PLATFORM_ID } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
+import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { SwrCacheService } from '../services/swr-cache.service';
+import { getBrowserTimeZone } from '../../shared/utils/format-date.util';
 
 export type UserRole = 'SUPER_ADMIN' | 'STUDENT' | 'PARENT';
 
@@ -13,6 +15,7 @@ export interface IUserDto {
   readonly phone?: string;
   readonly parent_phone?: string;
   readonly country?: string;
+  readonly timezone?: string | null;
   readonly avatar_url?: string;
   readonly avatarUrl?: string;
   readonly role: UserRole;
@@ -93,7 +96,42 @@ export class AuthService {
       } catch (err) {
         console.error('[AuthService] Failed to save session:', err);
       }
+      this.syncDeviceTimeZone();
     }
+  }
+
+  /**
+   * Silently syncs the user's detected browser IANA timezone with the backend when changed,
+   * so scheduled notifications and deadline alerts always match the user's local device time.
+   */
+  syncDeviceTimeZone(): void {
+    if (!isPlatformBrowser(this.platformId)) return;
+    const user = this.currentUser();
+    const token = this.currentToken();
+    if (!user?._id || !token || this.isPendingDeviceApproval()) return;
+
+    const detectedTz = getBrowserTimeZone();
+    if (!detectedTz || user.timezone === detectedTz) return;
+
+    const syncKey = `sm_tz_synced_${user._id}_${detectedTz}`;
+    try {
+      if (sessionStorage.getItem(syncKey) === '1') return;
+      sessionStorage.setItem(syncKey, '1');
+    } catch {
+      // Proceed even if sessionStorage is restricted
+    }
+
+    const http = this.injector.get(HttpClient, null);
+    if (!http) return;
+
+    http.patch('/api/v1/auth/timezone', { timezone: detectedTz }).subscribe({
+      next: () => this.updateCurrentUser({ timezone: detectedTz }),
+      error: () => {
+        try {
+          sessionStorage.removeItem(syncKey);
+        } catch {}
+      }
+    });
   }
 
   /**

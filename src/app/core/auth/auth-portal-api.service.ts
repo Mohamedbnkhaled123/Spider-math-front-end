@@ -21,6 +21,7 @@ export interface IAuthUserResponseDto {
   readonly parentPhone?: string;
   readonly parent_phone?: string;
   readonly country?: string;
+  readonly timezone?: string | null;
   readonly governorate?: string;
   readonly curriculum?: string;
   readonly grade_level?: string;

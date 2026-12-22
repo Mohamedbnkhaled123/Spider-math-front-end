@@ -14,6 +14,7 @@ import { MathFormulaComponent } from '../../../../shared/components/math-formula
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
 import { pickLocalizedLabel } from '../../../../core/utils/bilingual-display.util';
 import { isYoutubeCommunityPost } from '../../../../core/utils/youtube-url.util';
+import { formatLocalDateTimeWithZone } from '../../../../shared/utils/format-date.util';
 import {
   AssessmentCategoryType,
   ChildSubmissionSummary,
@@ -205,16 +206,10 @@ export class ChildSubmissionsReportComponent {
   }
 
   formatRevealTime(iso?: string | null): string {
-    if (!iso) return '';
-    try {
-      const d = new Date(iso);
-      if (isNaN(d.getTime())) return '';
-      return d.toLocaleString(this.langService.isArabic() ? 'ar-EG' : 'en-US', {
-        dateStyle: 'medium',
-        timeStyle: 'short'
-      });
-    } catch {
-      return '';
-    }
+    return formatLocalDateTimeWithZone(iso, this.langService.isArabic(), {
+      includeZone: true,
+      dateStyle: 'medium',
+      timeStyle: 'short'
+    });
   }
 }

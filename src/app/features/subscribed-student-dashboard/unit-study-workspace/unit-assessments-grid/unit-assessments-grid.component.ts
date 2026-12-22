@@ -9,6 +9,7 @@ import { CommonModule } from '@angular/common';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
 import { pickLocalizedLabel } from '../../../../core/utils/bilingual-display.util';
+import { formatLocalDateTimeWithZone } from '../../../../shared/utils/format-date.util';
 import { UnitAssessmentItem } from '../unit-study-workspace.models';
 import {
   AssessmentActionCtaComponent,
@@ -37,13 +38,7 @@ export class UnitAssessmentsGridComponent {
   }
 
   formatScheduleDateTime(iso?: string | null): string {
-    if (!iso) return '';
-    const parsed = new Date(iso);
-    if (Number.isNaN(parsed.getTime())) return iso;
-    return parsed.toLocaleString(this.langService.isArabic() ? 'ar-EG' : 'en-US', {
-      dateStyle: 'short',
-      timeStyle: 'short'
-    });
+    return formatLocalDateTimeWithZone(iso, this.langService.isArabic(), { includeZone: true });
   }
 
   onStartRequested(req: IAssessmentStartRequest): void {

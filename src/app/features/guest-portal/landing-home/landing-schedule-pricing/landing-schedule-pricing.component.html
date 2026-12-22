@@ -14,6 +14,14 @@
         <p class="mt-3 text-sm sm:text-base text-text-secondary">
           {{ scheduleCopy().subtitle }}
         </p>
+        <div class="mt-3 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-card border border-surface-border text-[11px] font-bold text-text-muted">
+          <app-icon name="clock" [size]="12" className="text-cyan-600 dark:text-cyan-400" />
+          <span>
+            {{ langService.isArabic()
+              ? ('المواعيد معروضة تلقائياً حسب توقيت جهازك (' + localTimeZoneLabel() + ')')
+              : ('Times shown automatically in your local time (' + localTimeZoneLabel() + ')') }}
+          </span>
+        </div>
       </div>
 
       <!-- Desktop Schedule Table -->
@@ -32,7 +40,7 @@
               <tr class="hover:bg-surface-bg/50 transition-colors">
                 <td class="py-3.5 px-4 font-bold text-text-primary">{{ sched.gradeLevel }}</td>
                 <td class="py-3.5 px-4 text-text-secondary">{{ langService.isArabic() ? sched.dayOfWeekAr : sched.dayOfWeekEn }}</td>
-                <td class="py-3.5 px-4 text-cyan-600 dark:text-cyan-400 font-numeric font-bold">{{ sched.timeSlot || '—' }}</td>
+                <td class="py-3.5 px-4 text-cyan-600 dark:text-cyan-400 font-numeric font-bold">{{ formatScheduleTimeSlot(sched.timeSlot) }}</td>
                 <td class="py-3.5 px-4">
                   <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-cyan-500/15 text-cyan-800 dark:text-cyan-300">
                     {{ langService.isArabic() ? (sched.lectureTitleAr || sched.lectureSubject || 'محاضرة') : (sched.lectureTitleEn || sched.lectureSubject || 'Lecture') }}
@@ -51,7 +59,7 @@
             <div class="flex items-center justify-between pb-2 border-b border-surface-border/60">
               <span class="font-bold text-text-primary text-sm">{{ sched.gradeLevel }}</span>
               <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-brand-primary/10 text-brand-primary font-numeric">
-                {{ sched.timeSlot || '—' }}
+                {{ formatScheduleTimeSlot(sched.timeSlot) }}
               </span>
             </div>
             <div class="flex items-center justify-between text-xs text-text-secondary">

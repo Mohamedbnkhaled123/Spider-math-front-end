@@ -108,6 +108,7 @@ export class AppComponent implements OnInit, OnDestroy {
           this.speedInsightsTimer = null;
           this.ngZone.run(() => {
             initSpeedInsights();
+            this.authService.syncDeviceTimeZone();
           });
         }, 2500);
       };

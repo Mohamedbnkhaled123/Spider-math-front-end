@@ -1,4 +1,5 @@
 import { sanitizeEnglishText as cleanEnglishText } from '../../../core/utils/bilingual-display.util';
+import { formatLocalDateTimeWithZone } from '../../../shared/utils/format-date.util';
 import {
   EnrolledUnitSummary,
   StudentCompletedGradeItem,
@@ -199,15 +200,15 @@ function mapDueQuizItem(
         dueDateAr = `ينتهي خلال ${hoursLeft} ساعة`;
         dueDateEn = `Ends in ${hoursLeft}h`;
       } else {
-        dueDateAr = `متاح حتى ${untilDate.toLocaleDateString('ar-EG')}`;
-        dueDateEn = `Available until ${untilDate.toLocaleDateString('en-US')}`;
+        dueDateAr = `متاح حتى ${formatLocalDateTimeWithZone(asm.available_until, true, { includeZone: true })}`;
+        dueDateEn = `Available until ${formatLocalDateTimeWithZone(asm.available_until, false, { includeZone: true })}`;
       }
     }
     if (asm.available_from) {
       const fromDate = new Date(asm.available_from);
       if (now < fromDate) {
-        dueDateAr = `يبدأ: ${fromDate.toLocaleDateString('ar-EG')} ${fromDate.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })}`;
-        dueDateEn = `Starts: ${fromDate.toLocaleDateString('en-US')} ${fromDate.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}`;
+        dueDateAr = `يبدأ: ${formatLocalDateTimeWithZone(asm.available_from, true, { includeZone: true })}`;
+        dueDateEn = `Starts: ${formatLocalDateTimeWithZone(asm.available_from, false, { includeZone: true })}`;
         canStart = false;
         statusNote = 'لم يحن موعد الكويز';
         statusNoteEn = 'Not open yet';

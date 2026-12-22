@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, inject, input, output } from '@angular/core';
+import { Component, ChangeDetectionStrategy, computed, inject, input, output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
@@ -9,6 +9,10 @@ import {
   hasItemDiscount,
   getItemDiscountPercentage
 } from '../../../../core/utils/unit-pricing.util';
+import {
+  convertCairoTimeSlotToLocal,
+  getLocalTimeZoneLabel
+} from '../../../../shared/utils/format-date.util';
 import { ILandingSectionHeaderCopy } from '../landing-cms-copy.util';
 
 @Component({
@@ -32,6 +36,14 @@ export class LandingSchedulePricingComponent {
   readonly selectedTerm = input<AcademicTermCode>('TERM_1');
 
   readonly whatsappRequested = output<void>();
+
+  readonly localTimeZoneLabel = computed(() =>
+    getLocalTimeZoneLabel(this.langService.isArabic())
+  );
+
+  formatScheduleTimeSlot(timeSlot?: string | null): string {
+    return convertCairoTimeSlotToLocal(timeSlot, this.langService.isArabic()).text;
+  }
 
   hasPackageDiscount(pkg: IPricingPackage): boolean {
     return hasItemDiscount(pkg);
