@@ -9,6 +9,7 @@ import {
 import { EssayGradeRequest } from '../submission-answers-inspector-modal/submission-answers-inspector-modal.component';
 import { GradingSubmissionsService } from './grading-submissions.service';
 import {
+  buildCustomMistakeCasesPayload,
   buildGradedEssayAnswersPayload,
   recalculateSubmissionTotalsForApproval,
   resolveEssayDecisionPoints
@@ -40,6 +41,7 @@ export class GradingCanvasInspectorStore {
   readonly selectedSubmissionForReview = signal<AllQuizSubmissionItem | null>(null);
   readonly isApprovingId = signal<string | null>(null);
   readonly isSavingTeacherNote = signal<boolean>(false);
+  readonly savingQuestionNoteId = signal<string | null>(null);
   readonly pendingApprovalSubmission = signal<AllQuizSubmissionItem | null>(null);
   readonly editingFinalScoreSubmission = signal<AllQuizSubmissionItem | null>(null);
   readonly editedFinalScoreInput = signal<number>(0);
@@ -134,7 +136,7 @@ export class GradingCanvasInspectorStore {
       essay_manual_score: sub.essayManualScore,
       essay_answers: buildGradedEssayAnswersPayload(sub.answers),
       teacher_feedback_notes: sub.teacherFeedbackNotes || '',
-      custom_mistake_cases: [],
+      custom_mistake_cases: buildCustomMistakeCasesPayload(sub),
       publish: false
     };
 
@@ -375,7 +377,7 @@ export class GradingCanvasInspectorStore {
       essay_manual_score: sub.essayManualScore || 0,
       essay_answers: buildGradedEssayAnswersPayload(sub.answers),
       teacher_feedback_notes: updatedNote,
-      custom_mistake_cases: [],
+      custom_mistake_cases: buildCustomMistakeCasesPayload(sub),
       publish: false,
       preserve_final_score: Boolean(sub.isFinalScoreOverridden)
     };
@@ -403,6 +405,54 @@ export class GradingCanvasInspectorStore {
           text:
             err?.error?.message ||
             (this.langService.isArabic() ? 'تعذر حفظ الملاحظة. أعد المحاولة.' : 'Failed to save teacher note.'),
+          type: 'error'
+        });
+      }
+    });
+  }
+
+  updateQuestionTeacherNote(sub: AllQuizSubmissionItem, questionId: string, note: string): void {
+    const target = (sub.answers || []).find((a) => a.questionId === questionId);
+    if (target) {
+      target.teacherNote = note;
+    }
+  }
+
+  saveQuestionTeacherNote(sub: AllQuizSubmissionItem, question: QuestionAnswerDetail): void {
+    const qId = question.questionId || '';
+    if (!sub || !qId || sub.status === 'IN_PROGRESS' || this.savingQuestionNoteId() === qId) return;
+    const trimmed = (question.teacherNote || '').trim();
+    question.teacherNote = trimmed;
+    this.savingQuestionNoteId.set(qId);
+    const payload = {
+      essay_manual_score: sub.essayManualScore || 0,
+      essay_answers: buildGradedEssayAnswersPayload(sub.answers),
+      teacher_feedback_notes: (sub.teacherFeedbackNotes || '').trim(),
+      custom_mistake_cases: buildCustomMistakeCasesPayload(sub),
+      publish: false,
+      preserve_final_score: Boolean(sub.isFinalScoreOverridden)
+    };
+    this.gradingApi.gradeSubmission(sub.id, payload).subscribe({
+      next: () => {
+        this.savingQuestionNoteId.set(null);
+        this.selectedSubmissionForReview.set({ ...sub });
+        this.submissionsStore.allSubmissions.update((list) =>
+          list.map((item) => (item.id === sub.id ? { ...sub } : item))
+        );
+        this.gradingApi.updateCachedSubmissions(this.submissionsStore.allSubmissions());
+        this.callbacks.onToast({
+          text: trimmed
+            ? (this.langService.isArabic() ? 'تم حفظ ملاحظة المعلمة على السؤال بنجاح' : 'Question note saved successfully')
+            : (this.langService.isArabic() ? 'تم مسح ملاحظة السؤال بنجاح' : 'Question note cleared successfully'),
+          type: 'success'
+        });
+      },
+      error: (err) => {
+        this.savingQuestionNoteId.set(null);
+        this.callbacks.onToast({
+          text:
+            err?.error?.message ||
+            (this.langService.isArabic() ? 'تعذر حفظ ملاحظة السؤال. أعد المحاولة.' : 'Failed to save question note.'),
           type: 'error'
         });
       }

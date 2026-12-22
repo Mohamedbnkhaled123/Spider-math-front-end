@@ -387,6 +387,67 @@
                 }
               </div>
             }
+
+            <!-- Per-Question Teacher Note (Shown immediately on wrong/incomplete questions, expandable on correct questions) -->
+            @if (item.status !== 'IN_PROGRESS' && q.questionId) {
+              @if (shouldShowQuestionNoteEditor(item.id, q)) {
+                <div
+                  class="mt-2 p-3 rounded-xl border space-y-2"
+                  [class.bg-amber-500/5]="isQuestionWrongOrIncomplete(q)"
+                  [class.border-amber-500/30]="isQuestionWrongOrIncomplete(q)"
+                  [class.bg-surface-card]="!isQuestionWrongOrIncomplete(q)"
+                  [class.border-surface-border]="!isQuestionWrongOrIncomplete(q)"
+                  data-testid="question-teacher-note-box"
+                >
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <label class="text-[11px] font-bold flex items-center gap-1.5" [class.text-amber-700]="isQuestionWrongOrIncomplete(q)" [class.dark:text-amber-300]="isQuestionWrongOrIncomplete(q)" [class.text-text-primary]="!isQuestionWrongOrIncomplete(q)">
+                      <app-icon name="edit" [size]="13" />
+                      <span>
+                        {{ isQuestionWrongOrIncomplete(q)
+                          ? (langService.isArabic() ? 'ملاحظة المعلمة على هذا الخطأ (تظهر للطالب مع السؤال الخاطئ):' : 'Teacher Note on Mistake (Shown with Wrong Questions):')
+                          : (langService.isArabic() ? 'ملاحظة المعلمة على هذا السؤال:' : 'Teacher Note on This Question:') }}
+                      </span>
+                    </label>
+                    <button
+                      type="button"
+                      (click)="emitSaveQuestionNote(item, q)"
+                      [disabled]="savingQuestionNoteId() === q.questionId"
+                      data-testid="save-question-note-btn"
+                      class="px-2.5 py-1 rounded-lg bg-brand-primary hover:bg-brand-primary-hover text-white text-[11px] font-bold disabled:opacity-50 transition-all cursor-pointer inline-flex items-center gap-1"
+                    >
+                      <app-icon name="check" [size]="12" />
+                      <span>
+                        {{ savingQuestionNoteId() === q.questionId
+                          ? (langService.isArabic() ? 'جاري الحفظ...' : 'Saving...')
+                          : (langService.isArabic() ? 'حفظ الملاحظة' : 'Save Note') }}
+                      </span>
+                    </button>
+                  </div>
+                  <textarea
+                    rows="2"
+                    maxlength="1000"
+                    [value]="q.teacherNote || ''"
+                    (input)="onQuestionNoteInput(item, q, $any($event.target).value)"
+                    (keydown.control.enter)="emitSaveQuestionNote(item, q)"
+                    data-testid="question-teacher-note-input"
+                    [placeholder]="langService.isArabic() ? 'اكتبي توجيهاً أو شرحاً لسبب الخطأ يظهر للطالب مع هذا السؤال...' : 'Write guidance explaining this mistake for the student...'"
+                    class="w-full rounded-xl border border-surface-border bg-surface-card px-3 py-1.5 text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-brand-primary/40 resize-y"
+                  ></textarea>
+                </div>
+              } @else {
+                <div class="pt-1">
+                  <button
+                    type="button"
+                    (click)="expandQuestionNoteEditor(item.id, q.questionId)"
+                    data-testid="expand-question-note-btn"
+                    class="inline-flex items-center gap-1 text-[11px] font-bold text-text-muted hover:text-brand-primary transition-colors cursor-pointer"
+                  >
+                    <app-icon name="edit" [size]="12" />
+                    <span>{{ langService.isArabic() ? '+ إضافة ملاحظة على هذا السؤال' : '+ Add Note on This Question' }}</span>
+                  </button>
+                </div>
+              }
+            }
           </div>
         }
 

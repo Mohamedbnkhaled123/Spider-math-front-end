@@ -29,4 +29,26 @@ describe('FeedbackQuestionReviewListComponent', () => {
     expect(() => fixture.detectChanges()).not.toThrow();
     expect(fixture.nativeElement).toBeTruthy();
   });
+
+  it('should display teacher note prominently on wrong questions in MISTAKES_ONLY tab', () => {
+    fixture.componentRef.setInput('activeReviewTab', 'MISTAKES_ONLY');
+    fixture.componentRef.setInput('customMistakeCases', [
+      {
+        questionId: 'q-1',
+        questionOrder: 1,
+        questionPromptText: 'أوجد قيمة س',
+        studentTextAnswer: '3',
+        correctAnswerText: '5',
+        teacherNote: 'انتبه لعكس الإشارة عند النقل للطرف الآخر',
+        errorNote: 'انتبه لعكس الإشارة عند النقل للطرف الآخر',
+        youtubeSolutionUrl: null
+      }
+    ]);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const noteBox = el.querySelector('[data-testid="mistake-teacher-note-display"]');
+    expect(noteBox).toBeTruthy();
+    expect(noteBox?.textContent).toContain('انتبه لعكس الإشارة عند النقل للطرف الآخر');
+  });
 });

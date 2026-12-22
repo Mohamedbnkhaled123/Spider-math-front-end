@@ -206,14 +206,40 @@ export function resolveEssayDecisionPoints(
 
 export function buildGradedEssayAnswersPayload(
   answers: QuestionAnswerDetail[]
-): Array<{ question_id: string; points_earned: number; decision: string }> {
+): Array<{ question_id: string; points_earned: number; decision: string; teacher_note: string }> {
   return (answers || [])
     .filter((a) => a.questionType === 'ESSAY_PHOTO' && a.questionId && !a.isPendingManualGrading)
     .map((a) => ({
       question_id: a.questionId!,
       points_earned: a.pointsEarned,
-      decision: a.gradingDecision || 'ZERO'
+      decision: a.gradingDecision || 'ZERO',
+      teacher_note: (a.teacherNote || '').trim()
     }));
+}
+
+export function buildCustomMistakeCasesPayload(
+  sub: AllQuizSubmissionItem
+): Array<{ question_id?: string; error_note: string; youtube_solution_url: string | null }> {
+  const perQuestion = (sub.answers || [])
+    .filter((a) => {
+      const hasNote = Boolean((a.teacherNote || '').trim());
+      const hasUrl = Boolean((a.youtubeSolutionUrl || '').trim());
+      return Boolean(a.questionId) && (hasNote || hasUrl);
+    })
+    .map((a) => ({
+      question_id: a.questionId!,
+      error_note: (a.teacherNote || '').trim(),
+      youtube_solution_url: a.youtubeSolutionUrl?.trim() || null
+    }));
+
+  const unlinked = (sub.unlinkedCustomMistakes || [])
+    .filter((m) => Boolean((m.errorNote || '').trim() || (m.youtubeSolutionUrl || '').trim()))
+    .map((m) => ({
+      error_note: (m.errorNote || '').trim(),
+      youtube_solution_url: m.youtubeSolutionUrl?.trim() || null
+    }));
+
+  return [...perQuestion, ...unlinked];
 }
 
 export function recalculateSubmissionTotalsForApproval(sub: AllQuizSubmissionItem): void {

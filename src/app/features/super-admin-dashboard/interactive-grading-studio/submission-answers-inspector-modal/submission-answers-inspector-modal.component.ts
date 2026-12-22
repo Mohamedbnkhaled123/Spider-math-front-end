@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
 import { MathFormulaComponent } from '../../../../shared/components/math-formula/math-formula.component';
@@ -9,8 +9,16 @@ import {
   getAssessmentTypeBadge
 } from '../interactive-grading-studio.models';
 
-import type { EssayGradeRequest } from './submission-answers-inspector-modal.models';
-export type { EssayGradeRequest } from './submission-answers-inspector-modal.models';
+import type {
+  EssayGradeRequest,
+  QuestionNoteChangeRequest,
+  QuestionNoteSaveRequest
+} from './submission-answers-inspector-modal.models';
+export type {
+  EssayGradeRequest,
+  QuestionNoteChangeRequest,
+  QuestionNoteSaveRequest
+} from './submission-answers-inspector-modal.models';
 
 @Component({
   selector: 'app-submission-answers-inspector-modal',
@@ -26,6 +34,7 @@ export class SubmissionAnswersInspectorModalComponent {
   readonly isOpen = input.required<boolean>();
   readonly submission = input<AllQuizSubmissionItem | null>(null);
   readonly isSavingTeacherNote = input<boolean>(false);
+  readonly savingQuestionNoteId = input<string | null>(null);
   readonly isApprovingId = input<string | null>(null);
 
   // Fullscreen Image Lightbox Preview State
@@ -35,6 +44,8 @@ export class SubmissionAnswersInspectorModalComponent {
 
   readonly closeRequested = output<void>();
   readonly gradeEssayRequested = output<EssayGradeRequest>();
+  readonly questionNoteChanged = output<QuestionNoteChangeRequest>();
+  readonly saveQuestionNoteRequested = output<QuestionNoteSaveRequest>();
   readonly imagePreviewRequested = output<string>();
   readonly teacherNoteChanged = output<string>();
   readonly saveTeacherNoteRequested = output<AllQuizSubmissionItem>();
@@ -46,8 +57,42 @@ export class SubmissionAnswersInspectorModalComponent {
   readonly previewZoomOutRequested = output<void>();
   readonly previewRotateRequested = output<void>();
 
+  private readonly expandedNoteKeys = signal<Set<string>>(new Set());
+
   getTypeBadge(type?: 'QUIZ' | 'EXAM' | 'HOMEWORK') {
     return getAssessmentTypeBadge(type, this.langService.isArabic());
+  }
+
+  isQuestionWrongOrIncomplete(q: QuestionAnswerDetail): boolean {
+    if (q.questionType === 'ESSAY_PHOTO') {
+      return Boolean(q.isPendingManualGrading) || (Number(q.pointsEarned) || 0) < (Number(q.points) || 1);
+    }
+    return !q.isCorrect;
+  }
+
+  shouldShowQuestionNoteEditor(submissionId: string, q: QuestionAnswerDetail): boolean {
+    if (this.isQuestionWrongOrIncomplete(q)) return true;
+    if (Boolean(q.teacherNote?.trim())) return true;
+    return this.expandedNoteKeys().has(`${submissionId}:${q.questionId || ''}`);
+  }
+
+  expandQuestionNoteEditor(submissionId: string, questionId?: string): void {
+    if (!questionId) return;
+    const key = `${submissionId}:${questionId}`;
+    this.expandedNoteKeys.update((prev) => {
+      const next = new Set(prev);
+      next.add(key);
+      return next;
+    });
+  }
+
+  onQuestionNoteInput(submission: AllQuizSubmissionItem, question: QuestionAnswerDetail, value: string): void {
+    if (!question.questionId) return;
+    this.questionNoteChanged.emit({ submission, questionId: question.questionId, note: value });
+  }
+
+  emitSaveQuestionNote(submission: AllQuizSubmissionItem, question: QuestionAnswerDetail): void {
+    this.saveQuestionNoteRequested.emit({ submission, question });
   }
 
   emitGrade(

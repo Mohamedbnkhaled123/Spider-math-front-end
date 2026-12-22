@@ -334,6 +334,7 @@ export class SubmissionFeedbackViewerComponent implements OnInit, OnDestroy {
         studentTextAnswer: m.studentTextAnswer ?? m.studentAnswerText ?? '',
         correctAnswerText: m.correctAnswerText || '',
         modelAnswerText: m.modelAnswerText || '',
+        teacherNote: m.teacherNote || null,
         errorNote: m.errorNote || '',
         youtubeSolutionUrl: m.youtubeSolutionUrl || null
       })),

@@ -6,3 +6,14 @@ export interface EssayGradeRequest {
   decision: 'FULL' | 'HALF' | 'ZERO' | 'CUSTOM';
   customScore?: number;
 }
+
+export interface QuestionNoteChangeRequest {
+  submission: AllQuizSubmissionItem;
+  questionId: string;
+  note: string;
+}
+
+export interface QuestionNoteSaveRequest {
+  submission: AllQuizSubmissionItem;
+  question: QuestionAnswerDetail;
+}

@@ -354,6 +354,19 @@
               </div>
             }
 
+            <!-- Teacher Note on Mistake (if added during grading) -->
+            @if (item.teacherNote; as tNote) {
+              <div class="p-4 rounded-2xl bg-amber-500/5 border border-amber-500/25 space-y-1" data-testid="mistake-retake-teacher-note">
+                <div class="flex items-center gap-1.5 text-xs font-black text-amber-700 dark:text-amber-300">
+                  <app-icon name="shield" [size]="14" />
+                  <span>{{ langService.isArabic() ? 'ملاحظة المعلمة على هذا السؤال:' : 'Teacher Note on This Question:' }}</span>
+                </div>
+                <div class="text-xs sm:text-sm text-text-primary leading-relaxed whitespace-pre-line">
+                  <app-math-formula [text]="tNote" />
+                </div>
+              </div>
+            }
+
             <!-- Step-by-Step Model Answer -->
             <div class="p-4 rounded-2xl bg-brand-primary/5 border border-brand-primary/20 space-y-2">
               <div class="flex items-center gap-1.5 text-xs font-black text-brand-primary">

@@ -289,12 +289,12 @@
 
           <!-- Teacher Note on Question -->
           @if (q.teacherNote) {
-            <div class="p-4 rounded-2xl bg-brand-primary/5 border border-brand-primary/20 space-y-1">
+            <div class="p-4 rounded-2xl bg-brand-primary/5 border border-brand-primary/20 space-y-1" data-testid="question-teacher-note-display">
               <span class="text-[11px] font-bold text-brand-primary dark:text-brand-accent flex items-center gap-1.5">
                 <app-icon name="shield" [size]="13" />
                 <span>{{ langService.isArabic() ? 'ملاحظة المعلمة:' : 'Teacher Note:' }}</span>
               </span>
-              <div class="text-xs text-text-primary leading-relaxed font-medium">
+              <div class="text-xs text-text-primary leading-relaxed font-medium whitespace-pre-line">
                 <app-math-formula [text]="q.teacherNote" />
               </div>
             </div>
@@ -432,7 +432,7 @@
         </div>
 
         <div class="space-y-4">
-          @for (mistake of customMistakeCases(); track mistake.questionOrder) {
+          @for (mistake of customMistakeCases(); track (mistake.questionId || mistake.questionOrder || $index)) {
             <div class="p-6 rounded-3xl border border-surface-border bg-surface-card shadow-sm space-y-4">
               <div class="flex items-center justify-between pb-3 border-b border-surface-border">
                 <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-feedback-danger/10 text-feedback-danger">
@@ -499,12 +499,22 @@
               }
 
               <!-- Teacher Note Box -->
-              @if (mistake.errorNote) {
+              @if (mistake.teacherNote; as tNote) {
+                <div class="p-4 rounded-2xl bg-brand-primary/5 border border-brand-primary/25 space-y-1" data-testid="mistake-teacher-note-display">
+                  <span class="text-[11px] font-black text-brand-primary dark:text-brand-accent flex items-center gap-1.5">
+                    <app-icon name="shield" [size]="13" />
+                    <span>{{ langService.isArabic() ? 'ملاحظة المعلمة:' : 'Teacher Note:' }}</span>
+                  </span>
+                  <div class="text-xs text-text-primary leading-relaxed font-medium whitespace-pre-line">
+                    <app-math-formula [text]="tNote" />
+                  </div>
+                </div>
+              } @else if (mistake.errorNote) {
                 <div class="p-4 rounded-2xl bg-surface-bg border border-surface-border">
                   <span class="text-[11px] font-bold text-brand-secondary block mb-1">
-                    {{ langService.isArabic() ? 'توجيه وملاحظة المعلمة:' : 'Teacher Guidance:' }}
+                    {{ langService.isArabic() ? 'ملخص التصحيح:' : 'Grading Summary:' }}
                   </span>
-                  <div class="text-xs text-text-secondary leading-relaxed">
+                  <div class="text-xs text-text-secondary leading-relaxed whitespace-pre-line">
                     <app-math-formula [text]="mistake.errorNote" />
                   </div>
                 </div>

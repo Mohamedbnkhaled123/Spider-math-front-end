@@ -35,6 +35,8 @@ export interface QuestionAnswerDetail {
   studentSolutionImages?: ISolutionImageItem[];
   imageUrl?: string | null;
   uploadedImageUrl?: string | null;
+  teacherNote?: string;
+  youtubeSolutionUrl?: string | null;
 }
 
 export interface AllQuizSubmissionItem {
@@ -72,6 +74,7 @@ export interface AllQuizSubmissionItem {
   essayAnswers?: Array<{ question_id: string; points_earned: number; decision?: 'FULL' | 'HALF' | 'ZERO' | 'CUSTOM' }>;
   homeworkImages?: ISolutionImageItem[];
   teacherFeedbackNotes?: string;
+  unlinkedCustomMistakes?: Array<{ errorNote: string; youtubeSolutionUrl?: string | null }>;
   hiddenFromTeacher?: boolean;
 }
 

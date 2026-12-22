@@ -328,6 +328,18 @@
                 <div class="text-sm font-bold text-text-primary leading-relaxed line-clamp-3">
                   <app-math-formula [text]="item.questionText" />
                 </div>
+
+                @if (item.teacherNote; as tNote) {
+                  <div class="p-3 rounded-xl bg-brand-primary/5 border border-brand-primary/25 space-y-1" data-testid="mistake-bank-teacher-note">
+                    <span class="text-[11px] font-black text-brand-primary dark:text-brand-accent flex items-center gap-1.5">
+                      <app-icon name="shield" [size]="12" />
+                      <span>{{ langService.isArabic() ? 'ملاحظة المعلمة:' : 'Teacher Note:' }}</span>
+                    </span>
+                    <div class="text-xs text-text-primary leading-relaxed whitespace-pre-line">
+                      <app-math-formula [text]="tNote" />
+                    </div>
+                  </div>
+                }
               </div>
 
               <div class="flex items-center justify-between gap-2 pt-3 border-t border-surface-border/70 text-[11px] text-text-muted">

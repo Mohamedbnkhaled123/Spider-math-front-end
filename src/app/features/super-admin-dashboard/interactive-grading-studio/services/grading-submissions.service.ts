@@ -67,6 +67,22 @@ export function mapRawSubmissions(rawList: any[]): AllQuizSubmissionItem[] {
     const essayLookup = new Map<string, any>(
       (s.essay_answers || []).map((a: any) => [a.question_id?.toString() || a.question_id, a])
     );
+    const customMistakeLookup = new Map<string, { errorNote: string; youtubeSolutionUrl: string | null }>();
+    const unlinkedCustomMistakes: Array<{ errorNote: string; youtubeSolutionUrl?: string | null }> = [];
+    for (const c of s.custom_mistake_cases || []) {
+      const note = typeof c?.error_note === 'string' ? c.error_note.trim() : '';
+      const ytUrl = typeof c?.youtube_solution_url === 'string' && c.youtube_solution_url.trim()
+        ? c.youtube_solution_url.trim()
+        : null;
+      const qKey = c?.question_id?.toString?.() || (typeof c?.question_id === 'string' ? c.question_id : '');
+      if (qKey) {
+        if (!customMistakeLookup.has(qKey)) {
+          customMistakeLookup.set(qKey, { errorNote: note, youtubeSolutionUrl: ytUrl });
+        }
+      } else if (note || ytUrl) {
+        unlinkedCustomMistakes.push({ errorNote: note, youtubeSolutionUrl: ytUrl });
+      }
+    }
     const imagesList: Array<{ question_id?: string; image_url: string; rotation_deg?: number }> =
       s.uploaded_solution_imgs || [];
 
@@ -104,6 +120,7 @@ export function mapRawSubmissions(rawList: any[]): AllQuizSubmissionItem[] {
 
       if (qType === 'MCQ') {
         const ans = mcqLookup.get(qId);
+        const customMeta = customMistakeLookup.get(qId);
         const isCorrect = ans ? !!ans.is_correct : false;
         const pointsEarned = ans ? ans.points_earned ?? (isCorrect ? points : 0) : 0;
         return {
@@ -119,12 +136,15 @@ export function mapRawSubmissions(rawList: any[]): AllQuizSubmissionItem[] {
             ? q.options.map((opt: any) => (typeof opt === 'string' ? opt : opt.text_ar || opt.text || ''))
             : [],
           imageUrl: q.question_image_url || q.questionImageUrl || null,
-          uploadedImageUrl: null
+          uploadedImageUrl: null,
+          teacherNote: customMeta?.errorNote || '',
+          youtubeSolutionUrl: customMeta?.youtubeSolutionUrl || null
         };
       }
 
       if (qType === 'INPUT_TEXT') {
         const ans = textLookup.get(qId) || (s.text_answers && s.text_answers[idx]);
+        const customMeta = customMistakeLookup.get(qId);
         const studentText = ans?.text_answer || (typeof ans === 'string' ? ans : '');
         const accepted = Array.isArray(q.accepted_answers)
           ? q.accepted_answers
@@ -155,7 +175,9 @@ export function mapRawSubmissions(rawList: any[]): AllQuizSubmissionItem[] {
           acceptedAnswers: accepted,
           modelAnswerText: modelAns || (accepted.length > 0 ? accepted.join(' / ') : ''),
           imageUrl: q.question_image_url || q.questionImageUrl || null,
-          uploadedImageUrl: null
+          uploadedImageUrl: null,
+          teacherNote: customMeta?.errorNote || '',
+          youtubeSolutionUrl: customMeta?.youtubeSolutionUrl || null
         };
       }
 
@@ -207,6 +229,9 @@ export function mapRawSubmissions(rawList: any[]): AllQuizSubmissionItem[] {
         gradingDecision = pointsEarned >= points ? 'FULL' : pointsEarned > 0 ? 'HALF' : 'ZERO';
       }
 
+      const customMeta = customMistakeLookup.get(qId);
+      const essayNote = typeof essayAns?.teacher_note === 'string' ? essayAns.teacher_note.trim() : '';
+
       return {
         questionId: qId,
         questionText: q.question_text || `السؤال ${idx + 1}`,
@@ -218,7 +243,9 @@ export function mapRawSubmissions(rawList: any[]): AllQuizSubmissionItem[] {
         gradingDecision,
         studentSolutionImages: matchingImages,
         imageUrl: q.question_image_url || null,
-        uploadedImageUrl: matchingImages[0]?.imageUrl || null
+        uploadedImageUrl: matchingImages[0]?.imageUrl || null,
+        teacherNote: customMeta?.errorNote || essayNote || '',
+        youtubeSolutionUrl: customMeta?.youtubeSolutionUrl || null
       };
     });
 
@@ -300,6 +327,7 @@ export function mapRawSubmissions(rawList: any[]): AllQuizSubmissionItem[] {
         rotationDeg: Number(img.rotation_deg ?? img.rotationDeg ?? 0) || 0
       })),
       teacherFeedbackNotes: s.teacher_feedback_notes || '',
+      unlinkedCustomMistakes,
       hiddenFromTeacher: !!s.hidden_from_teacher
     };
   });

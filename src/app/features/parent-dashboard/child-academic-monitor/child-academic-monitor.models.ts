@@ -65,7 +65,12 @@ export interface ChildSubmissionSummary {
   isResultLocked?: boolean;
   resultLockedUntil?: string | null;
   teacherNote?: string;
-  mistakeCases: Array<Pick<IBaseQuestionMistake, 'questionOrder' | 'errorNote' | 'youtubeSolutionUrl'>>;
+  mistakeCases: Array<
+    Pick<IBaseQuestionMistake, 'questionOrder' | 'errorNote' | 'youtubeSolutionUrl'> & {
+      questionId?: string | null;
+      teacherNote?: string | null;
+    }
+  >;
 }
 
 export interface ChildAcademicReport {

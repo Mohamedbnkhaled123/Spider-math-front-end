@@ -33,6 +33,8 @@ import { SubmissionFilterableItem } from './services/grading-submissions-aggrega
 import { SubmissionsFeedViewsComponent } from './submissions-feed-views/submissions-feed-views.component';
 import {
   EssayGradeRequest,
+  QuestionNoteChangeRequest,
+  QuestionNoteSaveRequest,
   SubmissionAnswersInspectorModalComponent
 } from './submission-answers-inspector-modal/submission-answers-inspector-modal.component';
 import { CanvasEssayGradingModalComponent } from './canvas-essay-grading-modal/canvas-essay-grading-modal.component';
@@ -157,6 +159,7 @@ export class InteractiveGradingStudioComponent implements OnInit {
   readonly selectedSubmissionForReview = this.inspectorStore.selectedSubmissionForReview;
   readonly isApprovingId = this.inspectorStore.isApprovingId;
   readonly isSavingTeacherNote = this.inspectorStore.isSavingTeacherNote;
+  readonly savingQuestionNoteId = this.inspectorStore.savingQuestionNoteId;
   readonly pendingApprovalSubmission = this.inspectorStore.pendingApprovalSubmission;
   readonly editingFinalScoreSubmission = this.inspectorStore.editingFinalScoreSubmission;
   readonly editedFinalScoreInput = this.inspectorStore.editedFinalScoreInput;
@@ -424,6 +427,12 @@ export class InteractiveGradingStudioComponent implements OnInit {
   }
   onEssayGradeRequested(req: EssayGradeRequest): void {
     this.inspectorStore.onEssayGradeRequested(req);
+  }
+  onQuestionNoteChanged(req: QuestionNoteChangeRequest): void {
+    this.inspectorStore.updateQuestionTeacherNote(req.submission, req.questionId, req.note);
+  }
+  onSaveQuestionNoteRequested(req: QuestionNoteSaveRequest): void {
+    this.inspectorStore.saveQuestionTeacherNote(req.submission, req.question);
   }
   gradeEssayQuestionInModal(
     sub: AllQuizSubmissionItem,

@@ -14,6 +14,7 @@ export interface CustomMistakeItem extends IBaseQuestionMistake {
   questionImageUrl?: string | null;
   studentTextAnswer: string;
   correctAnswerText?: string;
+  teacherNote?: string | null;
 }
 
 export interface QuestionReviewItem extends IBaseQuestionReview {}

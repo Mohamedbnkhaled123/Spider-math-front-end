@@ -55,6 +55,7 @@ export interface IMistakeBankItem {
   readonly attemptsCount: number;
   readonly masteredAt: string | null;
   readonly lastAttemptCorrect: boolean | null;
+  readonly teacherNote?: string | null;
 }
 
 export interface IMistakeBankResponse {
@@ -118,6 +119,7 @@ export interface IMistakeRetakeResultItem {
   readonly acceptedAnswers: string[];
   readonly modelAnswerText: string;
   readonly model_answer_text: string;
+  readonly teacherNote?: string | null;
   readonly youtubeSolutionUrl: string | null;
   readonly isCorrect: boolean;
   readonly newlyMastered: boolean;
