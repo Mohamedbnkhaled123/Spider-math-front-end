@@ -5,7 +5,7 @@ import {
   HostListener,
   NgZone,
   OnDestroy,
-  ViewChild,
+  viewChild,
   computed,
   inject,
   input,
@@ -27,19 +27,15 @@ import {
   getPhonePlaceholderByCountry
 } from '../../../core/utils/phone-validator.util';
 
-export interface IDialDropdownStyle {
-  readonly top?: string;
-  readonly bottom?: string;
-  readonly left: string;
-  readonly width: string;
-  readonly maxListHeight: string;
-}
+import { IDialDropdownStyle } from './phone-dial-input.models';
+export type { IDialDropdownStyle } from './phone-dial-input.models';
 
 @Component({
   selector: 'app-phone-dial-input',
   standalone: true,
   imports: [CommonModule, FormsModule, ClickOutsideDirective, AppIconComponent],
   templateUrl: './phone-dial-input.component.html',
+  styleUrl: './phone-dial-input.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class PhoneDialInputComponent implements OnDestroy {
@@ -47,11 +43,8 @@ export class PhoneDialInputComponent implements OnDestroy {
   private readonly ngZone = inject(NgZone);
   private scrollListenerAttached = false;
 
-  @ViewChild('triggerBtn', { read: ElementRef })
-  private triggerBtnRef?: ElementRef<HTMLButtonElement>;
-
-  @ViewChild('controlRow', { read: ElementRef })
-  private controlRowRef?: ElementRef<HTMLDivElement>;
+  private readonly triggerBtnRef = viewChild<ElementRef<HTMLButtonElement>>('triggerBtn');
+  private readonly controlRowRef = viewChild<ElementRef<HTMLDivElement>>('controlRow');
 
   readonly phone = model<string>('');
   readonly countryCode = model<string>('EG');
@@ -187,7 +180,7 @@ export class PhoneDialInputComponent implements OnDestroy {
       return;
     }
 
-    const rowEl = this.controlRowRef?.nativeElement || this.triggerBtnRef?.nativeElement;
+    const rowEl = this.controlRowRef()?.nativeElement || this.triggerBtnRef()?.nativeElement;
     if (!rowEl) return;
 
     const rect = rowEl.getBoundingClientRect();

@@ -21,6 +21,7 @@ import {
   standalone: true,
   imports: [CommonModule, FormsModule, AppIconComponent],
   templateUrl: './cms-testimonials-tab.component.html',
+  styleUrl: './cms-testimonials-tab.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class CmsTestimonialsTabComponent {

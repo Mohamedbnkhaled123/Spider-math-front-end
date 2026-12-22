@@ -14,6 +14,7 @@ import {
   standalone: true,
   imports: [CommonModule, AppIconComponent],
   templateUrl: './live-attendance-card.component.html',
+  styleUrl: './live-attendance-card.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class LiveAttendanceCardComponent {

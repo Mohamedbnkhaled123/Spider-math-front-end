@@ -1,4 +1,5 @@
-import { Component, ChangeDetectionStrategy, inject, OnInit, OnDestroy, signal, computed, PLATFORM_ID, NgZone } from '@angular/core';
+import { Component, ChangeDetectionStrategy, DestroyRef, inject, OnInit, OnDestroy, signal, computed, PLATFORM_ID, NgZone } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   RouterOutlet,
   Router,
@@ -6,8 +7,7 @@ import {
   NavigationEnd,
   NavigationCancel,
   NavigationError,
-  RouteConfigLoadStart,
-  RouteConfigLoadEnd
+  RouteConfigLoadStart
 } from '@angular/router';
 import { isPlatformBrowser } from '@angular/common';
 import type { injectSpeedInsights } from '@vercel/speed-insights';
@@ -53,6 +53,7 @@ export class AppComponent implements OnInit, OnDestroy {
   private readonly scrollRestoration = inject(ScrollRestorationService);
   private readonly uiReloadState = inject(UiReloadStateService);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly platformId = inject(PLATFORM_ID);
   private readonly ngZone = inject(NgZone);
   private speedInsightsHandler: ReturnType<typeof injectSpeedInsights> | null = null;
@@ -127,7 +128,7 @@ export class AppComponent implements OnInit, OnDestroy {
     this.seoMetaService.setDefaultPlatformSeo(this.langService.currentLang());
     this.checkIsExamPage(this.router.url);
 
-    this.router.events.subscribe((event) => {
+    this.router.events.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((event) => {
       if (event instanceof NavigationStart) {
         this.lastNavigationTrigger = event.navigationTrigger ?? 'imperative';
         if (this.hasCompletedInitialNav) {

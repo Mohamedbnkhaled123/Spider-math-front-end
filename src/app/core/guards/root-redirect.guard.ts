@@ -2,6 +2,7 @@ import { CanActivateFn, Router } from '@angular/router';
 import { inject, PLATFORM_ID } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { AuthService } from '../auth/auth.service';
+import { resolveAuthenticatedHomeRoute } from '../utils/role-route.util';
 
 /**
  * Functional Guard for the root path ('').
@@ -29,21 +30,9 @@ export const rootRedirectGuard: CanActivateFn = (route) => {
   const authService = inject(AuthService);
   const router = inject(Router);
 
-  if (authService.isAuthenticated()) {
-    if (authService.isStudent()) {
-      if (authService.isPendingDeviceApproval()) {
-        return router.createUrlTree(['/pending-device-approval']);
-      }
-      return router.createUrlTree(['/student']);
-    }
-
-    if (authService.isParent()) {
-      return router.createUrlTree(['/parent']);
-    }
-
-    if (authService.isSuperAdmin()) {
-      return router.createUrlTree(['/admin']);
-    }
+  const homeRoute = resolveAuthenticatedHomeRoute(authService);
+  if (homeRoute) {
+    return router.createUrlTree([homeRoute]);
   }
 
   return true;

@@ -27,8 +27,8 @@ import { LiveGroupsApiService } from '../live-groups-studio/live-groups-api.serv
 import { LiveGroupAdminItem } from '../live-groups-studio/live-groups.models';
 import { AnalyticsHubAcademicPanelComponent } from './analytics-hub-academic-panel/analytics-hub-academic-panel.component';
 import { AnalyticsHubUsagePanelComponent } from './analytics-hub-usage-panel/analytics-hub-usage-panel.component';
-import { AnalyticsCategorySelectorComponent } from './charts/analytics-category-selector.component';
-import { AnalyticsOperationsSummaryComponent } from './charts/analytics-operations-summary.component';
+import { AnalyticsCategorySelectorComponent } from './charts/analytics-category-selector/analytics-category-selector.component';
+import { AnalyticsOperationsSummaryComponent } from './charts/analytics-operations-summary/analytics-operations-summary.component';
 import {
   ALL_ANALYTICS_WIDGET_KEYS,
   AnalyticsCategoryKey,

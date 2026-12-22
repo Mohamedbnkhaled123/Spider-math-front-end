@@ -5,6 +5,7 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
 import { PublicDiscoveryService } from '../../../core/services/public-discovery.service';
 import { SwrCacheService } from '../../../core/services/swr-cache.service';
+import { UnitsSubscriptionsService } from '../../../core/services/units-subscriptions.service';
 import {
   AcademicTermCode,
   curriculumHasTerms
@@ -30,6 +31,7 @@ export class StudentOverviewFacadeService implements OnDestroy {
   private readonly langService = inject(LangService);
   private readonly discoveryService = inject(PublicDiscoveryService, { optional: true });
   private readonly swrCache = inject(SwrCacheService);
+  private readonly unitsService = inject(UnitsSubscriptionsService);
 
   private landingSub?: Subscription;
   private activeGradesSub?: Subscription;
@@ -253,9 +255,10 @@ export class StudentOverviewFacadeService implements OnDestroy {
     if (this.activeGrades().length === 0) {
       this.isLoadingActiveGrades.set(true);
     }
-    const fetcher$ = this.http
-      .get<{ success: boolean; data: { activeGrades: string[] } }>('/api/v1/public/active-grades')
-      .pipe(
+    const fetcher$ = (this.discoveryService
+      ? this.discoveryService.fetchActiveGradesRaw()
+      : EMPTY
+    ).pipe(
         switchMap((res) => {
           const grades = res?.data?.activeGrades;
           return Array.isArray(grades) ? of(grades) : EMPTY;
@@ -285,9 +288,12 @@ export class StudentOverviewFacadeService implements OnDestroy {
       this.isLoadingUnits.set(true);
     }
 
-    const termQuery = this.hasAcademicTerms() ? `&term=${term}` : '';
-    const fetcher$ = this.http
-      .get<{ success: boolean; data: any[] }>(`/api/v1/units?curriculum=${curr}&gradeLevel=${grade}${termQuery}`)
+    const fetcher$ = this.unitsService
+      .getRawUnits({
+        curriculum: curr,
+        gradeLevel: grade,
+        ...(this.hasAcademicTerms() ? { term } : {})
+      })
       .pipe(map((res) => mapApiUnitsToSummaries(res?.data || [])));
 
     const sub = this.swrCache.execute<EnrolledUnitSummary[]>(unitsKey, fetcher$, {
@@ -324,10 +330,10 @@ export class StudentOverviewFacadeService implements OnDestroy {
 
   private hydrateUnitLectures(mappedUnits: EnrolledUnitSummary[], unitsKey: string, generation: number): void {
     mappedUnits.forEach((u) => {
-      const sub = this.http.get<{ success: boolean; data: any }>(`/api/v1/units/${u._id}/curriculum-contents`).subscribe({
+      const sub = this.unitsService.getUnitCurriculumContents(u._id).subscribe({
         next: (cRes) => {
           if (generation !== this.unitsGeneration || !cRes?.data) return;
-          const unitLectures = mapUnitLecturesFromContents(u, cRes.data.lectures || []);
+          const unitLectures = mapUnitLecturesFromContents(u, (cRes.data.lectures as any[]) || []);
           const videoLectures = unitLectures.filter((l) => l.hasVideo !== false);
           const isPdfOnlyUnit = unitLectures.length > 0 && videoLectures.length === 0;
           const completedCount = isPdfOnlyUnit

@@ -10,7 +10,6 @@ import {
 } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
-import { HttpClient } from '@angular/common/http';
 import { Router, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { EMPTY, Subscription, finalize, map, of, switchMap } from 'rxjs';
@@ -51,6 +50,7 @@ import {
   safeYoutubeEmbedUrl
 } from '../../../core/utils/youtube-url.util';
 import { SwrCacheService } from '../../../core/services/swr-cache.service';
+import { LectureMediaService } from '../../../core/services/lecture-media.service';
 
 @Component({
   selector: 'app-inactive-dashboard',
@@ -77,6 +77,7 @@ export class InactiveDashboardComponent implements OnInit, OnDestroy {
   private readonly router = inject(Router);
   private readonly swrCache = inject(SwrCacheService);
   private readonly subs = new Subscription();
+  private trialPlaybackSub?: Subscription;
 
   // Dynamic Contact Channels from CMS
   readonly landingData = toSignal(this.discoveryService.getLandingData(), { initialValue: null });
@@ -112,6 +113,7 @@ export class InactiveDashboardComponent implements OnInit, OnDestroy {
   // UI Interactive States
   readonly isCopied = signal<boolean>(false);
   readonly activeTrialLecture = signal<ITrialLecture | null>(null);
+  readonly isLoadingTrialPlayback = signal<boolean>(false);
   readonly unitPackages = signal<IUnitPackageItem[]>([]);
   readonly isLoadingUnits = signal<boolean>(true);
   readonly subscribingUnitId = signal<string | null>(null);
@@ -174,7 +176,7 @@ export class InactiveDashboardComponent implements OnInit, OnDestroy {
   readonly placementReport = signal<IPlacementReportSummary | null>(null);
   readonly isLoadingPlacement = signal<boolean>(true);
 
-  private readonly http = inject(HttpClient);
+  private readonly lectureMediaService = inject(LectureMediaService);
 
   // Active Grades check
   readonly activeGrades = signal<string[]>(['SEC_3']);
@@ -215,6 +217,7 @@ export class InactiveDashboardComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.trialPlaybackSub?.unsubscribe();
     this.subs.unsubscribe();
   }
 
@@ -222,8 +225,8 @@ export class InactiveDashboardComponent implements OnInit, OnDestroy {
     const cacheKey = 'inactive_my_placement';
     this.isLoadingPlacement.set(true);
 
-    const fetcher$ = this.http
-      .get<{ success: boolean; data: any }>('/api/v1/public/placement-test/my-attempt')
+    const fetcher$ = this.discoveryService
+      .fetchMyPlacementAttemptRaw()
       .pipe(
         switchMap((res) => {
           const attempt = res?.data;
@@ -265,7 +268,7 @@ export class InactiveDashboardComponent implements OnInit, OnDestroy {
 
   loadActiveGrades(): void {
     this.subs.add(
-      this.http.get<{ success: boolean; data: { activeGrades: string[] } }>('/api/v1/public/active-grades').subscribe({
+      this.discoveryService.fetchActiveGradesRaw().subscribe({
         next: (res) => {
           if (res?.data?.activeGrades && Array.isArray(res.data.activeGrades)) {
             this.activeGrades.set(res.data.activeGrades);
@@ -315,9 +318,9 @@ export class InactiveDashboardComponent implements OnInit, OnDestroy {
     list.forEach(unit => {
       const uId = (unit as any).id || (unit as any)._id;
       this.subs.add(
-        this.http.get<{ success: boolean; data: any }>(`/api/v1/units/${uId}/curriculum-contents`).subscribe({
+        this.unitsService.getUnitCurriculumContents(uId).subscribe({
           next: cRes => {
-            const lecs = cRes?.data?.lectures || [];
+            const lecs = (cRes?.data?.lectures as any[]) || [];
             const freeLecs = lecs.filter((l: any) => l.is_free || l.is_free_trial || l.isFree || l.isFreeTrial);
             if (freeLecs.length > 0) {
               const mapped: ITrialLecture[] = freeLecs.map((fl: any) => ({
@@ -325,12 +328,13 @@ export class InactiveDashboardComponent implements OnInit, OnDestroy {
                 titleAr: fl.lecture_title_ar || fl.title_ar,
                 titleEn: fl.lecture_title_en || fl.title_en || '',
                 durationMinutes: fl.video_duration_sec ? Math.round(fl.video_duration_sec / 60) : (fl.duration_minutes || 45),
-                curriculum: unit.curriculum,
+                curriculum: unit.curriculum as CurriculumCode,
                 gradeLevel: (unit as any).grade_level || (unit as any).gradeLevel,
                 academicTerm: (unit as any).academic_term || (unit as any).term,
                 descriptionAr: fl.description_ar || 'حصة تجريبية مجانية.',
                 descriptionEn: fl.description_en || 'Free trial lesson.',
                 is_free_trial: true,
+                hasVideo: fl.hasVideo !== undefined ? Boolean(fl.hasVideo) : Boolean(fl.youtube_video_id || fl.youtube_url || fl.video_duration_sec),
                 videoEmbedId: fl.youtube_video_id || fl.youtube_url || fl.encrypted_video_id || fl.videoEmbedId || ''
               }));
               this.trialLectures.update(existing => {
@@ -356,10 +360,43 @@ export class InactiveDashboardComponent implements OnInit, OnDestroy {
   }
 
   openTrialLecture(lecture: ITrialLecture): void {
+    this.trialPlaybackSub?.unsubscribe();
+    this.trialPlaybackSub = undefined;
     this.activeTrialLecture.set(lecture);
+
+    if (!lecture.videoEmbedId && lecture.hasVideo !== false && lecture._id && !lecture._id.startsWith('trial_')) {
+      this.isLoadingTrialPlayback.set(true);
+      this.trialPlaybackSub = this.lectureMediaService
+        .getSecurePlayback(lecture._id)
+        .subscribe({
+          next: (res) => {
+            if (this.activeTrialLecture()?._id === lecture._id) {
+              this.isLoadingTrialPlayback.set(false);
+            }
+            const videoId = (res?.data?.videoId || '').trim();
+            if (!videoId) return;
+            this.trialLectures.update((list) =>
+              list.map((item) => (item._id === lecture._id ? { ...item, videoEmbedId: videoId } : item))
+            );
+            if (this.activeTrialLecture()?._id === lecture._id) {
+              this.activeTrialLecture.set({ ...lecture, videoEmbedId: videoId });
+            }
+          },
+          error: () => {
+            if (this.activeTrialLecture()?._id === lecture._id) {
+              this.isLoadingTrialPlayback.set(false);
+            }
+          }
+        });
+    } else {
+      this.isLoadingTrialPlayback.set(false);
+    }
   }
 
   closeTrialLecture(): void {
+    this.trialPlaybackSub?.unsubscribe();
+    this.trialPlaybackSub = undefined;
+    this.isLoadingTrialPlayback.set(false);
     this.activeTrialLecture.set(null);
   }
 

@@ -26,6 +26,7 @@ import { ViewTransitionService } from '../../../../core/services/view-transition
 import { pickLocalizedLabel } from '../../../../core/utils/bilingual-display.util';
 import { extractYoutubeVideoId } from '../../../../core/utils/youtube-url.util';
 import { IAdminAssessmentQuestion } from '@core/models';
+import { AdminCurriculumCatalogService } from '../../shared/admin-curriculum-catalog.service';
 import { AssessmentItem } from '../assessment-studio.models';
 import {
   PreviewScoringSummary,
@@ -71,6 +72,7 @@ import { AssessmentPreviewResultsComponent } from './assessment-preview-results/
 })
 export class AssessmentPreviewModalComponent implements OnDestroy {
   readonly langService = inject(LangService);
+  readonly catalog = inject(AdminCurriculumCatalogService);
   private readonly platformId = inject(PLATFORM_ID);
   private readonly viewTransition = inject(ViewTransitionService);
 

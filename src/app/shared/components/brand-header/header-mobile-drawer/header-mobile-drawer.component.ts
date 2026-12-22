@@ -1,4 +1,5 @@
-import { Component, ChangeDetectionStrategy, HostListener, computed, inject, input, output } from '@angular/core';
+import { Component, ChangeDetectionStrategy, computed, inject, input, output } from '@angular/core';
+import { registerEscapeKeyHandler } from '../../../utils/escape-key.util';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 
 import { AppIconComponent } from '../../app-icon/app-icon.component';
@@ -39,8 +40,10 @@ export class HeaderMobileDrawerComponent {
       this.authService.isStudent() &&
       !this.authService.isPendingDeviceApproval()
   );
+  constructor() {
+    registerEscapeKeyHandler(() => this.onEscapePressed());
+  }
 
-  @HostListener('document:keydown.escape')
   onEscapePressed(): void {
     if (this.isOpen()) {
       this.closed.emit();

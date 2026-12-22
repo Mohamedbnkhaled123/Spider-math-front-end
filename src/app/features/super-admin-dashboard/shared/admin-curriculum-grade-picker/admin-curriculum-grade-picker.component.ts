@@ -33,6 +33,7 @@ const CURRICULUM_CODES: readonly CurriculumCode[] = [
   standalone: true,
   imports: [CommonModule, FormsModule],
   templateUrl: './admin-curriculum-grade-picker.component.html',
+  styleUrl: './admin-curriculum-grade-picker.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' }
 })

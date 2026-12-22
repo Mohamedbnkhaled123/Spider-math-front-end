@@ -33,6 +33,7 @@ import { AssessmentEditorStore } from '../../services/assessment-editor.store';
     AdminQuestionComposerComponent
   ],
   templateUrl: './assessment-questions-list.component.html',
+  styleUrl: './assessment-questions-list.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' }
 })

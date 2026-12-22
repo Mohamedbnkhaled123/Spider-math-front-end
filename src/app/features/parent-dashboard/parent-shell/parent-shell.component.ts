@@ -1,7 +1,7 @@
 import { Component, ChangeDetectionStrategy, effect, signal, computed, inject, OnInit, OnDestroy, PLATFORM_ID } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { HttpClient } from '@angular/common/http';
+import { ParentPortalApiService } from '../services/parent-portal-api.service';
 import { EMPTY, Subscription, finalize, of, switchMap } from 'rxjs';
 import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.component';
 import { AuthService } from '../../../core/auth/auth.service';
@@ -28,7 +28,7 @@ import { formatLastSeen } from '../../../core/utils/last-seen.util';
 })
 export class ParentShellComponent implements OnInit, OnDestroy {
   private readonly platformId = inject(PLATFORM_ID);
-  private readonly http = inject(HttpClient);
+  private readonly parentApi = inject(ParentPortalApiService);
   private readonly swrCache = inject(SwrCacheService);
   private readonly reloadState = inject(UiReloadStateService);
   private readonly scrollRestoration = inject(ScrollRestorationService);
@@ -108,9 +108,12 @@ export class ParentShellComponent implements OnInit, OnDestroy {
     this.childrenSub?.unsubscribe();
     this.isLoadingChildren.set(true);
 
-    const fetcher$ = this.http.get<any>('/api/v1/parent/children-list').pipe(
+    const fetcher$ = this.parentApi.getChildrenList().pipe(
       switchMap((res) => {
-        const rawChildren = res?.data?.children || res?.children || (Array.isArray(res?.data) ? res.data : []);
+        const rawChildren =
+          (res?.data && !Array.isArray(res.data) ? res.data.children : undefined) ||
+          res?.children ||
+          (Array.isArray(res?.data) ? res.data : []);
         if (Array.isArray(rawChildren) && rawChildren.length > 0) {
           const children: LinkedChildSummary[] = rawChildren.map((c: any) => ({
             ...c,
@@ -208,7 +211,7 @@ export class ParentShellComponent implements OnInit, OnDestroy {
       student_ha_code: code
     };
 
-    this.http.post<{ success: boolean; message: string; child?: LinkedChildSummary }>('/api/v1/auth/parent/link-additional-child', payload).subscribe({
+    this.parentApi.linkAdditionalChild(payload).subscribe({
       next: (res) => {
         this.isLinking.set(false);
         this.linkSuccess.set(res?.message || (this.langService.isArabic() ? 'تم ربط الحساب!' : 'Linked!'));

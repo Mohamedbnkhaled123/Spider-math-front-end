@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
+import { formatLocalizedDate } from '../../utils/format-date.util';
 import { IStudentXpBreakdown, IXpSourceBucket, XpSourceCategoryKey } from '../../../core/services/xp-breakdown.service';
 import { AppIconComponent } from '../app-icon/app-icon.component';
 
@@ -9,6 +10,7 @@ import { AppIconComponent } from '../app-icon/app-icon.component';
   standalone: true,
   imports: [CommonModule, AppIconComponent],
   templateUrl: './xp-source-breakdown.component.html',
+  styleUrl: './xp-source-breakdown.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class XpSourceBreakdownComponent {
@@ -79,15 +81,6 @@ export class XpSourceBreakdownComponent {
   }
 
   formatDate(iso: string): string {
-    if (!iso) return '';
-    try {
-      const d = new Date(iso);
-      return d.toLocaleDateString(this.langService.isArabic() ? 'ar-EG' : 'en-US', {
-        month: 'short',
-        day: 'numeric'
-      });
-    } catch {
-      return '';
-    }
+    return formatLocalizedDate(iso, this.langService.isArabic(), 'monthDay');
   }
 }

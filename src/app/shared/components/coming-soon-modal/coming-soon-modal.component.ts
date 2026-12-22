@@ -8,9 +8,9 @@ import {
   input,
   output,
   inject,
-  HostListener,
   viewChild
 } from '@angular/core';
+import { registerEscapeKeyHandler } from '../../utils/escape-key.util';
 import { CommonModule, DOCUMENT } from '@angular/common';
 import { AppIconComponent } from '../app-icon/app-icon.component';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
@@ -21,6 +21,7 @@ import { BodyPortalHost } from '../../utils/body-portal.util';
   standalone: true,
   imports: [CommonModule, AppIconComponent],
   templateUrl: './coming-soon-modal.component.html',
+  styleUrl: './coming-soon-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class ComingSoonModalComponent implements OnDestroy {
@@ -45,6 +46,7 @@ export class ComingSoonModalComponent implements OnDestroy {
   private readonly portal = new BodyPortalHost();
 
   constructor() {
+    registerEscapeKeyHandler(() => this.onEscapeKey());
     // Teleport overlay & toast to document.body so parent sections with contain:layout
     // or content-visibility:auto (e.g. landing curricula) never trap or clip fixed centering.
     effect(() => {
@@ -59,8 +61,6 @@ export class ComingSoonModalComponent implements OnDestroy {
   ngOnDestroy(): void {
     this.portal.destroy(this.doc, this.platformId);
   }
-
-  @HostListener('document:keydown.escape')
   onEscapeKey(): void {
     if (this.isOpen()) {
       this.close();

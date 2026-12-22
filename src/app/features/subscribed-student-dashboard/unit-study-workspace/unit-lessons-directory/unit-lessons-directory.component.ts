@@ -16,6 +16,7 @@ import {
 import { LessonLectureItem, UnitAssessmentItem } from '../unit-study-workspace.models';
 import {
   formatLessonOrderBadge,
+  hasLessonPdfContent,
   hasLessonVideoContent,
   resolveAssessmentsForLecture
 } from '../unit-study-workspace.utils';
@@ -33,6 +34,7 @@ import {
   standalone: true,
   imports: [CommonModule, AppIconComponent, AssessmentActionCtaComponent],
   templateUrl: './unit-lessons-directory.component.html',
+  styleUrl: './unit-lessons-directory.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' }
 })
@@ -65,7 +67,7 @@ export class UnitLessonsDirectoryComponent {
   }
 
   hasPdfContent(lec: LessonLectureItem): boolean {
-    return Boolean(lec.googleDrivePdfFileId);
+    return hasLessonPdfContent(lec);
   }
 
   pickText(arVal?: string | null, enVal?: string | null, englishFallback = ''): string {

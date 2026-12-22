@@ -260,8 +260,8 @@
               <!-- Top Badges -->
               <div class="space-y-2 min-w-0">
                 <div class="flex flex-wrap items-center justify-between gap-2 min-w-0" data-testid="assessment-card-header-badges">
-                  <span class="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-brand-primary/10 text-brand-primary border border-brand-primary/20 whitespace-nowrap shrink-0">
-                    {{ item.gradeLevel }}
+                  <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-brand-primary/10 text-brand-primary border border-brand-primary/20 whitespace-nowrap shrink-0">
+                    {{ catalog.getGradeLabel(item.gradeLevel, item.curriculum) }}
                   </span>
 
                   <div class="flex flex-wrap items-center gap-1.5 min-w-0">

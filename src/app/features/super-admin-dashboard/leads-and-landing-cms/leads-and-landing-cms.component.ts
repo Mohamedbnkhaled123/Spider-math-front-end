@@ -11,7 +11,8 @@ import {
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { HttpClient } from '@angular/common/http';
+import { UnitsSubscriptionsService } from '../../../core/services/units-subscriptions.service';
+import { AdminCmsApiService } from './services/admin-cms-api.service';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
 import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.component';
 import {
@@ -58,7 +59,8 @@ import { readSessionUiState, writeSessionUiState } from '../../../core/utils/ses
 })
 export class LeadsAndLandingCmsComponent implements OnInit {
   readonly langService = inject(LangService);
-  private readonly http = inject(HttpClient);
+  private readonly unitsService = inject(UnitsSubscriptionsService);
+  private readonly adminCmsApi = inject(AdminCmsApiService);
   private readonly testimonialsService = inject(TestimonialsService);
   private readonly discoveryService = inject(PublicDiscoveryService);
 
@@ -113,7 +115,7 @@ export class LeadsAndLandingCmsComponent implements OnInit {
 
   fetchUnits(): void {
     this.isLoadingUnits.set(true);
-    this.http.get<{ success: boolean; data: any[] }>('/api/v1/units').subscribe({
+    this.unitsService.getRawUnits().subscribe({
       next: (res) => {
         this.allUnits.set(res?.data || []);
         this.isLoadingUnits.set(false);
@@ -195,7 +197,7 @@ export class LeadsAndLandingCmsComponent implements OnInit {
 
   saveCms(): void {
     const payload = this.editableCms();
-    this.http.put('/api/v1/admin/cms-config', payload).subscribe({
+    this.adminCmsApi.saveCmsConfig(payload).subscribe({
       next: () => {
         this.discoveryService.invalidateLandingCache();
         this.cmsConfigSaved.emit(payload);

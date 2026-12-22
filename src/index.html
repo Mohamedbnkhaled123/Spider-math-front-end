@@ -197,6 +197,24 @@
     @keyframes spiderInitialPulse{0%,100%{opacity:0.55}50%{opacity:1}}
     .spider-skel-shimmer{background:rgba(70,51,95,0.65);animation:spiderInitialPulse 1.6s ease-in-out infinite;will-change:opacity}
     .spider-skel-gold{background:rgba(212,175,106,0.24);animation:spiderInitialPulse 1.6s ease-in-out infinite;will-change:opacity}
+    .spider-initial-route-skeleton{min-height:100vh;display:flex;flex-direction:column;background:var(--surface-bg-primary,#2A1D37);color:#F8FAFC}
+    .spider-skel-topbar{height:64px;border-bottom:1px solid rgba(212,175,106,0.18);background:rgba(33,25,49,0.92);display:flex;align-items:center;justify-content:space-between;padding:0 1.5rem}
+    .spider-skel-row{display:flex;align-items:center;gap:0.75rem}
+    .spider-skel-logo{width:36px;height:36px;border-radius:10px}
+    .spider-skel-brand{width:130px;height:18px;border-radius:6px}
+    .spider-skel-nav{width:70px;height:14px;border-radius:6px}
+    .spider-skel-cta{width:90px;height:32px;border-radius:12px}
+    .spider-skel-canvas{flex:1;max-width:80rem;width:100%;margin:0 auto;padding:2rem 1.5rem;display:flex;flex-direction:column;gap:1.5rem}
+    .spider-skel-hero{padding:2.5rem 1.5rem;border-radius:1.5rem;background:rgba(42,29,55,0.78);border:1px solid rgba(212,175,106,0.24);display:flex;flex-direction:column;align-items:center;text-align:center;gap:1rem}
+    .spider-skel-pill{width:140px;height:22px;border-radius:9999px}
+    .spider-skel-h1{width:min(500px,85%);height:36px;border-radius:10px}
+    .spider-skel-sub{width:min(380px,70%);height:18px;border-radius:8px;opacity:0.75}
+    .spider-skel-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:1.25rem}
+    .spider-skel-card{padding:1.5rem;border-radius:1.25rem;background:rgba(42,29,55,0.78);border:1px solid rgba(212,175,106,0.2);display:flex;flex-direction:column;gap:0.75rem}
+    .spider-skel-icon{width:44px;height:44px;border-radius:12px}
+    .spider-skel-title{width:75%;height:20px;border-radius:6px}
+    .spider-skel-line-lg{width:90%;height:14px;border-radius:4px;opacity:0.6}
+    .spider-skel-line-sm{width:60%;height:14px;border-radius:4px;opacity:0.6}
     /*spider-skel:end*/
     @media(min-width:640px){.sm\:block{display:block}.sm\:hidden{display:none}.sm\:w-10{width:2.5rem}.sm\:h-10{height:2.5rem}.sm\:w-11{width:2.75rem}.sm\:h-11{height:2.75rem}.sm\:w-14{width:3.5rem}.sm\:h-14{height:3.5rem}.sm\:h-16{height:4rem}.sm\:h-20{height:5rem}.sm\:p-1{padding:0.25rem}.sm\:px-5{padding-left:1.25rem;padding-right:1.25rem}.sm\:px-6{padding-left:1.5rem;padding-right:1.5rem}.sm\:py-24{padding-top:6rem;padding-bottom:6rem}.sm\:gap-2\.5{gap:0.625rem}.sm\:gap-3{gap:0.75rem}.sm\:gap-4{gap:1rem}.sm\:min-h-\[232px\]{min-height:232px}.sm\:max-w-\[440px\]{max-width:440px}.sm\:text-sm{font-size:0.875rem;line-height:1.25rem}.sm\:text-base{font-size:1rem;line-height:1.5rem}.sm\:text-lg{font-size:1.125rem;line-height:1.75rem}.sm\:text-2xl{font-size:1.5rem;line-height:2rem}.sm\:text-5xl{font-size:3rem;line-height:1}}
     @media(min-width:768px){.md\:block{display:block}}
@@ -206,48 +224,48 @@
 </head>
 <body class="bg-chalkboard-math-layer text-text-primary antialiased selection:bg-brand-primary selection:text-white min-h-screen">
   <app-root>
-    <div class="spider-initial-route-skeleton" style="min-height: 100vh; display: flex; flex-direction: column; background: var(--surface-bg-primary, #2A1D37); color: #F8FAFC;">
+    <div class="spider-initial-route-skeleton">
       <!-- Skeleton Top Header -->
-      <div style="height: 64px; border-bottom: 1px solid rgba(212,175,106,0.18); background: rgba(33,25,49,0.92); display: flex; align-items: center; justify-content: space-between; padding: 0 1.5rem;">
-        <div style="display: flex; align-items: center; gap: 0.75rem;">
-          <div class="spider-skel-gold" style="width: 36px; height: 36px; border-radius: 10px;"></div>
-          <div class="spider-skel-shimmer" style="width: 130px; height: 18px; border-radius: 6px;"></div>
+      <div class="spider-skel-topbar">
+        <div class="spider-skel-row">
+          <div class="spider-skel-gold spider-skel-logo"></div>
+          <div class="spider-skel-shimmer spider-skel-brand"></div>
         </div>
-        <div style="display: flex; align-items: center; gap: 0.75rem;">
-          <div class="spider-skel-shimmer" style="width: 70px; height: 14px; border-radius: 6px;"></div>
-          <div class="spider-skel-shimmer" style="width: 70px; height: 14px; border-radius: 6px;"></div>
-          <div class="spider-skel-gold" style="width: 90px; height: 32px; border-radius: 12px;"></div>
+        <div class="spider-skel-row">
+          <div class="spider-skel-shimmer spider-skel-nav"></div>
+          <div class="spider-skel-shimmer spider-skel-nav"></div>
+          <div class="spider-skel-gold spider-skel-cta"></div>
         </div>
       </div>
 
       <!-- Skeleton Main Canvas -->
-      <div style="flex: 1; max-width: 80rem; width: 100%; margin: 0 auto; padding: 2rem 1.5rem; display: flex; flex-direction: column; gap: 1.5rem;">
+      <div class="spider-skel-canvas">
         <!-- Hero Banner Skeleton -->
-        <div style="padding: 2.5rem 1.5rem; border-radius: 1.5rem; background: rgba(42,29,55,0.78); border: 1px solid rgba(212,175,106,0.24); display: flex; flex-direction: column; align-items: center; text-align: center; gap: 1rem;">
-          <div class="spider-skel-gold" style="width: 140px; height: 22px; border-radius: 9999px;"></div>
-          <div class="spider-skel-shimmer" style="width: min(500px, 85%); height: 36px; border-radius: 10px;"></div>
-          <div class="spider-skel-shimmer" style="width: min(380px, 70%); height: 18px; border-radius: 8px; opacity: 0.75;"></div>
+        <div class="spider-skel-hero">
+          <div class="spider-skel-gold spider-skel-pill"></div>
+          <div class="spider-skel-shimmer spider-skel-h1"></div>
+          <div class="spider-skel-shimmer spider-skel-sub"></div>
         </div>
 
         <!-- Content Grid Skeleton -->
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.25rem;">
-          <div style="padding: 1.5rem; border-radius: 1.25rem; background: rgba(42,29,55,0.78); border: 1px solid rgba(212,175,106,0.2); display: flex; flex-direction: column; gap: 0.75rem;">
-            <div class="spider-skel-gold" style="width: 44px; height: 44px; border-radius: 12px;"></div>
-            <div class="spider-skel-shimmer" style="width: 75%; height: 20px; border-radius: 6px;"></div>
-            <div class="spider-skel-shimmer" style="width: 90%; height: 14px; border-radius: 4px; opacity: 0.6;"></div>
-            <div class="spider-skel-shimmer" style="width: 60%; height: 14px; border-radius: 4px; opacity: 0.6;"></div>
+        <div class="spider-skel-grid">
+          <div class="spider-skel-card">
+            <div class="spider-skel-gold spider-skel-icon"></div>
+            <div class="spider-skel-shimmer spider-skel-title"></div>
+            <div class="spider-skel-shimmer spider-skel-line-lg"></div>
+            <div class="spider-skel-shimmer spider-skel-line-sm"></div>
           </div>
-          <div style="padding: 1.5rem; border-radius: 1.25rem; background: rgba(42,29,55,0.78); border: 1px solid rgba(212,175,106,0.2); display: flex; flex-direction: column; gap: 0.75rem;">
-            <div class="spider-skel-gold" style="width: 44px; height: 44px; border-radius: 12px;"></div>
-            <div class="spider-skel-shimmer" style="width: 75%; height: 20px; border-radius: 6px;"></div>
-            <div class="spider-skel-shimmer" style="width: 90%; height: 14px; border-radius: 4px; opacity: 0.6;"></div>
-            <div class="spider-skel-shimmer" style="width: 60%; height: 14px; border-radius: 4px; opacity: 0.6;"></div>
+          <div class="spider-skel-card">
+            <div class="spider-skel-gold spider-skel-icon"></div>
+            <div class="spider-skel-shimmer spider-skel-title"></div>
+            <div class="spider-skel-shimmer spider-skel-line-lg"></div>
+            <div class="spider-skel-shimmer spider-skel-line-sm"></div>
           </div>
-          <div style="padding: 1.5rem; border-radius: 1.25rem; background: rgba(42,29,55,0.78); border: 1px solid rgba(212,175,106,0.2); display: flex; flex-direction: column; gap: 0.75rem;">
-            <div class="spider-skel-gold" style="width: 44px; height: 44px; border-radius: 12px;"></div>
-            <div class="spider-skel-shimmer" style="width: 75%; height: 20px; border-radius: 6px;"></div>
-            <div class="spider-skel-shimmer" style="width: 90%; height: 14px; border-radius: 4px; opacity: 0.6;"></div>
-            <div class="spider-skel-shimmer" style="width: 60%; height: 14px; border-radius: 4px; opacity: 0.6;"></div>
+          <div class="spider-skel-card">
+            <div class="spider-skel-gold spider-skel-icon"></div>
+            <div class="spider-skel-shimmer spider-skel-title"></div>
+            <div class="spider-skel-shimmer spider-skel-line-lg"></div>
+            <div class="spider-skel-shimmer spider-skel-line-sm"></div>
           </div>
         </div>
       </div>

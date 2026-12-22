@@ -76,7 +76,7 @@
         <span
           data-testid="exam-stem-math"
           dir="ltr"
-          style="unicode-bidi: isolate;"
+          class="bidi-isolate"
           [attr.data-highlighted]="seg.highlightIdx !== null && highlightedSet().has(seg.highlightIdx) ? 'true' : 'false'"
           (pointerdown)="onSegmentPointerDown(seg.highlightIdx, $event)"
           (pointerenter)="onSegmentPointerEnter(seg.highlightIdx)"

@@ -10,20 +10,15 @@ import { CommonModule } from '@angular/common';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
 
-export interface AdminDraftBannerSummary {
-  draftId: string;
-  titleAr?: string;
-  curriculum?: string;
-  gradeLevel?: string;
-  questionsCount?: number;
-  updatedAt?: number | string | Date;
-}
+import type { AdminDraftBannerSummary } from './admin-draft-banner.models';
+export type { AdminDraftBannerSummary } from './admin-draft-banner.models';
 
 @Component({
   selector: 'app-admin-draft-banner',
   standalone: true,
   imports: [CommonModule, AppIconComponent],
   templateUrl: './admin-draft-banner.component.html',
+  styleUrl: './admin-draft-banner.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class AdminDraftBannerComponent {

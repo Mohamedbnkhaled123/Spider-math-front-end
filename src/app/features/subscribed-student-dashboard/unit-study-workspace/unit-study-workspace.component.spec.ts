@@ -353,4 +353,244 @@ describe('UnitStudyWorkspaceComponent', () => {
     expect(component.activeLecture()).toBeNull();
     expect(fixture.nativeElement.querySelector('[data-testid="unit-lessons-directory"]')).toBeTruthy();
   });
+
+  it('should fetch secure-playback and use opaque PDF IDs when curriculum-contents omits raw YouTube and Google Drive IDs', () => {
+    component.loadUnitCurriculum('unit_opaque_1');
+    const req = httpMock.expectOne('/api/v1/units/unit_opaque_1/curriculum-contents');
+    req.flush({
+      success: true,
+      data: {
+        unit: { _id: 'unit_opaque_1', title_ar: 'وحدة محمية', title_en: 'Protected Unit' },
+        isSubscribed: true,
+        lectures: [
+          {
+            _id: 'lec_vid_pdf',
+            order_index: 1,
+            lecture_title_ar: 'درس فيديو وملزمة',
+            hasVideo: true,
+            hasPdf: true,
+            video_duration_sec: 600,
+            isAccessible: true,
+            pdf_materials: [
+              { _id: 'opaque_pdf_1', id: 'opaque_pdf_1', title: 'ملزمة 1', isPrintAllowed: true, pagesCount: 5 }
+            ]
+          },
+          {
+            _id: 'lec_pdf_only',
+            order_index: 2,
+            lecture_title_ar: 'ملزمة فقط',
+            hasVideo: false,
+            hasPdf: true,
+            video_duration_sec: 0,
+            isAccessible: true,
+            pdf_materials: [
+              { _id: 'opaque_pdf_2', id: 'opaque_pdf_2', title: 'ملزمة 2', isPrintAllowed: false, pagesCount: 3 }
+            ]
+          }
+        ],
+        assessments: []
+      }
+    });
+
+    expect(component.isMixedUnit()).toBeTrue();
+    const mappedVidPdf = component.workspaceData().lectures[0];
+    expect(mappedVidPdf.hasVideo).toBeTrue();
+    expect(mappedVidPdf.hasPdf).toBeTrue();
+    expect(mappedVidPdf.encryptedVideoId).toBe('');
+    expect(mappedVidPdf.googleDrivePdfFileId).toBe('opaque_pdf_1');
+    expect(mappedVidPdf.pdfMaterials?.[0]?.fileId).toBe('opaque_pdf_1');
+
+    // Selecting video+PDF lecture with stripped YouTube ID MUST still open video tab and call /secure-playback
+    component.selectLecture('lec_vid_pdf');
+    expect(component.activeTab()).toBe('video');
+    expect(component.isLoadingPlayback()).toBeTrue();
+    expect(component.selectedPdfFileId()).toBe('opaque_pdf_1');
+
+    const playbackReq = httpMock.expectOne('/api/v1/lectures/lec_vid_pdf/secure-playback');
+    playbackReq.flush({
+      success: true,
+      data: {
+        videoId: 'dQw4w9WgXcQ',
+        watchedChunksBitmap: '111',
+        pdfMaterials: [{ id: 'opaque_pdf_1', title: 'ملزمة 1', isPrintAllowed: true, pagesCount: 5 }]
+      }
+    });
+    expect(component.isLoadingPlayback()).toBeFalse();
+    expect(component.playbackToken()).toBe('dQw4w9WgXcQ');
+
+    // Selecting PDF-only lecture opens PDF tab directly without calling /secure-playback
+    component.selectLecture('lec_pdf_only');
+    expect(component.activeTab()).toBe('pdf');
+    expect(component.selectedPdfFileId()).toBe('opaque_pdf_2');
+    httpMock.expectNone('/api/v1/lectures/lec_pdf_only/secure-playback');
+  });
+
+  it('should cancel in-flight playback when switching to PDF-only lecture and show PDF badge for locked PDF-only lectures in playlist sidebar', () => {
+    component.loadUnitCurriculum('unit_sidebar_pdf');
+    const req = httpMock.expectOne('/api/v1/units/unit_sidebar_pdf/curriculum-contents');
+    req.flush({
+      success: true,
+      data: {
+        unit: { _id: 'unit_sidebar_pdf', title_ar: 'وحدة ملازم', title_en: 'PDF Unit' },
+        isSubscribed: false,
+        lectures: [
+          {
+            _id: 'lec_free_vid',
+            order_index: 1,
+            lecture_title_ar: 'فيديو مجاني',
+            hasVideo: true,
+            hasPdf: false,
+            video_duration_sec: 300,
+            is_free_trial: true,
+            isAccessible: true,
+            pdf_materials: []
+          },
+          {
+            _id: 'lec_locked_pdf',
+            order_index: 2,
+            lecture_title_ar: 'ملزمة مدفوعة مقفلة',
+            hasVideo: false,
+            hasPdf: true,
+            video_duration_sec: 0,
+            isAccessible: false,
+            pdf_materials: []
+          }
+        ],
+        assessments: []
+      }
+    });
+
+    // Open free video lecture, then immediately switch to locked PDF lecture before playback resolves
+    component.selectLecture('lec_free_vid');
+    fixture.detectChanges();
+    const inFlightReq = httpMock.expectOne('/api/v1/lectures/lec_free_vid/secure-playback');
+
+    component.selectLecture('lec_locked_pdf');
+    fixture.detectChanges();
+    expect(inFlightReq.cancelled).toBeTrue();
+    expect(component.isLectureLocked()).toBeTrue();
+
+    // Playlist sidebar should still render the PDF badge on the locked PDF-only lecture (even with pdf_materials stripped)
+    const sidebarText = fixture.nativeElement.textContent || '';
+    expect(sidebarText).toMatch(/ملف|PDF/);
+  });
+
+  it('should call POST /api/v1/lectures/:id/pdf-complete once when a student loads a PDF lecture and mark it completed', () => {
+    spyOn(component.authService, 'isStudent').and.returnValue(true);
+    component.workspaceData.set({
+      unitId: 'unit_pdf_1',
+      titleAr: 'وحدة الملازم',
+      titleEn: 'Handouts Unit',
+      curriculum: 'EGYPTIAN',
+      gradeLevel: 'SEC_3',
+      term: 'TERM_1',
+      isSubscribed: true,
+      lectures: [
+        {
+          _id: 'lec_pdf_only_1',
+          order: 1,
+          titleAr: 'ملزمة مراجعة',
+          titleEn: 'Revision PDF',
+          durationMinutes: 0,
+          encryptedVideoId: '',
+          isPrintAllowed: false,
+          hasVideo: false,
+          hasPdf: true,
+          watchPercentage: 0,
+          isCompleted: false,
+          hasAssessment: false,
+          isAccessible: true,
+          pdfMaterials: [{ id: 'pdf_0', title: 'ملزمة 1', fileId: 'pdf_0', isPrintAllowed: false }]
+        }
+      ],
+      assessments: []
+    });
+
+    component.onPdfDocumentLoaded('lec_pdf_only_1');
+    // Calling twice for the same lecture should be deduplicated
+    component.onPdfDocumentLoaded('lec_pdf_only_1');
+
+    const req = httpMock.expectOne('/api/v1/lectures/lec_pdf_only_1/pdf-complete');
+    expect(req.request.method).toBe('POST');
+    req.flush({
+      success: true,
+      data: { recorded: true, completedPdfOnlyLecture: true }
+    });
+
+    const updated = component.workspaceData().lectures.find((l) => l._id === 'lec_pdf_only_1');
+    expect(updated?.isCompleted).toBeTrue();
+    expect(updated?.watchPercentage).toBe(100);
+  });
+
+  it('should NOT mark a video+PDF lecture completed when backend returns completedPdfOnlyLecture: false, and should NOT cancel prior PDF acknowledgments when switching lectures', () => {
+    spyOn(component.authService, 'isStudent').and.returnValue(true);
+    component.workspaceData.set({
+      unitId: 'unit_pdf_mix',
+      titleAr: 'وحدة مختلطة',
+      titleEn: 'Mixed Unit',
+      curriculum: 'EGYPTIAN',
+      gradeLevel: 'SEC_3',
+      term: 'TERM_1',
+      isSubscribed: true,
+      lectures: [
+        {
+          _id: 'lec_vid_pdf',
+          order: 1,
+          titleAr: 'فيديو + ملزمة',
+          titleEn: 'Video + PDF',
+          durationMinutes: 20,
+          encryptedVideoId: 'vid_1',
+          isPrintAllowed: false,
+          hasVideo: true,
+          hasPdf: true,
+          watchPercentage: 15,
+          isCompleted: false,
+          hasAssessment: false,
+          isAccessible: true,
+          pdfMaterials: [{ id: 'pdf_0', title: 'ملزمة 1', fileId: 'pdf_0', isPrintAllowed: false }]
+        },
+        {
+          _id: 'lec_pdf_2',
+          order: 2,
+          titleAr: 'ملزمة ثانية',
+          titleEn: 'Second PDF',
+          durationMinutes: 0,
+          encryptedVideoId: '',
+          isPrintAllowed: false,
+          hasVideo: false,
+          hasPdf: true,
+          watchPercentage: 0,
+          isCompleted: false,
+          hasAssessment: false,
+          isAccessible: true,
+          pdfMaterials: [{ id: 'pdf_0', title: 'ملزمة 2', fileId: 'pdf_0', isPrintAllowed: false }]
+        }
+      ],
+      assessments: []
+    });
+
+    component.onPdfDocumentLoaded('lec_vid_pdf');
+    component.onPdfDocumentLoaded('lec_pdf_2');
+
+    const req1 = httpMock.expectOne('/api/v1/lectures/lec_vid_pdf/pdf-complete');
+    const req2 = httpMock.expectOne('/api/v1/lectures/lec_pdf_2/pdf-complete');
+    expect(req1.cancelled).toBeFalse();
+    expect(req2.cancelled).toBeFalse();
+
+    req1.flush({ success: true, data: { recorded: true, completedPdfOnlyLecture: false } });
+    req2.flush({ success: true, data: { recorded: true, completedPdfOnlyLecture: true } });
+
+    const videoPdfLec = component.workspaceData().lectures.find((l) => l._id === 'lec_vid_pdf');
+    const pdfOnlyLec = component.workspaceData().lectures.find((l) => l._id === 'lec_pdf_2');
+    expect(videoPdfLec?.isCompleted).toBeFalse();
+    expect(videoPdfLec?.watchPercentage).toBe(15);
+    expect(pdfOnlyLec?.isCompleted).toBeTrue();
+    expect(pdfOnlyLec?.watchPercentage).toBe(100);
+  });
+
+  it('should NOT call POST /api/v1/lectures/:id/pdf-complete for non-student sessions', () => {
+    spyOn(component.authService, 'isStudent').and.returnValue(false);
+    component.onPdfDocumentLoaded('lec_pdf_only_2');
+    httpMock.expectNone('/api/v1/lectures/lec_pdf_only_2/pdf-complete');
+  });
 });

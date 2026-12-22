@@ -22,11 +22,8 @@ import {
 } from '../curriculum-grade-resolver.util';
 import { CurriculumUnitsViewComponent } from '../curriculum-units-view/curriculum-units-view.component';
 
-export interface IStageFilterButton {
-  readonly value: StageFilterType;
-  readonly mobileLabel: string;
-  readonly desktopLabel: string;
-}
+import type { IStageFilterButton } from './curriculum-track-panel.models';
+export type { IStageFilterButton } from './curriculum-track-panel.models';
 
 @Component({
   selector: 'app-curriculum-track-panel',

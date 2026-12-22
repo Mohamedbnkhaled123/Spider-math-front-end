@@ -15,6 +15,8 @@ import {
 import { LessonLectureItem, UnitAssessmentItem } from '../unit-study-workspace.models';
 import {
   formatLessonOrderBadge,
+  hasLessonPdfContent,
+  hasLessonVideoContent,
   resolveAssessmentsForLecture
 } from '../unit-study-workspace.utils';
 import {
@@ -30,6 +32,7 @@ import {
   standalone: true,
   imports: [CommonModule, AppIconComponent, AssessmentActionCtaComponent],
   templateUrl: './unit-playlist-sidebar.component.html',
+  styleUrl: './unit-playlist-sidebar.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' }
 })
@@ -58,6 +61,14 @@ export class UnitPlaylistSidebarComponent {
 
   formatOrder(order: number): string {
     return formatLessonOrderBadge(order);
+  }
+
+  hasVideoContent(lec: LessonLectureItem): boolean {
+    return hasLessonVideoContent(lec);
+  }
+
+  hasPdfContent(lec: LessonLectureItem): boolean {
+    return hasLessonPdfContent(lec);
   }
 
   getAssessmentForLecture(assessmentId?: string): UnitAssessmentItem | undefined {

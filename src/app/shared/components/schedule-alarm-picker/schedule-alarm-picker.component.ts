@@ -19,13 +19,8 @@ import { AppIconComponent } from '../app-icon/app-icon.component';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
 import { BodyPortalHost } from '../../utils/body-portal.util';
 
-export interface CalendarDay {
-  dayNumber: number;
-  dateString: string;
-  isCurrentMonth: boolean;
-  isToday: boolean;
-  isSelected: boolean;
-}
+import type { CalendarDay } from './schedule-alarm-picker.models';
+export type { CalendarDay } from './schedule-alarm-picker.models';
 
 @Component({
   selector: 'app-schedule-alarm-picker',

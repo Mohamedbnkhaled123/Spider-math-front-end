@@ -16,7 +16,7 @@
 
     <!-- Desktop Leads CRM Table -->
     <div class="hidden lg:block overflow-x-auto rounded-2xl border border-surface-border bg-surface-bg shadow-sm">
-      <table class="w-full text-right rtl:text-right text-xs">
+      <table class="admin-data-table w-full text-right rtl:text-right text-xs">
         <thead class="bg-surface-card border-b border-surface-border text-text-muted font-bold">
           <tr>
             <th class="p-4">{{ langService.isArabic() ? 'الاسم' : 'Name' }}</th>
@@ -32,7 +32,7 @@
           @for (lead of leadsList(); track lead.id) {
             <tr class="hover:bg-surface-card/50 transition-colors">
               <td class="p-4 font-bold text-text-primary">{{ lead.fullName }}</td>
-              <td class="p-4 text-text-secondary">{{ lead.curriculum }} • {{ lead.gradeLevel }}</td>
+              <td class="p-4 text-text-secondary">{{ catalog.getCurriculumLabel(lead.curriculum) }} • {{ catalog.getGradeLabel(lead.gradeLevel, lead.curriculum) }}</td>
               <td class="p-4 font-mono font-bold text-brand-primary">{{ lead.placementScore ?? '—' }}%</td>
               <td class="p-4 font-mono" dir="ltr">{{ lead.studentPhone || '—' }}</td>
               <td class="p-4 font-mono" dir="ltr">{{ lead.parentPhone || '—' }}</td>
@@ -110,7 +110,7 @@
           <div class="flex items-start justify-between gap-2 pb-2 border-b border-surface-border/60">
             <div>
               <span class="font-bold text-text-primary text-sm block">{{ lead.fullName }}</span>
-              <span class="text-xs text-text-secondary mt-0.5 block">{{ lead.curriculum }} • {{ lead.gradeLevel }}</span>
+              <span class="text-xs text-text-secondary mt-0.5 block">{{ catalog.getCurriculumLabel(lead.curriculum) }} • {{ catalog.getGradeLabel(lead.gradeLevel, lead.curriculum) }}</span>
             </div>
             <span
               class="px-2.5 py-0.5 rounded-full text-[10px] font-bold shrink-0"

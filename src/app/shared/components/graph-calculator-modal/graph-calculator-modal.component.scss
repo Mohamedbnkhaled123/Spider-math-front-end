@@ -110,14 +110,6 @@
   border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
   scrollbar-width: thin;
 
-  &::-webkit-scrollbar {
-    height: 4px;
-  }
-
-  &::-webkit-scrollbar-thumb {
-    background: rgba(148, 163, 184, 0.3);
-    border-radius: 4px;
-  }
 }
 
 :host-context([data-theme='light']) .presets-toolbar,

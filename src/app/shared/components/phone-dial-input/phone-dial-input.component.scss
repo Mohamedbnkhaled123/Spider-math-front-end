@@ -1,0 +1,16 @@
+:host {
+  display: block;
+}
+
+.dial-dropdown-surface {
+  background-color: var(--surface-bg-elevated);
+  z-index: 1050;
+}
+
+.dial-dropdown-search-wrap {
+  background-color: var(--surface-bg-secondary);
+}
+
+.dial-dropdown-search-input {
+  background-color: var(--surface-bg-elevated);
+}

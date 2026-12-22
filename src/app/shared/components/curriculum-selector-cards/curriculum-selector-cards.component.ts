@@ -1,6 +1,6 @@
 import {
   Component, ChangeDetectionStrategy, signal, computed, input, output, inject, effect,
-  OnInit, AfterViewInit, OnDestroy, ElementRef, ViewChild, NgZone, PLATFORM_ID
+  OnInit, AfterViewInit, OnDestroy, ElementRef, viewChild, NgZone, PLATFORM_ID
 } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { Router } from '@angular/router';
@@ -21,7 +21,8 @@ import {
   IPersistedCurriculumPanelState, CURRICULUM_PANEL_STORAGE_KEY,
   buildInitialExpandedAccordions, buildPlacementQueryParams, buildQuizStartConfirmConfig,
   getCustomEgyptianGrades, buildStagedGradeGroups, resolveOtherEgyptianStageLabelFromCard,
-  buildGuestQuizReturnUrl, isFreeLectureItem, resolveLockedLectureTitle, buildLockedUnitWhatsAppUrl
+  buildGuestQuizReturnUrl, isFreeLectureItem, resolveLockedLectureTitle, resolveLockedQuizTitle,
+  buildLockedUnitWhatsAppUrl, scrollFirstVisibleSelector, mapUnitPreviewAssessments
 } from './curriculum-selector-cards.models';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
 import { ThemeService } from '../../../core/seo-theme-i18n/theme.service';
@@ -84,6 +85,7 @@ export class CurriculumSelectorCardsComponent implements OnInit, AfterViewInit, 
 
   readonly selectedUnitForPreview = signal<any | null>(null);
   readonly unitLectures = signal<any[]>([]);
+  readonly unitAssessments = signal<IGradeQuizItem[]>([]);
   readonly isLoadingUnitContents = signal<boolean>(false);
   readonly showAuthGateModal = signal<boolean>(false);
   readonly authGateActionMessage = signal<string>('');
@@ -105,12 +107,12 @@ export class CurriculumSelectorCardsComponent implements OnInit, AfterViewInit, 
   readonly selectedGulfCountry = signal<'SA' | 'QA' | 'AE' | 'KW'>('SA');
   readonly gulfCountries = GULF_COUNTRIES_DATA;
 
-  @ViewChild('desktopCurriculaContainer') desktopContainerRef!: ElementRef<HTMLDivElement>;
-  @ViewChild('spiderMascotDesktop') spiderDesktopRef!: ElementRef<HTMLImageElement>;
-  @ViewChild('silkCanvasDesktop') silkCanvasDesktopRef!: ElementRef<HTMLCanvasElement>;
-  @ViewChild('silkCanvasMobile') silkCanvasMobileRef!: ElementRef<HTMLCanvasElement>;
-  @ViewChild('mobileCurriculaContainer') mobileContainerRef!: ElementRef<HTMLDivElement>;
-  @ViewChild('spiderMascotMobile') spiderMobileRef!: ElementRef<HTMLImageElement>;
+  readonly desktopContainerRef = viewChild<ElementRef<HTMLDivElement>>('desktopCurriculaContainer');
+  readonly spiderDesktopRef = viewChild<ElementRef<HTMLImageElement>>('spiderMascotDesktop');
+  readonly silkCanvasDesktopRef = viewChild<ElementRef<HTMLCanvasElement>>('silkCanvasDesktop');
+  readonly silkCanvasMobileRef = viewChild<ElementRef<HTMLCanvasElement>>('silkCanvasMobile');
+  readonly mobileContainerRef = viewChild<ElementRef<HTMLDivElement>>('mobileCurriculaContainer');
+  readonly spiderMobileRef = viewChild<ElementRef<HTMLImageElement>>('spiderMascotMobile');
 
   private readonly silkEngine = new CurriculumSilkCanvasEngine();
   private isCurriculumTreeRequested = false;
@@ -259,12 +261,12 @@ export class CurriculumSelectorCardsComponent implements OnInit, AfterViewInit, 
     if (!isPlatformBrowser(this.platformId)) return;
     this.ngZone.runOutsideAngular(() => {
       this.silkEngine.attach({
-        getDesktopContainer: () => this.desktopContainerRef?.nativeElement,
-        getDesktopSpider: () => this.spiderDesktopRef?.nativeElement,
-        getDesktopCanvas: () => this.silkCanvasDesktopRef?.nativeElement,
-        getMobileContainer: () => this.mobileContainerRef?.nativeElement,
-        getMobileSpider: () => this.spiderMobileRef?.nativeElement,
-        getMobileCanvas: () => this.silkCanvasMobileRef?.nativeElement,
+        getDesktopContainer: () => this.desktopContainerRef()?.nativeElement,
+        getDesktopSpider: () => this.spiderDesktopRef()?.nativeElement,
+        getDesktopCanvas: () => this.silkCanvasDesktopRef()?.nativeElement,
+        getMobileContainer: () => this.mobileContainerRef()?.nativeElement,
+        getMobileSpider: () => this.spiderMobileRef()?.nativeElement,
+        getMobileCanvas: () => this.silkCanvasMobileRef()?.nativeElement,
         isDarkTheme: () => this.themeService.isDark(),
         isTrackModalOpen: () => this.isTrackModalOpen(),
         onFirstVisible: () => this.ngZone.run(() => { this.ensureCurriculumTreeLoaded(); this.ensureActiveGradesLoaded(); })
@@ -418,7 +420,7 @@ export class CurriculumSelectorCardsComponent implements OnInit, AfterViewInit, 
   isUnitExpanded(unitId: string): boolean { return this.expandedUnitAccordions().has(unitId); }
 
   onQuizClick(quiz: IGradeQuizItem): void {
-    if (!quiz.isFree) { this.openLockedContentModal(quiz.titleAr || quiz.titleEn || (this.langService.isArabic() ? 'كويز خاص' : 'Private Quiz')); return; }
+    if (!quiz.isFree) { this.openLockedContentModal(resolveLockedQuizTitle(quiz, this.langService.isArabic())); return; }
     if (this.authService.isAuthenticated()) {
       this.closeTrackModalImmediate();
       if (quiz.isPlacementTest) {
@@ -521,7 +523,8 @@ export class CurriculumSelectorCardsComponent implements OnInit, AfterViewInit, 
   getOriginalPrice(unit: any): number { return getItemOriginalPriceEgp(unit); }
   handleUnitCardClick(unit: any): void { if (this.isUnitEmpty(unit)) this.triggerComingSoon(unit?.title_ar || unit?.title_en); else this.openUnitPreview(unit); }
   closeComingSoonModal(): void { this.viewTransition.run(() => this.showComingSoonModal.set(false)); }
-  closeUnitPreview(): void { this.viewTransition.run(() => { this.selectedUnitForPreview.set(null); this.unitLectures.set([]); }); }
+  closeUnitPreview(): void { this.viewTransition.run(() => { this.selectedUnitForPreview.set(null); this.unitLectures.set([]); this.unitAssessments.set([]); }); }
+  onUnitPreviewAssessmentClick(asm: IGradeQuizItem): void { this.closeUnitPreview(); this.onQuizClick(asm); }
   closeAuthGateModal(): void { this.viewTransition.run(() => this.showAuthGateModal.set(false)); }
 
   triggerComingSoon(unitTitle?: string): void {
@@ -542,8 +545,8 @@ export class CurriculumSelectorCardsComponent implements OnInit, AfterViewInit, 
       this.isLoadingUnitContents.set(true);
     });
     this.discoveryService.getUnitContents(unit._id).subscribe({
-      next: (data) => { this.unitLectures.set(data?.lectures || []); this.isLoadingUnitContents.set(false); },
-      error: () => { this.unitLectures.set([]); this.isLoadingUnitContents.set(false); }
+      next: (data) => { this.unitLectures.set(data?.lectures || []); this.unitAssessments.set(mapUnitPreviewAssessments(data?.assessments)); this.isLoadingUnitContents.set(false); },
+      error: () => { this.unitLectures.set([]); this.unitAssessments.set([]); this.isLoadingUnitContents.set(false); }
     });
   }
 
@@ -567,20 +570,10 @@ export class CurriculumSelectorCardsComponent implements OnInit, AfterViewInit, 
     if (!isPlatformBrowser(this.platformId)) return;
     const ordered = Array.isArray(selectors) ? selectors : [selectors];
     this.scheduleTimer('scroll', () => {
-      const primary = ordered[0];
-      const primaryMatch = primary ? this.findVisibleElement(primary) : null;
-      if (primaryMatch) { primaryMatch.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
-      if (retryCount === 0 && primary) { this.scrollTrackPanelIntoView(ordered, 1); return; }
-      for (let i = 1; i < ordered.length; i++) {
-        const fb = this.findVisibleElement(ordered[i]) || document.querySelector(ordered[i]);
-        if (fb) { fb.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+      if (!scrollFirstVisibleSelector(ordered, retryCount > 0) && retryCount === 0) {
+        this.scrollTrackPanelIntoView(ordered, 1);
       }
     }, 60);
-  }
-
-  private findVisibleElement(selector: string): Element | null {
-    const matches = Array.from(document.querySelectorAll(selector));
-    return matches.find((el) => (el as HTMLElement).offsetParent !== null) ?? null;
   }
 
   private scheduleTimer(key: string, fn: () => void, ms: number): void {

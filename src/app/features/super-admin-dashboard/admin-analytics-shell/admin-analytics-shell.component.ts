@@ -11,6 +11,7 @@ import { CommonModule } from '@angular/common';
 import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.component';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
 import { AdminUiTriggerService } from '../../../core/services/admin-ui-trigger.service';
+import { AdminCurriculumCatalogService } from '../shared/admin-curriculum-catalog.service';
 import {
   AdminTab,
   AnalyticsSnapshot,
@@ -34,6 +35,7 @@ import {
 })
 export class AdminAnalyticsShellComponent {
   readonly langService = inject(LangService);
+  readonly catalog = inject(AdminCurriculumCatalogService);
   private readonly adminUiTrigger = inject(AdminUiTriggerService);
   readonly activeTab = input.required<AdminTab>();
   readonly tabChange = output<AdminTab>();

@@ -23,6 +23,7 @@ import { StudentsAdminApiService } from '../services/students-admin-api.service'
   standalone: true,
   imports: [CommonModule, FormsModule, AppIconComponent],
   templateUrl: './student-account-modals.component.html',
+  styleUrl: './student-account-modals.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class StudentAccountModalsComponent {

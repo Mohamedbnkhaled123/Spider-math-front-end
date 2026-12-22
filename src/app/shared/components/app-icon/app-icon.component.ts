@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, computed, input, signal } from '@angular/core';
+import { Component, ChangeDetectionStrategy, computed, effect, input, signal } from '@angular/core';
 import { APP_ICON_CORE_REGISTRY, type AppIconDefinition } from './app-icon-core.registry';
 
 const EMPTY_ICON_DEF: AppIconDefinition = {};
@@ -126,6 +126,15 @@ export class AppIconComponent {
   readonly className = input<string>('');
   readonly strokeWidth = input<number>(2);
   readonly fill = input<string>('none');
+  constructor() {
+    effect(() => {
+      const iconName = this.name();
+      if (!APP_ICON_CORE_REGISTRY[iconName as keyof typeof APP_ICON_CORE_REGISTRY] && !loadedExtendedIcons()) {
+        void loadExtendedIcons().catch(() => undefined);
+      }
+    });
+  }
+
   readonly iconDef = computed<AppIconDefinition>(() => {
     const iconName = this.name();
     const core = APP_ICON_CORE_REGISTRY[iconName as keyof typeof APP_ICON_CORE_REGISTRY];
@@ -136,7 +145,6 @@ export class AppIconComponent {
     if (extended) {
       return extended[iconName] ?? EMPTY_ICON_DEF;
     }
-    void loadExtendedIcons().catch(() => undefined);
     return EMPTY_ICON_DEF;
   });
 }

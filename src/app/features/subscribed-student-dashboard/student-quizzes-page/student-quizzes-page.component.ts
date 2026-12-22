@@ -21,6 +21,7 @@ import { StudentQuizzesGradesSectionComponent } from '../student-overview/studen
   imports: [CommonModule, RouterLink, AppIconComponent, StudentQuizzesGradesSectionComponent],
   providers: [StudentOverviewFacadeService],
   templateUrl: './student-quizzes-page.component.html',
+  styleUrl: './student-quizzes-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' }
 })

@@ -15,8 +15,8 @@
           </div>
           <div>
             <div class="flex items-center gap-2 flex-wrap">
-              <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-brand-primary text-white">
-                {{ asm.gradeLevel }}
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-brand-primary text-white">
+                {{ catalog.getGradeLabel(asm.gradeLevel, asm.curriculum) }}
               </span>
               <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-brand-primary/10 text-brand-primary">
                 {{ langService.isArabic() ? 'محاكاة الطالب' : 'Simulation' }}

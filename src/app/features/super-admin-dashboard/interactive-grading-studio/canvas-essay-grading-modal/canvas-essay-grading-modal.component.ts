@@ -14,6 +14,7 @@ import {
   standalone: true,
   imports: [CommonModule, FormsModule, AppIconComponent, MathFormulaComponent],
   templateUrl: './canvas-essay-grading-modal.component.html',
+  styleUrl: './canvas-essay-grading-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class CanvasEssayGradingModalComponent {

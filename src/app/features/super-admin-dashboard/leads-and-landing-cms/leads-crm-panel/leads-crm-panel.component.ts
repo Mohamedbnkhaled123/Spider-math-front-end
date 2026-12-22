@@ -6,9 +6,10 @@ import {
   output
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { HttpClient } from '@angular/common/http';
+import { AdminCmsApiService } from '../services/admin-cms-api.service';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
+import { AdminCurriculumCatalogService } from '../../shared/admin-curriculum-catalog.service';
 import { LeadAdminItem } from '../leads-and-landing-cms.models';
 
 @Component({
@@ -16,11 +17,13 @@ import { LeadAdminItem } from '../leads-and-landing-cms.models';
   standalone: true,
   imports: [CommonModule, AppIconComponent],
   templateUrl: './leads-crm-panel.component.html',
+  styleUrl: './leads-crm-panel.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class LeadsCrmPanelComponent {
   readonly langService = inject(LangService);
-  private readonly http = inject(HttpClient);
+  readonly catalog = inject(AdminCurriculumCatalogService);
+  private readonly adminCmsApi = inject(AdminCmsApiService);
 
   readonly leadsList = input.required<LeadAdminItem[]>();
   readonly isLoading = input<boolean>(false);
@@ -53,7 +56,7 @@ export class LeadsCrmPanelComponent {
         : status === 'REGISTERED'
           ? 'CONVERTED_SUBSCRIBER'
           : 'NEW';
-    this.http.patch(`/api/v1/admin/leads/${lead.id}/status`, { status: backendStatus }).subscribe({
+    this.adminCmsApi.updateLeadStatus(lead.id, backendStatus).subscribe({
       next: () => {
         this.leadStatusUpdated.emit({ leadId: lead.id, status });
         this.toastTriggered.emit({

@@ -1,0 +1,101 @@
+<div class="space-y-4" data-testid="conversion-funnel-chart">
+  <!-- Proportional SVG Funnel -->
+  <div class="w-full rounded-xl border border-surface-border/70 bg-surface-bg/50 px-3 py-3">
+    <svg
+      viewBox="0 0 420 176"
+      class="w-full h-auto max-h-44 overflow-visible"
+      role="img"
+      [attr.aria-label]="ariaLabel()"
+    >
+      <!-- Center guide hairline -->
+      <line
+        x1="210"
+        y1="4"
+        x2="210"
+        y2="172"
+        stroke="var(--surface-border)"
+        stroke-opacity="0.35"
+        stroke-dasharray="3 4"
+        stroke-width="1"
+      />
+
+      @for (stage of trapezoids(); track stage.key; let idx = $index) {
+        <g
+          tabindex="0"
+          role="button"
+          [attr.aria-label]="stage.label + ': ' + stage.count + ' (' + stage.conversionPct + '%)'"
+          (mouseenter)="activeKey.set(stage.key)"
+          (mouseleave)="activeKey.set(null)"
+          (focus)="activeKey.set(stage.key)"
+          (blur)="activeKey.set(null)"
+          class="cursor-pointer outline-none"
+        >
+          <polygon
+            [attr.points]="stage.polygonPoints"
+            [attr.fill]="stage.color"
+            [attr.fill-opacity]="activeKey() === stage.key ? 0.34 : 0.22"
+            [attr.stroke]="stage.color"
+            [attr.stroke-width]="activeKey() === stage.key ? 2 : 1.25"
+            class="transition-[fill-opacity,stroke-width] duration-200"
+          />
+          <text
+            x="210"
+            [attr.y]="stage.centerY - 3"
+            text-anchor="middle"
+            fill="var(--text-primary)"
+            font-size="14"
+            font-weight="600"
+            class="font-numeric"
+          >
+            {{ stage.count }}
+          </text>
+          <text
+            x="210"
+            [attr.y]="stage.centerY + 13"
+            text-anchor="middle"
+            fill="var(--text-secondary)"
+            font-size="11"
+          >
+            {{ stage.label }} ({{ stage.conversionPct }}%)
+          </text>
+        </g>
+      }
+    </svg>
+  </div>
+
+  <!-- Accessible 3-Stage Metric Breakdown -->
+  <div class="grid grid-cols-3 gap-2.5 text-start">
+    @for (stage of trapezoids(); track stage.key; let idx = $index) {
+      <div
+        tabindex="0"
+        (mouseenter)="activeKey.set(stage.key)"
+        (mouseleave)="activeKey.set(null)"
+        (focus)="activeKey.set(stage.key)"
+        (blur)="activeKey.set(null)"
+        class="p-3 rounded-xl border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-brand-primary space-y-1"
+        [class.border-brand-primary]="activeKey() === stage.key"
+        [class.bg-surface-bg]="activeKey() === stage.key"
+        [class.border-surface-border]="activeKey() !== stage.key"
+        [class.bg-surface-bg/70]="activeKey() !== stage.key"
+      >
+        <div class="flex items-center gap-1.5 min-w-0">
+          <span
+            class="w-2 h-2 rounded-full shrink-0"
+            [style.background-color]="stage.color"
+            aria-hidden="true"
+          ></span>
+          <span class="text-xs text-text-secondary truncate">{{ stage.label }}</span>
+        </div>
+        <span class="text-lg sm:text-xl font-semibold font-numeric text-text-primary block">
+          {{ stage.count }}
+        </span>
+        <span
+          class="text-xs font-numeric font-medium block"
+          [style.color]="idx === 0 ? 'var(--text-muted)' : stage.color"
+        >
+          {{ stage.conversionPct }}%
+        </span>
+      </div>
+    }
+  </div>
+</div>

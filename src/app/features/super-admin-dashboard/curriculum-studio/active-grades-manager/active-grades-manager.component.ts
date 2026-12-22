@@ -11,6 +11,7 @@ import { ActiveGradesModalsComponent } from './active-grades-modals/active-grade
   standalone: true,
   imports: [CommonModule, FormsModule, AppIconComponent, ActiveGradesModalsComponent],
   templateUrl: './active-grades-manager.component.html',
+  styleUrl: './active-grades-manager.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' }
 })

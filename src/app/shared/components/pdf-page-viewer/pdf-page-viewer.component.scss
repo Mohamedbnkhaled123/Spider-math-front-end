@@ -51,19 +51,6 @@ canvas.pdf-canvas,
   scrollbar-width: thin;
   scrollbar-color: rgba(196, 154, 69, 0.4) transparent;
 
-  &::-webkit-scrollbar {
-    height: 6px;
-  }
-  &::-webkit-scrollbar-track {
-    background: transparent;
-  }
-  &::-webkit-scrollbar-thumb {
-    background: rgba(196, 154, 69, 0.35);
-    border-radius: 9999px;
-    &:hover {
-      background: rgba(196, 154, 69, 0.65);
-    }
-  }
 }
 
 .active-thumb {

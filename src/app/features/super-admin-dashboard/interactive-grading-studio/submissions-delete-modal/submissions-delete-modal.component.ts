@@ -8,6 +8,7 @@ import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
   standalone: true,
   imports: [CommonModule, AppIconComponent],
   templateUrl: './submissions-delete-modal.component.html',
+  styleUrl: './submissions-delete-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class SubmissionsDeleteModalComponent {

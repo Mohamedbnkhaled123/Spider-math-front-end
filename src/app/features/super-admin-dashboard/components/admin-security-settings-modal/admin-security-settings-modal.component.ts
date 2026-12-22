@@ -10,26 +10,23 @@ import {
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { HttpClient } from '@angular/common/http';
+import { AuthPortalApiService } from '../../../../core/auth/auth-portal-api.service';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
 
-export interface AdminSecurityAccessState {
-  teacherCodeSet: boolean;
-  teacherGoogleEmail: string;
-  devCodeSet: boolean;
-  trustedDevDevicesCount?: number;
-}
+import type { AdminSecurityAccessState } from './admin-security-settings-modal.models';
+export type { AdminSecurityAccessState } from './admin-security-settings-modal.models';
 
 @Component({
   selector: 'app-admin-security-settings-modal',
   standalone: true,
   imports: [CommonModule, FormsModule, AppIconComponent],
   templateUrl: './admin-security-settings-modal.component.html',
+  styleUrl: './admin-security-settings-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class AdminSecuritySettingsModalComponent {
-  private readonly http = inject(HttpClient);
+  private readonly authPortalApi = inject(AuthPortalApiService);
   readonly langService = inject(LangService);
 
   readonly isOpen = input<boolean>(false);
@@ -70,10 +67,8 @@ export class AdminSecuritySettingsModalComponent {
     this.newDevCode.set('');
     this.isLoading.set(true);
 
-    this.http
-      .get<{ success: boolean; data: AdminSecurityAccessState }>(
-        '/api/v1/admin/users/security-access'
-      )
+    this.authPortalApi
+      .getAdminSecurityAccess()
       .subscribe({
         next: (res) => {
           this.isLoading.set(false);
@@ -149,11 +144,8 @@ export class AdminSecuritySettingsModalComponent {
     }
 
     this.isSaving.set(true);
-    this.http
-      .patch<{ success: boolean; data: AdminSecurityAccessState }>(
-        '/api/v1/admin/users/security-access',
-        payload
-      )
+    this.authPortalApi
+      .updateAdminSecurityAccess(payload)
       .subscribe({
         next: (res) => {
           this.isSaving.set(false);
@@ -187,11 +179,8 @@ export class AdminSecuritySettingsModalComponent {
 
   revokeTrustedDevDevices(): void {
     this.isSaving.set(true);
-    this.http
-      .patch<{ success: boolean; data: AdminSecurityAccessState }>(
-        '/api/v1/admin/users/security-access',
-        { revokeDevDevices: true }
-      )
+    this.authPortalApi
+      .updateAdminSecurityAccess({ revokeDevDevices: true })
       .subscribe({
         next: (res) => {
           this.isSaving.set(false);

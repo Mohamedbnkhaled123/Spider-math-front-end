@@ -15,6 +15,7 @@ import { AdminAnalyticsHubComponent } from '../../admin-analytics-hub/admin-anal
   standalone: true,
   imports: [AdminAnalyticsHubComponent],
   templateUrl: './admin-analytics-overview.component.html',
+  styleUrl: './admin-analytics-overview.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' }
 })

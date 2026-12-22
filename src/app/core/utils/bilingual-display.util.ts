@@ -44,7 +44,7 @@ export function pickLocalizedLabel(
 /**
  * Formats video/lesson durations strictly in the active UI language.
  */
-export function formatLocalizedDuration(isArabic: boolean, seconds?: number): string {
+export function formatLocalizedDuration(isArabic: boolean, seconds?: number | null): string {
   const totalSec = Math.max(0, Math.round(seconds || 0));
   if (totalSec <= 0) return '00:00';
   const mins = Math.floor(totalSec / 60);
@@ -52,4 +52,30 @@ export function formatLocalizedDuration(isArabic: boolean, seconds?: number): st
   if (mins === 0) return isArabic ? `${secs} ثانية` : `${secs} sec`;
   if (secs === 0) return isArabic ? `${mins} دقيقة` : `${mins} min`;
   return isArabic ? `${mins} د و ${secs} ث` : `${mins}m ${secs}s`;
+}
+
+/**
+ * Compact analytics duration format (e.g. `45 ث` / `3 د 15 ث` / `3m 15s`).
+ * Returns `'—'` when `seconds` is null/NaN.
+ */
+export function formatCompactDuration(isArabic: boolean, seconds: number | null | undefined): string {
+  if (seconds === null || seconds === undefined || Number.isNaN(seconds)) {
+    return '—';
+  }
+  const safe = Math.max(0, Math.round(seconds));
+  if (safe < 60) return isArabic ? `${safe} ث` : `${safe}s`;
+  const mins = Math.floor(safe / 60);
+  const rem = safe % 60;
+  if (rem === 0) return isArabic ? `${mins} د` : `${mins}m`;
+  return isArabic ? `${mins} د ${rem} ث` : `${mins}m ${rem}s`;
+}
+
+/**
+ * Clock-style `m:ss` duration format for compact lesson chips.
+ */
+export function formatClockDuration(seconds?: number | null): string {
+  if (!seconds || seconds <= 0) return '—';
+  const mins = Math.floor(seconds / 60);
+  const secs = Math.floor(seconds % 60);
+  return `${mins}:${secs.toString().padStart(2, '0')}`;
 }

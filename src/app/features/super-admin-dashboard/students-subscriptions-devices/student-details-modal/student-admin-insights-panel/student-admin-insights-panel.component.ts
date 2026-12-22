@@ -37,6 +37,7 @@ function getCurrentMonthKey(): string {
   standalone: true,
   imports: [CommonModule, FormsModule, AppIconComponent, StudentAnalyticsViewComponent],
   templateUrl: './student-admin-insights-panel.component.html',
+  styleUrl: './student-admin-insights-panel.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class StudentAdminInsightsPanelComponent {

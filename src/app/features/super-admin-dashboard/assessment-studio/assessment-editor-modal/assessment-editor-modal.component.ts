@@ -62,13 +62,14 @@ import { AssessmentQuestionsListComponent } from './assessment-questions-list/as
     AssessmentQuestionsListComponent
   ],
   templateUrl: './assessment-editor-modal.component.html',
+  styleUrl: './assessment-editor-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class AssessmentEditorModalComponent {
   readonly langService = inject(LangService);
   readonly store = inject(AssessmentEditorStore);
   readonly topicsService = inject(MathTopicsService);
-  private readonly catalog = inject(AdminCurriculumCatalogService);
+  readonly catalog = inject(AdminCurriculumCatalogService);
   private readonly viewTransition = inject(ViewTransitionService);
   private readonly destroyRef = inject(DestroyRef);
 

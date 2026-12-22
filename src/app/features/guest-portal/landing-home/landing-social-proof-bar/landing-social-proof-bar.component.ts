@@ -16,13 +16,7 @@ import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
 import { PublicDiscoveryService } from '../../../../core/services/public-discovery.service';
 import { IPublicSocialProofResponse } from '../../../../core/services/analytics.models';
 
-interface ISocialProofMetricItem {
-  key: string;
-  icon: AppIconName;
-  value: number;
-  labelAr: string;
-  labelEn: string;
-}
+import type { ISocialProofMetricItem } from './landing-social-proof-bar.models';
 
 @Component({
   selector: 'app-landing-social-proof-bar',

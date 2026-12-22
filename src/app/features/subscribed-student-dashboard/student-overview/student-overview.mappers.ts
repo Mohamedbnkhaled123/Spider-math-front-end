@@ -51,18 +51,24 @@ export function mapUnitLecturesFromContents(
 ): Array<StudentLectureItem & { order: number }> {
   return rawLectures
     .map((lec: any, idx: number) => {
-      const hasVideo = !!(
-        lec.youtube_video_id ||
-        lec.youtube_encrypted_id ||
-        lec.youtube_url ||
-        lec.youtubeUrl ||
-        lec.encryptedVideoId
-      );
-      const hasPdf = !!(
-        lec.google_drive_pdf_id ||
-        lec.googleDrivePdfFileId ||
-        (Array.isArray(lec.pdf_materials) && lec.pdf_materials.length > 0)
-      );
+      const hasVideo =
+        lec.hasVideo !== undefined
+          ? Boolean(lec.hasVideo)
+          : !!(
+              lec.youtube_video_id ||
+              lec.youtube_encrypted_id ||
+              lec.youtube_url ||
+              lec.youtubeUrl ||
+              lec.encryptedVideoId
+            );
+      const hasPdf =
+        lec.hasPdf !== undefined
+          ? Boolean(lec.hasPdf)
+          : !!(
+              lec.google_drive_pdf_id ||
+              lec.googleDrivePdfFileId ||
+              (Array.isArray(lec.pdf_materials) && lec.pdf_materials.length > 0)
+            );
       const pdfPagesCount = Array.isArray(lec.pdf_materials)
         ? lec.pdf_materials.reduce((sum: number, item: any) => sum + (Number(item?.pages_count) || 0), 0)
         : 0;

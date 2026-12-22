@@ -248,6 +248,40 @@
   }
 }
 
+// Shared landing deep-section rendering optimization
+.landing-deep-section {
+  contain: layout style;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 900px;
+}
+
+// Shared admin data table layout helper
+.admin-data-table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+// Shared utility tokens for inline-style elimination
+.bidi-isolate {
+  unicode-bidi: isolate;
+}
+
+.bg-brand-cyan-token {
+  background-color: var(--color-brand-cyan);
+}
+
+.bg-danger-token {
+  background-color: var(--color-danger);
+}
+
+.bg-warning-token {
+  background-color: var(--color-warning);
+}
+
+.bg-gold-btn-gradient {
+  background: var(--gradient-gold-btn);
+}
+
 // Global Ambient Math Atmosphere Layer
 .global-floating-math-layer {
   position: fixed;

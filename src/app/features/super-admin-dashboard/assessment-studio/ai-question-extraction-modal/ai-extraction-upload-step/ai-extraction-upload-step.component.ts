@@ -11,27 +11,14 @@ import { getCloudFileReadErrorMessage } from '../services/ai-extraction-staging-
 const MAX_ANSWER_KEY_PDF_BYTES = 2.5 * 1024 * 1024;
 const MAX_ANSWER_KEY_IMAGE_DATA_URL_LEN = 4_000_000;
 
-interface ExtractionModeOption {
-  readonly code: AiExtractionMode;
-  readonly titleAr: string;
-  readonly titleEn: string;
-  readonly badgeAr?: string;
-  readonly badgeEn?: string;
-  readonly badgeClass?: string;
-  readonly descAr: string;
-  readonly descEn: string;
-  readonly footerIcon: AppIconName;
-  readonly footerAr: string;
-  readonly footerEn: string;
-  readonly footerTextClass: string;
-  readonly activeClasses: string;
-}
+import type { ExtractionModeOption } from './ai-extraction-upload-step.models';
 
 @Component({
   selector: 'app-ai-extraction-upload-step',
   standalone: true,
   imports: [CommonModule, FormsModule, AppIconComponent],
   templateUrl: './ai-extraction-upload-step.component.html',
+  styleUrl: './ai-extraction-upload-step.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class AiExtractionUploadStepComponent {

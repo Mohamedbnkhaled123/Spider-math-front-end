@@ -1,7 +1,6 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  HostListener,
   effect,
   inject,
   input,
@@ -9,6 +8,7 @@ import {
   signal,
   untracked
 } from '@angular/core';
+import { registerEscapeKeyHandler } from '../../utils/escape-key.util';
 import { CommonModule } from '@angular/common';
 import { AppIconComponent } from '../app-icon/app-icon.component';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
@@ -18,6 +18,7 @@ import { LangService } from '../../../core/seo-theme-i18n/lang.service';
   standalone: true,
   imports: [CommonModule, AppIconComponent],
   templateUrl: './image-lightbox-modal.component.html',
+  styleUrl: './image-lightbox-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class ImageLightboxModalComponent {
@@ -34,6 +35,7 @@ export class ImageLightboxModalComponent {
   readonly maxZoom = 3;
 
   constructor() {
+    registerEscapeKeyHandler(() => this.onEscapeKey());
     effect(() => {
       this.imageUrl();
       untracked(() => {
@@ -41,12 +43,12 @@ export class ImageLightboxModalComponent {
       });
     });
   }
-
-  @HostListener('document:keydown.escape')
-  onEscapeKey(): void {
+  onEscapeKey(): boolean {
     if (this.imageUrl()) {
       this.close();
+      return true;
     }
+    return false;
   }
 
   zoomIn(): void {

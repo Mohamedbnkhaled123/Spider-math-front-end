@@ -13,21 +13,19 @@ import { MathFormulaComponent } from '../../math-formula/math-formula.component'
 import { parseMathTokens, resolveMathTextDirection } from '../../math-formula/math-formula.models';
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
 
-export interface IHighlightableStemSegment {
-  readonly kind: 'WORD' | 'SPACE' | 'MATH';
-  readonly text: string;
-  readonly highlightIdx: number | null;
-}
-
 /**
  * Bluebook SAT-style client-side question stem highlighter.
  * Safe with RTL Arabic, LTR English, and KaTeX math formulas (zero innerHTML mutation).
  */
+import type { IHighlightableStemSegment } from './question-stem-highlighter.models';
+export type { IHighlightableStemSegment } from './question-stem-highlighter.models';
+
 @Component({
   selector: 'app-question-stem-highlighter',
   standalone: true,
   imports: [CommonModule, AppIconComponent, MathFormulaComponent],
   templateUrl: './question-stem-highlighter.component.html',
+  styleUrl: './question-stem-highlighter.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class QuestionStemHighlighterComponent {

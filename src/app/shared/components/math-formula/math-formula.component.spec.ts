@@ -358,5 +358,32 @@ describe('MathFormulaComponent', () => {
       expect(visibleText).toContain('}');
       expect(visibleText).toContain('ليست دالة');
     });
+
+    it('should eliminate literal \\n inside math formulas and repeated $dots\\dots\\$ blank spam without harming \\neq', () => {
+      const brokenModelAnswer = 'صورة معادلة الخط المستقيم هي $y = mx + c.\\n$ الميل $m = 3$ وحيث $x \\neq 0$';
+      fixture.componentRef.setInput('text', brokenModelAnswer);
+      fixture.detectChanges();
+
+      const el: HTMLElement = fixture.nativeElement;
+      expect(el.querySelectorAll('.katex-error').length).toBe(0);
+      const clone1 = el.cloneNode(true) as HTMLElement;
+      clone1.querySelectorAll('.katex-mathml').forEach((n) => n.remove());
+      expect(clone1.textContent || '').not.toContain('\\n');
+      expect(clone1.textContent || '').toContain('≠');
+
+      const brokenDotsQuestion =
+        'معادلة المستقيم الذي ميله $3$ ويقطع من محور الصادات جزءاً سالباً طوله $4$ هي $dots\\dots\\dots\\dots\\$';
+      fixture.componentRef.setInput('text', brokenDotsQuestion);
+      fixture.detectChanges();
+
+      expect(el.querySelectorAll('.katex-error').length).toBe(0);
+      const clone2 = el.cloneNode(true) as HTMLElement;
+      clone2.querySelectorAll('.katex-mathml').forEach((n) => n.remove());
+      const text2 = clone2.textContent || '';
+      expect(text2).not.toContain('$');
+      expect(text2).not.toContain('dots');
+      expect(text2).not.toContain('\\');
+      expect(text2).toContain('......');
+    });
   });
 });

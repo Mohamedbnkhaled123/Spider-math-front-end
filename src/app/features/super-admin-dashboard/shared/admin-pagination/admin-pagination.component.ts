@@ -14,6 +14,7 @@ import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
   standalone: true,
   imports: [CommonModule],
   templateUrl: './admin-pagination.component.html',
+  styleUrl: './admin-pagination.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class AdminPaginationComponent {

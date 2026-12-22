@@ -1,12 +1,11 @@
 import {
   Directive,
   ElementRef,
-  EventEmitter,
   HostListener,
   OnDestroy,
-  Output,
   inject,
   input,
+  output,
   PLATFORM_ID
 } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
@@ -26,10 +25,10 @@ export class ClickOutsideDirective implements OnDestroy {
   private readonly elementRef = inject(ElementRef);
   private readonly platformId = inject(PLATFORM_ID);
 
-  readonly appClickOutsideInput = input<any>(undefined, { alias: 'appClickOutside' });
+  readonly appClickOutsideInput = input<unknown>(undefined, { alias: 'appClickOutside' });
   readonly clickOutsideEnabled = input<boolean>(true);
 
-  @Output() readonly appClickOutside = new EventEmitter<MouseEvent>();
+  readonly appClickOutside = output<MouseEvent>();
 
   private isDestroyed = false;
 

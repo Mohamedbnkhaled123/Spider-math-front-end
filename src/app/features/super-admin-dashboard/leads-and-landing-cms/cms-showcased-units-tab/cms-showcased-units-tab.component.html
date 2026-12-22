@@ -92,7 +92,7 @@
             <div>
               <h5 class="font-extrabold text-xs text-text-primary">{{ unit.title_ar }}</h5>
               <div class="flex items-center gap-2 text-[10px] text-text-muted mt-0.5">
-                <span class="font-bold text-text-secondary">{{ unit.grade_level }}</span>
+                <span class="font-bold text-text-secondary">{{ catalog.getGradeLabel(unit.grade_level, unit.curriculum) }}</span>
                 <span>•</span>
                 <span>
                   {{ langService.isArabic() ? 'وحدة دراسية' : 'Study Unit' }}

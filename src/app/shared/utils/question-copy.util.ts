@@ -1,4 +1,5 @@
 import { parseMathTokens } from '../components/math-formula/math-formula.models';
+import { escapeHtml } from './escape-html.util';
 import { toVisualMath } from '../components/math-virtual-keyboard/math-virtual-keyboard.models';
 import { cleanOptionText, getMcqOptionLabel } from './option-formatter.util';
 
@@ -35,15 +36,6 @@ const BLOCK_TAGS = new Set([
 ]);
 
 const SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'SVG', 'NOSCRIPT', 'TEMPLATE']);
-
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
 
 /**
  * Formats mixed Arabic/English + LaTeX math text for external clipboard consumers (Word, WhatsApp, etc.).

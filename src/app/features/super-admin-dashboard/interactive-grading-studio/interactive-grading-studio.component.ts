@@ -7,9 +7,9 @@ import {
   computed,
   effect,
   inject,
-  OnInit,
-  HostListener
+  OnInit
 } from '@angular/core';
+import { registerEscapeKeyHandler } from '../../../shared/utils/escape-key.util';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.component';
@@ -176,6 +176,7 @@ export class InteractiveGradingStudioComponent implements OnInit {
   );
 
   constructor() {
+    registerEscapeKeyHandler(() => this.onEscapePressed());
     this.submissionsStore.registerToastEmitter((toast) => this.toastTriggered.emit(toast));
     this.inspectorStore.registerCallbacks({
       onToast: (toast) => this.toastTriggered.emit(toast),
@@ -311,8 +312,6 @@ export class InteractiveGradingStudioComponent implements OnInit {
     }
     this.hasAppliedReloadState = true;
   }
-
-  @HostListener('document:keydown.escape')
   onEscapePressed(): void {
     if (this.previewImageUrl()) {
       this.closeImagePreview();

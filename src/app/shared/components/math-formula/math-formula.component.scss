@@ -67,13 +67,5 @@
     -webkit-overflow-scrolling: touch;
     scrollbar-width: thin;
 
-    &::-webkit-scrollbar {
-      height: 6px;
-    }
-
-    &::-webkit-scrollbar-thumb {
-      background: rgba(212, 175, 106, 0.45);
-      border-radius: 9999px;
-    }
   }
 }

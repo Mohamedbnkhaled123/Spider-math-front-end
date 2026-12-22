@@ -9,7 +9,8 @@ import {
   inject,
   PLATFORM_ID,
   HostListener,
-  ViewChild,
+  viewChild,
+  effect,
   ElementRef,
   OnInit,
   OnDestroy
@@ -40,7 +41,7 @@ import {
   standalone: true,
   imports: [CommonModule, AppIconComponent],
   templateUrl: './graph-calculator-modal.component.html',
-  styleUrls: ['./graph-calculator-modal.component.scss'],
+  styleUrl: './graph-calculator-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class GraphCalculatorModalComponent implements OnInit, OnDestroy {
@@ -75,20 +76,36 @@ export class GraphCalculatorModalComponent implements OnInit, OnDestroy {
   private isDesmosReady = false;
   private frameReadyFallbackTimer: ReturnType<typeof setTimeout> | null = null;
 
-  @ViewChild('desmosFrame') set desmosFrame(
-    elementRef: ElementRef<HTMLIFrameElement> | undefined
-  ) {
-    if (elementRef && isPlatformBrowser(this.platformId)) {
-      if (this.desmosFrameElement !== elementRef.nativeElement) {
+  private readonly desmosFrameRef = viewChild<ElementRef<HTMLIFrameElement>>('desmosFrame');
+
+  constructor() {
+    effect(() => {
+      this.syncDesmosFrameElement(this.desmosFrameRef()?.nativeElement ?? null);
+    });
+  }
+
+  private clearFrameReadyFallbackTimer(): void {
+    if (this.frameReadyFallbackTimer !== null) {
+      clearTimeout(this.frameReadyFallbackTimer);
+      this.frameReadyFallbackTimer = null;
+    }
+  }
+
+  private syncDesmosFrameElement(frameEl: HTMLIFrameElement | null): void {
+    if (frameEl && isPlatformBrowser(this.platformId)) {
+      if (this.desmosFrameElement !== frameEl) {
+        this.clearFrameReadyFallbackTimer();
         this.teardownDesmosChannel();
-        this.desmosFrameElement = elementRef.nativeElement;
+        this.desmosFrameElement = frameEl;
         this.isDesmosReady = false;
         this.isEngineLoading.set(true);
       }
-    } else if (!elementRef) {
+    } else if (!frameEl) {
+      this.clearFrameReadyFallbackTimer();
       this.teardownDesmosChannel();
       this.desmosFrameElement = null;
       this.isDesmosReady = false;
+      this.isEngineLoading.set(false);
     }
   }
 
@@ -124,10 +141,7 @@ export class GraphCalculatorModalComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    if (this.frameReadyFallbackTimer !== null) {
-      clearTimeout(this.frameReadyFallbackTimer);
-      this.frameReadyFallbackTimer = null;
-    }
+    this.clearFrameReadyFallbackTimer();
     this.teardownDesmosChannel();
     this.desmosFrameElement = null;
     this.isDesmosReady = false;
@@ -135,9 +149,8 @@ export class GraphCalculatorModalComponent implements OnInit, OnDestroy {
 
   onDesmosFrameLoad(): void {
     if (!isPlatformBrowser(this.platformId)) return;
-    if (this.frameReadyFallbackTimer !== null) {
-      clearTimeout(this.frameReadyFallbackTimer);
-    }
+    this.syncDesmosFrameElement(this.desmosFrameRef()?.nativeElement ?? this.desmosFrameElement);
+    this.clearFrameReadyFallbackTimer();
     this.initiateDesmosHandshake();
     this.frameReadyFallbackTimer = setTimeout(() => {
       this.frameReadyFallbackTimer = null;
@@ -148,6 +161,7 @@ export class GraphCalculatorModalComponent implements OnInit, OnDestroy {
   @HostListener('window:message', ['$event'])
   onDesmosFrameMessage(event: MessageEvent): void {
     if (!isPlatformBrowser(this.platformId)) return;
+    this.syncDesmosFrameElement(this.desmosFrameRef()?.nativeElement ?? this.desmosFrameElement);
     if (!this.desmosFrameElement?.contentWindow) return;
     // Opaque sandboxed iframe ("null" origin): verify exact iframe Window reference
     if (event.source !== this.desmosFrameElement.contentWindow) return;

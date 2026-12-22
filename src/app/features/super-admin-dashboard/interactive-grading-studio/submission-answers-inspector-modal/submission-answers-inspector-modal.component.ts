@@ -9,18 +9,15 @@ import {
   getAssessmentTypeBadge
 } from '../interactive-grading-studio.models';
 
-export interface EssayGradeRequest {
-  submission: AllQuizSubmissionItem;
-  question: QuestionAnswerDetail;
-  decision: 'FULL' | 'HALF' | 'ZERO' | 'CUSTOM';
-  customScore?: number;
-}
+import type { EssayGradeRequest } from './submission-answers-inspector-modal.models';
+export type { EssayGradeRequest } from './submission-answers-inspector-modal.models';
 
 @Component({
   selector: 'app-submission-answers-inspector-modal',
   standalone: true,
   imports: [CommonModule, AppIconComponent, MathFormulaComponent],
   templateUrl: './submission-answers-inspector-modal.component.html',
+  styleUrl: './submission-answers-inspector-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class SubmissionAnswersInspectorModalComponent {

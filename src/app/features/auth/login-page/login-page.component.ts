@@ -4,8 +4,9 @@ import {
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, ActivatedRoute } from '@angular/router';
-import { HttpClient } from '@angular/common/http';
+import { AuthPortalApiService } from '../../../core/auth/auth-portal-api.service';
 import { AuthService } from '../../../core/auth/auth.service';
+import { resolveAuthenticatedHomeRoute } from '../../../core/utils/role-route.util';
 import { DeviceFingerprintService } from '../../../core/auth/device-fingerprint.service';
 import {
   DeviceApprovalPollerService, IDeviceApprovalCheckResult, IDeviceApprovalPollHandle
@@ -31,11 +32,12 @@ import {
 import {
   LoginStudentSignupTabComponent, IDirectRegistrationSuccess
 } from './login-student-signup-tab/login-student-signup-tab.component';
+import { LoginPendingApprovalModalComponent } from './login-pending-approval-modal/login-pending-approval-modal.component';
 
 @Component({
   selector: 'app-login-page',
   standalone: true,
-  imports: [CommonModule, FormsModule, AppIconComponent, LoginStudentSignupTabComponent, PhoneDialInputComponent],
+  imports: [CommonModule, FormsModule, AppIconComponent, LoginStudentSignupTabComponent, LoginPendingApprovalModalComponent, PhoneDialInputComponent],
   templateUrl: './login-page.component.html',
   styleUrl: './login-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -47,7 +49,7 @@ export class LoginPageComponent implements OnInit, OnDestroy {
   private readonly devicePoller = inject(DeviceApprovalPollerService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
-  private readonly http = inject(HttpClient);
+  private readonly authPortalApi = inject(AuthPortalApiService);
   private readonly discoveryService = inject(PublicDiscoveryService);
   private readonly reloadState = inject(UiReloadStateService);
   private readonly ngZone = inject(NgZone);
@@ -173,8 +175,8 @@ export class LoginPageComponent implements OnInit, OnDestroy {
 
     if (this.authService.isAuthenticated()) {
       if (this.authService.isStudent()) { this.navigateStudentAfterAuth(); return; }
-      if (this.authService.isParent()) { this.router.navigateByUrl('/parent'); return; }
-      if (this.authService.isSuperAdmin()) { this.router.navigateByUrl('/admin'); return; }
+      const homeRoute = resolveAuthenticatedHomeRoute(this.authService);
+      if (homeRoute) { this.router.navigateByUrl(homeRoute); return; }
     }
 
     if (this.router.url.includes('parent')) this.activeTab.set('parent');
@@ -290,16 +292,7 @@ export class LoginPageComponent implements OnInit, OnDestroy {
     const deviceIdentity = await this.fingerprintService.getOrCreateDeviceIdentity();
     const attemptId = this.placementAttemptId() || getPendingPlacementResult()?.attemptId || null;
 
-    this.http.post<{
-      success: boolean;
-      data: {
-        isNewUser: boolean;
-        isProfileCompleted: boolean;
-        isPendingApproval?: boolean;
-        token: string;
-        user: any;
-      };
-    }>('/api/v1/auth/google-login', {
+    this.authPortalApi.googleLogin({
       idToken: accessToken,
       deviceUuid: deviceIdentity.deviceUuid,
       deviceType: deviceIdentity.deviceType,
@@ -402,17 +395,7 @@ export class LoginPageComponent implements OnInit, OnDestroy {
     const deviceIdentity = await this.fingerprintService.getOrCreateDeviceIdentity();
     const attemptId = this.placementAttemptId() || getPendingPlacementResult()?.attemptId || null;
 
-    this.http.post<{
-      success: boolean;
-      data: {
-        token?: string;
-        user?: any;
-        requiresPinSetup?: boolean;
-        requiresPhoneVerification?: boolean;
-      };
-    }>(
-      '/api/v1/auth/student-code-login',
-      {
+    this.authPortalApi.studentCodeLogin({
         student_ha_code: code,
         ...(pin ? { studentPin: pin } : {}),
         ...(this.studentRequiresPhoneVerification() && this.studentPhoneForUpgrade().trim()
@@ -420,8 +403,7 @@ export class LoginPageComponent implements OnInit, OnDestroy {
           : {}),
         ...(isValidMongoObjectId(attemptId) ? { placementAttemptId: attemptId! } : {}),
         deviceUuid: deviceIdentity.deviceUuid
-      }
-    ).subscribe({
+      }).subscribe({
       next: (res) => {
         this.isSubmitting.set(false);
         if (res?.data?.requiresPinSetup) {
@@ -497,7 +479,7 @@ export class LoginPageComponent implements OnInit, OnDestroy {
     this.errorMessage.set(null);
     const deviceIdentity = await this.fingerprintService.getOrCreateDeviceIdentity();
 
-    this.http.post<{ success: boolean; data: any }>('/api/v1/auth/parent-activate-login', {
+    this.authPortalApi.parentActivateLogin({
       parentPhone: combinePhoneWithDialCode(phone, this.parentCountryCode()),
       studentCode: code,
       ...(pin ? { parentPin: pin } : {}),

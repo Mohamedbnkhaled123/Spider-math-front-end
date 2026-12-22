@@ -10,7 +10,7 @@ import {
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { HttpClient } from '@angular/common/http';
+import { AuthPortalApiService } from '../../../../core/auth/auth-portal-api.service';
 import { IUserDto } from '../../../../core/auth/auth.service';
 import { DeviceFingerprintService } from '../../../../core/auth/device-fingerprint.service';
 import { mapRawAuthUserToDto } from '../../../../core/auth/auth-user-mapper.util';
@@ -38,10 +38,8 @@ import {
 import { IntlDivisionCode } from '../login-page.models';
 import { extractAuthErrorMessage } from '../login-page.util';
 
-export interface IDirectRegistrationSuccess {
-  readonly token: string;
-  readonly user: IUserDto;
-}
+import type { IDirectRegistrationSuccess } from './login-student-signup-tab.models';
+export type { IDirectRegistrationSuccess } from './login-student-signup-tab.models';
 
 @Component({
   selector: 'app-login-student-signup-tab',
@@ -52,7 +50,7 @@ export interface IDirectRegistrationSuccess {
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class LoginStudentSignupTabComponent {
-  private readonly http = inject(HttpClient);
+  private readonly authPortalApi = inject(AuthPortalApiService);
   private readonly fingerprintService = inject(DeviceFingerprintService);
   readonly langService = inject(LangService);
 
@@ -179,15 +177,8 @@ export class LoginStudentSignupTabComponent {
     const deviceIdentity = await this.fingerprintService.getOrCreateDeviceIdentity();
     const attemptId = this.placementAttemptId() || getPendingPlacementResult()?.attemptId || null;
 
-    this.http
-      .post<{
-        success: boolean;
-        data: {
-          studentCode: string;
-          token: string;
-          user: any;
-        };
-      }>('/api/v1/auth/register-student-direct', {
+    this.authPortalApi
+      .registerStudentDirect({
         fullName: name,
         email: this.regEmail().trim() || undefined,
         phone: stPhone,

@@ -13,17 +13,15 @@ import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
 import { pickLocalizedLabel } from '../../../../core/utils/bilingual-display.util';
 import { UnitAssessmentItem } from '../unit-study-workspace.models';
 
-export interface IAssessmentStartRequest {
-  readonly assessmentId: string;
-  readonly title?: string;
-  readonly returnHome?: boolean;
-}
+import type { IAssessmentStartRequest } from './assessment-action-cta.models';
+export type { IAssessmentStartRequest } from './assessment-action-cta.models';
 
 @Component({
   selector: 'app-assessment-action-cta',
   standalone: true,
   imports: [CommonModule, RouterLink, AppIconComponent],
   templateUrl: './assessment-action-cta.component.html',
+  styleUrl: './assessment-action-cta.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class AssessmentActionCtaComponent {

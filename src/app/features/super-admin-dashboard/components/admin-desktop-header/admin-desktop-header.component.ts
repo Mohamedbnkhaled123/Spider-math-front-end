@@ -17,6 +17,7 @@ import { AdminTab, BatchedNotificationItem } from '../../super-admin-dashboard.m
   standalone: true,
   imports: [CommonModule, AppIconComponent, ClickOutsideDirective],
   templateUrl: './admin-desktop-header.component.html',
+  styleUrl: './admin-desktop-header.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class AdminDesktopHeaderComponent {

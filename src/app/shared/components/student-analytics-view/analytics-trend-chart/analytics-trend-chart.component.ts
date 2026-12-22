@@ -4,19 +4,14 @@ import { AppIconComponent } from '../../app-icon/app-icon.component';
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
 import { IStudentAnalyticsConsistency } from '../../../../core/services/analytics.models';
 
-interface IChartPoint {
-  x: number;
-  y: number;
-  percentage: number;
-  title: string;
-  shortLabel: string;
-}
+import type { IChartPoint } from './analytics-trend-chart.models';
 
 @Component({
   selector: 'app-analytics-trend-chart',
   standalone: true,
   imports: [CommonModule, AppIconComponent],
   templateUrl: './analytics-trend-chart.component.html',
+  styleUrl: './analytics-trend-chart.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' }
 })

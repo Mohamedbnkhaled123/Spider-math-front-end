@@ -6,6 +6,7 @@ import { AcademicTermCode, CurriculumCode } from '@core/models';
 import { curriculumHasTerms } from '../../../../core/constants/curriculum-tree.constant';
 import { AssessmentItem } from '../../assessment-studio/assessment-studio.models';
 import { AssessmentStudioService } from '../../assessment-studio/services/assessment-studio.service';
+import { UnitsSubscriptionsService } from '../../../../core/services/units-subscriptions.service';
 import {
   GradePreviewLectureItem,
   GradePreviewQuizItem,
@@ -26,6 +27,7 @@ interface RawUnitSummary {
 export class GradeStudentPreviewService {
   private readonly http = inject(HttpClient);
   private readonly assessmentStudioService = inject(AssessmentStudioService);
+  private readonly unitsService = inject(UnitsSubscriptionsService);
 
   loadGradePreview(
     curriculum: CurriculumCode,
@@ -87,10 +89,10 @@ export class GradeStudentPreviewService {
         }
 
         const contentRequests = rawUnits.map((unit) =>
-          this.http
-            .get<{ success: boolean; data: any }>(`/api/v1/units/${unit.id}/curriculum-contents`)
+          this.unitsService
+            .getUnitCurriculumContents(unit.id)
             .pipe(
-              map((res) => ({ unit, data: res?.data || null })),
+              map((res) => ({ unit, data: (res?.data as Record<string, any>) || null })),
               catchError(() => of({ unit, data: null }))
             )
         );
@@ -101,8 +103,8 @@ export class GradeStudentPreviewService {
             const unitQuizzes: GradePreviewQuizItem[] = [];
 
             for (const { unit, data } of unitPayloads) {
-              const rawLectures: any[] = Array.isArray(data?.lectures) ? data.lectures : [];
-              const rawUnitAssessments: any[] = Array.isArray(data?.assessments) ? data.assessments : [];
+              const rawLectures: any[] = Array.isArray(data?.['lectures']) ? data['lectures'] : [];
+              const rawUnitAssessments: any[] = Array.isArray(data?.['assessments']) ? data['assessments'] : [];
 
               const mappedUnitQuizzes = rawUnitAssessments.map((doc) =>
                 this.mapAssessmentDocToQuiz(
@@ -202,11 +204,12 @@ export class GradeStudentPreviewService {
     const order = l.order_index ?? l.order ?? idx + 1;
     const primaryPdf = Array.isArray(l.pdf_materials) && l.pdf_materials.length > 0 ? l.pdf_materials[0] : null;
     const pdfFileId = (
+      primaryPdf?.id?.toString() ||
+      primaryPdf?._id?.toString() ||
       l.google_drive_pdf_id ||
       l.pdf_drive_file_id ||
       primaryPdf?.storage_file_id ||
-      primaryPdf?._id?.toString() ||
-      ''
+      (l.hasPdf === true ? 'primary' : '')
     ).toString();
     const videoSource = (
       l.youtube_video_id ||
@@ -216,7 +219,7 @@ export class GradeStudentPreviewService {
       ''
     ).toString();
     const rawDurationSec = Number(l.video_duration_sec || 0);
-    const hasVideo = Boolean(videoSource || rawDurationSec > 0);
+    const hasVideo = l.hasVideo !== undefined ? Boolean(l.hasVideo) : Boolean(videoSource || rawDurationSec > 0);
     const durationMinutes = hasVideo
       ? rawDurationSec > 0
         ? Math.max(1, Math.round(rawDurationSec / 60))

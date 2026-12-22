@@ -13,7 +13,6 @@ import {
 } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { HttpClient } from '@angular/common/http';
 import { map, Subscription } from 'rxjs';
 import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.component';
 import { ProtectedYoutubePlayerComponent } from '../../../shared/components/protected-youtube-player/protected-youtube-player.component';
@@ -23,13 +22,18 @@ import { UnitAssessmentsGridComponent } from './unit-assessments-grid/unit-asses
 import { UnitLessonsDirectoryComponent } from './unit-lessons-directory/unit-lessons-directory.component';
 import { UnitPlaylistSidebarComponent } from './unit-playlist-sidebar/unit-playlist-sidebar.component';
 import {
-  extractLecturePdfAttachments,
+  applyQuizLockToLectureList,
+  filterGeneralUnitAssessments,
+  hasLessonPdfContent,
+  hasLessonVideoContent,
+  mapPlaybackPdfMaterials,
+  mapUnitWorkspacePayload,
+  parseUnitIdAndFallbackLecture,
   resolveActivePdfAttachment,
   resolveAssessmentsForLecture
 } from './unit-study-workspace.utils';
 import { AuthService } from '../../../core/auth/auth.service';
 import {
-  sanitizeEnglishText,
   pickLocalizedLabel,
   formatLocalizedDuration
 } from '../../../core/utils/bilingual-display.util';
@@ -42,6 +46,8 @@ import { LessonLectureItem, UnitWorkspaceData, UnitAssessmentItem } from './unit
 import { IPlaybackProgress } from '../../../shared/components/protected-youtube-player/protected-youtube-player.models';
 import { getUnitMathTheme } from '../../../core/utils/unit-math-art.util';
 import { SwrCacheService } from '../../../core/services/swr-cache.service';
+import { UnitsSubscriptionsService } from '../../../core/services/units-subscriptions.service';
+import { LectureMediaService } from '../../../core/services/lecture-media.service';
 
 /**
  * Spider Math Educational Platform (v2.2)
@@ -68,14 +74,15 @@ import { SwrCacheService } from '../../../core/services/swr-cache.service';
     UnitPlaylistSidebarComponent
   ],
   templateUrl: './unit-study-workspace.component.html',
-  styleUrls: ['./unit-study-workspace.component.scss'],
+  styleUrl: './unit-study-workspace.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class UnitStudyWorkspaceComponent implements OnInit, OnDestroy {
   private readonly platformId = inject(PLATFORM_ID);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
-  private readonly http = inject(HttpClient);
+  private readonly unitsService = inject(UnitsSubscriptionsService);
+  private readonly lectureMediaService = inject(LectureMediaService);
   readonly authService = inject(AuthService);
   readonly langService = inject(LangService);
   readonly confirmDialogService = inject(ConfirmDialogService);
@@ -89,6 +96,8 @@ export class UnitStudyWorkspaceComponent implements OnInit, OnDestroy {
   private querySub?: Subscription;
   private curriculumSub?: Subscription;
   private playbackTokenSub?: Subscription;
+  private readonly pdfCompleteSubs = new Map<string, Subscription>();
+  private readonly acknowledgedPdfLectureIds = new Set<string>();
   fallbackLectureId: string | null = null;
   readonly lectureViewport = viewChild<ElementRef<HTMLElement>>('lectureViewport');
 
@@ -96,6 +105,7 @@ export class UnitStudyWorkspaceComponent implements OnInit, OnDestroy {
   readonly activeTab = signal<'video' | 'pdf'>('video');
   readonly playlistFilter = signal<'ALL' | 'VIDEOS' | 'FILES'>('ALL');
   readonly isLoading = signal<boolean>(true);
+  readonly isLoadingPlayback = signal<boolean>(false);
   readonly playbackToken = signal<string>('');
   readonly initialWatchedBitmap = signal<string>('');
   readonly isLectureLocked = signal<boolean>(false);
@@ -107,18 +117,18 @@ export class UnitStudyWorkspaceComponent implements OnInit, OnDestroy {
   readonly isAssessmentsOnly = computed(() => this.workspaceData().accessScope === 'ASSESSMENTS_ONLY');
   readonly isMixedUnit = computed(() => {
     const lecs = this.workspaceData().lectures || [];
-    const hasVideo = lecs.some((l) => Boolean(l.encryptedVideoId || (l.videoDurationSec && l.videoDurationSec > 0)));
-    const hasPdfOnly = lecs.some((l) => !l.encryptedVideoId && (!l.videoDurationSec || l.videoDurationSec <= 0) && Boolean(l.googleDrivePdfFileId));
+    const hasVideo = lecs.some((l) => hasLessonVideoContent(l));
+    const hasPdfOnly = lecs.some((l) => !hasLessonVideoContent(l) && hasLessonPdfContent(l));
     return hasVideo && hasPdfOnly;
   });
   readonly filteredPlaylistLectures = computed(() => {
     const lecs = this.workspaceData().lectures || [];
     const filter = this.playlistFilter();
     if (filter === 'VIDEOS') {
-      return lecs.filter((l) => Boolean(l.encryptedVideoId || (l.videoDurationSec && l.videoDurationSec > 0)));
+      return lecs.filter((l) => hasLessonVideoContent(l));
     }
     if (filter === 'FILES') {
-      return lecs.filter((l) => !l.encryptedVideoId && (!l.videoDurationSec || l.videoDurationSec <= 0));
+      return lecs.filter((l) => !hasLessonVideoContent(l));
     }
     return lecs;
   });
@@ -127,20 +137,12 @@ export class UnitStudyWorkspaceComponent implements OnInit, OnDestroy {
    * General unit assessments that are NOT already linked to a specific lecture in this unit,
    * preventing lecture quizzes from repeating twice inside the unit workspace.
    */
-  readonly generalUnitAssessments = computed(() => {
-    const lectures = this.workspaceData().lectures || [];
-    const lectureIds = new Set(lectures.map((l) => l._id));
-    const linkedIds = new Set<string>();
-    for (const lec of lectures) {
-      for (const id of lec.assessmentIds || []) linkedIds.add(id);
-      if (lec.assessmentId) linkedIds.add(lec.assessmentId);
-    }
-    return (this.workspaceData().assessments || []).filter((a) => {
-      if (a.lectureId && lectureIds.has(a.lectureId)) return false;
-      if (linkedIds.has(a._id)) return false;
-      return true;
-    });
-  });
+  readonly generalUnitAssessments = computed(() =>
+    filterGeneralUnitAssessments(
+      this.workspaceData().lectures || [],
+      this.workspaceData().assessments || []
+    )
+  );
 
   // Workspace Data
   readonly workspaceData = signal<UnitWorkspaceData>({
@@ -193,33 +195,7 @@ export class UnitStudyWorkspaceComponent implements OnInit, OnDestroy {
   }
 
   sanitizeUnitIdAndExtractFallback(rawId: string | null): { unitId: string; fallbackLectureId: string | null } {
-    if (!rawId) {
-      return { unitId: '', fallbackLectureId: null };
-    }
-
-    let unitId = rawId;
-    let fallbackLectureId: string | null = null;
-
-    if (rawId.includes('?') || /%3f/i.test(rawId)) {
-      const matchIndex = rawId.includes('?') ? rawId.indexOf('?') : rawId.search(/%3f/i);
-      unitId = rawId.substring(0, matchIndex);
-      const rest = rawId.substring(matchIndex + (rawId[matchIndex] === '?' ? 1 : 3));
-
-      try {
-        const decoded = decodeURIComponent(rest);
-        const match = decoded.match(/(?:^|[&?])lectureId=([^&]+)/);
-        if (match && match[1]) {
-          fallbackLectureId = match[1];
-        }
-      } catch {
-        const match = rest.match(/lectureId(?:=|%3D)([^&%]+)/i);
-        if (match && match[1]) {
-          fallbackLectureId = match[1];
-        }
-      }
-    }
-
-    return { unitId, fallbackLectureId };
+    return parseUnitIdAndFallbackLecture(rawId);
   }
 
   ngOnInit(): void {
@@ -267,6 +243,10 @@ export class UnitStudyWorkspaceComponent implements OnInit, OnDestroy {
     this.querySub?.unsubscribe();
     this.curriculumSub?.unsubscribe();
     this.playbackTokenSub?.unsubscribe();
+    for (const sub of this.pdfCompleteSubs.values()) {
+      sub.unsubscribe();
+    }
+    this.pdfCompleteSubs.clear();
   }
 
   loadUnitCurriculum(unitId: string): void {
@@ -279,9 +259,9 @@ export class UnitStudyWorkspaceComponent implements OnInit, OnDestroy {
     this.curriculumSub?.unsubscribe();
     this.isLoading.set(true);
 
-    const fetcher$ = this.http
-      .get<{ success: boolean; data: any }>(`/api/v1/units/${targetUnitId}/curriculum-contents`)
-      .pipe(map((res) => this.mapWorkspacePayload(res, targetUnitId)));
+    const fetcher$ = this.unitsService
+      .getUnitCurriculumContents(targetUnitId)
+      .pipe(map((res) => mapUnitWorkspacePayload(res as { success?: boolean; data?: Record<string, unknown> }, targetUnitId)));
 
     this.curriculumSub = this.swrCache.execute<UnitWorkspaceData>(cacheKey, fetcher$, {
       onData: (workspace, fromCache) => {
@@ -312,6 +292,13 @@ export class UnitStudyWorkspaceComponent implements OnInit, OnDestroy {
                 }
                 this.scrollRestoration.notifyDynamicViewRestored();
               }
+            } else {
+              // Sync selectedPdfFileId if SWR revalidation transitioned legacy Drive IDs to opaque PDF IDs
+              const currentPdfId = this.selectedPdfFileId();
+              const validPdfs = target.pdfMaterials || [];
+              if (validPdfs.length > 0 && (!currentPdfId || !validPdfs.some((p) => p.fileId === currentPdfId || p.id === currentPdfId))) {
+                this.selectedPdfFileId.set(validPdfs[0].fileId);
+              }
             }
           }
         }
@@ -322,102 +309,20 @@ export class UnitStudyWorkspaceComponent implements OnInit, OnDestroy {
     });
   }
 
-  private mapWorkspacePayload(res: { success: boolean; data: any }, targetUnitId: string): UnitWorkspaceData {
-    const unit = res?.data?.unit;
-    const isSubscribed = !!res?.data?.isSubscribed;
-    const accessScope = res?.data?.accessScope as ('FULL' | 'ASSESSMENTS_ONLY' | undefined);
-    const rawLectures = res?.data?.lectures || [];
-    const rawAssessments = res?.data?.assessments || [];
+  hasVideoContent(lec: LessonLectureItem): boolean {
+    return hasLessonVideoContent(lec);
+  }
 
-    const mappedLectures: LessonLectureItem[] = rawLectures.map((l: any, idx: number) => {
-      const linkedAsms = rawAssessments.filter((a: any) =>
-        (a.lecture_id && (a.lecture_id._id || a.lecture_id).toString() === l._id?.toString()) ||
-        (a.lectureId && a.lectureId.toString() === l._id?.toString())
-      );
-      const linkedAsm = linkedAsms[0];
-      const assessmentIds: string[] = Array.isArray(l.linked_assessment_ids) && l.linked_assessment_ids.length > 0
-        ? l.linked_assessment_ids.map((id: any) => id.toString())
-        : linkedAsms.map((a: any) => (a._id || a.id).toString());
-      const assessmentId = l.linked_assessment_id || l.assessmentId || (linkedAsm ? (linkedAsm._id || linkedAsm.id) : undefined) || assessmentIds[0];
-      const hasVideo = !!(l.youtube_video_id || l.youtube_encrypted_id || l.youtube_url || l.encryptedVideoId || l.youtubeUrl);
-      const durMinutes = hasVideo ? (l.video_duration_sec ? Math.max(1, Math.round(l.video_duration_sec / 60)) : (l.duration_minutes || 0)) : 0;
-      const durSec = hasVideo ? (l.video_duration_sec || (durMinutes ? durMinutes * 60 : 0)) : 0;
-      const lockedByQuiz = Boolean(l.lockedByQuiz || l.lockReason === 'QUIZ_REQUIRED');
-      const isAccessible = lockedByQuiz
-        ? false
-        : (l.isAccessible !== undefined ? !!l.isAccessible : (isSubscribed || !!l.is_free_trial || !!l.is_free || !!l.isFreeTrial || !!l.isFree));
-      return {
-        _id: l._id,
-        order: l.order_index ?? idx + 1,
-        titleAr: l.lecture_title_ar || l.title_ar,
-        titleEn: (l.lecture_title_en || l.title_en || l.lecture_title_ar || l.title_ar || '').trim() || `Lecture ${l.order_index ?? idx + 1}`,
-        durationMinutes: durMinutes,
-        videoDurationSec: durSec,
-        encryptedVideoId: hasVideo ? (l.youtube_video_id || l.youtube_encrypted_id || l.encryptedVideoId || '') : '',
-        googleDrivePdfFileId: l.google_drive_pdf_id || l.pdf_materials?.[0]?.storage_file_id || l.pdf_materials?.[0]?._id?.toString() || '',
-        pdfMaterials: extractLecturePdfAttachments(l, l.lecture_title_ar || l.title_ar || `Lecture ${idx + 1}`),
-        isPrintAllowed: l.is_print_allowed !== undefined ? !!l.is_print_allowed : !!l.pdf_materials?.[0]?.is_print_allowed,
-        watchPercentage: hasVideo ? (l.watchPercentage || 0) : 0,
-        isCompleted: !!l.isCompleted,
-        hasAssessment: assessmentIds.length > 0 || !!assessmentId,
-        assessmentId,
-        assessmentIds,
-        isAccessible,
-        isFreeTrial: !!(l.is_free_trial || l.is_free || l.isFreeTrial || l.isFree),
-        lockedByQuiz,
-        lockReason: l.lockReason ?? (lockedByQuiz ? 'QUIZ_REQUIRED' : isAccessible ? null : 'SUBSCRIPTION_REQUIRED'),
-        blockingAssessments: Array.isArray(l.blockingAssessments) ? l.blockingAssessments : []
-      };
-    }).sort((a: LessonLectureItem, b: LessonLectureItem) => (a.order ?? 0) - (b.order ?? 0));
-
-    const mappedAssessments: UnitAssessmentItem[] = rawAssessments.map((a: any) => {
-      const matchedLec = rawLectures.find((l: any) =>
-        (a.lecture_id && (a.lecture_id._id || a.lecture_id).toString() === l._id?.toString()) ||
-        (a.lectureId && a.lectureId.toString() === l._id?.toString())
-      );
-      const lectureIdStr = a.lecture_id ? (a.lecture_id._id || a.lecture_id).toString() : (a.lectureId || null);
-      const requiresPassToUnlockNext = a.requires_pass_to_unlock_next !== false && a.requiresPassToUnlockNext !== false;
-      const hasUnlimitedAttempts =
-        a.hasUnlimitedAttempts !== undefined
-          ? !!a.hasUnlimitedAttempts
-          : Boolean(lectureIdStr && requiresPassToUnlockNext);
-      return {
-        _id: a._id,
-        lectureId: lectureIdStr,
-        lectureTitle: matchedLec ? (matchedLec.lecture_title_ar || matchedLec.title_ar || matchedLec.title) : (a.lecture_id?.lecture_title_ar || null),
-        titleAr: a.title_ar,
-        titleEn: sanitizeEnglishText(a.title_en, a.title_ar, 'Assessment'),
-        assessmentType: a.assessment_type || 'QUIZ',
-        totalPoints: a.total_points || 0,
-        timeLimitMinutes: a.time_limit_minutes || 30,
-        maxAttempts: a.max_attempts || 1,
-        isFree: !!(a.is_free ?? a.isFree),
-        isAccessible: a.isAccessible !== undefined ? !!a.isAccessible : (isSubscribed || !!(a.is_free ?? a.isFree) || !!a.is_placement_test),
-        requiresPassToUnlockNext,
-        hasUnlimitedAttempts,
-        availableFrom: a.available_from,
-        availableUntil: a.available_until,
-        studentAttemptStatus: a.studentAttemptStatus
-      };
-    });
-
-    return {
-      unitId: unit?._id || targetUnitId,
-      titleAr: unit?.title_ar || '',
-      titleEn: sanitizeEnglishText(unit?.title_en, unit?.title_ar, 'Study Unit'),
-      curriculum: unit?.curriculum || 'EGYPTIAN',
-      gradeLevel: unit?.grade_level || 'SEC_3',
-      term: unit?.academic_term || 'TERM_1',
-      isSubscribed,
-      accessScope,
-      lectures: mappedLectures,
-      assessments: mappedAssessments
-    };
+  hasPdfContent(lec: LessonLectureItem): boolean {
+    return hasLessonPdfContent(lec);
   }
 
   selectLecture(lectureId: string, scrollIntoView: boolean = false): void {
     const targetLecture = this.workspaceData().lectures.find(l => l._id === lectureId);
-    const shouldFetchPlayback = !(targetLecture && targetLecture.isAccessible === false) && !(!targetLecture?.encryptedVideoId && targetLecture?.googleDrivePdfFileId);
+    const lectureHasVideo = targetLecture ? hasLessonVideoContent(targetLecture) : false;
+    const lectureHasPdf = targetLecture ? hasLessonPdfContent(targetLecture) : false;
+    const isPdfOnly = !lectureHasVideo && lectureHasPdf;
+    const shouldFetchPlayback = !(targetLecture && targetLecture.isAccessible === false) && !isPdfOnly;
 
     this.viewTransition.run(() => {
       this.selectedLectureId.set(lectureId);
@@ -425,21 +330,24 @@ export class UnitStudyWorkspaceComponent implements OnInit, OnDestroy {
       this.selectedPdfFileId.set(targetLecture?.pdfMaterials?.[0]?.fileId || targetLecture?.googleDrivePdfFileId || '');
       if (targetLecture && targetLecture.isAccessible === false) {
         this.isLectureLocked.set(true);
+        this.isLoadingPlayback.set(false);
         this.playbackToken.set('');
         return;
       }
       this.isLectureLocked.set(false);
-      if (!targetLecture?.encryptedVideoId && targetLecture?.googleDrivePdfFileId) {
+      if (isPdfOnly) {
         this.activeTab.set('pdf');
+        this.isLoadingPlayback.set(false);
         this.playbackToken.set('');
       } else {
         this.activeTab.set('video');
-        if (targetLecture?.encryptedVideoId) {
-          this.playbackToken.set(targetLecture.encryptedVideoId);
-        }
+        const immediateToken = targetLecture?.encryptedVideoId || '';
+        this.playbackToken.set(immediateToken);
+        this.isLoadingPlayback.set(shouldFetchPlayback && !immediateToken);
       }
     });
 
+    this.playbackTokenSub?.unsubscribe();
     if (shouldFetchPlayback) {
       this.fetchPlaybackToken(lectureId);
     }
@@ -454,6 +362,7 @@ export class UnitStudyWorkspaceComponent implements OnInit, OnDestroy {
     this.viewTransition.run(() => {
       this.selectedLectureId.set('');
       this.playbackToken.set('');
+      this.isLoadingPlayback.set(false);
       this.initialWatchedBitmap.set('');
       this.isLectureLocked.set(false);
     });
@@ -486,9 +395,10 @@ export class UnitStudyWorkspaceComponent implements OnInit, OnDestroy {
 
   fetchPlaybackToken(lectureId: string): void {
     this.playbackTokenSub?.unsubscribe();
-    this.playbackTokenSub = this.http.get<{ success: boolean; data: any }>(`/api/v1/lectures/${lectureId}/secure-playback`).subscribe({
+    this.playbackTokenSub = this.lectureMediaService.getSecurePlayback(lectureId).subscribe({
       next: (res) => {
         if (this.selectedLectureId() !== lectureId) return;
+        this.isLoadingPlayback.set(false);
         this.isLectureLocked.set(false);
         this.initialWatchedBitmap.set(typeof res?.data?.watchedChunksBitmap === 'string' ? res.data.watchedChunksBitmap : '');
         if (res?.data?.videoId) {
@@ -496,28 +406,33 @@ export class UnitStudyWorkspaceComponent implements OnInit, OnDestroy {
         } else if (res?.data?.sessionVideoToken) {
           this.playbackToken.set(res.data.sessionVideoToken);
         }
+        if (Array.isArray(res?.data?.pdfMaterials) && res.data.pdfMaterials.length > 0) {
+          const playbackPdfs = mapPlaybackPdfMaterials(res.data.pdfMaterials);
+          if (playbackPdfs.length > 0 && !this.selectedPdfFileId()) {
+            this.selectedPdfFileId.set(playbackPdfs[0].fileId);
+          }
+          if (playbackPdfs.length > 0) {
+            this.workspaceData.update((data) => ({
+              ...data,
+              lectures: data.lectures.map((lec) =>
+                lec._id === lectureId && (!lec.pdfMaterials || lec.pdfMaterials.length === 0)
+                  ? { ...lec, hasPdf: true, googleDrivePdfFileId: playbackPdfs[0].fileId, pdfMaterials: playbackPdfs }
+                  : lec
+              )
+            }));
+          }
+        }
       },
       error: (err) => {
         if (this.selectedLectureId() !== lectureId) return;
+        this.isLoadingPlayback.set(false);
         this.playbackToken.set('');
         if (err?.status === 403) {
           const details = err?.error?.error?.details || err?.error?.details;
           if (details?.lockReason === 'QUIZ_REQUIRED') {
             this.workspaceData.update((data) => ({
               ...data,
-              lectures: data.lectures.map((lec) =>
-                lec._id === lectureId
-                  ? {
-                      ...lec,
-                      isAccessible: false,
-                      lockedByQuiz: true,
-                      lockReason: 'QUIZ_REQUIRED',
-                      blockingAssessments: Array.isArray(details.blockingAssessments)
-                        ? details.blockingAssessments
-                        : lec.blockingAssessments || []
-                    }
-                  : lec
-              )
+              lectures: applyQuizLockToLectureList(data.lectures, lectureId, details.blockingAssessments)
             }));
           }
           this.isLectureLocked.set(true);
@@ -533,6 +448,37 @@ export class UnitStudyWorkspaceComponent implements OnInit, OnDestroy {
 
   selectPdfFile(fileId: string): void {
     this.selectedPdfFileId.set(fileId);
+  }
+
+  onPdfDocumentLoaded(lectureId: string): void {
+    if (!lectureId || !this.authService.isStudent() || this.acknowledgedPdfLectureIds.has(lectureId)) {
+      return;
+    }
+    this.acknowledgedPdfLectureIds.add(lectureId);
+    const sub = this.lectureMediaService.acknowledgePdfOpen(lectureId).subscribe({
+      next: (res) => {
+        this.pdfCompleteSubs.delete(lectureId);
+        if (res?.data?.completedPdfOnlyLecture || res?.data?.isCompleted) {
+          this.workspaceData.update((data) => ({
+            ...data,
+            lectures: data.lectures.map((lec) =>
+              lec._id === lectureId
+                ? {
+                    ...lec,
+                    isCompleted: true,
+                    watchPercentage: Math.max(lec.watchPercentage || 0, res.data?.watchPercentage ?? 100)
+                  }
+                : lec
+            )
+          }));
+        }
+      },
+      error: () => {
+        this.pdfCompleteSubs.delete(lectureId);
+        this.acknowledgedPdfLectureIds.delete(lectureId);
+      }
+    });
+    this.pdfCompleteSubs.set(lectureId, sub);
   }
 
   onChunkWatched(chunkIndex: number): void {

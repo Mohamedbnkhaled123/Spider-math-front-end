@@ -2,7 +2,6 @@ import {
   Component,
   ChangeDetectionStrategy,
   ElementRef,
-  HostListener,
   input,
   output,
   signal,
@@ -14,19 +13,16 @@ import {
   PLATFORM_ID,
   OnDestroy
 } from '@angular/core';
+import { registerEscapeKeyHandler } from '../../utils/escape-key.util';
 import { CommonModule, DOCUMENT, isPlatformBrowser } from '@angular/common';
-import { HttpClient } from '@angular/common/http';
 import { AppIconComponent } from '../app-icon/app-icon.component';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
+import { CloudinaryUploadService } from '../../../core/services/cloudinary-upload.service';
 import {
   CompressedImageItem,
   UploadTarget,
   UploadedHomeworkImage
 } from './image-compressor-uploader.models';
-import {
-  fetchCloudinaryUploadSignature,
-  uploadBlobWithCloudinarySignature
-} from '../../../core/utils/cloudinary-upload.util';
 import {
   calculateImageSizeKb,
   captureVideoFrameToFile,
@@ -40,14 +36,14 @@ import {
   standalone: true,
   imports: [CommonModule, AppIconComponent],
   templateUrl: './image-compressor-uploader.component.html',
-  styleUrls: ['./image-compressor-uploader.component.scss'],
+  styleUrl: './image-compressor-uploader.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '[class.compact]': 'compact()'
   }
 })
 export class ImageCompressorUploaderComponent implements OnDestroy {
-  private readonly http = inject(HttpClient);
+  private readonly cloudinaryUpload = inject(CloudinaryUploadService);
   private readonly platformId = inject(PLATFORM_ID);
   private readonly doc = inject(DOCUMENT);
   readonly langService = inject(LangService);
@@ -94,6 +90,7 @@ export class ImageCompressorUploaderComponent implements OnDestroy {
   private lastObservedExistingUrl: string | null | undefined = undefined;
 
   constructor() {
+    registerEscapeKeyHandler(() => this.onEscapePressed());
     effect(() => {
       const existing = this.existingImageUrl();
       untracked(() => {
@@ -131,8 +128,6 @@ export class ImageCompressorUploaderComponent implements OnDestroy {
       }
     });
   }
-
-  @HostListener('document:keydown.escape')
   onEscapePressed(): void {
     if (this.isLiveCameraOpen()) {
       this.closeLiveCamera();
@@ -346,8 +341,7 @@ export class ImageCompressorUploaderComponent implements OnDestroy {
 
     try {
       const target = this.uploadTarget();
-      const sigData = await fetchCloudinaryUploadSignature(
-        this.http,
+      const sigData = await this.cloudinaryUpload.fetchSignature(
         target,
         this.signatureUrl() ?? undefined
       );
@@ -360,11 +354,10 @@ export class ImageCompressorUploaderComponent implements OnDestroy {
         item.uploadStatus = 'UPLOADING';
         this.items.set([...list]);
 
-        const optimizedUrl = await uploadBlobWithCloudinarySignature({
+        const optimizedUrl = await this.cloudinaryUpload.uploadWithSignature({
           blob: item.compressedBlob,
           filename: this.buildUploadFilename(item.compressedBlob.type),
           signatureData: sigData,
-          http: this.http,
           maxWidth: maxW
         });
 

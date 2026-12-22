@@ -11,7 +11,7 @@ import {
 } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { HttpClient } from '@angular/common/http';
+import { AuthPortalApiService } from '../../../core/auth/auth-portal-api.service';
 import { Router } from '@angular/router';
 import { AppIconComponent } from '../app-icon/app-icon.component';
 import { AuthService } from '../../../core/auth/auth.service';
@@ -22,24 +22,22 @@ import { ensureGoogleGsiScriptLoaded, SPIDER_GOOGLE_CLIENT_ID } from '../../../c
 
 export const DEV_TRUST_TOKEN_KEY = 'spider_math_dev_trust_token';
 
-export interface AdminPortalStatus {
-  teacherCodeSet: boolean;
-  teacherGoogleSet: boolean;
-  devCodeSet: boolean;
-}
+import type { AdminPortalStatus } from './admin-access-modal.models';
+export type { AdminPortalStatus } from './admin-access-modal.models';
 
 @Component({
   selector: 'app-admin-access-modal',
   standalone: true,
   imports: [CommonModule, FormsModule, AppIconComponent],
   templateUrl: './admin-access-modal.component.html',
+  styleUrl: './admin-access-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class AdminAccessModalComponent implements OnDestroy {
   readonly isOpen = model<boolean>(false);
   readonly portalMode = input<'teacher' | 'developer'>('teacher');
 
-  private readonly http = inject(HttpClient);
+  private readonly authPortalApi = inject(AuthPortalApiService);
   private readonly router = inject(Router);
   private readonly authService = inject(AuthService);
   private readonly fingerprintService = inject(DeviceFingerprintService);
@@ -118,7 +116,7 @@ export class AdminAccessModalComponent implements OnDestroy {
     }
 
     this.isLoadingStatus.set(true);
-    this.http.get<{ success: boolean; data: AdminPortalStatus }>('/api/v1/auth/admin-portal-status').subscribe({
+    this.authPortalApi.getAdminPortalStatus().subscribe({
       next: (res) => {
         this.isLoadingStatus.set(false);
         if (res?.data) {
@@ -157,11 +155,8 @@ export class AdminAccessModalComponent implements OnDestroy {
     }
 
     this.isAutoAuthenticatingDev.set(true);
-    this.http
-      .post<{ success: boolean; data: { token: string; user: any } }>(
-        '/api/v1/auth/dev-device-login',
-        { deviceUuid, deviceTrustToken }
-      )
+    this.authPortalApi
+      .devDeviceLogin({ deviceUuid, deviceTrustToken })
       .subscribe({
         next: (res) => {
           this.isAutoAuthenticatingDev.set(false);
@@ -254,7 +249,7 @@ export class AdminAccessModalComponent implements OnDestroy {
           ...(deviceUuid && deviceUuid !== 'SM-PENDING-FINGERPRINT' ? { deviceUuid } : {})
         };
 
-    this.http.post<{ success: boolean; data: { token: string; user: any; devDeviceTrustToken?: string } }>(endpoint, payload).subscribe({
+    this.authPortalApi.submitAdminAccessCode(endpoint, payload).subscribe({
       next: (res) => {
         this.isSubmitting.set(false);
         if (res?.data?.token && res?.data?.user) {
@@ -334,14 +329,11 @@ export class AdminAccessModalComponent implements OnDestroy {
     this.errorMessage.set(null);
 
     const bootstrapSecret = this.bootstrapSecretInput().trim();
-    this.http
-      .post<{ success: boolean; data: { token: string; user: any } }>(
-        '/api/v1/auth/teacher-google-login',
-        {
-          idToken: accessToken,
-          ...(this.isTeacherFirstTimeSetup() && bootstrapSecret ? { bootstrapSecret } : {})
-        }
-      )
+    this.authPortalApi
+      .teacherGoogleLogin({
+        idToken: accessToken,
+        ...(this.isTeacherFirstTimeSetup() && bootstrapSecret ? { bootstrapSecret } : {})
+      })
       .subscribe({
         next: (res) => {
           this.isGoogleAuthenticating.set(false);

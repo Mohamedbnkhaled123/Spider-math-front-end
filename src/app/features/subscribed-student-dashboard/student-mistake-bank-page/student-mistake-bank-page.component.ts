@@ -45,7 +45,7 @@ const EMPTY_SUMMARY: IMistakeBankSummary = {
     MistakeRetakeRunnerComponent
   ],
   templateUrl: './student-mistake-bank-page.component.html',
-  styleUrls: ['./student-mistake-bank-page.component.scss'],
+  styleUrl: './student-mistake-bank-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class StudentMistakeBankPageComponent implements OnInit {

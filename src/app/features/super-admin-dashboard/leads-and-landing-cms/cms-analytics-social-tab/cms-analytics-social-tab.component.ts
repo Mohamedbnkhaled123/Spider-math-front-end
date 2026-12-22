@@ -20,6 +20,7 @@ import { CmsConfigAdminItem } from '../leads-and-landing-cms.models';
   standalone: true,
   imports: [CommonModule, FormsModule, AppIconComponent],
   templateUrl: './cms-analytics-social-tab.component.html',
+  styleUrl: './cms-analytics-social-tab.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class CmsAnalyticsSocialTabComponent {

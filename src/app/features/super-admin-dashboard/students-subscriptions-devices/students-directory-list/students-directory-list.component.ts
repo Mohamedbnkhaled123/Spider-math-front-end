@@ -24,6 +24,7 @@ import {
   standalone: true,
   imports: [CommonModule, AppIconComponent],
   templateUrl: './students-directory-list.component.html',
+  styleUrl: './students-directory-list.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class StudentsDirectoryListComponent {

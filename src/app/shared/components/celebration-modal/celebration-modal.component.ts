@@ -29,7 +29,7 @@ export type { RibbonItem };
   standalone: true,
   imports: [CommonModule],
   templateUrl: './celebration-modal.component.html',
-  styleUrls: ['./celebration-modal.component.scss'],
+  styleUrl: './celebration-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class CelebrationModalComponent implements OnDestroy {

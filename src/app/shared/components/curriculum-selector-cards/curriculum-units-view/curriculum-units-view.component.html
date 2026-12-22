@@ -164,8 +164,8 @@
               <app-icon name="award" [size]="16" />
             </div>
             <div class="min-w-0">
-              <h5 class="text-sm font-bold text-text-primary truncate">{{ langService.isArabic() ? 'كويزات المنهج' : 'Curriculum Quizzes' }}</h5>
-              <p class="text-[11px] text-text-muted truncate">{{ langService.isArabic() ? 'تمارين تفاعلية.' : 'Practice quizzes' }}</p>
+              <h5 class="text-sm font-bold text-text-primary truncate">{{ langService.isArabic() ? 'الكويزات والواجبات' : 'Quizzes & Homework' }}</h5>
+              <p class="text-[11px] text-text-muted truncate">{{ langService.isArabic() ? 'تمارين وواجبات تفاعلية.' : 'Quizzes & homework' }}</p>
             </div>
           </div>
 
@@ -184,7 +184,7 @@
         } @else if (totalGradeQuizzesCount() === 0) {
           <div class="p-6 text-center rounded-xl bg-surface-bg/50 border border-surface-border/50 space-y-3">
             <app-icon name="clock" [size]="22" className="text-text-muted mx-auto" />
-            <p class="text-xs text-text-secondary leading-relaxed">{{ langService.isArabic() ? 'لا توجد كويزات بعد.' : 'No quizzes yet.' }}</p>
+            <p class="text-xs text-text-secondary leading-relaxed">{{ langService.isArabic() ? 'لا توجد كويزات أو واجبات بعد.' : 'No quizzes or homework yet.' }}</p>
             <button
               type="button"
               (click)="startPlacementExam.emit()"
@@ -223,7 +223,7 @@
                 @if (isExpanded(unitGroup.unitId)) {
                   <div class="p-2.5 sm:p-3.5 border-t border-brand-gold/25 bg-surface-bg/40 space-y-2.5 animate-fade-in">
                     @if (unitGroup.quizzes.length === 0) {
-                      <p class="text-[11px] text-text-muted text-center py-2">{{ langService.isArabic() ? 'لا توجد كويزات حالياً' : 'No quizzes yet' }}</p>
+                      <p class="text-[11px] text-text-muted text-center py-2">{{ langService.isArabic() ? 'لا توجد كويزات أو واجبات حالياً' : 'No quizzes or homework yet' }}</p>
                     } @else {
                       @for (quiz of unitGroup.quizzes; track quiz.id) {
                         <ng-container *ngTemplateOutlet="quizRowTemplate; context: { quiz: quiz, compactUnits: false }" />
@@ -246,7 +246,7 @@
                 >
                   <div class="flex items-center gap-2 min-w-0 flex-1">
                     <app-icon name="award" [size]="14" className="text-purple-400 shrink-0" />
-                    <span class="text-xs font-bold text-text-primary line-clamp-1 break-words">{{ langService.isArabic() ? 'كويزات عامة' : 'General Quizzes' }}</span>
+                    <span class="text-xs font-bold text-text-primary line-clamp-1 break-words">{{ langService.isArabic() ? 'كويزات وواجبات عامة' : 'General Quizzes & Homework' }}</span>
                   </div>
                   <div class="flex items-center gap-1.5 shrink-0">
                     <span class="text-[10px] text-text-muted font-numeric">({{ gradeQuizzesData().generalQuizzes.length }})</span>
@@ -281,9 +281,24 @@
       <h6 class="text-xs font-bold text-text-primary group-hover:text-brand-gold transition-colors line-clamp-2 break-words leading-snug">
         {{ langService.isArabic() ? quiz.titleAr : quiz.titleEn }}
       </h6>
-      <div class="flex items-center gap-2 text-[10px] text-text-muted font-numeric">
-        <span>{{ quiz.timeLimitMinutes }} {{ langService.isArabic() ? (compactUnits ? 'د' : 'دقيقة') : 'min' }}</span>
-        <span>•</span>
+      <div class="flex flex-wrap items-center gap-1.5 text-[10px] text-text-muted font-numeric">
+        <span
+          data-testid="curriculum-quiz-type-badge"
+          class="px-1.5 py-0.5 rounded-md font-bold border"
+          [ngClass]="
+            quiz.assessmentType === 'HOMEWORK'
+              ? 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/25'
+              : quiz.assessmentType === 'COMPREHENSIVE_EXAM'
+                ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/25'
+                : 'bg-teal-500/10 text-teal-600 dark:text-teal-400 border-teal-500/25'
+          "
+        >
+          {{ getAssessmentTypeLabel(quiz.assessmentType) }}
+        </span>
+        @if (quiz.timeLimitMinutes > 0) {
+          <span>{{ quiz.timeLimitMinutes }} {{ langService.isArabic() ? (compactUnits ? 'د' : 'دقيقة') : 'min' }}</span>
+          <span>•</span>
+        }
         <span>{{ quiz.totalPoints }} {{ langService.isArabic() ? (compactUnits ? 'ن' : 'نقطة') : 'pts' }}</span>
       </div>
     </div>

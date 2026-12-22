@@ -12,6 +12,7 @@ import { AiExtractionWizardStore } from '../services/ai-extraction-wizard.store'
   standalone: true,
   imports: [CommonModule, AppIconComponent, PdfPageViewerComponent],
   templateUrl: './ai-extraction-preview-step.component.html',
+  styleUrl: './ai-extraction-preview-step.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class AiExtractionPreviewStepComponent {

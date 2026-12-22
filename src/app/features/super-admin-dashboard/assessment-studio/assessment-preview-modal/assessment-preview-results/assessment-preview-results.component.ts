@@ -25,6 +25,7 @@ import {
   standalone: true,
   imports: [CommonModule, AppIconComponent, MathFormulaComponent],
   templateUrl: './assessment-preview-results.component.html',
+  styleUrl: './assessment-preview-results.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class AssessmentPreviewResultsComponent {

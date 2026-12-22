@@ -33,6 +33,7 @@ import {
     AssessmentScheduleAndModulesComponent
   ],
   templateUrl: './assessment-settings-form.component.html',
+  styleUrl: './assessment-settings-form.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class AssessmentSettingsFormComponent {

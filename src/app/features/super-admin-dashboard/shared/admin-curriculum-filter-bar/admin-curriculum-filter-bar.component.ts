@@ -34,6 +34,7 @@ import {
   standalone: true,
   imports: [CommonModule, FormsModule, AppIconComponent],
   templateUrl: './admin-curriculum-filter-bar.component.html',
+  styleUrl: './admin-curriculum-filter-bar.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' }
 })

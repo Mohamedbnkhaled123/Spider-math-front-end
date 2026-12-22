@@ -151,5 +151,32 @@ describe('GraphCalculatorModalComponent & CalculatorModalFactory', () => {
 
       transferredPort!.close();
     });
+
+    it('should reset loading state and re-establish handshake cleanly across close and reopen cycles', () => {
+      component.isOpen.set(true);
+      fixture.detectChanges();
+      expect(component.isEngineLoading()).toBeTrue();
+
+      // Close modal: iframe unmounts, effect clears pending fallback timer & resets loading
+      component.closeModal();
+      fixture.detectChanges();
+      expect(component.isEngineLoading()).toBeFalse();
+      expect(fixture.nativeElement.querySelector('iframe.desmos-host')).toBeNull();
+
+      // Reopen modal: fresh iframe mounts and initiates a fresh MessageChannel handshake
+      component.isOpen.set(true);
+      fixture.detectChanges();
+      expect(component.isEngineLoading()).toBeTrue();
+
+      const reopenedIframe = fixture.nativeElement.querySelector('iframe.desmos-host') as HTMLIFrameElement;
+      const postMessageSpy = jasmine.createSpy('postMessage');
+      Object.defineProperty(reopenedIframe, 'contentWindow', {
+        value: { postMessage: postMessageSpy },
+        configurable: true
+      });
+
+      component.onDesmosFrameLoad();
+      expect(postMessageSpy).toHaveBeenCalledTimes(1);
+    });
   });
 });

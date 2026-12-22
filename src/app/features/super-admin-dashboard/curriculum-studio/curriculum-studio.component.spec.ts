@@ -1,5 +1,6 @@
 import { ComponentFixture, DeferBlockState, TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
+import { HttpClient, provideHttpClient } from '@angular/common/http';
+import { of } from 'rxjs';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { CurriculumStudioComponent } from './curriculum-studio.component';
 import { AssessmentAdminItem, UnitPackageAdminItem } from './curriculum-studio.models';
@@ -595,12 +596,8 @@ describe('CurriculumStudioComponent', () => {
       };
 
       spyOn(component, 'openConfirm').and.callThrough();
-      const http = (component as any).http;
-      spyOn(http, 'delete').and.returnValue({
-        subscribe: (callbacks: any) => {
-          callbacks.next?.();
-        }
-      });
+      const http = TestBed.inject(HttpClient);
+      spyOn(http, 'delete').and.returnValue(of(undefined));
 
       component.deleteLecture(unit, 'lec-456');
 
@@ -641,12 +638,8 @@ describe('CurriculumStudioComponent', () => {
       };
 
       spyOn(component, 'openConfirm').and.callThrough();
-      const http = (component as any).http;
-      spyOn(http, 'delete').and.returnValue({
-        subscribe: (callbacks: any) => {
-          callbacks.next?.();
-        }
-      });
+      const http = TestBed.inject(HttpClient);
+      spyOn(http, 'delete').and.returnValue(of(undefined));
 
       component.deleteAssessment(unit, 'asm-789');
 
@@ -673,10 +666,8 @@ describe('CurriculumStudioComponent', () => {
       fixture.detectChanges();
 
       spyOn(component.unitsReordered, 'emit');
-      const http = (component as any).http;
-      spyOn(http, 'put').and.returnValue({
-        subscribe: (callbacks: any) => callbacks.next?.({ success: true })
-      });
+      const http = TestBed.inject(HttpClient);
+      spyOn(http, 'put').and.returnValue(of({ success: true }));
 
       // Move u2 up (index 1 -> index 0)
       component.moveUnitUp(1);
@@ -712,10 +703,8 @@ describe('CurriculumStudioComponent', () => {
       };
 
       spyOn(component.unitUpdated, 'emit');
-      const http = (component as any).http;
-      spyOn(http, 'put').and.returnValue({
-        subscribe: (callbacks: any) => callbacks.next?.({ success: true })
-      });
+      const http = TestBed.inject(HttpClient);
+      spyOn(http, 'put').and.returnValue(of({ success: true }));
 
       // Move l2 up (index 1 -> index 0)
       component.moveLectureUp(unit, 1);
@@ -744,10 +733,8 @@ describe('CurriculumStudioComponent', () => {
       const initialFirst = track!.grades[0].code;
       const initialSecond = track!.grades[1].code;
 
-      const http = (component as any).http;
-      spyOn(http, 'put').and.returnValue({
-        subscribe: (callbacks: any) => callbacks.next?.({ success: true })
-      });
+      const http = TestBed.inject(HttpClient);
+      spyOn(http, 'put').and.returnValue(of({ success: true }));
 
       // Move second grade up to first
       component.moveGradeUp('EGYPTIAN', initialSecond);
@@ -764,28 +751,27 @@ describe('CurriculumStudioComponent', () => {
     });
 
     it('should preserve custom persisted grade order after refresh instead of resetting to hardcoded descending order', () => {
-      const http = (component as any).http;
-      spyOn(http, 'get').and.returnValue({
-        subscribe: (callbacks: any) =>
-          callbacks.next?.({
-            success: true,
-            data: {
-              activeGrades: ['PRI_1', 'SEC_3', 'PREP_2'],
-              curriculaTracks: [
-                {
-                  code: 'EGYPTIAN',
-                  nameAr: 'المنهج المصري',
-                  nameEn: 'Egyptian Curriculum',
-                  grades: [
-                    { code: 'PRI_1', titleAr: 'الأول الابتدائي', order: 1 },
-                    { code: 'PREP_2', titleAr: 'الثاني الإعدادي', order: 2 },
-                    { code: 'SEC_3', titleAr: 'الثالث الثانوي', order: 3 }
-                  ]
-                }
-              ]
-            }
-          })
-      });
+      const http = TestBed.inject(HttpClient);
+      spyOn(http, 'get').and.returnValue(
+        of({
+          success: true,
+          data: {
+            activeGrades: ['PRI_1', 'SEC_3', 'PREP_2'],
+            curriculaTracks: [
+              {
+                code: 'EGYPTIAN',
+                nameAr: 'المنهج المصري',
+                nameEn: 'Egyptian Curriculum',
+                grades: [
+                  { code: 'PRI_1', titleAr: 'الأول الابتدائي', order: 1 },
+                  { code: 'PREP_2', titleAr: 'الثاني الإعدادي', order: 2 },
+                  { code: 'SEC_3', titleAr: 'الثالث الثانوي', order: 3 }
+                ]
+              }
+            ]
+          }
+        })
+      );
 
       component.loadActiveGrades();
 
@@ -807,10 +793,8 @@ describe('CurriculumStudioComponent', () => {
       const initialStage0 = americanDiv!.stages![0].code;
       const initialStage1 = americanDiv!.stages![1].code;
 
-      const http = (component as any).http;
-      spyOn(http, 'put').and.returnValue({
-        subscribe: (callbacks: any) => callbacks.next?.({ success: true })
-      });
+      const http = TestBed.inject(HttpClient);
+      spyOn(http, 'put').and.returnValue(of({ success: true }));
 
       component.moveStageUp('INTERNATIONAL', 'AMERICAN_CURRICULUM', initialStage1);
 
@@ -830,10 +814,8 @@ describe('CurriculumStudioComponent', () => {
       const stage0 = stages[0].code;
       const stage1 = stages[1].code;
 
-      const http = (component as any).http;
-      spyOn(http, 'put').and.returnValue({
-        subscribe: (callbacks: any) => callbacks.next?.({ success: true })
-      });
+      const http = TestBed.inject(HttpClient);
+      spyOn(http, 'put').and.returnValue(of({ success: true }));
 
       component.moveGulfStageUp('GULF', 'SA', stage1);
 

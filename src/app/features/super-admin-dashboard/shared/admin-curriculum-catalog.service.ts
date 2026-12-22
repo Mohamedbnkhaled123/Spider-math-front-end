@@ -20,6 +20,7 @@ import {
   sortGradesDescending
 } from '../../../core/constants/curriculum-tree.constant';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
+import { PublicDiscoveryService } from '../../../core/services/public-discovery.service';
 
 export type AdminGulfCountryCode = 'SA' | 'QA' | 'AE' | 'KW';
 export type AdminIntlDivisionCode = 'AMERICAN_CURRICULUM' | 'BRITISH_CURRICULUM';
@@ -289,6 +290,7 @@ export function resolveGulfGradesFromTrack(
 @Injectable({ providedIn: 'root' })
 export class AdminCurriculumCatalogService {
   private readonly http = inject(HttpClient);
+  private readonly discoveryService = inject(PublicDiscoveryService);
   private readonly langService = inject(LangService);
 
   readonly gulfCountries = ADMIN_GULF_COUNTRIES;
@@ -296,7 +298,7 @@ export class AdminCurriculumCatalogService {
   readonly activeGrades = signal<string[]>(['SEC_3']);
 
   loadTracksMetadata(): Observable<ActiveGradesApiResponse | null> {
-    return this.http.get<ActiveGradesApiResponse>('/api/v1/public/active-grades').pipe(
+    return (this.discoveryService.fetchActiveGradesRaw() as Observable<ActiveGradesApiResponse>).pipe(
       tap((res) => {
         const active = res?.data?.activeGrades;
         if (Array.isArray(active) && active.length > 0) {

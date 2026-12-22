@@ -5,6 +5,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { AppIconComponent } from '../app-icon/app-icon.component';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
 import { AuthService } from '../../../core/auth/auth.service';
+import { resolveRoleHomePath } from '../../../core/utils/role-route.util';
 import { AdminAccessPortalService } from '../../../core/auth/admin-access-portal.service';
 import { RapidClickTracker } from '../../../core/utils/rapid-click-trigger.util';
 import { PublicDiscoveryService } from '../../../core/services/public-discovery.service';
@@ -90,14 +91,7 @@ export class BrandFooterComponent implements OnDestroy {
     return `https://t.me/${trimmed}`;
   });
 
-  readonly homeRoute = computed(() => {
-    const user = this.authService.currentUser();
-    if (!user) return '/';
-    if (user.role === 'STUDENT') return '/student';
-    if (user.role === 'PARENT') return '/parent';
-    if (user.role === 'SUPER_ADMIN') return '/admin';
-    return '/';
-  });
+  readonly homeRoute = computed(() => resolveRoleHomePath(this.authService.currentUser()));
 
   scrollToTop(): void {
     if (typeof window !== 'undefined') {

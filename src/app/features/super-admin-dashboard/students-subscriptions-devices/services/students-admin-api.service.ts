@@ -1,5 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
+import { UnitsSubscriptionsService } from '../../../../core/services/units-subscriptions.service';
 import { Observable, forkJoin, of } from 'rxjs';
 import { catchError, map, tap } from 'rxjs/operators';
 import {
@@ -108,6 +109,7 @@ export function filterMatchingUnitsForStudent(
 @Injectable({ providedIn: 'root' })
 export class StudentsAdminApiService {
   private readonly http = inject(HttpClient);
+  private readonly unitsService = inject(UnitsSubscriptionsService);
   private readonly swrCache = inject(SwrCacheService);
 
   fetchDatabaseUnits(): Observable<any[] | null> {
@@ -124,7 +126,7 @@ export class StudentsAdminApiService {
         }
       }),
       catchError(() =>
-        this.http.get<{ success: boolean; data: any[] }>('/api/v1/units').pipe(
+        this.unitsService.getRawUnits().pipe(
           map((res) => (Array.isArray(res?.data) && res.data.length > 0 ? res.data : null)),
           tap((data) => {
             if (data) {

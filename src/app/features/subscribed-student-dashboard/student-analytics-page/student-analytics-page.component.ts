@@ -20,7 +20,7 @@ import { StudentAnalyticsService } from '../../../core/services/student-analytic
   standalone: true,
   imports: [CommonModule, RouterLink, AppIconComponent, StudentAnalyticsViewComponent],
   templateUrl: './student-analytics-page.component.html',
-  styleUrls: ['./student-analytics-page.component.scss'],
+  styleUrl: './student-analytics-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' }
 })

@@ -13,7 +13,7 @@ import { resolveLocalDailyMessage } from '../../../core/services/public-discover
   standalone: true,
   imports: [CommonModule, AppIconComponent],
   templateUrl: './daily-motivational-banner.component.html',
-  styleUrls: ['./daily-motivational-banner.component.scss'],
+  styleUrl: './daily-motivational-banner.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' }
 })

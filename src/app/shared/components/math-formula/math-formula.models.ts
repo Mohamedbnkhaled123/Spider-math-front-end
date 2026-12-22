@@ -53,6 +53,17 @@ export function sanitizeKatexRenderedHtml(rendered: string): string {
       /<span class="mrel"><span class="mord katex-vbox">(?:(?!<span class="mspace nobreak"><\/span>)[\s\S])*?<\/span><\/span><span class="mspace nobreak"><\/span><span class="mrel">⊆<\/span>/g,
       '<span class="mrel">⊈</span>'
     )
+    .replace(
+      /<span class="katex-error"[^>]*>([\s\S]*?)<\/span>/g,
+      (_m, inner: string) => {
+        const cleaned = inner
+          .replace(/\\n(?![a-zA-Z])/g, ' ')
+          .replace(/\\(?:dots|ldots|cdots)/g, '…')
+          .replace(/\\([a-zA-Z]+)/g, '$1')
+          .trim();
+        return `<span class="math-plain-fallback">${cleaned}</span>`;
+      }
+    )
     .replace(/\uE020/g, '≠');
 }
 
@@ -122,6 +133,11 @@ const UNICODE_TO_ASCII_SUB: Record<string, string> = {
 export function normalizeForKaTeX(mathStr: string): string {
   if (!mathStr) return '';
   return mathStr
+    .replace(/\\n(?![a-zA-Z])/g, ' ')
+    .replace(/\\r(?![a-zA-Z])/g, ' ')
+    .replace(/\\newline\b/g, ' ')
+    .replace(/(?:\\?dots|\\?ldots|\\?cdots)(?:\s*(?:\\?dots|\\?ldots|\\?cdots))+/g, '\\ldots ')
+    .replace(/(?<!\\)\\$/g, '')
     .replace(/([a-zA-Z])\u0304/g, '\\bar{$1}')
     .replace(/([⁻⁺⁰¹²³⁴⁵⁶⁷⁸⁹ⁿⁱ]+)/g, (_m, seq) => {
       const ascii = Array.from(seq as string).map((ch) => UNICODE_TO_ASCII_SUPER[ch] ?? ch).join('');
@@ -306,17 +322,35 @@ export function resolveMathTextDirection(
  * Allows LaTeX commands (e.g. \frac{1}{2}, \sqrt{x}, \pi) to render visually even without dollar signs,
  * keeping the UI completely free of raw dollar signs ($) for teachers and students.
  */
+/**
+ * Cleans common AI-emitted LaTeX artifacts (e.g. literal `\n` inside or outside math,
+ * repeated `dots\dots...\$` fill-in-the-blank placeholders) before tokenizing so users
+ * never see raw LaTeX syntax or red KaTeX parse errors.
+ */
+function preprocessRawMathText(input: string): string {
+  return input
+    // Collapse repeated fill-in-the-blank dot sequences like "$dots\dots\dots\$" or "\dots\dots\dots" into plain dots
+    .replace(
+      /\$?\s*(?:\\?dots|\\?ldots|\\?cdots)(?:\s*(?:\\?dots|\\?ldots|\\?cdots))+\s*\\?\$?/gi,
+      '......'
+    )
+    // Convert literal "\n" (not part of commands like \neq, \not, \nabla, \nu, \newline) into an actual newline
+    .replace(/\\n(?![a-zA-Z])/g, '\n')
+    .replace(/\\r(?![a-zA-Z])/g, '');
+}
+
 export function parseMathTokens(rawText: string | null | undefined): IMathToken[] {
   if (!rawText) return [];
+  const normalizedText = preprocessRawMathText(rawText);
 
   // Check if string contains explicit math delimiters ($...$, $$...$$, \(...\), \[...\])
-  const hasExplicitDelimiters = /(?<!\\)\$|\\\(|\\\[/.test(rawText);
+  const hasExplicitDelimiters = /(?<!\\)\$|\\\(|\\\[/.test(normalizedText);
   if (!hasExplicitDelimiters) {
-    if (isPureLatex(rawText)) {
-      return [{ type: 'INLINE_MATH', raw: rawText.trim() }];
+    if (isPureLatex(normalizedText)) {
+      return [{ type: 'INLINE_MATH', raw: normalizedText.trim() }];
     }
     // Tokenize unwrapped LaTeX commands inside text
-    return tokenizeUnwrappedLatex(rawText.replace(/\\\$/g, '$'));
+    return tokenizeUnwrappedLatex(normalizedText.replace(/\\\$/g, '$'));
   }
 
   // Matches unescaped $$...$$ (block), \[...\] (block), $...$ (inline), or \(...\) (inline)
@@ -325,9 +359,9 @@ export function parseMathTokens(rawText: string | null | undefined): IMathToken[
   let lastIndex = 0;
   let match: RegExpExecArray | null;
 
-  while ((match = pattern.exec(rawText)) !== null) {
+  while ((match = pattern.exec(normalizedText)) !== null) {
     if (match.index > lastIndex) {
-      const textPart = rawText.slice(lastIndex, match.index).replace(/\\\$/g, '$');
+      const textPart = normalizedText.slice(lastIndex, match.index).replace(/\\\$/g, '$');
       if (textPart) {
         tokens.push(...tokenizeUnwrappedLatex(textPart));
       }
@@ -357,8 +391,8 @@ export function parseMathTokens(rawText: string | null | undefined): IMathToken[
     lastIndex = match.index + matchedStr.length;
   }
 
-  if (lastIndex < rawText.length) {
-    const trailingText = rawText.slice(lastIndex).replace(/\\\$/g, '$');
+  if (lastIndex < normalizedText.length) {
+    const trailingText = normalizedText.slice(lastIndex).replace(/\\\$/g, '$');
     if (trailingText) {
       tokens.push(...tokenizeUnwrappedLatex(trailingText));
     }

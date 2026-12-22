@@ -40,11 +40,8 @@ import {
   serializeSurfaceToLatex
 } from './visual-math-dom.helper';
 
-export interface IVisualAtomEditRequest {
-  editor: VisualMathEditorComponent;
-  atomId: string;
-  latex: string;
-}
+import type { IVisualAtomEditRequest } from './visual-math-editor.models';
+export type { IVisualAtomEditRequest } from './visual-math-editor.models';
 
 @Component({
   selector: 'app-visual-math-editor',

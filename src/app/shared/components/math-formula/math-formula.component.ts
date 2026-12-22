@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   input,
   computed,
+  effect,
   inject
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
@@ -20,6 +21,7 @@ import {
   buildSpiderMathClipboardHtml,
   serializeSelectionRangeWithMathTokens
 } from '../../utils/question-copy.util';
+import { escapeHtml } from '../../utils/escape-html.util';
 
 /**
  * Spider Math Educational Platform (v2.2)
@@ -46,6 +48,14 @@ export class MathFormulaComponent {
   readonly dir = input<'auto' | 'ltr' | 'rtl'>('auto');
   readonly resolvedDir = computed(() => resolveMathTextDirection(this.text(), this.dir()));
 
+  constructor() {
+    effect(() => {
+      if (this.safeTokens().some((token) => token.type !== 'TEXT')) {
+        ensureKatexStylesLoaded();
+      }
+    });
+  }
+
   // Computed parsed & rendered tokens
   readonly safeTokens = computed<ISafeMathToken[]>(() => {
     const rawContent = this.text();
@@ -57,7 +67,6 @@ export class MathFormulaComponent {
         return token;
       }
 
-      ensureKatexStylesLoaded();
       const isTableOrWideEnv =
         /\\begin\{(?:array|tabular)\}/i.test(token.raw) ||
         (token.raw.length > 40 &&
@@ -92,7 +101,7 @@ export class MathFormulaComponent {
         };
       } catch {
         const cleanRaw = token.raw.replace(/\\\$/g, '').replace(/\$/g, '');
-        const escaped = this.escapeHtml(cleanRaw);
+        const escaped = escapeHtml(cleanRaw);
         const fallbackHtml = `<span class="math-katex-error font-mono text-xs text-rose-500" dir="ltr">${escaped}</span>`;
         return {
           ...token,
@@ -118,14 +127,5 @@ export class MathFormulaComponent {
       'text/html',
       buildSpiderMathClipboardHtml(result.plainText, result.rawText)
     );
-  }
-
-  private escapeHtml(str: string): string {
-    return str
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
   }
 }

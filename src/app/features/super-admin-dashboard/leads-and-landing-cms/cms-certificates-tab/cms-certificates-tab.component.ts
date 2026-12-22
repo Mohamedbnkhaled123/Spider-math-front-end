@@ -10,38 +10,35 @@ import {
 } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { HttpClient } from '@angular/common/http';
 import { catchError, of } from 'rxjs';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
 import { CertificatePreviewModalComponent } from '../../../../shared/components/certificate-preview-modal/certificate-preview-modal.component';
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
+import { formatLocalizedDate } from '../../../../shared/utils/format-date.util';
 import { CertificatesService } from '../../../../core/services/certificates.service';
+import { CloudinaryUploadService } from '../../../../core/services/cloudinary-upload.service';
+import { AdminCmsApiService } from '../services/admin-cms-api.service';
 import {
   DEFAULT_CERTIFICATE_LAYOUT,
   ICertificateLayoutConfig,
   ICertificateSummary
 } from '../../../../core/services/certificates.models';
-import { uploadSignedBlobToCloudinary } from '../../../../core/utils/cloudinary-upload.util';
 
-interface IStudentOption {
-  readonly id: string;
-  readonly fullName: string;
-  readonly haCode: string;
-  readonly curriculum: string;
-  readonly gradeLevel: string;
-}
+import type { IStudentOption } from './cms-certificates-tab.models';
 
 @Component({
   selector: 'app-cms-certificates-tab',
   standalone: true,
   imports: [CommonModule, FormsModule, AppIconComponent, CertificatePreviewModalComponent],
   templateUrl: './cms-certificates-tab.component.html',
+  styleUrl: './cms-certificates-tab.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' }
 })
 export class CmsCertificatesTabComponent implements OnInit {
   private readonly platformId = inject(PLATFORM_ID);
-  private readonly http = inject(HttpClient);
+  private readonly adminCmsApi = inject(AdminCmsApiService);
+  private readonly cloudinaryUpload = inject(CloudinaryUploadService);
   private readonly certificatesService = inject(CertificatesService);
   readonly langService = inject(LangService);
 
@@ -93,18 +90,18 @@ export class CmsCertificatesTabComponent implements OnInit {
   }
 
   private loadStudents(): void {
-    this.http
-      .get<{ data?: any[] }>('/api/v1/admin/users/students')
-      .pipe(catchError(() => of({ data: [] })))
+    this.adminCmsApi
+      .listAdminStudents()
+      .pipe(catchError(() => of({ data: [] as ReadonlyArray<Record<string, unknown>> })))
       .subscribe((res) => {
         const mapped: IStudentOption[] = (res?.data || [])
-          .filter((u) => !u.is_archived)
+          .filter((u) => !u['is_archived'])
           .map((u) => ({
-            id: String(u._id || u.id || ''),
-            fullName: String(u.full_name || u.name || ''),
-            haCode: String(u.student_code || u.student_ha_code || u.haCode || ''),
-            curriculum: String(u.curriculum || ''),
-            gradeLevel: String(u.grade_level || u.gradeLevel || '')
+            id: String(u['_id'] || u['id'] || ''),
+            fullName: String(u['full_name'] || u['name'] || ''),
+            haCode: String(u['student_code'] || u['student_ha_code'] || u['haCode'] || ''),
+            curriculum: String(u['curriculum'] || ''),
+            gradeLevel: String(u['grade_level'] || u['gradeLevel'] || '')
           }))
           .filter((u) => u.id && u.fullName);
         this.students.set(mapped);
@@ -149,7 +146,7 @@ export class CmsCertificatesTabComponent implements OnInit {
 
     this.isUploadingTemplate.set(true);
     try {
-      const uploadedUrl = await uploadSignedBlobToCloudinary(file, 'question', this.http, {
+      const uploadedUrl = await this.cloudinaryUpload.uploadSignedBlob(file, 'question', {
         maxWidth: 1600
       });
       this.certificatesService
@@ -276,12 +273,6 @@ export class CmsCertificatesTabComponent implements OnInit {
   }
 
   formatDate(iso: string): string {
-    const dt = new Date(iso);
-    if (Number.isNaN(dt.getTime())) return '';
-    return new Intl.DateTimeFormat(this.langService.isArabic() ? 'ar-EG-u-nu-latn' : 'en-US', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric'
-    }).format(dt);
+    return formatLocalizedDate(iso, this.langService.isArabic(), 'short');
   }
 }

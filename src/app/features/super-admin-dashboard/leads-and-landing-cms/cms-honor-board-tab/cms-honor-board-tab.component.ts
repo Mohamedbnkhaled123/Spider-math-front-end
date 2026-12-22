@@ -23,6 +23,7 @@ import { CmsHonoreeModalComponent } from '../cms-honoree-modal/cms-honoree-modal
   standalone: true,
   imports: [CommonModule, FormsModule, AppIconComponent, CmsHonoreeModalComponent],
   templateUrl: './cms-honor-board-tab.component.html',
+  styleUrl: './cms-honor-board-tab.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class CmsHonorBoardTabComponent {

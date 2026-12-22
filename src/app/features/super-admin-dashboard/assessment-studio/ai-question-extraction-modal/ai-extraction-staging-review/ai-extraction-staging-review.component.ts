@@ -17,6 +17,7 @@ import { AiExtractionWizardStore } from '../services/ai-extraction-wizard.store'
   standalone: true,
   imports: [CommonModule, FormsModule, AppIconComponent, VisualMathEditorComponent],
   templateUrl: './ai-extraction-staging-review.component.html',
+  styleUrl: './ai-extraction-staging-review.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class AiExtractionStagingReviewComponent {

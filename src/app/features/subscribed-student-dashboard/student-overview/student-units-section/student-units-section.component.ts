@@ -35,6 +35,7 @@ import {
   standalone: true,
   imports: [CommonModule, AppIconComponent, EnrolledUnitCardComponent],
   templateUrl: './student-units-section.component.html',
+  styleUrl: './student-units-section.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' }
 })

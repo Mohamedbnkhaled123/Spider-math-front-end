@@ -122,7 +122,7 @@
         <!-- Video vs PDF Tab Switcher -->
         <div class="flex items-center justify-between gap-2 p-1 rounded-2xl border border-surface-border bg-surface-card shadow-sm">
           <div class="flex items-center gap-1 flex-wrap">
-            @if (lec.encryptedVideoId || playbackToken()) {
+            @if (hasVideoContent(lec) || playbackToken()) {
               <button
                 type="button"
                 (click)="setTab('video')"
@@ -155,7 +155,7 @@
             <span class="text-[11px] font-bold text-text-muted px-3 hidden sm:inline font-numeric">
               {{ formatDuration(lec.videoDurationSec) }}
             </span>
-          } @else if (lec.googleDrivePdfFileId) {
+          } @else if (!hasVideoContent(lec) && !playbackToken() && hasPdfContent(lec)) {
             <span class="px-2.5 py-1 rounded-xl text-[10px] font-bold bg-brand-primary/10 text-brand-primary dark:text-brand-accent border border-brand-primary/25 items-center gap-1.5 hidden sm:inline-flex">
               <span>{{ langService.isArabic() ? 'محتوى ملفات فقط' : 'Files Only (PDF)' }}</span>
             </span>
@@ -298,6 +298,15 @@
                 (chunkCompleted)="onChunkWatched($event)"
                 (progressUpdated)="onProgressUpdated($event)"
               />
+            } @else if (isLoadingPlayback()) {
+              <div class="relative w-full aspect-video min-h-[210px] sm:min-h-[360px] bg-slate-950 flex flex-col items-center justify-center gap-3 text-center p-4 sm:p-6">
+                <div class="w-14 h-14 rounded-2xl bg-brand-primary/15 border border-brand-primary/30 flex items-center justify-center text-brand-gold">
+                  <app-icon name="refresh" [size]="26" className="animate-spin" />
+                </div>
+                <p class="text-sm font-bold text-slate-200">
+                  {{ langService.isArabic() ? 'جاري تجهيز فيديو المحاضرة...' : 'Preparing lecture video...' }}
+                </p>
+              </div>
             } @else {
               <div class="relative w-full aspect-video min-h-[210px] sm:min-h-[360px] bg-slate-950 flex flex-col items-center justify-center gap-3 text-center p-4 sm:p-6">
                 <div class="w-14 h-14 rounded-2xl bg-surface-card border border-surface-border flex items-center justify-center text-text-muted">
@@ -306,7 +315,7 @@
                 <p class="text-sm font-bold text-text-secondary">
                   {{ langService.isArabic() ? 'لا يتوفر فيديو لهذه المحاضرة' : 'No video available' }}
                 </p>
-                @if (lec.googleDrivePdfFileId) {
+                @if (hasPdfContent(lec)) {
                   <button
                     type="button"
                     (click)="setTab('pdf')"
@@ -354,6 +363,7 @@
                   [documentTitle]="activePdf.title"
                   [isPrintAllowed]="activePdf.isPrintAllowed"
                   [watermarkText]="authService.currentUser()?.student_ha_code || ''"
+                  (documentLoaded)="onPdfDocumentLoaded($event)"
                 />
               </div>
             } @else {
@@ -364,7 +374,7 @@
                 <p class="text-sm font-bold text-text-secondary">
                   {{ langService.isArabic() ? 'لا تتوفر ملزمة لهذه المحاضرة' : 'No PDF handout available' }}
                 </p>
-                @if (lec.encryptedVideoId || playbackToken()) {
+                @if (hasVideoContent(lec) || playbackToken()) {
                   <button
                     type="button"
                     (click)="setTab('video')"
@@ -380,7 +390,7 @@
         </div>
 
         <!-- Active Lecture Details & Quiz Card -->
-        @let isActiveFilesOnly = !lec.encryptedVideoId && !playbackToken() && !!lec.googleDrivePdfFileId;
+        @let isActiveFilesOnly = !hasVideoContent(lec) && !playbackToken() && hasPdfContent(lec);
         <div class="p-4 sm:p-6 rounded-2xl sm:rounded-3xl spider-rim-glass-card shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
           <div>
             <div class="flex items-center gap-2 mb-1 flex-wrap">

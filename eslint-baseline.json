@@ -1,0 +1,448 @@
+{
+  "version": 1,
+  "baselinableRules": [
+    "@typescript-eslint/no-explicit-any",
+    "no-restricted-imports",
+    "no-restricted-syntax"
+  ],
+  "files": {
+    "src/app/core/auth/auth-user-mapper.util.ts": {
+      "@typescript-eslint/no-explicit-any": 1
+    },
+    "src/app/core/auth/auth.service.spec.ts": {
+      "@typescript-eslint/no-explicit-any": 1
+    },
+    "src/app/core/auth/auth.service.ts": {
+      "@typescript-eslint/no-explicit-any": 3
+    },
+    "src/app/core/auth/google-gsi.util.ts": {
+      "@typescript-eslint/no-explicit-any": 1
+    },
+    "src/app/core/auth/phase3-auth-helpers.spec.ts": {
+      "@typescript-eslint/no-explicit-any": 2
+    },
+    "src/app/core/interceptors/error-revoke.interceptor.spec.ts": {
+      "@typescript-eslint/no-explicit-any": 1
+    },
+    "src/app/core/models/ai-extraction-session.models.ts": {
+      "@typescript-eslint/no-explicit-any": 5
+    },
+    "src/app/core/offline-db/assessment-draft.challenger.spec.ts": {
+      "@typescript-eslint/no-explicit-any": 1
+    },
+    "src/app/core/offline-db/assessment-draft.service.ts": {
+      "@typescript-eslint/no-explicit-any": 1
+    },
+    "src/app/core/offline-db/offline-sync-queue.service.spec.ts": {
+      "@typescript-eslint/no-explicit-any": 1
+    },
+    "src/app/core/offline-db/offline-sync-queue.service.ts": {
+      "@typescript-eslint/no-explicit-any": 1
+    },
+    "src/app/core/offline-db/quiz-cache.adversarial.spec.ts": {
+      "@typescript-eslint/no-explicit-any": 13
+    },
+    "src/app/core/offline-db/quiz-cache.models.ts": {
+      "@typescript-eslint/no-explicit-any": 1
+    },
+    "src/app/core/offline-db/quiz-cache.service.spec.ts": {
+      "@typescript-eslint/no-explicit-any": 10
+    },
+    "src/app/core/offline-db/quiz-cache.service.ts": {
+      "@typescript-eslint/no-explicit-any": 2
+    },
+    "src/app/core/offline-db/quiz-storage-concurrency.spec.ts": {
+      "@typescript-eslint/no-explicit-any": 10
+    },
+    "src/app/core/offline-db/quiz-storage.adapter.ts": {
+      "@typescript-eslint/no-explicit-any": 4
+    },
+    "src/app/core/security/phase1-security-hardening.spec.ts": {
+      "@typescript-eslint/no-explicit-any": 9
+    },
+    "src/app/core/security/phase2-security-hardening.spec.ts": {
+      "@typescript-eslint/no-explicit-any": 5
+    },
+    "src/app/core/services/curriculum-track-grades.util.ts": {
+      "@typescript-eslint/no-explicit-any": 9
+    },
+    "src/app/core/services/public-discovery.normalizer.ts": {
+      "@typescript-eslint/no-explicit-any": 8
+    },
+    "src/app/core/services/public-discovery.service.ts": {
+      "@typescript-eslint/no-explicit-any": 8
+    },
+    "src/app/core/services/swr-cache.service.ts": {
+      "@typescript-eslint/no-explicit-any": 3
+    },
+    "src/app/core/services/testimonials.service.ts": {
+      "@typescript-eslint/no-explicit-any": 2
+    },
+    "src/app/core/services/ui-reload-state.service.spec.ts": {
+      "@typescript-eslint/no-explicit-any": 9
+    },
+    "src/app/core/services/view-transition.service.spec.ts": {
+      "@typescript-eslint/no-explicit-any": 9
+    },
+    "src/app/core/services/web-push-browser.util.ts": {
+      "@typescript-eslint/no-explicit-any": 1
+    },
+    "src/app/core/services/web-push-manager.service.ts": {
+      "@typescript-eslint/no-explicit-any": 2
+    },
+    "src/app/core/types/window.d.ts": {
+      "@typescript-eslint/no-explicit-any": 2
+    },
+    "src/app/core/utils/pdfjs-loader.util.ts": {
+      "@typescript-eslint/no-explicit-any": 14
+    },
+    "src/app/core/utils/phase3-shared-utils.spec.ts": {
+      "@typescript-eslint/no-explicit-any": 11
+    },
+    "src/app/core/utils/quiz-question-normalizer.util.ts": {
+      "@typescript-eslint/no-explicit-any": 5
+    },
+    "src/app/core/utils/unit-math-art.util.ts": {
+      "@typescript-eslint/no-explicit-any": 3
+    },
+    "src/app/core/utils/web-audio-sfx.util.ts": {
+      "@typescript-eslint/no-explicit-any": 1
+    },
+    "src/app/features/auth/login-page/login-page.component.spec.ts": {
+      "@typescript-eslint/no-explicit-any": 4
+    },
+    "src/app/features/auth/login-page/login-page.component.ts": {
+      "@typescript-eslint/no-explicit-any": 3
+    },
+    "src/app/features/auth/login-page/login-page.util.ts": {
+      "@typescript-eslint/no-explicit-any": 7
+    },
+    "src/app/features/guest-portal/landing-home/landing-home.component.spec.ts": {
+      "@typescript-eslint/no-explicit-any": 2
+    },
+    "src/app/features/guest-portal/landing-home/landing-home.component.ts": {
+      "@typescript-eslint/no-explicit-any": 3
+    },
+    "src/app/features/guest-portal/landing-home/landing-student-units/landing-student-units.component.ts": {
+      "@typescript-eslint/no-explicit-any": 9
+    },
+    "src/app/features/guest-portal/phase4-guest-auth-contracts.spec.ts": {
+      "@typescript-eslint/no-explicit-any": 2
+    },
+    "src/app/features/guest-portal/placement-exam-runner/placement-exam-runner.component.spec.ts": {
+      "@typescript-eslint/no-explicit-any": 5
+    },
+    "src/app/features/guest-portal/placement-exam-runner/placement-exam-runner.helpers.ts": {
+      "@typescript-eslint/no-explicit-any": 4
+    },
+    "src/app/features/guest-portal/student-profile-completion/student-profile-completion.component.spec.ts": {
+      "@typescript-eslint/no-explicit-any": 1
+    },
+    "src/app/features/inactive-student-portal/inactive-dashboard/inactive-dashboard.component.spec.ts": {
+      "@typescript-eslint/no-explicit-any": 2
+    },
+    "src/app/features/inactive-student-portal/inactive-dashboard/inactive-dashboard.component.ts": {
+      "@typescript-eslint/no-explicit-any": 16
+    },
+    "src/app/features/parent-dashboard/child-academic-monitor/child-academic-monitor.component.ts": {
+      "@typescript-eslint/no-explicit-any": 7
+    },
+    "src/app/features/parent-dashboard/parent-shell/parent-shell.component.ts": {
+      "@typescript-eslint/no-explicit-any": 1
+    },
+    "src/app/features/subscribed-student-dashboard/assessment-attempt-view/assessment-attempt-cleanup.spec.ts": {
+      "@typescript-eslint/no-explicit-any": 2
+    },
+    "src/app/features/subscribed-student-dashboard/assessment-attempt-view/assessment-attempt-view.component.spec.ts": {
+      "@typescript-eslint/no-explicit-any": 3
+    },
+    "src/app/features/subscribed-student-dashboard/assessment-attempt-view/assessment-attempt-view.component.ts": {
+      "@typescript-eslint/no-explicit-any": 4
+    },
+    "src/app/features/subscribed-student-dashboard/assessment-attempt-view/assessment-submission.helper.ts": {
+      "@typescript-eslint/no-explicit-any": 5
+    },
+    "src/app/features/subscribed-student-dashboard/student-overview/student-overview-facade.service.ts": {
+      "@typescript-eslint/no-explicit-any": 13
+    },
+    "src/app/features/subscribed-student-dashboard/student-overview/student-overview.component.spec.ts": {
+      "@typescript-eslint/no-explicit-any": 1
+    },
+    "src/app/features/subscribed-student-dashboard/student-overview/student-overview.component.ts": {
+      "@typescript-eslint/no-explicit-any": 3
+    },
+    "src/app/features/subscribed-student-dashboard/student-overview/student-overview.mappers.ts": {
+      "@typescript-eslint/no-explicit-any": 14
+    },
+    "src/app/features/subscribed-student-dashboard/student-overview/student-profile-editor-modal/student-profile-editor-modal.component.ts": {
+      "@typescript-eslint/no-explicit-any": 3
+    },
+    "src/app/features/subscribed-student-dashboard/student-overview/student-units-section/student-units-section.component.ts": {
+      "@typescript-eslint/no-explicit-any": 2
+    },
+    "src/app/features/subscribed-student-dashboard/submission-feedback-viewer/submission-feedback-viewer.component.spec.ts": {
+      "@typescript-eslint/no-explicit-any": 1
+    },
+    "src/app/features/subscribed-student-dashboard/submission-feedback-viewer/submission-feedback-viewer.component.ts": {
+      "@typescript-eslint/no-explicit-any": 9
+    },
+    "src/app/features/subscribed-student-dashboard/unit-study-workspace/unit-study-workspace.component.spec.ts": {
+      "@typescript-eslint/no-explicit-any": 1
+    },
+    "src/app/features/subscribed-student-dashboard/unit-study-workspace/unit-study-workspace.utils.ts": {
+      "@typescript-eslint/no-explicit-any": 12
+    },
+    "src/app/features/super-admin-dashboard/admin-dashboard-state.helper.ts": {
+      "@typescript-eslint/no-explicit-any": 1
+    },
+    "src/app/features/super-admin-dashboard/admin-shell-navigation.helper.ts": {
+      "@typescript-eslint/no-explicit-any": 2
+    },
+    "src/app/features/super-admin-dashboard/assessment-studio/ai-question-extraction-modal/ai-question-extraction-modal.component.spec.ts": {
+      "@typescript-eslint/no-explicit-any": 21
+    },
+    "src/app/features/super-admin-dashboard/assessment-studio/ai-question-extraction-modal/ai-question-extraction-modal.component.ts": {
+      "@typescript-eslint/no-explicit-any": 5
+    },
+    "src/app/features/super-admin-dashboard/assessment-studio/ai-question-extraction-modal/services/ai-extraction-api.service.ts": {
+      "@typescript-eslint/no-explicit-any": 2
+    },
+    "src/app/features/super-admin-dashboard/assessment-studio/ai-question-extraction-modal/services/ai-extraction-file-cloud.service.ts": {
+      "@typescript-eslint/no-explicit-any": 1
+    },
+    "src/app/features/super-admin-dashboard/assessment-studio/ai-question-extraction-modal/services/ai-extraction-runner.helper.ts": {
+      "@typescript-eslint/no-explicit-any": 1
+    },
+    "src/app/features/super-admin-dashboard/assessment-studio/ai-question-extraction-modal/services/ai-extraction-staging-actions.helper.ts": {
+      "@typescript-eslint/no-explicit-any": 1
+    },
+    "src/app/features/super-admin-dashboard/assessment-studio/assessment-preview-modal/assessment-preview-modal.component.spec.ts": {
+      "@typescript-eslint/no-explicit-any": 1
+    },
+    "src/app/features/super-admin-dashboard/assessment-studio/assessment-preview-modal/assessment-preview-modal.component.ts": {
+      "@typescript-eslint/no-explicit-any": 1
+    },
+    "src/app/features/super-admin-dashboard/assessment-studio/assessment-preview-modal/assessment-preview-modal.models.ts": {
+      "@typescript-eslint/no-explicit-any": 2
+    },
+    "src/app/features/super-admin-dashboard/assessment-studio/assessment-studio.component.spec.ts": {
+      "@typescript-eslint/no-explicit-any": 15
+    },
+    "src/app/features/super-admin-dashboard/assessment-studio/services/assessment-editor-persistence.helper.ts": {
+      "@typescript-eslint/no-explicit-any": 2
+    },
+    "src/app/features/super-admin-dashboard/assessment-studio/services/assessment-editor-questions.util.ts": {
+      "@typescript-eslint/no-explicit-any": 3
+    },
+    "src/app/features/super-admin-dashboard/assessment-studio/services/assessment-editor-refactor-regressions.spec.ts": {
+      "@typescript-eslint/no-explicit-any": 12
+    },
+    "src/app/features/super-admin-dashboard/assessment-studio/services/assessment-editor.store.ts": {
+      "@typescript-eslint/no-explicit-any": 1
+    },
+    "src/app/features/super-admin-dashboard/assessment-studio/services/assessment-studio-catalog.store.ts": {
+      "@typescript-eslint/no-explicit-any": 1
+    },
+    "src/app/features/super-admin-dashboard/assessment-studio/services/assessment-studio-validators.helper.ts": {
+      "@typescript-eslint/no-explicit-any": 1
+    },
+    "src/app/features/super-admin-dashboard/assessment-studio/services/assessment-studio.service.ts": {
+      "@typescript-eslint/no-explicit-any": 23
+    },
+    "src/app/features/super-admin-dashboard/components/admin-security-settings-modal/admin-security-settings-modal.component.ts": {
+      "@typescript-eslint/no-explicit-any": 1
+    },
+    "src/app/features/super-admin-dashboard/curriculum-studio/curriculum-studio-reload.helper.ts": {
+      "@typescript-eslint/no-explicit-any": 13
+    },
+    "src/app/features/super-admin-dashboard/curriculum-studio/curriculum-studio.component.spec.ts": {
+      "@typescript-eslint/no-explicit-any": 12
+    },
+    "src/app/features/super-admin-dashboard/curriculum-studio/curriculum-studio.component.ts": {
+      "@typescript-eslint/no-explicit-any": 3
+    },
+    "src/app/features/super-admin-dashboard/curriculum-studio/curriculum-studio.mappers.ts": {
+      "@typescript-eslint/no-explicit-any": 2
+    },
+    "src/app/features/super-admin-dashboard/curriculum-studio/grade-student-preview-modal/grade-student-preview.service.ts": {
+      "@typescript-eslint/no-explicit-any": 11
+    },
+    "src/app/features/super-admin-dashboard/curriculum-studio/services/curriculum-assessment-creator.store.ts": {
+      "@typescript-eslint/no-explicit-any": 2
+    },
+    "src/app/features/super-admin-dashboard/curriculum-studio/services/curriculum-content.store.ts": {
+      "@typescript-eslint/no-explicit-any": 5
+    },
+    "src/app/features/super-admin-dashboard/curriculum-studio/services/curriculum-grades-catalog.util.ts": {
+      "@typescript-eslint/no-explicit-any": 2
+    },
+    "src/app/features/super-admin-dashboard/curriculum-studio/services/curriculum-grades.store.ts": {
+      "@typescript-eslint/no-explicit-any": 2
+    },
+    "src/app/features/super-admin-dashboard/curriculum-studio/services/curriculum-lectures.store.ts": {
+      "@typescript-eslint/no-explicit-any": 7
+    },
+    "src/app/features/super-admin-dashboard/curriculum-studio/unit-and-lecture-modals/unit-and-lecture-modals.component.ts": {
+      "@typescript-eslint/no-explicit-any": 3
+    },
+    "src/app/features/super-admin-dashboard/interactive-grading-studio/interactive-grading-studio.component.spec.ts": {
+      "@typescript-eslint/no-explicit-any": 13
+    },
+    "src/app/features/super-admin-dashboard/interactive-grading-studio/services/grading-submissions.service.ts": {
+      "@typescript-eslint/no-explicit-any": 25
+    },
+    "src/app/features/super-admin-dashboard/interactive-grading-studio/services/grading-submissions.store.ts": {
+      "@typescript-eslint/no-explicit-any": 1
+    },
+    "src/app/features/super-admin-dashboard/leads-and-landing-cms/cms-showcased-units-tab/cms-showcased-units-tab.component.ts": {
+      "@typescript-eslint/no-explicit-any": 1
+    },
+    "src/app/features/super-admin-dashboard/leads-and-landing-cms/leads-and-landing-cms.component.spec.ts": {
+      "@typescript-eslint/no-explicit-any": 1
+    },
+    "src/app/features/super-admin-dashboard/leads-and-landing-cms/leads-and-landing-cms.component.ts": {
+      "@typescript-eslint/no-explicit-any": 1
+    },
+    "src/app/features/super-admin-dashboard/live-groups-studio/live-groups-api.service.ts": {
+      "@typescript-eslint/no-explicit-any": 14
+    },
+    "src/app/features/super-admin-dashboard/live-groups-studio/live-groups-studio.component.ts": {
+      "@typescript-eslint/no-explicit-any": 1
+    },
+    "src/app/features/super-admin-dashboard/services/admin-cms-config.mapper.ts": {
+      "@typescript-eslint/no-explicit-any": 1
+    },
+    "src/app/features/super-admin-dashboard/services/admin-dashboard-data.mappers.ts": {
+      "@typescript-eslint/no-explicit-any": 16
+    },
+    "src/app/features/super-admin-dashboard/services/admin-dashboard-data.service.ts": {
+      "@typescript-eslint/no-explicit-any": 10
+    },
+    "src/app/features/super-admin-dashboard/shared/admin-curriculum-catalog.service.ts": {
+      "@typescript-eslint/no-explicit-any": 3
+    },
+    "src/app/features/super-admin-dashboard/shared/admin-shared.spec.ts": {
+      "@typescript-eslint/no-explicit-any": 6
+    },
+    "src/app/features/super-admin-dashboard/students-subscriptions-devices/services/students-admin-api.service.ts": {
+      "@typescript-eslint/no-explicit-any": 23
+    },
+    "src/app/features/super-admin-dashboard/students-subscriptions-devices/student-subscriptions-modal/student-subscriptions-modal.component.ts": {
+      "@typescript-eslint/no-explicit-any": 3
+    },
+    "src/app/features/super-admin-dashboard/students-subscriptions-devices/students-grouping.util.ts": {
+      "@typescript-eslint/no-explicit-any": 4
+    },
+    "src/app/features/super-admin-dashboard/students-subscriptions-devices/students-subscriptions-devices.component.spec.ts": {
+      "@typescript-eslint/no-explicit-any": 5
+    },
+    "src/app/features/super-admin-dashboard/students-subscriptions-devices/students-subscriptions-devices.component.ts": {
+      "@typescript-eslint/no-explicit-any": 5
+    },
+    "src/app/features/super-admin-dashboard/super-admin-dashboard.component.spec.ts": {
+      "@typescript-eslint/no-explicit-any": 1
+    },
+    "src/app/features/super-admin-dashboard/super-admin-dashboard.component.ts": {
+      "@typescript-eslint/no-explicit-any": 1
+    },
+    "src/app/requirement-verification/in-place-question-editing.spec.ts": {
+      "@typescript-eslint/no-explicit-any": 1
+    },
+    "src/app/requirement-verification/phase7-contracts.spec.ts": {
+      "@typescript-eslint/no-explicit-any": 13
+    },
+    "src/app/requirement-verification/r1-input-text.spec.ts": {
+      "@typescript-eslint/no-explicit-any": 2
+    },
+    "src/app/requirement-verification/v2-phase1-academic-core.spec.ts": {
+      "@typescript-eslint/no-explicit-any": 3
+    },
+    "src/app/shared/components/admin-access-modal/admin-access-modal.component.ts": {
+      "@typescript-eslint/no-explicit-any": 4
+    },
+    "src/app/shared/components/brand-footer/brand-footer.component.ts": {
+      "@typescript-eslint/no-explicit-any": 1
+    },
+    "src/app/shared/components/brand-header/header-notifications/header-notifications.component.spec.ts": {
+      "@typescript-eslint/no-explicit-any": 2
+    },
+    "src/app/shared/components/celebration-modal/celebration-effects.helper.ts": {
+      "@typescript-eslint/no-explicit-any": 1
+    },
+    "src/app/shared/components/curriculum-selector-cards/curriculum-grade-resolver.util.ts": {
+      "@typescript-eslint/no-explicit-any": 8
+    },
+    "src/app/shared/components/curriculum-selector-cards/curriculum-modals/curriculum-modals.component.ts": {
+      "@typescript-eslint/no-explicit-any": 3
+    },
+    "src/app/shared/components/curriculum-selector-cards/curriculum-selector-cards.component.spec.ts": {
+      "@typescript-eslint/no-explicit-any": 8
+    },
+    "src/app/shared/components/curriculum-selector-cards/curriculum-selector-cards.component.ts": {
+      "@typescript-eslint/no-explicit-any": 14
+    },
+    "src/app/shared/components/curriculum-selector-cards/curriculum-selector-cards.models.ts": {
+      "@typescript-eslint/no-explicit-any": 2
+    },
+    "src/app/shared/components/curriculum-selector-cards/curriculum-track-panel/curriculum-track-panel.component.ts": {
+      "@typescript-eslint/no-explicit-any": 4
+    },
+    "src/app/shared/components/curriculum-selector-cards/curriculum-units-view/curriculum-units-view.component.ts": {
+      "@typescript-eslint/no-explicit-any": 10
+    },
+    "src/app/shared/components/graph-calculator-modal/graph-calculator-modal.component.spec.ts": {
+      "@typescript-eslint/no-explicit-any": 3
+    },
+    "src/app/shared/components/image-compressor-uploader/image-compressor-uploader.component.ts": {
+      "@typescript-eslint/no-explicit-any": 3
+    },
+    "src/app/shared/components/manual-image-slicer-modal/manual-image-slicer-modal.component.spec.ts": {
+      "@typescript-eslint/no-explicit-any": 19
+    },
+    "src/app/shared/components/manual-image-slicer-modal/manual-image-slicer-modal.component.ts": {
+      "@typescript-eslint/no-explicit-any": 1
+    },
+    "src/app/shared/components/pdf-page-viewer/pdf-page-render.engine.ts": {
+      "@typescript-eslint/no-explicit-any": 1
+    },
+    "src/app/shared/components/pdf-page-viewer/pdf-page-viewer.component.spec.ts": {
+      "@typescript-eslint/no-explicit-any": 14
+    },
+    "src/app/shared/components/pdf-page-viewer/pdf-page-viewer.component.ts": {
+      "@typescript-eslint/no-explicit-any": 7
+    },
+    "src/app/shared/components/phase3-shared-components.spec.ts": {
+      "@typescript-eslint/no-explicit-any": 7
+    },
+    "src/app/shared/components/protected-pdf-canvas/protected-pdf-canvas.component.ts": {
+      "@typescript-eslint/no-explicit-any": 4
+    },
+    "src/app/shared/components/protected-pdf-canvas/protected-pdf-canvas.engine.ts": {
+      "@typescript-eslint/no-explicit-any": 2
+    },
+    "src/app/shared/components/protected-pdf-canvas/protected-pdf-print.util.ts": {
+      "@typescript-eslint/no-explicit-any": 1
+    },
+    "src/app/shared/components/protected-pdf-canvas/protected-pdf-viewport.util.ts": {
+      "@typescript-eslint/no-explicit-any": 1
+    },
+    "src/app/shared/components/protected-youtube-player/protected-youtube-player.component.spec.ts": {
+      "@typescript-eslint/no-explicit-any": 16
+    },
+    "src/app/shared/components/protected-youtube-player/protected-youtube-player.component.ts": {
+      "@typescript-eslint/no-explicit-any": 6
+    },
+    "src/app/shared/components/protected-youtube-player/youtube-iframe-api.helper.ts": {
+      "@typescript-eslint/no-explicit-any": 14
+    },
+    "src/app/shared/components/schedule-alarm-picker/schedule-alarm-picker.component.ts": {
+      "@typescript-eslint/no-explicit-any": 2
+    },
+    "src/app/shared/components/visual-math-editor/visual-math-editor.component.spec.ts": {
+      "@typescript-eslint/no-explicit-any": 5
+    },
+    "src/app/shared/directives/click-outside.directive.spec.ts": {
+      "@typescript-eslint/no-explicit-any": 1
+    }
+  }
+}

@@ -6,37 +6,15 @@ import { AppIconComponent } from '../../../../shared/components/app-icon/app-ico
 
 export type LectureContentTypeMode = 'VIDEO' | 'PDF';
 
-export interface UnitFormValue {
-  titleAr: string;
-  titleEn: string;
-  priceEgp: number;
-  originalPriceEgp: number | null;
-  discountPercentage: number | null;
-  isDiscounted: boolean;
-  type: 'STUDY_UNIT';
-}
-
-export interface LecturePdfFormItem {
-  title: string;
-  fileId: string;
-}
-
-export interface LectureFormValue {
-  titleAr: string;
-  youtubeUrl: string;
-  googleDrivePdfFileId: string;
-  pdfMaterials?: LecturePdfFormItem[];
-  isPrintAllowed: boolean;
-  durationMinutes?: number;
-  isFreeTrial: boolean;
-  xpReward: number | null;
-}
+import type { UnitFormValue, LecturePdfFormItem, LectureFormValue } from './unit-and-lecture-modals.models';
+export type { UnitFormValue, LecturePdfFormItem, LectureFormValue } from './unit-and-lecture-modals.models';
 
 @Component({
   selector: 'app-unit-and-lecture-modals',
   standalone: true,
   imports: [CommonModule, FormsModule, AppIconComponent],
   templateUrl: './unit-and-lecture-modals.component.html',
+  styleUrl: './unit-and-lecture-modals.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class UnitAndLectureModalsComponent {

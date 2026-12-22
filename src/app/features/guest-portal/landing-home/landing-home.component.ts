@@ -20,6 +20,7 @@ import {
   CurriculumCode, AcademicTermCode, IStageGroupedGrades, curriculumHasTerms, groupGradesByStage
 } from '../../../core/constants/curriculum-tree.constant';
 import { AuthService } from '../../../core/auth/auth.service';
+import { resolveAuthenticatedHomeRoute } from '../../../core/utils/role-route.util';
 import { isUnitContentEmpty } from '../../../core/utils/unit-math-art.util';
 import { TestimonialsService, TestimonialItem } from '../../../core/services/testimonials.service';
 import { PublicTelemetryService } from '../../../core/services/public-telemetry.service';
@@ -254,17 +255,10 @@ export class LandingHomeComponent implements OnInit, AfterViewInit, OnDestroy {
       this.route.snapshot.queryParamMap.has('preview') ||
       this.route.snapshot.queryParamMap.has('public');
 
-    if (isPlatformBrowser(this.platformId) && this.authService.isAuthenticated() && !hasPublicViewParam) {
-      if (this.authService.isStudent()) {
-        this.router.navigateByUrl(this.authService.isPendingDeviceApproval() ? '/pending-device-approval' : '/student');
-        return;
-      }
-      if (this.authService.isParent()) {
-        this.router.navigateByUrl('/parent');
-        return;
-      }
-      if (this.authService.isSuperAdmin()) {
-        this.router.navigateByUrl('/admin');
+    if (isPlatformBrowser(this.platformId) && !hasPublicViewParam) {
+      const homeRoute = resolveAuthenticatedHomeRoute(this.authService);
+      if (homeRoute) {
+        this.router.navigateByUrl(homeRoute);
         return;
       }
     }

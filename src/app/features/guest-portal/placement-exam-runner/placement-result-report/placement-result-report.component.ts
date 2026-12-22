@@ -4,20 +4,15 @@ import { RouterLink } from '@angular/router';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
 
-export interface IPlacementFinalResult {
-  readonly score: number;
-  readonly maxScore: number;
-  readonly percentage: number;
-  readonly passed: boolean;
-  readonly correctAnswersCount: number;
-  readonly totalQuestions: number;
-}
+import type { IPlacementFinalResult } from './placement-result-report.models';
+export type { IPlacementFinalResult } from './placement-result-report.models';
 
 @Component({
   selector: 'app-placement-result-report',
   standalone: true,
   imports: [CommonModule, RouterLink, AppIconComponent],
   templateUrl: './placement-result-report.component.html',
+  styleUrl: './placement-result-report.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class PlacementResultReportComponent {

@@ -13,6 +13,33 @@ import { IGradeQuizzesResponse, IGradeQuizItem } from '../../../core/services/pu
 import { StageFilterType, resolveCustomStageLabel } from './curriculum-grade-resolver.util';
 import { buildUnitSubscriptionWhatsAppLink } from '../../../core/utils/whatsapp-link.util';
 
+export function findVisibleElementBySelector(selector: string): Element | null {
+  if (typeof document === 'undefined') return null;
+  const matches = Array.from(document.querySelectorAll(selector));
+  return matches.find((el) => (el as HTMLElement).offsetParent !== null) ?? null;
+}
+
+export function scrollFirstVisibleSelector(
+  selectors: readonly string[],
+  allowFallback: boolean
+): boolean {
+  const primary = selectors[0];
+  const primaryMatch = primary ? findVisibleElementBySelector(primary) : null;
+  if (primaryMatch) {
+    primaryMatch.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return true;
+  }
+  if (!allowFallback) return false;
+  for (let i = 1; i < selectors.length; i++) {
+    const fb = findVisibleElementBySelector(selectors[i]) || document.querySelector(selectors[i]);
+    if (fb) {
+      fb.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return true;
+    }
+  }
+  return true;
+}
+
 export interface ICurriculumSelection {
   curriculum: CurriculumCode;
   gradeLevel: string;
@@ -176,6 +203,13 @@ export function buildGuestQuizReturnUrl(
     : `/student/assessments/${quiz.id}?returnToHome=true`;
 }
 
+export function resolveLockedQuizTitle(quiz: IGradeQuizItem, isAr: boolean): string {
+  const fallback = quiz.assessmentType === 'HOMEWORK'
+    ? (isAr ? 'واجب خاص' : 'Private Homework')
+    : (isAr ? 'كويز خاص' : 'Private Quiz');
+  return quiz.titleAr || quiz.titleEn || fallback;
+}
+
 export function isFreeLectureItem(lec: any): boolean {
   return !!(lec?.is_free || lec?.is_free_trial || lec?.isFree || lec?.isFreeTrial);
 }
@@ -229,4 +263,38 @@ export interface IPersistedCurriculumPanelState {
 }
 
 export const CURRICULUM_PANEL_STORAGE_KEY = 'spider_math_curriculum_panel_v1';
+
+export function formatPublicAssessmentTypeLabel(type: string | undefined, isAr: boolean): string {
+  const normalized = (type || 'QUIZ').toUpperCase();
+  if (normalized === 'HOMEWORK') return isAr ? 'واجب' : 'Homework';
+  if (normalized === 'COMPREHENSIVE_EXAM' || normalized === 'EXAM') {
+    return isAr ? 'امتحان شامل' : 'Exam';
+  }
+  return isAr ? 'كويز' : 'Quiz';
+}
+
+export function mapUnitPreviewAssessments(rawAssessments: readonly Record<string, unknown>[] | undefined): IGradeQuizItem[] {
+  if (!Array.isArray(rawAssessments)) return [];
+  return rawAssessments
+    .map((raw) => {
+      const id = String(raw['_id'] || raw['id'] || '').trim();
+      const titleAr = String(raw['title_ar'] || raw['titleAr'] || '').trim();
+      const rawTitleEn = String(raw['title_en'] || raw['titleEn'] || '').trim();
+      const titleEn = !rawTitleEn || rawTitleEn.toLowerCase() === 'unit package' ? titleAr : rawTitleEn;
+      const questionsArr = Array.isArray(raw['questions']) ? raw['questions'] : [];
+      return {
+        id,
+        titleAr,
+        titleEn,
+        assessmentType: String(raw['assessment_type'] || raw['assessmentType'] || 'QUIZ'),
+        timeLimitMinutes: Number(raw['time_limit_minutes'] ?? raw['timeLimitMinutes'] ?? 0),
+        totalPoints: Number(raw['total_points'] ?? raw['totalPoints'] ?? 0),
+        questionsCount: Number(raw['questionsCount'] ?? raw['questions_count'] ?? questionsArr.length ?? 0),
+        isFree: Boolean(raw['is_free'] ?? raw['isFree']),
+        isPlacementTest: Boolean(raw['is_placement_test'] ?? raw['isPlacementTest']),
+        xpReward: Number(raw['xp_reward'] ?? raw['xpReward'] ?? 0)
+      };
+    })
+    .filter((item) => Boolean(item.id));
+}
 

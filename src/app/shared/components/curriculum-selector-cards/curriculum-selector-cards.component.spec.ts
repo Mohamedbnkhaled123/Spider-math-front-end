@@ -581,5 +581,36 @@ describe('CurriculumSelectorCardsComponent', () => {
         done();
       }, 90);
     });
+
+    it('should load unit homeworks and assessments alongside lectures in openUnitPreview', () => {
+      spyOn(discoveryService, 'getUnitContents').and.returnValue(
+        of({
+          lectures: [{ _id: 'lec-1', order_index: 1, lecture_title_ar: 'الدرس الأول', is_free: true }],
+          assessments: [
+            {
+              _id: 'hw-1',
+              title_ar: 'واجب الدرس الأول',
+              title_en: 'Lesson 1 Homework',
+              assessment_type: 'HOMEWORK',
+              time_limit_minutes: 60,
+              total_points: 20,
+              is_free: false,
+              is_placement_test: false,
+              xp_reward: 40
+            }
+          ]
+        })
+      );
+
+      component.openUnitPreview({ _id: 'unit-1', title_ar: 'الوحدة الأولى', lectures_count: 1 });
+      expect(component.unitLectures().length).toBe(1);
+      expect(component.unitAssessments().length).toBe(1);
+      expect(component.unitAssessments()[0].assessmentType).toBe('HOMEWORK');
+
+      component.onUnitPreviewAssessmentClick(component.unitAssessments()[0]);
+      expect(component.selectedUnitForPreview()).toBeNull();
+      expect(component.showLockedContentModal()).toBeTrue();
+      expect(component.lockedContentTitle()).toBe('واجب الدرس الأول');
+    });
   });
 });

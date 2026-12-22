@@ -37,6 +37,7 @@ import { clearExamStudyToolsState } from '../../../../shared/utils/exam-study-to
     GraphCalculatorModalComponent
   ],
   templateUrl: './mistake-retake-runner.component.html',
+  styleUrl: './mistake-retake-runner.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class MistakeRetakeRunnerComponent {

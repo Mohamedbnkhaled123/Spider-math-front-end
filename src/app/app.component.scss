@@ -11,3 +11,18 @@ header {
 .shadow-glow-primary {
   box-shadow: 0 4px 20px rgba(30, 58, 138, 0.25);
 }
+
+.global-floating-math-layer {
+  .floating-math-symbol:nth-child(1) { animation-delay: 0s; }
+  .floating-math-symbol:nth-child(2) { animation-delay: -5s; }
+  .floating-math-symbol:nth-child(3) { animation-delay: -11s; }
+  .floating-math-symbol:nth-child(4) { animation-delay: -17s; }
+  .floating-math-symbol:nth-child(5) { animation-delay: -8s; }
+  .floating-math-symbol:nth-child(6) { animation-delay: -22s; }
+  .floating-math-symbol:nth-child(7) { animation-delay: -14s; }
+  .floating-math-symbol:nth-child(8) { animation-delay: -3s; }
+  .floating-math-symbol:nth-child(9) { animation-delay: -9s; }
+  .floating-math-symbol:nth-child(10) { animation-delay: -19s; }
+  .floating-math-symbol:nth-child(11) { animation-delay: -12s; }
+  .floating-math-symbol:nth-child(12) { animation-delay: -25s; }
+}

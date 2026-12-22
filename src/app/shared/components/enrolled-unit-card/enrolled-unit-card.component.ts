@@ -10,43 +10,22 @@ import {
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
+import { formatClockDuration } from '../../../core/utils/bilingual-display.util';
 import { AppIconComponent } from '../app-icon/app-icon.component';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
 import { ViewTransitionService } from '../../../core/services/view-transition.service';
 import { pickLocalizedLabel } from '../../../core/utils/bilingual-display.util';
 import { getUnitMathTheme } from '../../../core/utils/unit-math-art.util';
 
-export interface IEnrolledUnitLectureRow {
-  readonly id: string;
-  readonly order: number;
-  readonly titleAr?: string | null;
-  readonly titleEn?: string | null;
-  readonly hasVideo?: boolean;
-  readonly hasPdf?: boolean;
-  readonly pdfPagesCount?: number;
-  readonly videoDurationSec?: number | null;
-  readonly watchPercentage: number;
-  readonly isCompleted: boolean;
-}
-
-export interface IEnrolledUnitCardData {
-  readonly id: string;
-  readonly titleAr?: string | null;
-  readonly titleEn?: string | null;
-  readonly watchPercentage: number;
-  readonly completedLectures: number;
-  readonly totalLectures: number;
-  readonly totalQuizzes?: number;
-  readonly isExpired?: boolean;
-  readonly accessScope?: string | null;
-  readonly lectures?: ReadonlyArray<IEnrolledUnitLectureRow>;
-}
+import type { IEnrolledUnitLectureRow, IEnrolledUnitCardData } from './enrolled-unit-card.models';
+export type { IEnrolledUnitLectureRow, IEnrolledUnitCardData } from './enrolled-unit-card.models';
 
 @Component({
   selector: 'app-enrolled-unit-card',
   standalone: true,
   imports: [CommonModule, RouterModule, AppIconComponent],
   templateUrl: './enrolled-unit-card.component.html',
+  styleUrl: './enrolled-unit-card.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class EnrolledUnitCardComponent {
@@ -127,10 +106,7 @@ export class EnrolledUnitCardComponent {
   }
 
   formatDuration(seconds?: number | null): string {
-    if (!seconds || seconds <= 0) return '—';
-    const mins = Math.floor(seconds / 60);
-    const secs = Math.floor(seconds % 60);
-    return `${mins}:${secs.toString().padStart(2, '0')}`;
+    return formatClockDuration(seconds);
   }
 
   onCardClick(event: MouseEvent): void {

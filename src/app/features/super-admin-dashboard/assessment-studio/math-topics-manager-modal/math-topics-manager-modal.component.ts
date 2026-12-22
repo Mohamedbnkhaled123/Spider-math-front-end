@@ -10,6 +10,7 @@ import { AppIconComponent } from '../../../../shared/components/app-icon/app-ico
   standalone: true,
   imports: [CommonModule, FormsModule, AppIconComponent],
   templateUrl: './math-topics-manager-modal.component.html',
+  styleUrl: './math-topics-manager-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class MathTopicsManagerModalComponent {

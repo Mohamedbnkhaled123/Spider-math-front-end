@@ -29,7 +29,7 @@ export const routes: Routes = [
       import('./features/auth/login-page/login-page.component').then(
         m => m.LoginPageComponent
       ),
-    title: 'تسجيل الدخول ومحاكاة الأدوار | Spider Math Platform'
+    title: 'تسجيل الدخول | Spider Math Platform'
   },
   {
     path: 'parent-login',

@@ -2,7 +2,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
-  HostListener,
   OnDestroy,
   PLATFORM_ID,
   effect,
@@ -13,6 +12,7 @@ import {
   untracked,
   viewChild
 } from '@angular/core';
+import { registerEscapeKeyHandler } from '../../../../shared/utils/escape-key.util';
 import { CommonModule, DOCUMENT } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { IHonorBoardEntry } from '@core/models';
@@ -27,6 +27,7 @@ import { createEmptyHonoree } from '../cms-honor-board.defaults';
   standalone: true,
   imports: [CommonModule, FormsModule, AppIconComponent],
   templateUrl: './cms-honoree-modal.component.html',
+  styleUrl: './cms-honoree-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class CmsHonoreeModalComponent implements OnDestroy {
@@ -49,6 +50,7 @@ export class CmsHonoreeModalComponent implements OnDestroy {
   private readonly portal = new BodyPortalHost();
 
   constructor() {
+    registerEscapeKeyHandler(() => this.onEscapeKey());
     effect(() => {
       const open = this.isOpen();
       const seed = this.initialHonoree();
@@ -74,8 +76,6 @@ export class CmsHonoreeModalComponent implements OnDestroy {
   ngOnDestroy(): void {
     this.portal.destroy(this.doc, this.platformId);
   }
-
-  @HostListener('document:keydown.escape')
   onEscapeKey(): void {
     if (this.isOpen()) {
       this.closed.emit();

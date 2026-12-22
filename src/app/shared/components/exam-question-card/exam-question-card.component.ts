@@ -29,10 +29,8 @@ import {
 
 export type ExamQuestionCardType = 'MCQ' | 'INPUT_TEXT' | 'ESSAY' | 'ESSAY_PHOTO';
 
-export interface IExamQuestionOption {
-  readonly optionIndex: number;
-  readonly text: string;
-}
+import type { IExamQuestionOption } from './exam-question-card.models';
+export type { IExamQuestionOption } from './exam-question-card.models';
 
 @Component({
   selector: 'app-exam-question-card',

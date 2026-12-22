@@ -14,12 +14,12 @@ import {
   effect
 } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
-import { HttpClient } from '@angular/common/http';
 import { Subscription } from 'rxjs';
 
 import { AppIconComponent } from '../app-icon/app-icon.component';
 import { PreventContextCopyDirective } from '../../directives/prevent-context-copy.directive';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
+import { LectureMediaService } from '../../../core/services/lecture-media.service';
 import { loadPdfJsLib } from '../../../core/utils/pdfjs-loader.util';
 import { IPdfPrintEvent } from './protected-pdf-canvas.models';
 import { printProtectedPdfDocument } from './protected-pdf-print.util';
@@ -57,7 +57,7 @@ const LARGE_PDF_KEEP_RADIUS = 12;
 })
 export class ProtectedPdfCanvasComponent implements OnDestroy {
   private readonly platformId = inject(PLATFORM_ID);
-  private readonly http = inject(HttpClient);
+  private readonly lectureMediaService = inject(LectureMediaService);
   readonly langService = inject(LangService);
 
   // Inputs & Outputs
@@ -69,6 +69,7 @@ export class ProtectedPdfCanvasComponent implements OnDestroy {
 
   readonly pageRendered = output<{ currentPage: number; totalPages: number }>();
   readonly printAttempted = output<IPdfPrintEvent>();
+  readonly documentLoaded = output<string>();
 
   // ViewChildren
   readonly pdfViewport = viewChild<ElementRef<HTMLDivElement>>('pdfViewport');
@@ -358,9 +359,9 @@ export class ProtectedPdfCanvasComponent implements OnDestroy {
   }
 
   private fetchBinaryPdfStream(pdfjsLib: any, docGen: number): void {
-    const url = buildPdfStreamUrl(this.lectureId(), this.fileId() || '');
+    const activeLectureId = this.lectureId();
     this.fetchSub?.unsubscribe();
-    this.fetchSub = this.http.get(url, { responseType: 'arraybuffer' }).subscribe({
+    this.fetchSub = this.lectureMediaService.fetchPdfBinary(activeLectureId, this.fileId() || '').subscribe({
       next: async (buffer) => {
         if (this.isDestroyed || docGen !== this.documentGeneration) return;
         const lib = pdfjsLib || window.pdfjsLib;
@@ -389,6 +390,7 @@ export class ProtectedPdfCanvasComponent implements OnDestroy {
 
           this.hasLoadedDoc.set(true);
           this.isLoading.set(false);
+          this.documentLoaded.emit(activeLectureId);
           const vpEl = this.pdfViewport()?.nativeElement;
           if (vpEl) { vpEl.scrollTop = 0; vpEl.scrollLeft = 0; }
           queueMicrotask(() => {

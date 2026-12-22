@@ -11,20 +11,15 @@ import {
   getAssessmentTypeBadge
 } from '../interactive-grading-studio.models';
 
-export interface StudentQuizSummaryEntry {
-  total: number;
-  published: number;
-  pending: number;
-  inProgress: number;
-  studentName: string;
-  haCode: string;
-}
+import type { StudentQuizSummaryEntry } from './submissions-feed-views.models';
+export type { StudentQuizSummaryEntry } from './submissions-feed-views.models';
 
 @Component({
   selector: 'app-submissions-feed-views',
   standalone: true,
   imports: [CommonModule, AppIconComponent, MathFormulaComponent],
   templateUrl: './submissions-feed-views.component.html',
+  styleUrl: './submissions-feed-views.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class SubmissionsFeedViewsComponent {

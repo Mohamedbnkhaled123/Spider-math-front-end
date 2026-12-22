@@ -25,6 +25,7 @@ import {
   standalone: true,
   imports: [CommonModule, AppIconComponent, MathFormulaComponent],
   templateUrl: './child-submissions-report.component.html',
+  styleUrl: './child-submissions-report.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' }
 })

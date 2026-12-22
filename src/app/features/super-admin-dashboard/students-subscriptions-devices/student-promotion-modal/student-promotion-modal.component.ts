@@ -41,6 +41,7 @@ import { StudentsAdminApiService } from '../services/students-admin-api.service'
   standalone: true,
   imports: [CommonModule, FormsModule, AppIconComponent, AdminCurriculumGradePickerComponent],
   templateUrl: './student-promotion-modal.component.html',
+  styleUrl: './student-promotion-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class StudentPromotionModalComponent {

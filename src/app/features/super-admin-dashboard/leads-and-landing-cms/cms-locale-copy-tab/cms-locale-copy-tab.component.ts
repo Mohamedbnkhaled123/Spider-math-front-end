@@ -66,6 +66,7 @@ type CmsStringFieldKey =
   standalone: true,
   imports: [CommonModule, FormsModule, AppIconComponent, CmsLocaleSectionsCopyComponent],
   templateUrl: './cms-locale-copy-tab.component.html',
+  styleUrl: './cms-locale-copy-tab.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class CmsLocaleCopyTabComponent {

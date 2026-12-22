@@ -40,6 +40,7 @@ import {
     LiveAttendancePanelComponent
   ],
   templateUrl: './live-groups-studio.component.html',
+  styleUrl: './live-groups-studio.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class LiveGroupsStudioComponent implements OnInit {

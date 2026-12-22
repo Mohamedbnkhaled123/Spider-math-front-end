@@ -8,29 +8,28 @@ import {
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { HttpClient } from '@angular/common/http';
+import { StudentAssessmentApiService } from '../../services/student-assessment-api.service';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
 import { MathFormulaComponent } from '../../../../shared/components/math-formula/math-formula.component';
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
 import { isYoutubeCommunityPost } from '../../../../core/utils/youtube-url.util';
 import { CustomMistakeItem, QuestionReviewItem } from '../submission-feedback-viewer.models';
 
-export interface ISolutionModalRequest {
-  readonly url: string;
-  readonly title?: string;
-}
+import type { ISolutionModalRequest } from './feedback-question-review-list.models';
+export type { ISolutionModalRequest } from './feedback-question-review-list.models';
 
 @Component({
   selector: 'app-feedback-question-review-list',
   standalone: true,
   imports: [CommonModule, FormsModule, AppIconComponent, MathFormulaComponent],
   templateUrl: './feedback-question-review-list.component.html',
+  styleUrl: './feedback-question-review-list.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' }
 })
 export class FeedbackQuestionReviewListComponent {
   readonly langService = inject(LangService);
-  private readonly http = inject(HttpClient);
+  private readonly studentAssessmentApi = inject(StudentAssessmentApiService);
 
   readonly activeReviewTab = input<'ALL_QUESTIONS' | 'MISTAKES_ONLY'>('ALL_QUESTIONS');
   readonly questionsReview = input<ReadonlyArray<QuestionReviewItem>>([]);
@@ -111,8 +110,8 @@ export class FeedbackQuestionReviewListComponent {
 
     this.reportSubmittingId.set(questionId);
     this.reportErrorText.set(null);
-    this.http
-      .post(`/api/v1/assessments/${asmId}/report-issue`, {
+    this.studentAssessmentApi
+      .reportQuestionIssue(asmId, {
         question_id: questionId,
         submission_id: this.submissionId() || undefined,
         note

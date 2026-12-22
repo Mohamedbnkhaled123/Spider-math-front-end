@@ -10,6 +10,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
+import { AdminCurriculumCatalogService } from '../../shared/admin-curriculum-catalog.service';
 import { StudentAdminSummary } from '../students-subscriptions-devices.models';
 import { resolveEffectiveStudentCurriculum } from '../services/students-admin-api.service';
 
@@ -18,10 +19,12 @@ import { resolveEffectiveStudentCurriculum } from '../services/students-admin-ap
   standalone: true,
   imports: [CommonModule, FormsModule, AppIconComponent],
   templateUrl: './student-subscriptions-modal.component.html',
+  styleUrl: './student-subscriptions-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class StudentSubscriptionsModalComponent {
   readonly langService = inject(LangService);
+  readonly catalog = inject(AdminCurriculumCatalogService);
 
   readonly isOpen = input<boolean>(false);
   readonly student = input<StudentAdminSummary | null>(null);
@@ -101,6 +104,9 @@ export class StudentSubscriptionsModalComponent {
       student.curriculum || '',
       student.gradeLevel || ''
     );
-    return `${effectiveCurr || student.curriculum} - ${student.gradeLevel}`;
+    const currCode = effectiveCurr || student.curriculum;
+    const currLabel = this.catalog.getCurriculumLabel(currCode);
+    const gradeLabel = this.catalog.getGradeLabel(student.gradeLevel, currCode, student.country);
+    return `${currLabel} - ${gradeLabel}`;
   }
 }

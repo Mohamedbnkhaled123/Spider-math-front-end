@@ -20,6 +20,7 @@ export type { PlacementGulfCode, PlacementIntlDivisionCode } from './landing-pla
   standalone: true,
   imports: [CommonModule, AppIconComponent],
   templateUrl: './landing-placement-modal.component.html',
+  styleUrl: './landing-placement-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class LandingPlacementModalComponent {

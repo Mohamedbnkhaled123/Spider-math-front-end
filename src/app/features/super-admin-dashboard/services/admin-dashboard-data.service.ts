@@ -1,5 +1,9 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
+import { PublicDiscoveryService } from '../../../core/services/public-discovery.service';
+import { UnitsSubscriptionsService } from '../../../core/services/units-subscriptions.service';
+import { AdminCmsApiService } from '../leads-and-landing-cms/services/admin-cms-api.service';
+import { StudentsAdminApiService } from '../students-subscriptions-devices/services/students-admin-api.service';
 import { Observable, of } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
 import {
@@ -35,6 +39,10 @@ export type { HydratedUnitContents };
 @Injectable({ providedIn: 'root' })
 export class AdminDashboardDataService {
   private readonly http = inject(HttpClient);
+  private readonly discoveryService = inject(PublicDiscoveryService);
+  private readonly unitsService = inject(UnitsSubscriptionsService);
+  private readonly adminCmsApi = inject(AdminCmsApiService);
+  private readonly studentsAdminApi = inject(StudentsAdminApiService);
   private readonly langService = inject(LangService);
 
   private get activeLocale(): string {
@@ -42,14 +50,14 @@ export class AdminDashboardDataService {
   }
 
   fetchActiveGrades(): Observable<string[]> {
-    return this.http.get<{ success: boolean; data: any }>('/api/v1/public/active-grades').pipe(
+    return this.discoveryService.fetchActiveGradesRaw().pipe(
       map((res) => (Array.isArray(res?.data?.activeGrades) ? res.data.activeGrades : [])),
       catchError(() => of([]))
     );
   }
 
   fetchStudents(): Observable<StudentAdminSummary[] | null> {
-    return this.http.get<{ success: boolean; data: any[] }>('/api/v1/admin/users/students').pipe(
+    return this.adminCmsApi.listAdminStudents().pipe(
       map((res) => {
         if (!Array.isArray(res?.data)) return null;
         return res.data
@@ -91,9 +99,13 @@ export class AdminDashboardDataService {
     existingUnits: UnitPackageAdminItem[] = [],
     cachedUnits: UnitPackageAdminItem[] | null = null
   ): Observable<UnitPackageAdminItem[]> {
-    const termQuery = curriculumHasTerms(curriculum) ? `&term=${term}` : '';
-    const params = `curriculum=${curriculum}&gradeLevel=${gradeLevel}${termQuery}`;
-    return this.http.get<{ success: boolean; data: any[] }>(`/api/v1/units?${params}`).pipe(
+    return this.unitsService
+      .getRawUnits({
+        curriculum,
+        gradeLevel,
+        ...(curriculumHasTerms(curriculum) ? { term } : {})
+      })
+      .pipe(
       map((res) => {
         if (!Array.isArray(res?.data)) return [];
         return res.data
@@ -105,8 +117,8 @@ export class AdminDashboardDataService {
   }
 
   fetchUnitCurriculumContents(unitId: string): Observable<HydratedUnitContents | null> {
-    return this.http
-      .get<{ success: boolean; data: any }>(`/api/v1/units/${unitId}/curriculum-contents`)
+    return this.unitsService
+      .getUnitCurriculumContents(unitId)
       .pipe(
         map((cRes) => (cRes?.data ? mapUnitCurriculumContents(cRes.data, unitId) : null)),
         catchError(() => of(null))
@@ -144,11 +156,11 @@ export class AdminDashboardDataService {
   }
 
   approveDevice(deviceRequestId: string): Observable<unknown> {
-    return this.http.patch(`/api/v1/admin/device-requests/${deviceRequestId}/approve`, {});
+    return this.studentsAdminApi.approveDevice(deviceRequestId);
   }
 
   rejectDevice(deviceRequestId: string): Observable<unknown> {
-    return this.http.patch(`/api/v1/admin/device-requests/${deviceRequestId}/reject`, {});
+    return this.studentsAdminApi.rejectDevice(deviceRequestId);
   }
 
   mapPendingSubmissions(rawSubmissions: any[]): PendingEssayGrading[] {

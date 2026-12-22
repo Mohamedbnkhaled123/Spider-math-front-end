@@ -8,6 +8,7 @@
     class="vme-surface flex-1 min-w-0 outline-none break-words"
     [class.vme-multiline]="multiline()"
     [class.vme-inline]="!multiline()"
+    [class.no-scrollbar]="!multiline()"
     contenteditable="true"
     [attr.dir]="resolvedDir()"
     role="textbox"

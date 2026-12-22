@@ -291,7 +291,7 @@ export class AiExtractionApiService {
         acceptedAnswers: isInputText
           ? validAccepted && validAccepted.length > 0
             ? validAccepted
-            : [q.question_text.trim() || 'إجابة']
+            : []
           : undefined,
         points: q.points > 0 ? q.points : 1,
         topicId: q.topicId || null,

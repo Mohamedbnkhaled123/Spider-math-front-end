@@ -22,7 +22,7 @@
               <span class="px-2 py-0.5 rounded-md font-mono font-bold bg-surface-bg border border-surface-border text-brand-primary text-[10px]">
                 {{ st.haCode }}
               </span>
-              <span class="text-text-muted">• {{ st.curriculum }} — {{ st.gradeLevel }}</span>
+              <span class="text-text-muted">• {{ catalog.getCurriculumLabel(st.curriculum) }} — {{ catalog.getGradeLabel(st.gradeLevel, st.curriculum, st.country) }}</span>
             </div>
           </div>
         </div>
@@ -89,8 +89,8 @@
                         }}
                       </span>
                     </div>
-                    <div class="text-[11px] text-text-muted font-mono flex flex-wrap items-center gap-2">
-                      <span>{{ sub.curriculum }} • {{ sub.gradeLevel }}</span>
+                    <div class="text-[11px] text-text-muted flex flex-wrap items-center gap-2">
+                      <span>{{ catalog.getCurriculumLabel(sub.curriculum) }} • {{ catalog.getGradeLabel(sub.gradeLevel, sub.curriculum, st.country) }}</span>
                       <span>
                         • {{
                           sub.accessScope === 'ASSESSMENTS_ONLY'
@@ -222,8 +222,8 @@
                           </span>
                         }
                       </div>
-                      <div class="text-[10px] text-text-muted font-mono flex flex-wrap items-center gap-1.5">
-                        <span>{{ unit.curriculum }} - {{ unit.gradeLevel || unit.grade_level }}</span>
+                      <div class="text-[10px] text-text-muted flex flex-wrap items-center gap-1.5">
+                        <span>{{ catalog.getCurriculumLabel(unit.curriculum) }} - {{ catalog.getGradeLabel(unit.gradeLevel || unit.grade_level, unit.curriculum, st.country) }}</span>
                         <span>•</span>
                         <span>{{ unit.priceEgp || unit.price_egp || 0 }} {{ langService.isArabic() ? 'ج.م' : 'EGP' }}</span>
                       </div>

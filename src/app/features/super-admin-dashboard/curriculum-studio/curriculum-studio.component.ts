@@ -13,7 +13,6 @@ import {
   WritableSignal
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { HttpClient } from '@angular/common/http';
 import {
   AcademicTermCode,
   CurriculumCode,
@@ -40,6 +39,7 @@ import { IVisualMathEditorTarget } from '../../../shared/components/math-virtual
 import { VisualMathEditorComponent } from '../../../shared/components/visual-math-editor/visual-math-editor.component';
 import { ISliceResult } from '../../../shared/components/manual-image-slicer-modal/manual-image-slicer-modal.models';
 import {
+  AdminCurriculumCatalogService,
   AdminGulfCountryCode,
   AdminIntlDivisionCode
 } from '../shared/admin-curriculum-catalog.service';
@@ -105,7 +105,7 @@ export { sortGradesDescending };
 })
 export class CurriculumStudioComponent implements OnInit, OnDestroy {
   readonly langService = inject(LangService);
-  private readonly http = inject(HttpClient);
+  readonly catalog = inject(AdminCurriculumCatalogService);
   readonly draftService = inject(AssessmentDraftService);
   readonly gradesStore = inject(CurriculumGradesStore);
   readonly lecturesStore = inject(CurriculumLecturesStore);

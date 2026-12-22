@@ -67,7 +67,7 @@ import { StudentUnitsSectionComponent } from './student-units-section/student-un
   ],
   providers: [StudentOverviewFacadeService],
   templateUrl: './student-overview.component.html',
-  styleUrls: ['./student-overview.component.scss'],
+  styleUrl: './student-overview.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class StudentOverviewComponent implements OnInit {

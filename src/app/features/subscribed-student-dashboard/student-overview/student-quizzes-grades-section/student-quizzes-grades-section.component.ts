@@ -15,6 +15,7 @@ import {
   hasArabicChars as checkArabicChars,
   pickLocalizedLabel
 } from '../../../../core/utils/bilingual-display.util';
+import { formatLocalizedDate } from '../../../../shared/utils/format-date.util';
 import {
   StudentCompletedGradeItem,
   StudentDueQuizItem
@@ -27,6 +28,7 @@ export type QuizCategoryFilter = 'ALL' | 'GENERAL_QUIZ' | 'LECTURE_QUIZ' | 'HOME
   standalone: true,
   imports: [CommonModule, RouterLink, AppIconComponent],
   templateUrl: './student-quizzes-grades-section.component.html',
+  styleUrl: './student-quizzes-grades-section.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' }
 })
@@ -109,7 +111,7 @@ export class StudentQuizzesGradesSectionComponent {
   getGradedDateLabel(grade: StudentCompletedGradeItem): string {
     const isAr = this.langService.isArabic();
     if (grade.gradedAtIso) {
-      return new Date(grade.gradedAtIso).toLocaleDateString(isAr ? 'ar-EG' : 'en-US', { dateStyle: 'medium' });
+      return formatLocalizedDate(grade.gradedAtIso, isAr, 'medium');
     }
     if (isAr) return grade.gradedDateAr || '';
     if (grade.gradedDateEn && !checkArabicChars(grade.gradedDateEn)) return grade.gradedDateEn;

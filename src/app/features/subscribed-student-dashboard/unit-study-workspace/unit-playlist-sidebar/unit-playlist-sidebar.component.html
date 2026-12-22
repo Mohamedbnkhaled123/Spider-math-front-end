@@ -94,7 +94,7 @@
               <span class="text-[10px] font-bold text-text-muted font-numeric">
                 {{ formatDuration(item.videoDurationSec) }}
               </span>
-            } @else if (item.googleDrivePdfFileId) {
+            } @else if (!hasVideoContent(item) && hasPdfContent(item)) {
               <span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-brand-primary/10 text-brand-primary dark:text-brand-accent border border-brand-primary/25 flex items-center gap-1">
                 <app-icon name="file-text" [size]="9" />
                 <span>{{ langService.isArabic() ? 'ملف' : 'PDF' }}</span>

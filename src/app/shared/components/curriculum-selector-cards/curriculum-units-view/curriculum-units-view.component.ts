@@ -10,13 +10,14 @@ import {
   getItemDiscountPercentage,
   getItemOriginalPriceEgp
 } from '../../../../core/utils/unit-pricing.util';
-import { IGradeLevelAvailability } from '../curriculum-selector-cards.models';
+import { IGradeLevelAvailability, formatPublicAssessmentTypeLabel } from '../curriculum-selector-cards.models';
 
 @Component({
   selector: 'app-curriculum-units-view',
   standalone: true,
   imports: [CommonModule, AppIconComponent],
   templateUrl: './curriculum-units-view.component.html',
+  styleUrl: './curriculum-units-view.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class CurriculumUnitsViewComponent {
@@ -66,5 +67,9 @@ export class CurriculumUnitsViewComponent {
 
   isExpanded(unitId: string): boolean {
     return this.expandedUnitAccordions().has(unitId);
+  }
+
+  getAssessmentTypeLabel(type?: string): string {
+    return formatPublicAssessmentTypeLabel(type, this.langService.isArabic());
   }
 }

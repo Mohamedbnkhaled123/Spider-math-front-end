@@ -20,6 +20,7 @@ import {
   standalone: true,
   imports: [CommonModule, AppIconComponent, AssessmentActionCtaComponent],
   templateUrl: './unit-assessments-grid.component.html',
+  styleUrl: './unit-assessments-grid.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' }
 })

@@ -46,6 +46,7 @@ type CmsSectionStringFieldKey =
   standalone: true,
   imports: [CommonModule, FormsModule, AppIconComponent],
   templateUrl: './cms-locale-sections-copy.component.html',
+  styleUrl: './cms-locale-sections-copy.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' }
 })

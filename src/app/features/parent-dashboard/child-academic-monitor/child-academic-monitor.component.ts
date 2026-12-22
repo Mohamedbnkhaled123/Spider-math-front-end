@@ -1,6 +1,6 @@
 import { Component, ChangeDetectionStrategy, OnDestroy, input, signal, computed, effect, inject, PLATFORM_ID } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
-import { HttpClient } from '@angular/common/http';
+import { ParentPortalApiService } from '../services/parent-portal-api.service';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { EMPTY, Subscription, finalize, of, switchMap } from 'rxjs';
 import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.component';
@@ -58,7 +58,7 @@ export class ChildAcademicMonitorComponent implements OnDestroy {
   readonly childId = input.required<string>();
 
   private readonly platformId = inject(PLATFORM_ID);
-  private readonly http = inject(HttpClient);
+  private readonly parentApi = inject(ParentPortalApiService);
   private readonly swrCache = inject(SwrCacheService);
   private readonly reloadState = inject(UiReloadStateService);
   private readonly sanitizer = inject(DomSanitizer);
@@ -148,8 +148,8 @@ export class ChildAcademicMonitorComponent implements OnDestroy {
     }
     this.isLoading.set(true);
 
-    const fetcher$ = this.http
-      .get<{ success?: boolean; data?: any } | any>(`/api/v1/parent/child/${studentId}/full-report`)
+    const fetcher$ = this.parentApi
+      .getChildFullReport(studentId)
       .pipe(
         switchMap((res) => {
           if (this.activeChildRequestId !== studentId) {

@@ -1,6 +1,9 @@
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
-import { CloudinarySignatureResponse } from '../components/image-compressor-uploader/image-compressor-uploader.models';
+import {
+  fetchCloudinaryUploadSignature,
+  uploadRawBlobWithCloudinarySignature
+} from '../../core/utils/cloudinary-upload.util';
 
 export const MAX_CLOUD_EXTRACTION_PDF_BYTES = 10 * 1024 * 1024; // 10 MB Cloudinary raw upload tier limit
 
@@ -52,39 +55,6 @@ async function readBlobToArrayBuffer(blob: Blob): Promise<ArrayBuffer> {
   });
 }
 
-async function postFormDataToCloudinary(
-  uploadUrl: string,
-  formData: FormData,
-  http: HttpClient
-): Promise<{ secure_url: string; public_id?: string }> {
-  let receivedHttpError = false;
-  try {
-    const res = await fetch(uploadUrl, {
-      method: 'POST',
-      body: formData
-    });
-
-    if (!res.ok) {
-      receivedHttpError = true;
-      const errorText = await res.text();
-      throw new Error(`Cloudinary upload failed (HTTP ${res.status}): ${errorText}`);
-    }
-
-    return (await res.json()) as { secure_url: string; public_id?: string };
-  } catch (fetchErr) {
-    if (receivedHttpError) {
-      throw fetchErr;
-    }
-    try {
-      return await firstValueFrom(
-        http.post<{ secure_url: string; public_id?: string }>(uploadUrl, formData)
-      );
-    } catch {
-      throw fetchErr;
-    }
-  }
-}
-
 /**
  * Uploads a full multi-page PDF directly from the teacher's browser to Cloudinary (/raw/upload)
  * as an opaque binary (.bin) payload so ALL pages are preserved verbatim across devices
@@ -106,27 +76,14 @@ export async function uploadExtractionPdfToCloudinary(
     throw new Error('EMPTY_PDF_FILE');
   }
 
-  const sigResponse = await firstValueFrom(
-    http.get<CloudinarySignatureResponse>(
-      '/api/v1/assessments/upload-signature?target=extraction_pdf'
-    )
-  );
-  const sigData = sigResponse.data;
-
-  // Upload as opaque binary (.bin) to avoid Cloudinary free-tier .pdf delivery restrictions
+  const sigData = await fetchCloudinaryUploadSignature(http, 'extraction_pdf');
   const opaqueBlob = new Blob([buffer], { type: 'application/octet-stream' });
-  const formData = new FormData();
-  formData.append('file', opaqueBlob, `source_${Date.now()}.bin`);
-  formData.append('api_key', sigData.apiKey);
-  formData.append('timestamp', sigData.timestamp.toString());
-  formData.append('signature', sigData.signature);
-  formData.append('folder', sigData.folder);
-  const allowedFormats = sigData.allowedFormats || sigData.allowed_formats;
-  if (allowedFormats) {
-    formData.append('allowed_formats', allowedFormats);
-  }
-
-  const result = await postFormDataToCloudinary(sigData.uploadUrl, formData, http);
+  const result = await uploadRawBlobWithCloudinarySignature({
+    blob: opaqueBlob,
+    filename: `source_${Date.now()}.bin`,
+    signatureData: sigData,
+    http
+  });
   if (!result?.secure_url) {
     throw new Error('Cloudinary did not return a secure_url for PDF upload');
   }
@@ -186,25 +143,13 @@ export async function uploadExtractionImageToCloudinary(
     throw new Error('Failed to encode extraction image for cloud upload');
   }
 
-  const sigResponse = await firstValueFrom(
-    http.get<CloudinarySignatureResponse>(
-      '/api/v1/assessments/upload-signature?target=extraction_image'
-    )
-  );
-  const sigData = sigResponse.data;
-
-  const formData = new FormData();
-  formData.append('file', blob, `source_img_${Date.now()}.webp`);
-  formData.append('api_key', sigData.apiKey);
-  formData.append('timestamp', sigData.timestamp.toString());
-  formData.append('signature', sigData.signature);
-  formData.append('folder', sigData.folder);
-  const allowedFormats = sigData.allowedFormats || sigData.allowed_formats;
-  if (allowedFormats) {
-    formData.append('allowed_formats', allowedFormats);
-  }
-
-  const result = await postFormDataToCloudinary(sigData.uploadUrl, formData, http);
+  const sigData = await fetchCloudinaryUploadSignature(http, 'extraction_image');
+  const result = await uploadRawBlobWithCloudinarySignature({
+    blob,
+    filename: `source_img_${Date.now()}.webp`,
+    signatureData: sigData,
+    http
+  });
   if (!result?.secure_url) {
     throw new Error('Cloudinary did not return a secure_url for image upload');
   }

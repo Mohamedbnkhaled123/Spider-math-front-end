@@ -13,7 +13,7 @@ import {
 } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { HttpClient } from '@angular/common/http';
+import { StudentAssessmentApiService } from '../services/student-assessment-api.service';
 import { firstValueFrom } from 'rxjs';
 import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.component';
 import { GraphCalculatorModalComponent } from '../../../shared/components/graph-calculator-modal/graph-calculator-modal.component';
@@ -65,13 +65,13 @@ import {
     ExamTimerBadgeComponent
   ],
   templateUrl: './assessment-attempt-view.component.html',
-  styleUrls: ['./assessment-attempt-view.component.scss'],
+  styleUrl: './assessment-attempt-view.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class AssessmentAttemptViewComponent implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
-  private readonly http = inject(HttpClient);
+  private readonly studentAssessmentApi = inject(StudentAssessmentApiService);
   private readonly platformId = inject(PLATFORM_ID);
   readonly quizCache = inject(QuizCacheService);
   readonly syncQueue = inject(OfflineSyncQueueService);
@@ -503,8 +503,8 @@ export class AssessmentAttemptViewComponent implements OnInit, OnDestroy {
       if (!isAutoSubmit && typeof navigator !== 'undefined' && navigator.onLine) {
         try {
           const res = await firstValueFrom(
-            this.http.post<{ success: boolean; data: any }>(
-              `/api/v1/assessments/${this.bundle().assessmentId}/sync-submission`,
+            this.studentAssessmentApi.syncSubmissionOnline(
+              this.bundle().assessmentId,
               built.payload
             )
           );

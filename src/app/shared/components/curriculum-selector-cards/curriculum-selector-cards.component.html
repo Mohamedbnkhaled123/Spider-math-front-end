@@ -205,6 +205,7 @@
   <app-curriculum-modals
     [selectedUnitForPreview]="selectedUnitForPreview()"
     [unitLectures]="unitLectures()"
+    [unitAssessments]="unitAssessments()"
     [isLoadingUnitContents]="isLoadingUnitContents()"
     [showLockedContentModal]="showLockedContentModal()"
     [lockedContentTitle]="lockedContentTitle()"
@@ -213,6 +214,7 @@
     [authGateActionMessage]="authGateActionMessage()"
     (closeUnitPreview)="closeUnitPreview()"
     (lectureClicked)="onLectureClick($event)"
+    (assessmentClicked)="onUnitPreviewAssessmentClick($event)"
     (closeLockedModal)="closeLockedContentModal()"
     (closeAuthGateModal)="closeAuthGateModal()"
     (goToLogin)="goToLogin()"

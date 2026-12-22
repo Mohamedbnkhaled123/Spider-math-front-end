@@ -7,16 +7,15 @@ import { AppIconComponent } from '../../app-icon/app-icon.component';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
 
-export interface IHeaderActivePortal {
-  readonly route: string;
-  readonly label: string;
-}
+import type { IHeaderActivePortal } from './header-auth-controls.models';
+export type { IHeaderActivePortal } from './header-auth-controls.models';
 
 @Component({
   selector: 'app-header-auth-controls',
   standalone: true,
   imports: [RouterLink, AppIconComponent],
   templateUrl: './header-auth-controls.component.html',
+  styleUrl: './header-auth-controls.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class HeaderAuthControlsComponent {

@@ -13,13 +13,16 @@ import {
 import { CommonModule, DOCUMENT } from '@angular/common';
 import { AppIconComponent } from '../../app-icon/app-icon.component';
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
+import { IGradeQuizItem } from '../../../../core/services/public-discovery.models';
 import { BodyPortalHost } from '../../../utils/body-portal.util';
+import { formatPublicAssessmentTypeLabel } from '../curriculum-selector-cards.models';
 
 @Component({
   selector: 'app-curriculum-modals',
   standalone: true,
   imports: [CommonModule, AppIconComponent],
   templateUrl: './curriculum-modals.component.html',
+  styleUrl: './curriculum-modals.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class CurriculumModalsComponent implements OnDestroy {
@@ -30,6 +33,7 @@ export class CurriculumModalsComponent implements OnDestroy {
   // Unit Syllabus Preview Modal
   readonly selectedUnitForPreview = input<any | null>(null);
   readonly unitLectures = input<readonly any[]>([]);
+  readonly unitAssessments = input<readonly IGradeQuizItem[]>([]);
   readonly isLoadingUnitContents = input<boolean>(false);
 
   // Locked Content WhatsApp Modal
@@ -43,6 +47,7 @@ export class CurriculumModalsComponent implements OnDestroy {
 
   readonly closeUnitPreview = output<void>();
   readonly lectureClicked = output<any>();
+  readonly assessmentClicked = output<IGradeQuizItem>();
   readonly closeLockedModal = output<void>();
   readonly closeAuthGateModal = output<void>();
   readonly goToLogin = output<void>();
@@ -71,5 +76,9 @@ export class CurriculumModalsComponent implements OnDestroy {
 
   ngOnDestroy(): void {
     this.portal.destroy(this.doc, this.platformId);
+  }
+
+  getAssessmentTypeLabel(type?: string): string {
+    return formatPublicAssessmentTypeLabel(type, this.langService.isArabic());
   }
 }

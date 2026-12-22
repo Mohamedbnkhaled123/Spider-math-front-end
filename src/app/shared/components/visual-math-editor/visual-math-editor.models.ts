@@ -489,3 +489,11 @@ export function renderAtomKatexHtml(latex: string): string {
     return escapeHtmlText(toVisualMath(latex));
   }
 }
+
+import type { VisualMathEditorComponent } from './visual-math-editor.component';
+
+export interface IVisualAtomEditRequest {
+  editor: VisualMathEditorComponent;
+  atomId: string;
+  latex: string;
+}

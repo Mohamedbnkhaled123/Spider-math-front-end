@@ -12,6 +12,7 @@ export interface ITrialLecture {
   descriptionAr: string;
   descriptionEn: string;
   is_free_trial: boolean;
+  hasVideo?: boolean;
   videoEmbedId?: string;
 }
 

@@ -6,22 +6,15 @@ import { AppIconComponent } from '../../../../../shared/components/app-icon/app-
 import { ScheduleAlarmPickerComponent } from '../../../../../shared/components/schedule-alarm-picker/schedule-alarm-picker.component';
 import { AssessmentSettingsFormValue } from '../../assessment-studio.models';
 
-export interface AttemptOptionItem {
-  value: number;
-  labelAr: string;
-  labelEn: string;
-}
-
-export interface AssessmentSettingsFieldPatch {
-  key: keyof AssessmentSettingsFormValue;
-  value: any;
-}
+import type { AttemptOptionItem, AssessmentSettingsFieldPatch } from './assessment-schedule-and-modules.models';
+export type { AttemptOptionItem, AssessmentSettingsFieldPatch } from './assessment-schedule-and-modules.models';
 
 @Component({
   selector: 'app-assessment-schedule-and-modules',
   standalone: true,
   imports: [CommonModule, FormsModule, AppIconComponent, ScheduleAlarmPickerComponent],
   templateUrl: './assessment-schedule-and-modules.component.html',
+  styleUrl: './assessment-schedule-and-modules.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' }
 })

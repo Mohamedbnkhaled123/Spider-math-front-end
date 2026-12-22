@@ -1,9 +1,9 @@
 import {
   Component, ChangeDetectionStrategy, signal, computed, input, output,
-  inject, ElementRef, OnInit, OnDestroy, PLATFORM_ID, viewChild, effect
+  inject, ElementRef, OnInit, OnDestroy, PLATFORM_ID, viewChild, effect, untracked
 } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
-import { HttpClient } from '@angular/common/http';
+import { LectureMediaService } from '../../../core/services/lecture-media.service';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 
 import { AppIconComponent } from '../app-icon/app-icon.component';
@@ -31,7 +31,7 @@ import {
 })
 export class ProtectedYoutubePlayerComponent implements OnInit, OnDestroy {
   private readonly platformId = inject(PLATFORM_ID);
-  private readonly http = inject(HttpClient);
+  private readonly lectureMediaService = inject(LectureMediaService);
   private readonly sanitizer = inject(DomSanitizer);
   readonly langService = inject(LangService);
 
@@ -159,7 +159,12 @@ export class ProtectedYoutubePlayerComponent implements OnInit, OnDestroy {
       this.isPromoActivated.set(false);
       if (!isPlatformBrowser(this.platformId) || this.isPublicHeroPromo()) return;
       const newVideoId = ytApi.resolveProtectedYoutubeVideoId(token);
-      if (!newVideoId) return;
+      if (!newVideoId) {
+        if (this.ytPlayer) {
+          untracked(() => this.pauseVideo());
+        }
+        return;
+      }
 
       const mountEl = this.iframeMount()?.nativeElement;
       if (!this.ytPlayer && mountEl) {
@@ -396,7 +401,7 @@ export class ProtectedYoutubePlayerComponent implements OnInit, OnDestroy {
     const watchedChunks = Array.from(this.watchedChunks).sort((a, b) => a - b);
 
     postLectureWatchHeartbeat(
-      this.http, targetLectureId, currentPlaybackSec, isCompleted,
+      this.lectureMediaService, targetLectureId, currentPlaybackSec, isCompleted,
       (data) => {
         if (!isCurrentLecture || targetLectureId !== this.lectureId()) return;
         if (data.watchPercentage !== undefined) {

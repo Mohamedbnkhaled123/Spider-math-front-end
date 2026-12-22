@@ -15,7 +15,7 @@ import {
   OnDestroy
 } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
-import { HttpClient } from '@angular/common/http';
+import { CloudinaryUploadService } from '../../../core/services/cloudinary-upload.service';
 import Cropper from 'cropperjs';
 import { AppIconComponent } from '../app-icon/app-icon.component';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
@@ -44,7 +44,7 @@ import {
 })
 export class ManualImageSlicerModalComponent implements OnDestroy {
   private readonly platformId = inject(PLATFORM_ID);
-  private readonly http = inject(HttpClient);
+  private readonly cloudinaryUpload = inject(CloudinaryUploadService);
   private readonly ngZone = inject(NgZone);
   private readonly cdr = inject(ChangeDetectorRef);
   readonly langService = inject(LangService);
@@ -356,7 +356,7 @@ export class ManualImageSlicerModalComponent implements OnDestroy {
 
       let finalImageUrl = dataUrl;
       if (this.uploadToCloudinary()) {
-        finalImageUrl = await uploadBlobToCloudinary(blob, 'question', this.http, { maxWidth: 1600 });
+        finalImageUrl = await this.cloudinaryUpload.uploadSignedBlob(blob, 'question', { maxWidth: 1600 });
       }
 
       this.sliceSaved.emit({

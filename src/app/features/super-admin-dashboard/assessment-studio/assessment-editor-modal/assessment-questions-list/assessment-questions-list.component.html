@@ -258,23 +258,6 @@
               </div>
             }
           </div>
-        } @else if (q.type === 'INPUT_TEXT') {
-          <div class="p-2.5 rounded-xl border border-emerald-500/25 bg-emerald-500/5 space-y-1.5">
-            <span class="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 block">
-              {{ langService.isArabic() ? 'الإجابات المقبولة للتصحيح التلقائي:' : 'Accepted Auto-Graded Answers:' }}
-            </span>
-            <div class="flex flex-wrap gap-1.5">
-              @for (ans of (q.acceptedAnswers || []); track $index) {
-                <span class="px-2.5 py-0.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 font-mono text-xs font-bold">
-                  {{ ans }}
-                </span>
-              } @empty {
-                <span class="text-[11px] text-amber-600 dark:text-amber-400">
-                  {{ langService.isArabic() ? 'لم تُحدد إجابات مقبولة بعد' : 'No accepted answers configured' }}
-                </span>
-              }
-            </div>
-          </div>
         }
 
         @if (q.explanationAr) {
@@ -282,7 +265,7 @@
             <span class="font-black text-brand-primary block">
               {{ langService.isArabic() ? 'الحل النموذجي بالخطوات:' : 'Step-by-Step Model Answer:' }}
             </span>
-            <div class="text-text-secondary leading-relaxed">
+            <div class="text-text-secondary leading-relaxed whitespace-pre-line">
               <app-math-formula [text]="q.explanationAr" />
             </div>
           </div>

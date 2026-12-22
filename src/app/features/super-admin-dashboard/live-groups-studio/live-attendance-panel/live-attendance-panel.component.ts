@@ -30,6 +30,7 @@ import {
   standalone: true,
   imports: [CommonModule, FormsModule, AppIconComponent],
   templateUrl: './live-attendance-panel.component.html',
+  styleUrl: './live-attendance-panel.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class LiveAttendancePanelComponent {

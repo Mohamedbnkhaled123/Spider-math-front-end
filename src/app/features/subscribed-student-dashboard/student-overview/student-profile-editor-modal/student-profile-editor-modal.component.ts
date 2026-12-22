@@ -9,7 +9,7 @@ import {
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { HttpClient } from '@angular/common/http';
+import { AuthPortalApiService } from '../../../../core/auth/auth-portal-api.service';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
 import { PhoneDialInputComponent } from '../../../../shared/components/phone-dial-input/phone-dial-input.component';
 import { AuthService, IUserDto } from '../../../../core/auth/auth.service';
@@ -29,10 +29,11 @@ import {
   standalone: true,
   imports: [CommonModule, FormsModule, AppIconComponent, PhoneDialInputComponent],
   templateUrl: './student-profile-editor-modal.component.html',
+  styleUrl: './student-profile-editor-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class StudentProfileEditorModalComponent {
-  private readonly http = inject(HttpClient);
+  private readonly authPortalApi = inject(AuthPortalApiService);
   private readonly authService = inject(AuthService);
   readonly langService = inject(LangService);
 
@@ -193,10 +194,7 @@ export class StudentProfileEditorModalComponent {
     this.profileErrorMessage.set(null);
     this.profileSuccessMessage.set(null);
 
-    this.http.patch<{
-      success: boolean;
-      data: { user: any };
-    }>('/api/v1/auth/profile', {
+    this.authPortalApi.updateStudentProfile({
       fullName: name,
       phone: phone || undefined,
       parentPhone: parentPhone || undefined,

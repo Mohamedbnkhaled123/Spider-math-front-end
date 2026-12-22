@@ -90,7 +90,7 @@
                   #{{ unit.order !== undefined ? unit.order : $index + 1 }}
                 </span>
                 <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-brand-primary/10 text-brand-primary">
-                  {{ unit.gradeLevel }}@if (currentCurriculumHasTerms()) { • {{ unit.term === 'TERM_1' ? (langService.isArabic() ? 'الترم الأول' : 'Term 1') : (langService.isArabic() ? 'الترم الثاني' : 'Term 2') }} }
+                  {{ catalog.getGradeLabel(unit.gradeLevel, unit.curriculum) }}@if (currentCurriculumHasTerms()) { • {{ unit.term === 'TERM_1' ? (langService.isArabic() ? 'الترم الأول' : 'Term 1') : (langService.isArabic() ? 'الترم الثاني' : 'Term 2') }} }
                 </span>
                 @if (hasDiscount(unit)) {
                   <span class="unit-discount-luxury-badge">

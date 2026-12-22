@@ -1216,7 +1216,8 @@ describe('AssessmentStudioComponent', () => {
       expect(headerRow).toBeTruthy();
       expect(headerRow?.classList.contains('flex-wrap')).toBeTrue();
       expect(headerRow?.classList.contains('min-w-0')).toBeTrue();
-      expect(headerRow?.textContent).toContain('SAT_MATH');
+      expect(headerRow?.textContent).toContain('Digital SAT Math');
+      expect(headerRow?.textContent).not.toContain('SAT_MATH');
       expect(headerRow?.textContent).toContain('مجاني');
       expect(headerRow?.textContent).toContain('منشور');
 

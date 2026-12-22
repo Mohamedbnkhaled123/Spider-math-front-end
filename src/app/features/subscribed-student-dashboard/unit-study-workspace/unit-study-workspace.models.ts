@@ -31,6 +31,8 @@ export interface LessonLectureItem {
   titleEn: string;
   durationMinutes: number;
   videoDurationSec?: number;
+  hasVideo?: boolean;
+  hasPdf?: boolean;
   encryptedVideoId: string;
   googleDrivePdfFileId?: string;
   pdfMaterials?: LecturePdfAttachment[];

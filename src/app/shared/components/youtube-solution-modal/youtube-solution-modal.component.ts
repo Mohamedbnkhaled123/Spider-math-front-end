@@ -4,9 +4,9 @@ import {
   computed,
   input,
   output,
-  inject,
-  HostListener
+  inject
 } from '@angular/core';
+import { registerEscapeKeyHandler } from '../../utils/escape-key.util';
 import { CommonModule } from '@angular/common';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { AppIconComponent } from '../app-icon/app-icon.component';
@@ -17,20 +17,21 @@ import {
   safeYoutubeEmbedUrl
 } from '../../../core/utils/youtube-url.util';
 
-export type YoutubeSolutionType = 'VIDEO' | 'POST';
-
-export interface IResolvedYoutubeSolution {
-  readonly rawUrl: string;
-  readonly embedUrl: SafeResourceUrl | null;
-  readonly type: YoutubeSolutionType;
-  readonly title: string;
-}
+import type {
+  IResolvedYoutubeSolution,
+  YoutubeSolutionType
+} from './youtube-solution-modal.models';
+export type {
+  IResolvedYoutubeSolution,
+  YoutubeSolutionType
+} from './youtube-solution-modal.models';
 
 @Component({
   selector: 'app-youtube-solution-modal',
   standalone: true,
   imports: [CommonModule, AppIconComponent, MathFormulaComponent],
   templateUrl: './youtube-solution-modal.component.html',
+  styleUrl: './youtube-solution-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class YoutubeSolutionModalComponent {
@@ -70,8 +71,10 @@ export class YoutubeSolutionModalComponent {
       title: customTitle || (isAr ? 'منشور الحل النموذجي' : 'Solution Post')
     };
   });
+  constructor() {
+    registerEscapeKeyHandler(() => this.onEscapeKey());
+  }
 
-  @HostListener('document:keydown.escape')
   onEscapeKey(): void {
     if (this.resolvedSolution()) {
       this.close();

@@ -10,6 +10,7 @@ import { CurriculumGradesStore } from '../../services/curriculum-grades.store';
   standalone: true,
   imports: [CommonModule, FormsModule, AppIconComponent],
   templateUrl: './active-grades-modals.component.html',
+  styleUrl: './active-grades-modals.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class ActiveGradesModalsComponent {

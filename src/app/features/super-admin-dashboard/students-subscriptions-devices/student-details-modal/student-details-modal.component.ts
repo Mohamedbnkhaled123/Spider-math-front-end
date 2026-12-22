@@ -31,6 +31,7 @@ import { buildStudentWhatsAppUrl } from '../students-grouping.util';
   standalone: true,
   imports: [CommonModule, AppIconComponent, XpSourceBreakdownComponent, StudentAdminInsightsPanelComponent],
   templateUrl: './student-details-modal.component.html',
+  styleUrl: './student-details-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class StudentDetailsModalComponent {

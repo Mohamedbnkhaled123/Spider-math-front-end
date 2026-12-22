@@ -4,13 +4,7 @@ import { AppIconComponent } from '../../../../shared/components/app-icon/app-ico
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
 import { ChildAcademicReport, IParentInsights } from '../child-academic-monitor.models';
 
-interface ITrendSvgPoint {
-  x: number;
-  y: number;
-  pct: number;
-  label: string;
-  count: number;
-}
+import type { ITrendSvgPoint } from './parent-insights-panel.models';
 
 @Component({
   selector: 'app-parent-insights-panel',

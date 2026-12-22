@@ -322,9 +322,9 @@
                 </span>
                 <div class="flex flex-wrap gap-1.5 pt-0.5" data-testid="preview-accepted-answers-list">
                   @for (cand of getAcceptedAnswersList(q); track $index) {
-                    <span class="px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 flex items-center gap-1">
+                    <span class="px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 flex items-center gap-1">
                       <app-icon name="check" [size]="12" className="text-emerald-500" />
-                      <span>{{ cand }}</span>
+                      <app-math-formula [text]="cand" />
                     </span>
                   }
                   @if (getAcceptedAnswersList(q).length === 0) {

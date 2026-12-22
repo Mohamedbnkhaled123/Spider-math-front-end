@@ -7,12 +7,12 @@ import {
   inject,
   OnInit,
   OnDestroy,
-  PLATFORM_ID,
-  HostListener
+  PLATFORM_ID
 } from '@angular/core';
+import { registerEscapeKeyHandler } from '../../../shared/utils/escape-key.util';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { HttpClient } from '@angular/common/http';
+import { StudentAssessmentApiService } from '../services/student-assessment-api.service';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { EMPTY, Subscription, finalize, of, switchMap } from 'rxjs';
 import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.component';
@@ -60,13 +60,13 @@ import { FeedbackQuestionReviewListComponent } from './feedback-question-review-
     FeedbackQuestionReviewListComponent
   ],
   templateUrl: './submission-feedback-viewer.component.html',
-  styleUrls: ['./submission-feedback-viewer.component.scss'],
+  styleUrl: './submission-feedback-viewer.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class SubmissionFeedbackViewerComponent implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
-  private readonly http = inject(HttpClient);
+  private readonly studentAssessmentApi = inject(StudentAssessmentApiService);
   private readonly sanitizer = inject(DomSanitizer);
   readonly langService = inject(LangService);
   private readonly swrCache = inject(SwrCacheService);
@@ -82,6 +82,7 @@ export class SubmissionFeedbackViewerComponent implements OnInit, OnDestroy {
   readonly returnToHome = computed<boolean>(() => this.route.snapshot.queryParamMap.get('returnToHome') === 'true');
 
   constructor() {
+    registerEscapeKeyHandler(() => this.onEscapePressed());
     effect(() => {
       const shieldState = this.syncQueue.syncShieldState();
       const currentId = this.submissionId();
@@ -389,8 +390,8 @@ export class SubmissionFeedbackViewerComponent implements OnInit, OnDestroy {
     this.feedbackSub?.unsubscribe();
     this.isLoading.set(true);
 
-    const fetcher$ = this.http
-      .get<{ success?: boolean; data?: any }>(`/api/v1/assessments/submissions/${id}/feedback`)
+    const fetcher$ = this.studentAssessmentApi
+      .getSubmissionFeedback(id)
       .pipe(
         switchMap((res) => {
           const data = res?.data || res;
@@ -442,8 +443,6 @@ export class SubmissionFeedbackViewerComponent implements OnInit, OnDestroy {
       }
     });
   }
-
-  @HostListener('document:keydown.escape')
   onEscapePressed(): void {
     if (this.previewImageUrl()) {
       this.closeImagePreview();

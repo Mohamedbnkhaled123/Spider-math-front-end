@@ -16,6 +16,7 @@ import {
   standalone: true,
   imports: [CommonModule, RouterLink, AppIconComponent],
   templateUrl: './landing-student-units.component.html',
+  styleUrl: './landing-student-units.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class LandingStudentUnitsComponent {

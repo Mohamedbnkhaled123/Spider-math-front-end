@@ -10,6 +10,7 @@ import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
   standalone: true,
   imports: [RouterLink, AppIconComponent],
   templateUrl: './header-auth-nav.component.html',
+  styleUrl: './header-auth-nav.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class HeaderAuthNavComponent {

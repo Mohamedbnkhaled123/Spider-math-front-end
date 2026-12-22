@@ -19,6 +19,7 @@ import {
 import { IPublicSocialProofResponse } from './analytics.models';
 import { CurriculumCode, AcademicTermCode } from '../constants/curriculum-tree.constant';
 import { SwrCacheService } from './swr-cache.service';
+import { UnitsSubscriptionsService } from './units-subscriptions.service';
 import {
   buildDefaultCurriculaTracks,
   buildFallbackCurriculumTree,
@@ -42,6 +43,7 @@ import { getPendingPlacementResult } from '../utils/pending-placement.util';
 export class PublicDiscoveryService {
   private readonly http = inject(HttpClient);
   private readonly swrCache = inject(SwrCacheService);
+  private readonly unitsService = inject(UnitsSubscriptionsService);
   private readonly apiBase = '/api/v1';
   private readonly CMS_BUST_KEY = 'spider_cms_bust_ts';
 
@@ -176,6 +178,52 @@ export class PublicDiscoveryService {
   }
 
   /**
+   * Canonical raw GET /api/v1/public/active-grades endpoint.
+   */
+  fetchActiveGradesRaw(): Observable<{
+    success: boolean;
+    data: { activeGrades: string[]; curriculaTracks: ICurriculumTrackItemData[] };
+  }> {
+    return this.http.get<{
+      success: boolean;
+      data: { activeGrades: string[]; curriculaTracks: ICurriculumTrackItemData[] };
+    }>(`${this.apiBase}/public/active-grades`);
+  }
+
+  /**
+   * Canonical raw GET /api/v1/public/placement-test/my-attempt envelope for portals.
+   */
+  fetchMyPlacementAttemptRaw(): Observable<{
+    success: boolean;
+    data: {
+      scorePercentage?: number;
+      score_percentage?: number;
+      correctCount?: number;
+      correct_count?: number;
+      totalQuestions?: number;
+      total_questions?: number;
+      recommendation?: string;
+      recommendedGrade?: string;
+      recommended_grade?: string;
+    } | null;
+  }> {
+    return this.http.get<{
+      success: boolean;
+      data: {
+        scorePercentage?: number;
+        score_percentage?: number;
+        correctCount?: number;
+        correct_count?: number;
+        totalQuestions?: number;
+        total_questions?: number;
+        recommendation?: string;
+        recommendedGrade?: string;
+        recommended_grade?: string;
+      } | null;
+    }>(`${this.apiBase}/public/placement-test/my-attempt`);
+  }
+
+  /**
    * Fetches active grades and dynamic curricula tracks configured by Eng. Heba.
    */
   loadActiveGradesAndTracks(): Observable<{
@@ -183,11 +231,7 @@ export class PublicDiscoveryService {
     curriculaTracks: ICurriculumTrackItemData[];
   }> {
     if (!this.activeGrades$) {
-      this.activeGrades$ = this.http
-        .get<{
-          success: boolean;
-          data: { activeGrades: string[]; curriculaTracks: ICurriculumTrackItemData[] };
-        }>(`${this.apiBase}/public/active-grades`)
+      this.activeGrades$ = this.fetchActiveGradesRaw()
         .pipe(
           map((res) => {
             const activeGrades = res?.data?.activeGrades || ['SEC_3'];
@@ -294,14 +338,8 @@ export class PublicDiscoveryService {
     const cached = this.unitsCatalogCache.get(cacheKey);
     if (cached) return cached;
 
-    let params = new HttpParams();
-    if (curriculum) params = params.set('curriculum', curriculum);
-    if (gradeLevel) params = params.set('gradeLevel', gradeLevel);
-    if (term) params = params.set('term', term);
-    if (type) params = params.set('type', type);
-
-    const req$ = this.http
-      .get<{ success: boolean; data: any[] }>(`${this.apiBase}/units`, { params })
+    const req$ = this.unitsService
+      .getRawUnits({ curriculum, gradeLevel, term, type })
       .pipe(
         map((res) => {
           const data = res?.data || [];
@@ -354,8 +392,8 @@ export class PublicDiscoveryService {
   }
 
   getUnitContents(unitId: string): Observable<any> {
-    return this.http
-      .get<{ success: boolean; data: any }>(`${this.apiBase}/units/${unitId}/curriculum-contents`)
+    return this.unitsService
+      .getUnitCurriculumContents(unitId)
       .pipe(
         map((res) => res?.data || null),
         catchError(() => of(null))

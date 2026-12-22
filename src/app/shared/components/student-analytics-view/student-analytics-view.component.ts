@@ -4,6 +4,8 @@ import { RouterLink } from '@angular/router';
 import { AppIconComponent } from '../app-icon/app-icon.component';
 import { DailyMotivationalBannerComponent } from '../daily-motivational-banner/daily-motivational-banner.component';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
+import { formatCompactDuration } from '../../../core/utils/bilingual-display.util';
+import { formatLocalizedDate } from '../../utils/format-date.util';
 import { IStudentAnalyticsReport } from '../../../core/services/analytics.models';
 import { AnalyticsTrendChartComponent } from './analytics-trend-chart/analytics-trend-chart.component';
 import { AnalyticsTopicBreakdownComponent } from './analytics-topic-breakdown/analytics-topic-breakdown.component';
@@ -20,7 +22,7 @@ import { AnalyticsTopicBreakdownComponent } from './analytics-topic-breakdown/an
     AnalyticsTopicBreakdownComponent
   ],
   templateUrl: './student-analytics-view.component.html',
-  styleUrls: ['./student-analytics-view.component.scss'],
+  styleUrl: './student-analytics-view.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' }
 })
@@ -44,16 +46,7 @@ export class StudentAnalyticsViewComponent {
   }
 
   formatSeconds(seconds: number | null): string {
-    if (seconds === null || Number.isNaN(seconds)) return '—';
-    const rounded = Math.max(0, Math.round(seconds));
-    const isAr = this.langService.isArabic();
-    if (rounded < 60) {
-      return isAr ? `${rounded} ث` : `${rounded}s`;
-    }
-    const mins = Math.floor(rounded / 60);
-    const rem = rounded % 60;
-    if (rem === 0) return isAr ? `${mins} د` : `${mins}m`;
-    return isAr ? `${mins} د ${rem} ث` : `${mins}m ${rem}s`;
+    return formatCompactDuration(this.langService.isArabic(), seconds);
   }
 
   getAssessmentTypeLabel(type: string): string {
@@ -64,16 +57,6 @@ export class StudentAnalyticsViewComponent {
   }
 
   formatDueDate(iso: string | null): string {
-    if (!iso) return '';
-    try {
-      const date = new Date(iso);
-      if (Number.isNaN(date.getTime())) return '';
-      return new Intl.DateTimeFormat(this.langService.isArabic() ? 'ar-EG-u-nu-latn' : 'en-US', {
-        month: 'short',
-        day: 'numeric'
-      }).format(date);
-    } catch {
-      return '';
-    }
+    return formatLocalizedDate(iso, this.langService.isArabic(), 'monthDay');
   }
 }

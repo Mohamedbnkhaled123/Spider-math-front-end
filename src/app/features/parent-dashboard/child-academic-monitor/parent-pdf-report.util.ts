@@ -1,18 +1,10 @@
 import { ChildAcademicReport } from './child-academic-monitor.models';
 import { IParentWeeklyTrendItem } from '../../../core/services/analytics.models';
+import { escapeHtml } from '../../../shared/utils/escape-html.util';
+
+export { escapeHtml };
 
 const PRINT_CLEANUP_FALLBACK_MS = 60_000;
-
-export function escapeHtml(value: unknown): string {
-  if (value === null || value === undefined) return '';
-  return String(value)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;')
-    .replace(/`/g, '&#96;');
-}
 
 const PRINT_REPORT_STYLES = `
   @page { size: A4 portrait; margin: 12mm; }

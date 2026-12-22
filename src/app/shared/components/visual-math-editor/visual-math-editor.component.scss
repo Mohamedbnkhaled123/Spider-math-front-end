@@ -24,10 +24,6 @@ app-visual-math-editor {
   scrollbar-width: none;
 }
 
-.vme-surface.vme-inline::-webkit-scrollbar {
-  display: none;
-}
-
 .vme-surface:empty::before {
   content: attr(data-placeholder);
   color: var(--color-text-muted, #94a3b8);

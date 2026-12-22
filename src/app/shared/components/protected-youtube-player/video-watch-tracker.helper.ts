@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { LectureMediaService } from '../../../core/services/lecture-media.service';
 import {
   IPlaybackHeartbeatResponse,
   IVideoQualityOption,
@@ -235,7 +235,7 @@ export function recordPlaybackChunks(
 }
 
 export function postLectureWatchHeartbeat(
-  http: HttpClient,
+  lectureMediaService: LectureMediaService,
   lectureId: string,
   currentPlaybackSec: number,
   isCompleted: boolean,
@@ -252,11 +252,8 @@ export function postLectureWatchHeartbeat(
     payload.watchedChunks = watchedChunks;
   }
 
-  http
-    .post<{ success: boolean; data: IPlaybackHeartbeatResponse }>(
-      `/api/v1/lectures/${lectureId}/watch-heartbeat`,
-      payload
-    )
+  lectureMediaService
+    .sendWatchHeartbeat(lectureId, payload)
     .subscribe({
       next: (res) => {
         if (res?.data) onSuccess(res.data);

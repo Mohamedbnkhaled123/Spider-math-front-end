@@ -26,6 +26,7 @@ import { resolveAdminNotificationNavigation } from '../../../../core/utils/admin
   standalone: true,
   imports: [AppIconComponent, ClickOutsideDirective],
   templateUrl: './header-notifications.component.html',
+  styleUrl: './header-notifications.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class HeaderNotificationsComponent implements OnInit {

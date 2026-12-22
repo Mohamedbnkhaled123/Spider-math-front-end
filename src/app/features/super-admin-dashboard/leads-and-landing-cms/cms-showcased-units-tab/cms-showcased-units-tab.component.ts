@@ -9,16 +9,19 @@ import {
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
+import { AdminCurriculumCatalogService } from '../../shared/admin-curriculum-catalog.service';
 
 @Component({
   selector: 'app-cms-showcased-units-tab',
   standalone: true,
   imports: [CommonModule],
   templateUrl: './cms-showcased-units-tab.component.html',
+  styleUrl: './cms-showcased-units-tab.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class CmsShowcasedUnitsTabComponent {
   readonly langService = inject(LangService);
+  readonly catalog = inject(AdminCurriculumCatalogService);
 
   readonly allUnits = input.required<any[]>();
   readonly selectedUnitIds = input.required<string[]>();

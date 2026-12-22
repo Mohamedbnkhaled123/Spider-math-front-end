@@ -6,13 +6,13 @@ import { IAdminUsageAndFunnel } from '../../../../core/services/analytics.models
 import {
   AnalyticsDonutChartComponent,
   IDonutChartSlice
-} from '../charts/analytics-donut-chart.component';
+} from '../charts/analytics-donut-chart/analytics-donut-chart.component';
 import {
   AnalyticsFunnelChartComponent,
   IFunnelStageItem
-} from '../charts/analytics-funnel-chart.component';
-import { AnalyticsRadialGaugeComponent } from '../charts/analytics-radial-gauge.component';
-import { AnalyticsResourceComparisonChartComponent } from '../charts/analytics-resource-comparison-chart.component';
+} from '../charts/analytics-funnel-chart/analytics-funnel-chart.component';
+import { AnalyticsRadialGaugeComponent } from '../charts/analytics-radial-gauge/analytics-radial-gauge.component';
+import { AnalyticsResourceComparisonChartComponent } from '../charts/analytics-resource-comparison-chart/analytics-resource-comparison-chart.component';
 import {
   ALL_ANALYTICS_WIDGET_KEYS,
   AnalyticsWidgetKey
@@ -30,6 +30,7 @@ import {
     AnalyticsResourceComparisonChartComponent
   ],
   templateUrl: './analytics-hub-usage-panel.component.html',
+  styleUrl: './analytics-hub-usage-panel.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' }
 })

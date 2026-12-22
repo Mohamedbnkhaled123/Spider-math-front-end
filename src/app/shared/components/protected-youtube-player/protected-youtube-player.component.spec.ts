@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { By } from '@angular/platform-browser';
+import { LectureMediaService } from '../../../core/services/lecture-media.service';
 import { ProtectedYoutubePlayerComponent } from './protected-youtube-player.component';
 import { AppIconComponent } from '../app-icon/app-icon.component';
 import {
@@ -621,8 +622,8 @@ describe('ProtectedYoutubePlayerComponent', () => {
       expect(component.xpAwarded()).toBeTrue();
 
       // Helper omits watchedChunks when none supplied
-      const httpClient = (component as any).http;
-      postLectureWatchHeartbeat(httpClient, 'lec_empty', 10, false, () => {});
+      const lectureMediaService = TestBed.inject(LectureMediaService);
+      postLectureWatchHeartbeat(lectureMediaService, 'lec_empty', 10, false, () => {});
       const req4 = httpMock.expectOne('/api/v1/lectures/lec_empty/watch-heartbeat');
       expect('watchedChunks' in req4.request.body).toBeFalse();
       req4.flush({ success: true, data: { watchPercentage: 0, isCompleted: false, xpAwarded: false } });

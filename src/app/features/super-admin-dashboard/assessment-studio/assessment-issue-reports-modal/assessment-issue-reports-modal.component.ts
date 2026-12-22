@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
+import { formatLocalizedDate } from '../../../../shared/utils/format-date.util';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
 import { MathFormulaComponent } from '../../../../shared/components/math-formula/math-formula.component';
 import { AssessmentStudioService, IQuestionIssueReportItem } from '../services/assessment-studio.service';
@@ -10,6 +11,7 @@ import { AssessmentStudioService, IQuestionIssueReportItem } from '../services/a
   standalone: true,
   imports: [CommonModule, AppIconComponent, MathFormulaComponent],
   templateUrl: './assessment-issue-reports-modal.component.html',
+  styleUrl: './assessment-issue-reports-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class AssessmentIssueReportsModalComponent {
@@ -58,13 +60,6 @@ export class AssessmentIssueReportsModalComponent {
   }
 
   formatDate(iso: string): string {
-    if (!iso) return '';
-    try {
-      return new Date(iso).toLocaleDateString(this.langService.isArabic() ? 'ar-EG' : 'en-US', {
-        dateStyle: 'medium'
-      });
-    } catch {
-      return '';
-    }
+    return formatLocalizedDate(iso, this.langService.isArabic(), 'medium');
   }
 }

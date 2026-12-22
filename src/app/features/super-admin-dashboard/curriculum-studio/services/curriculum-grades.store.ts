@@ -497,7 +497,7 @@ export class CurriculumGradesStore {
 
   // Persistence
   loadActiveGrades(): void {
-    this.http.get<{ success: boolean; data: any }>('/api/v1/public/active-grades').subscribe({
+    this.discoveryService.fetchActiveGradesRaw().subscribe({
       next: (res) => {
         const hasActive = Array.isArray(res?.data?.activeGrades);
         const hasTracks = Array.isArray(res?.data?.curriculaTracks) && res.data.curriculaTracks.length > 0;

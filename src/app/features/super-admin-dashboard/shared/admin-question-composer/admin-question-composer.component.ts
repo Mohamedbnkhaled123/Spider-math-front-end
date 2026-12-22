@@ -20,25 +20,18 @@ import { IVisualMathEditorTarget } from '../../../../shared/components/math-virt
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
 import { IMathTopicItem } from '../../../../core/services/math-topics.service';
 
-export type AdminQuestionComposerMode = 'create' | 'inline-edit';
-export type AdminQuestionDraftType = 'MCQ' | 'INPUT_TEXT' | 'ESSAY';
-export type AdminSolutionLinkType = 'VIDEO' | 'POST';
+import type {
+  AdminQuestionComposerDraft,
+  AdminQuestionDraftType,
+  AdminSolutionLinkType
+} from './admin-question-composer.models';
+export type {
+  AdminQuestionComposerDraft,
+  AdminQuestionDraftType,
+  AdminSolutionLinkType
+} from './admin-question-composer.models';
 
-export interface AdminQuestionComposerDraft {
-  type: AdminQuestionDraftType;
-  textAr: string;
-  imageUrl: string | null;
-  options: string[];
-  correctIndex: number;
-  acceptedAnswers: string[];
-  youtubeUrl: string;
-  solutionType: AdminSolutionLinkType;
-  modelAnswerText?: string;
-  topicId?: string | null;
-  topicKey?: string | null;
-  points: number;
-  moduleIndex: 1 | 2;
-}
+export type AdminQuestionComposerMode = 'create' | 'inline-edit';
 
 @Component({
   selector: 'app-admin-question-composer',
@@ -52,6 +45,7 @@ export interface AdminQuestionComposerDraft {
     ImageLightboxModalComponent
   ],
   templateUrl: './admin-question-composer.component.html',
+  styleUrl: './admin-question-composer.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class AdminQuestionComposerComponent {

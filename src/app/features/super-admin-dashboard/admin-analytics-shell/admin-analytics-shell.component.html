@@ -289,7 +289,7 @@
                 @if (!item.isRead) {
                   <span class="w-1.5 h-1.5 rounded-full bg-brand-primary inline-block"></span>
                 }
-                {{ item.curriculum }} • {{ item.gradeLevel }}
+                {{ catalog.getCurriculumLabel(item.curriculum) }} • {{ catalog.getGradeLabel(item.gradeLevel, item.curriculum) }}
               </span>
               <div class="flex items-center gap-1">
                 <span class="text-[9px] text-text-muted">{{ item.timestamp }}</span>

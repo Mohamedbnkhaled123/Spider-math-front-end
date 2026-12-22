@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
 import { MathFormulaComponent } from '../../../../shared/components/math-formula/math-formula.component';
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
+import { formatCompactDuration } from '../../../../core/utils/bilingual-display.util';
 import {
   IAdminAtRiskStudent,
   IAdminContentTracker,
@@ -13,11 +14,11 @@ import {
   AnalyticsCompletenessChartComponent,
   ContentPillarKey,
   IContentPillarMetric
-} from '../charts/analytics-completeness-chart.component';
+} from '../charts/analytics-completeness-chart/analytics-completeness-chart.component';
 import {
   AnalyticsSegmentedBarComponent,
   IAnalyticsSegmentBarItem
-} from '../charts/analytics-segmented-bar.component';
+} from '../charts/analytics-segmented-bar/analytics-segmented-bar.component';
 import {
   ALL_ANALYTICS_WIDGET_KEYS,
   AnalyticsWidgetKey,
@@ -35,6 +36,7 @@ import {
     AnalyticsSegmentedBarComponent
   ],
   templateUrl: './analytics-hub-academic-panel.component.html',
+  styleUrl: './analytics-hub-academic-panel.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' }
 })
@@ -161,13 +163,7 @@ export class AnalyticsHubAcademicPanelComponent {
   }
 
   formatDuration(sec: number): string {
-    const safe = Math.max(0, Math.round(sec || 0));
-    const isAr = this.langService.isArabic();
-    if (safe < 60) return isAr ? `${safe} ث` : `${safe}s`;
-    const mins = Math.floor(safe / 60);
-    const rem = safe % 60;
-    if (rem === 0) return isAr ? `${mins} د` : `${mins}m`;
-    return isAr ? `${mins} د ${rem} ث` : `${mins}m ${rem}s`;
+    return formatCompactDuration(this.langService.isArabic(), sec);
   }
 
   getCurriculumLabel(code: string): string {

@@ -10,6 +10,7 @@ import { GradePreviewQuizItem } from '../grade-student-preview-modal.models';
   standalone: true,
   imports: [CommonModule, AppIconComponent],
   templateUrl: './grade-preview-quizzes-tab.component.html',
+  styleUrl: './grade-preview-quizzes-tab.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' }
 })

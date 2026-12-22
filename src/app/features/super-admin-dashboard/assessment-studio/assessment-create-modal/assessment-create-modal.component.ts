@@ -12,6 +12,7 @@ import { AssessmentSettingsFormComponent } from '../assessment-settings-form/ass
   standalone: true,
   imports: [CommonModule, AppIconComponent, AssessmentSettingsFormComponent],
   templateUrl: './assessment-create-modal.component.html',
+  styleUrl: './assessment-create-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class AssessmentCreateModalComponent {
