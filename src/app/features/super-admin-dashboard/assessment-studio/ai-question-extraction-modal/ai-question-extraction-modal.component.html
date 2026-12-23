@@ -181,6 +181,7 @@
             (acceptedAnswerChanged)="onVisualAcceptedAnswerChange($event.question, $event.index, $event.value)"
             (openManualSlicerRequested)="openManualSlicerForQuestion($event)"
             (openOptionSlicerRequested)="openManualSlicerForOption($event.question, $event.index)"
+            (optionImageChanged)="onStagedOptionImageChanged()"
             (removeCroppedImageRequested)="promptRemoveCroppedImage($event)"
             (undoToOriginalRequested)="promptUndoToOriginal($event)"
             (imagePreviewRequested)="lightboxImageUrl.set($event)"

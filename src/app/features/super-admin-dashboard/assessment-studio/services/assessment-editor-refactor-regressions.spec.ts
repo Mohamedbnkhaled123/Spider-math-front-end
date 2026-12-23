@@ -8,6 +8,7 @@ import { AssessmentItem } from '../assessment-studio.models';
 import { AssessmentStudioService } from './assessment-studio.service';
 import { AiExtractionApiService } from '../ai-question-extraction-modal/services/ai-extraction-api.service';
 import {
+  AUTO_PERSIST_WAIT_TIMEOUT_MS,
   AutoPersistSettledResult,
   EditorPersistenceHost,
   runAutoPersistAssessment,
@@ -504,13 +505,13 @@ describe('God-file refactor regression guards', () => {
 
     const fetchSpy = spyOn(studioService, 'fetchAssessments').and.callFake(() => {
       const s = new Subject<{ success: boolean; data: Record<string, unknown>[] }>();
-      setTimeout(() => {
+      queueMicrotask(() => {
         s.next({
           success: true,
           data: [{ _id: 'srv_fresh', title_ar: 'جديد من السيرفر', curriculum: 'EGYPTIAN', grade_level: 'SEC_3', academic_term: 'TERM_1', questions: [] }]
         });
         s.complete();
-      }, 0);
+      });
       return s.asObservable();
     });
 
@@ -520,6 +521,10 @@ describe('God-file refactor regression guards', () => {
     catalogStore.loadAssessments(false);
 
     expect(fetchSpy).toHaveBeenCalledWith('EGYPTIAN', 'SEC_3', 'TERM_1');
+    expect(swrCache.get('admin_asm_EGYPTIAN_SEC_3_TERM_1', 0)).toBeNull();
+    return Promise.resolve().then(() => {
+      expect(catalogStore.assessmentsList()[0]?.titleAr).toBe('جديد من السيرفر');
+    });
   });
 
   it('keeps image preview, crop button, and delete visible when hideQuestionImageInput is enabled on an imaged question', () => {
@@ -589,7 +594,15 @@ describe('God-file refactor regression guards', () => {
     expect(emittedPayload!.index).toBe(0);
 
     const slicedBlob = new Blob(['opt'], { type: 'image/webp' });
-    const updatedList = applyOptionSliceResultToStaged([stagedQ], 'st_opt_1', 0, {
+    const stagedWithBoxes: IStagedQuestion = {
+      ...stagedQ,
+      option_boxes_2d: [[100, 100, 200, 200], null, null, null],
+      originalSnapshot: {
+        ...stagedQ.originalSnapshot!,
+        option_boxes_2d: [[100, 100, 200, 200], null, null, null]
+      }
+    };
+    const updatedList = applyOptionSliceResultToStaged([stagedWithBoxes], 'st_opt_1', 0, {
       imageUrl: 'data:image/webp;base64,NEW_A',
       blob: slicedBlob,
       dataUrl: 'data:image/webp;base64,NEW_A',
@@ -598,9 +611,27 @@ describe('God-file refactor regression guards', () => {
       height: 80,
       box_2d: [10, 20, 30, 40]
     });
+    expect(updatedList[0].option_boxes_2d?.[0]).toEqual([10, 20, 30, 40]);
     expect(fixture.componentInstance.isQuestionModified(updatedList[0])).toBeTrue();
     const restored = restoreStagedQuestionSnapshot(updatedList, 'st_opt_1');
     expect(restored.updated[0].localOptionCropPreviewUrls?.[0]).toBe('data:image/webp;base64,OPT_A');
+    expect(restored.updated[0].option_boxes_2d?.[0]).toEqual([100, 100, 200, 200]);
+
+    const fallbackCropped = applyOptionSliceResultToStaged([stagedWithBoxes], 'st_opt_1', 0, {
+      imageUrl: 'data:image/webp;base64,FALLBACK_A',
+      blob: slicedBlob,
+      dataUrl: 'data:image/webp;base64,FALLBACK_A',
+      sizeKb: 10,
+      width: 100,
+      height: 80,
+      box_2d: [5, 5, 50, 50]
+    }, false);
+    expect(fallbackCropped[0].option_boxes_2d).toBeUndefined();
+
+    let optionImageEmitted = false;
+    fixture.componentInstance.optionImageChanged.subscribe(() => (optionImageEmitted = true));
+    fixture.componentInstance.onStagedOptionImageUploaded(stagedQ, 0, null);
+    expect(optionImageEmitted).toBeTrue();
 
     // Verify runInsertSelectedQuestionsFlow calls prepareQuestionsForInsertion for option-only crops
     const prepareSpy = jasmine.createSpy('prepareQuestionsForInsertion').and.resolveTo([]);
@@ -628,5 +659,82 @@ describe('God-file refactor regression guards', () => {
     });
     expect(prepareSpy).toHaveBeenCalled();
     expect(syncSpy).not.toHaveBeenCalled();
+  });
+
+  it('recovers from hung autoPersist wait timeout and ignores in-flight autoPersist from another assessment', () => {
+    jasmine.clock().install();
+    try {
+      const asmA = createSampleAssessment();
+      const asmB = { ...createSampleAssessment(), id: 'asm_other_B' };
+      const hanging$ = new Subject<Record<string, unknown>>();
+      const patchCalls: string[] = [];
+      const savingStates: boolean[] = [];
+      const errors: string[] = [];
+      let currentSub: Subscription | null = null;
+      let currentAutoId: string | null = null;
+      let settledCb: ((r: AutoPersistSettledResult) => void) | null = null;
+      let waitTimer: ReturnType<typeof setTimeout> | null = null;
+      let activeAsm = asmA;
+
+      const apiStub = {
+        validateAssessmentBeforeSave: () => null,
+        buildUpdatePayload: () => ({ title_ar: activeAsm.titleAr }),
+        patchAssessment: (id: string) => {
+          patchCalls.push(id);
+          return id === asmA.id ? hanging$.asObservable() : new Subject<Record<string, unknown>>().asObservable();
+        },
+        invalidateAllCaches: () => {},
+        extractHttpError: (_e: unknown, fb: string) => fb,
+        mapDocToAssessmentItem: () => activeAsm
+      } as unknown as AssessmentStudioService;
+
+      const host: EditorPersistenceHost = {
+        isDestroyed: () => false,
+        isArabic: () => true,
+        isSaving: () => false,
+        setSaving: (v) => savingStates.push(v),
+        setClosingFromExplicitSave: () => {},
+        activeAssessment: () => activeAsm,
+        autoRegradeWarning: () => false,
+        hasUnsavedComposerInput: () => false,
+        editingQuestionId: () => null,
+        saveQuestionWithoutPersist: () => true,
+        clearTransientOverlays: () => {},
+        setEditorError: (m) => { if (m) errors.push(m); },
+        setEditorActiveTab: () => {},
+        closeEditor: () => {},
+        reconcileServerQuestionIds: () => {},
+        onToast: () => {},
+        onSavedSuccess: () => {},
+        getAutoPersistSub: () => currentSub,
+        setAutoPersistSub: (s) => (currentSub = s),
+        getAutoPersistAssessmentId: () => currentAutoId,
+        setAutoPersistAssessmentId: (id) => (currentAutoId = id),
+        getOnAutoPersistSettled: () => settledCb,
+        setOnAutoPersistSettled: (cb) => (settledCb = cb),
+        setAutoPersistWaitTimer: (t) => {
+          if (waitTimer !== null) clearTimeout(waitTimer);
+          waitTimer = t;
+        }
+      };
+
+      const draftStub = { lastSavedTimestamp: { set: () => {} }, deleteDraft: () => Promise.resolve() } as unknown as AssessmentDraftService;
+
+      runAutoPersistAssessment(apiStub, draftStub, host, asmA);
+      activeAsm = asmB;
+      runSaveAssessmentEditor(apiStub, draftStub, host);
+      expect(patchCalls).toEqual([asmA.id, asmB.id]);
+
+      activeAsm = asmA;
+      runSaveAssessmentEditor(apiStub, draftStub, host);
+      expect(patchCalls).toEqual([asmA.id, asmB.id]);
+      jasmine.clock().tick(AUTO_PERSIST_WAIT_TIMEOUT_MS + 10);
+      expect(savingStates[savingStates.length - 1]).toBeFalse();
+      expect(errors.length).toBeGreaterThan(0);
+      expect(patchCalls).toEqual([asmA.id, asmB.id]);
+      expect(settledCb).toBeNull();
+    } finally {
+      jasmine.clock().uninstall();
+    }
   });
 });

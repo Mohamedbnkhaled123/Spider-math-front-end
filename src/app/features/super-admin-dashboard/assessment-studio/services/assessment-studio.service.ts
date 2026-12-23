@@ -22,7 +22,7 @@ import {
 } from './assessment-studio-validators.helper';
 
 const ADMIN_ASM_CACHE_PREFIX = 'admin_asm_';
-const ADMIN_ASM_CACHE_TTL_MS = 0;
+const ADMIN_ASM_CACHE_TTL_MS = 60_000;
 
 export interface IQuestionIssueReportItem {
   id: string;

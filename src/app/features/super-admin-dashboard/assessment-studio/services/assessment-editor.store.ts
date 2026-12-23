@@ -81,6 +81,8 @@ export class AssessmentEditorStore {
 
   private callbacks: AssessmentEditorCallbacks | null = null;
   autoPersistSub: Subscription | null = null;
+  private autoPersistAssessmentId: string | null = null;
+  private autoPersistWaitTimer: ReturnType<typeof setTimeout> | null = null;
   private pendingAutoPersistAsm: AssessmentItem | null = null;
   private onAutoPersistSettled: ((res: AutoPersistSettledResult) => void) | null = null;
   private hasPendingChanges = false;
@@ -154,7 +156,7 @@ export class AssessmentEditorStore {
     let copy = prepareAssessmentEditorCopy(item);
     this.hasPendingChanges = false;
     this.pendingAutoPersistAsm = null;
-    this.onAutoPersistSettled = null;
+    this.clearPendingAutoPersistWait();
 
     this.moduleFilterTab.set('ALL');
     const syncDraft = this.draftService.getDraftSync(copy.id);
@@ -217,6 +219,7 @@ export class AssessmentEditorStore {
       }
     }
     this.hasPendingChanges = false;
+    if (this.clearPendingAutoPersistWait()) this.isSaving.set(false);
     this.viewTransition.run(() => {
       this.isQuestionDrawerOpen.set(false);
       this.isExamOptionsOpen.set(false);
@@ -516,11 +519,20 @@ export class AssessmentEditorStore {
       markClean: () => (this.hasPendingChanges = false),
       getAutoPersistSub: () => this.autoPersistSub,
       setAutoPersistSub: (sub) => (this.autoPersistSub = sub),
+      getAutoPersistAssessmentId: () => this.autoPersistAssessmentId,
+      setAutoPersistAssessmentId: (id) => (this.autoPersistAssessmentId = id),
       getPendingAutoPersistAsm: () => this.pendingAutoPersistAsm,
       setPendingAutoPersistAsm: (asm) => (this.pendingAutoPersistAsm = asm),
       getOnAutoPersistSettled: () => this.onAutoPersistSettled,
-      setOnAutoPersistSettled: (cb) => (this.onAutoPersistSettled = cb)
+      setOnAutoPersistSettled: (cb) => (this.onAutoPersistSettled = cb),
+      setAutoPersistWaitTimer: (timer) => { if (this.autoPersistWaitTimer !== null) clearTimeout(this.autoPersistWaitTimer); this.autoPersistWaitTimer = timer; }
     };
+  }
+  private clearPendingAutoPersistWait(): boolean {
+    const wasWaiting = this.autoPersistWaitTimer !== null || this.onAutoPersistSettled !== null;
+    if (this.autoPersistWaitTimer !== null) { clearTimeout(this.autoPersistWaitTimer); this.autoPersistWaitTimer = null; }
+    this.onAutoPersistSettled = null;
+    return wasWaiting;
   }
 
   autoPersistAssessmentToBackend = (asm: AssessmentItem) => runAutoPersistAssessment(this.api, this.draftService, this.getPersistenceHost(), asm);

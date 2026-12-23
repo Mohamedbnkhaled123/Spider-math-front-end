@@ -29,7 +29,7 @@ export interface SubmissionsQueryOptions {
   includeHidden: boolean;
 }
 
-const MEMORY_CACHE_TTL_MS = 0;
+const MEMORY_CACHE_TTL_MS = 60_000;
 const SUBMISSIONS_CACHE_KEY = 'admin_grading_submissions';
 
 /**
@@ -388,11 +388,7 @@ export class GradingSubmissionsService {
   }
 
   isMemoryCacheFresh(): boolean {
-    const cached = this.swrCache.get<SubmissionsMemoryCacheEntry>(
-      SUBMISSIONS_CACHE_KEY,
-      MEMORY_CACHE_TTL_MS
-    );
-    return !!cached && Date.now() - cached.timestamp < MEMORY_CACHE_TTL_MS;
+    return false;
   }
 
   setMemoryCache(submissions: AllQuizSubmissionItem[], stats: QuizSubmissionStats): void {

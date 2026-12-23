@@ -202,6 +202,7 @@ export class AiQuestionExtractionModalComponent implements OnDestroy {
   readonly isSlicerOpen = signal<boolean>(false);
   readonly activeSlicingQuestion = signal<IStagedQuestion | null>(null);
   readonly activeSlicingOptionIndex = signal<number | null>(null);
+  private activeSlicingUsesPageSource = true;
   readonly slicerInitialBox2d = signal<[number, number, number, number] | null>(null);
   readonly lightboxImageUrl = signal<string | null>(null);
   readonly activeMathKeyboardInput = signal<HTMLInputElement | HTMLTextAreaElement | IVisualMathEditorTarget | null>(null);
@@ -493,51 +494,36 @@ export class AiQuestionExtractionModalComponent implements OnDestroy {
   resolveSlicerImageSource = () => {
     const q = this.activeSlicingQuestion();
     const optIdx = this.activeSlicingOptionIndex();
-    const pageSrc = this.canvasCacheHelper.resolveSlicerSource({
-      activeQuestion: q,
-      currentCanvas: this.currentCanvas,
-      currentCanvasPageNumber: this.currentCanvasPageNumber,
-      currentDataUrl: this.currentDataUrl(),
-      fileType: this.fileType(),
-      uploadedImages: this.uploadedImages()
-    });
-    if (optIdx !== null && !pageSrc && q) {
-      return q.option_image_urls?.[optIdx] || q.localOptionCropPreviewUrls?.[optIdx] || null;
-    }
-    return pageSrc;
+    const pageSrc = this.canvasCacheHelper.resolveSlicerSource({ activeQuestion: q, currentCanvas: this.currentCanvas, currentCanvasPageNumber: this.currentCanvasPageNumber, currentDataUrl: this.currentDataUrl(), fileType: this.fileType(), uploadedImages: this.uploadedImages() });
+    return optIdx !== null && !pageSrc && q ? (q.option_image_urls?.[optIdx] || q.localOptionCropPreviewUrls?.[optIdx] || null) : pageSrc;
   };
   openManualSlicerForQuestion(q: IStagedQuestion): void {
     this.activeSlicingOptionIndex.set(null);
+    this.activeSlicingUsesPageSource = true;
     this.activeSlicingQuestion.set(q);
     this.slicerInitialBox2d.set(q.box_2d || null);
     this.isSlicerOpen.set(true);
   }
   openManualSlicerForOption(q: IStagedQuestion, optionIndex: number): void {
+    const hasPageSrc = Boolean(this.canvasCacheHelper.resolveSlicerSource({ activeQuestion: q, currentCanvas: this.currentCanvas, currentCanvasPageNumber: this.currentCanvasPageNumber, currentDataUrl: this.currentDataUrl(), fileType: this.fileType(), uploadedImages: this.uploadedImages() }));
+    this.activeSlicingUsesPageSource = hasPageSrc;
     this.activeSlicingQuestion.set(q);
     this.activeSlicingOptionIndex.set(optionIndex);
-    this.slicerInitialBox2d.set(q.option_boxes_2d?.[optionIndex] || null);
+    this.slicerInitialBox2d.set(hasPageSrc ? (q.option_boxes_2d?.[optionIndex] || null) : null);
     this.isSlicerOpen.set(true);
   }
+  onStagedOptionImageChanged(): void { this.stagedQuestions.update((l) => [...l]); this.persistCurrentExtractionState(); this.cdr.markForCheck(); }
   onSliceSaved(result: ISliceResult): void {
     const activeQ = this.activeSlicingQuestion();
     if (!activeQ) return;
     const optIdx = this.activeSlicingOptionIndex();
-    this.stagedQuestions.update((l) =>
-      optIdx !== null
-        ? applyOptionSliceResultToStaged(l, activeQ.id, optIdx, result)
-        : applySliceResultToStaged(l, activeQ.id, result)
-    );
-    this.isSlicerOpen.set(false);
-    this.activeSlicingQuestion.set(null);
-    this.activeSlicingOptionIndex.set(null);
+    const preserveBox = this.activeSlicingUsesPageSource;
+    this.stagedQuestions.update((l) => (optIdx !== null ? applyOptionSliceResultToStaged(l, activeQ.id, optIdx, result, preserveBox) : applySliceResultToStaged(l, activeQ.id, result)));
+    this.onSlicerCancelled();
     this.persistCurrentExtractionState();
     this.cdr.markForCheck();
   }
-  onSlicerCancelled(): void {
-    this.isSlicerOpen.set(false);
-    this.activeSlicingQuestion.set(null);
-    this.activeSlicingOptionIndex.set(null);
-  }
+  onSlicerCancelled(): void { this.isSlicerOpen.set(false); this.activeSlicingQuestion.set(null); this.activeSlicingOptionIndex.set(null); this.activeSlicingUsesPageSource = true; }
   toggleMathKeyboard(): void {
     if (this.isMathKeyboardOpen()) { this.isMathKeyboardOpen.set(false); return; }
     if (!this.activeMathKeyboardInput()) {

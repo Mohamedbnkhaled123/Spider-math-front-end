@@ -254,6 +254,13 @@ export class AiExtractionApiService {
         type: resolvedType,
         question_text: rawQ.question_text || '',
         options: [...resolvedOptions],
+        ...(rawQ.option_boxes_2d && !isTextOnlyMode
+          ? {
+              option_boxes_2d: rawQ.option_boxes_2d.map((b) =>
+                Array.isArray(b) ? ([...b] as [number, number, number, number]) : null
+              )
+            }
+          : {}),
         ...(localOptionCropBlobs ? { localOptionCropBlobs: [...localOptionCropBlobs] } : {}),
         ...(localOptionCropPreviewUrls
           ? { localOptionCropPreviewUrls: [...localOptionCropPreviewUrls] }
@@ -440,16 +447,12 @@ export class AiExtractionApiService {
           if (!localBlob && !localPreview?.startsWith('data:image/')) continue;
           const blobToUpload = localBlob || (await this.dataUrlToBlob(localPreview));
           if (!blobToUpload) continue;
-          try {
-            nextOptUrls[optIdx] = await uploadBlobToCloudinary(
-              blobToUpload,
-              'question',
-              this.http,
-              { maxWidth: 900 }
-            );
-          } catch {
-            nextOptUrls[optIdx] = null;
-          }
+          nextOptUrls[optIdx] = await uploadBlobToCloudinary(
+            blobToUpload,
+            'question',
+            this.http,
+            { maxWidth: 900 }
+          );
         }
         q.option_image_urls = nextOptUrls.some(Boolean) ? nextOptUrls : undefined;
       }

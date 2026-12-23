@@ -6,8 +6,11 @@ import {
   ISkippedQuestionReport
 } from './assessment-studio.service';
 
+export const AUTO_PERSIST_WAIT_TIMEOUT_MS = 25_000;
+
 export interface AutoPersistSettledResult {
   readonly ok: boolean;
+  readonly assessmentId?: string;
   readonly status?: number;
   readonly error?: unknown;
 }
@@ -39,10 +42,13 @@ export interface EditorPersistenceHost {
   readonly markClean?: () => void;
   getAutoPersistSub: () => Subscription | null;
   setAutoPersistSub: (sub: Subscription | null) => void;
+  getAutoPersistAssessmentId?: () => string | null;
+  setAutoPersistAssessmentId?: (id: string | null) => void;
   getPendingAutoPersistAsm?: () => AssessmentItem | null;
   setPendingAutoPersistAsm?: (asm: AssessmentItem | null) => void;
   getOnAutoPersistSettled?: () => ((res: AutoPersistSettledResult) => void) | null;
   setOnAutoPersistSettled?: (cb: ((res: AutoPersistSettledResult) => void) | null) => void;
+  setAutoPersistWaitTimer?: (timer: ReturnType<typeof setTimeout> | null) => void;
 }
 
 export function formatPartialSaveWarning(
@@ -84,10 +90,13 @@ export function runAutoPersistAssessment(
 
   const payload = api.buildUpdatePayload(asm, host.isArabic(), true);
   let syncDone = false;
+  host.setAutoPersistAssessmentId?.(asm.id);
   const sub = api.patchAssessment(asm.id, payload, false).subscribe({
     next: (res) => {
       syncDone = true;
       host.setAutoPersistSub(null);
+      host.setAutoPersistAssessmentId?.(null);
+      host.setAutoPersistWaitTimer?.(null);
       api.invalidateAllCaches?.();
       draftService.lastSavedTimestamp.set(Date.now());
       const freshUpdatedAt = res?.data?.updatedAt
@@ -110,7 +119,7 @@ export function runAutoPersistAssessment(
       if (settledCb) {
         host.setOnAutoPersistSettled?.(null);
         host.setPendingAutoPersistAsm?.(null);
-        settledCb({ ok: true });
+        settledCb({ ok: true, assessmentId: asm.id });
         return;
       }
 
@@ -136,11 +145,13 @@ export function runAutoPersistAssessment(
     error: (err) => {
       syncDone = true;
       host.setAutoPersistSub(null);
+      host.setAutoPersistAssessmentId?.(null);
+      host.setAutoPersistWaitTimer?.(null);
       host.setPendingAutoPersistAsm?.(null);
       const settledCb = host.getOnAutoPersistSettled?.() ?? null;
       if (settledCb) {
         host.setOnAutoPersistSettled?.(null);
-        settledCb({ ok: false, status: err?.status, error: err });
+        settledCb({ ok: false, assessmentId: asm.id, status: err?.status, error: err });
         return;
       }
       if (err?.status === 409) {
@@ -156,6 +167,7 @@ export function runAutoPersistAssessment(
     }
   });
   if (!syncDone && !sub.closed) host.setAutoPersistSub(sub);
+  else host.setAutoPersistAssessmentId?.(null);
 }
 
 function executeManualSavePatch(
@@ -270,17 +282,32 @@ export function runSaveAssessmentEditor(
     return;
   }
 
-  // Wait for any in-flight background autoPersist PATCH to settle so we capture its fresh
-  // updatedAt & server question IDs instead of racing our own request into an HTTP 409.
+  // Wait for any in-flight background autoPersist PATCH for THIS assessment to settle so we
+  // capture its fresh updatedAt & server question IDs instead of racing into an HTTP 409.
   const inFlightSub = host.getAutoPersistSub();
-  if (inFlightSub && !inFlightSub.closed && host.setOnAutoPersistSettled) {
+  const inFlightId = host.getAutoPersistAssessmentId?.() ?? null;
+  const isSameAssessmentInFlight = inFlightId === null || inFlightId === currentAsm.id;
+  if (inFlightSub && !inFlightSub.closed && isSameAssessmentInFlight && host.setOnAutoPersistSettled) {
     host.setSaving(true);
+    const waitTimer = setTimeout(() => {
+      host.setAutoPersistWaitTimer?.(null);
+      host.setOnAutoPersistSettled?.(null);
+      if (host.isDestroyed() || host.activeAssessment()?.id !== currentAsm.id) return;
+      host.setSaving(false);
+      const timeoutMsg = isAr
+        ? 'انتهت مهلة انتظار الحفظ التلقائي السابق. يرجى المحاولة مرة أخرى بعد قليل.'
+        : 'Timed out waiting for the previous background save. Please try saving again shortly.';
+      host.setEditorError(timeoutMsg);
+      host.onToast({ text: timeoutMsg, type: 'error' });
+    }, AUTO_PERSIST_WAIT_TIMEOUT_MS);
+    host.setAutoPersistWaitTimer?.(waitTimer);
     host.setOnAutoPersistSettled((result) => {
-      if (host.isDestroyed()) {
+      host.setAutoPersistWaitTimer?.(null);
+      if (host.isDestroyed() || host.activeAssessment()?.id !== currentAsm.id) {
         host.setSaving(false);
         return;
       }
-      if (!result.ok && result.status === 409) {
+      if (!result.ok && result.status === 409 && (!result.assessmentId || result.assessmentId === currentAsm.id)) {
         host.setSaving(false);
         const msg = api.extractHttpError(
           result.error,

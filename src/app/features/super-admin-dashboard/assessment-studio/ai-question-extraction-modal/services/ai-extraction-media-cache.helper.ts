@@ -169,6 +169,9 @@ export function restoreStagedQuestionSnapshot(
       type: snap.type,
       question_text: snap.question_text,
       options: Array.isArray(snap.options) ? [...snap.options] : ['', '', '', ''],
+      option_boxes_2d: Array.isArray(snap.option_boxes_2d)
+        ? snap.option_boxes_2d.map((b) => (Array.isArray(b) ? ([...b] as [number, number, number, number]) : null))
+        : undefined,
       option_image_urls: Array.isArray(snap.option_image_urls) ? [...snap.option_image_urls] : undefined,
       localOptionCropBlobs: Array.isArray(snap.localOptionCropBlobs) ? [...snap.localOptionCropBlobs] : undefined,
       localOptionCropPreviewUrls: Array.isArray(snap.localOptionCropPreviewUrls)
@@ -254,7 +257,8 @@ export function applyOptionSliceResultToStaged(
   list: readonly IStagedQuestion[],
   targetId: string,
   optionIndex: number,
-  result: ISliceResult
+  result: ISliceResult,
+  preservePageBox = true
 ): IStagedQuestion[] {
   return list.map((item) => {
     if (item.id !== targetId) return item;
@@ -278,13 +282,14 @@ export function applyOptionSliceResultToStaged(
     nextBlobs[optionIndex] = result.blob;
     nextPreviews[optionIndex] = result.dataUrl;
     nextUrls[optionIndex] = null;
-    if (result.box_2d) nextBoxes[optionIndex] = result.box_2d;
+    if (preservePageBox && result.box_2d) nextBoxes[optionIndex] = result.box_2d;
+    else if (!preservePageBox) nextBoxes[optionIndex] = null;
     return {
       ...item,
       localOptionCropBlobs: nextBlobs,
       localOptionCropPreviewUrls: nextPreviews,
       option_image_urls: nextUrls.some(Boolean) ? nextUrls : undefined,
-      option_boxes_2d: nextBoxes.some(Boolean) ? nextBoxes : item.option_boxes_2d,
+      option_boxes_2d: nextBoxes.some(Boolean) ? nextBoxes : undefined,
       isManualCrop: true
     };
   });

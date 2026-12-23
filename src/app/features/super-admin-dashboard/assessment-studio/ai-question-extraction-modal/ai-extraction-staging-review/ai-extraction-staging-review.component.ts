@@ -46,6 +46,7 @@ export class AiExtractionStagingReviewComponent {
   readonly acceptedAnswerChanged = output<{ question: IStagedQuestion; index: number; value: string }>();
   readonly openManualSlicerRequested = output<IStagedQuestion>();
   readonly openOptionSlicerRequested = output<{ question: IStagedQuestion; index: number }>();
+  readonly optionImageChanged = output<void>();
   readonly removeCroppedImageRequested = output<IStagedQuestion>();
   readonly undoToOriginalRequested = output<IStagedQuestion>();
   readonly imagePreviewRequested = output<string>();
@@ -79,6 +80,7 @@ export class AiExtractionStagingReviewComponent {
     if (url) {
       this.openOptionUploaderKey.set(null);
     }
+    this.optionImageChanged.emit();
   }
 
   isQuestionModified(q: IStagedQuestion): boolean {

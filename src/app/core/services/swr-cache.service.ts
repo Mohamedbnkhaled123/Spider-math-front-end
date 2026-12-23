@@ -34,6 +34,7 @@ export class SwrCacheService {
    * Checks in-memory cache first, then persistent localStorage.
    */
   get<T>(key: string, ttlMs: number = DEFAULT_TTL_MS): T | null {
+    if (ttlMs <= 0) return null;
     const fullKey = `${SWR_PREFIX}${key}`;
 
     // 1. Memory check (fastest)
