@@ -440,7 +440,9 @@ describe('StudentsSubscriptionsDevicesComponent', () => {
 
     const detailsActions = compiled.querySelector('[data-testid="student-details-actions"]');
     expect(detailsActions?.textContent).toContain('حساب ولي أمر');
-    expect(detailsActions?.querySelector('button')).toBeNull();
+    const actionButtons = Array.from(detailsActions?.querySelectorAll('button') || []);
+    expect(actionButtons.length).toBe(1);
+    expect(actionButtons[0]?.getAttribute('data-testid')).toBe('delete-parent-btn');
   });
 
   it('should group students by curriculum & grade, show minimal outside cards, and open full details modal with WhatsApp links', () => {
@@ -783,6 +785,52 @@ describe('StudentsSubscriptionsDevicesComponent', () => {
       const delReq = httpTesting.expectOne('/api/v1/admin/users/students/s_arch');
       expect(delReq.request.method).toBe('DELETE');
       delReq.flush({ success: true, data: { deletedStudentId: 's_arch' } });
+    });
+
+    it('UI REQ-6: supports permanently deleting an active student or a parent account from the details modal', () => {
+      const sActive = buildStudent({ id: 's_act_del', name: 'طالب نشط للحذف', haCode: 'HA901', isArchived: false });
+      const pTarget = buildStudent({ id: 'p_del', name: 'ولي أمر للحذف', haCode: '—', role: 'PARENT', isArchived: false });
+
+      fixture.componentRef.setInput('studentsList', [sActive, pTarget]);
+      fixture.detectChanges();
+
+      const deletedBatches: string[][] = [];
+      component.studentsDeleted.subscribe((ids) => deletedBatches.push(ids));
+      const hostEl = fixture.nativeElement as HTMLElement;
+
+      // Active student permanent delete
+      component.openStudentDetails(sActive);
+      fixture.detectChanges();
+      httpTesting.match((r) => r.url.includes('/api/v1/admin/analytics/parent-notes/')).forEach((r) =>
+        r.flush({ success: true, data: { note: null } })
+      );
+      (hostEl.querySelector('[data-testid="delete-student-btn"]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      const modalTextStudent = hostEl.querySelector('[data-testid="confirm-permanent-delete-modal"]')?.textContent || '';
+      expect(modalTextStudent).toContain('طالب نشط للحذف');
+      expect(modalTextStudent).not.toContain('&quot;');
+      (hostEl.querySelector('[data-testid="confirm-permanent-delete-btn"]') as HTMLButtonElement).click();
+
+      const studentDelReq = httpTesting.expectOne('/api/v1/admin/users/students/s_act_del');
+      expect(studentDelReq.request.method).toBe('DELETE');
+      studentDelReq.flush({ success: true, data: { deletedStudentId: 's_act_del', role: 'STUDENT' } });
+      expect(component.selectedStudentDetailsId()).toBeNull();
+
+      // Parent account permanent delete
+      component.openStudentDetails(pTarget);
+      fixture.detectChanges();
+      (hostEl.querySelector('[data-testid="delete-parent-btn"]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      const modalTextParent = hostEl.querySelector('[data-testid="confirm-permanent-delete-modal"]')?.textContent || '';
+      expect(modalTextParent).toContain('ولي أمر للحذف');
+      expect(modalTextParent).toContain('الأبناء');
+      (hostEl.querySelector('[data-testid="confirm-permanent-delete-btn"]') as HTMLButtonElement).click();
+
+      const parentDelReq = httpTesting.expectOne('/api/v1/admin/users/p_del');
+      expect(parentDelReq.request.method).toBe('DELETE');
+      parentDelReq.flush({ success: true, data: { deletedUserId: 'p_del', role: 'PARENT' } });
+      expect(deletedBatches).toEqual([['s_act_del'], ['p_del']]);
+      expect(component.selectedStudentDetailsId()).toBeNull();
     });
   });
 });

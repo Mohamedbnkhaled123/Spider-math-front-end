@@ -399,21 +399,15 @@
   (toastTriggered)="toastTriggered.emit($event)"
 />
 
-<!-- Confirm Permanent Delete of Archived Student (Shared Confirm Dialog) -->
+<!-- Confirm Permanent Delete of Student or Parent (Shared Confirm Dialog) -->
 <app-admin-confirm-dialog
   [isOpen]="!!studentPendingPermanentDelete()"
   [tone]="'danger'"
   [icon]="'alert-triangle'"
   [confirmIcon]="'trash'"
-  [title]="langService.isArabic() ? 'تأكيد حذف سجل الطالب نهائياً' : 'Confirm Permanent Student Deletion'"
-  [message]="
-    studentPendingPermanentDelete()
-      ? (langService.isArabic()
-          ? ('هل أنتِ متأكدة من حذف حساب &quot;' + studentPendingPermanentDelete()!.name + '&quot; (' + studentPendingPermanentDelete()!.haCode + ') نهائياً؟ سيتم مسح الاشتراكات والإجابات وسجل التقدم بالكامل.')
-          : ('Are you sure you want to permanently delete &quot;' + studentPendingPermanentDelete()!.name + '&quot; (' + studentPendingPermanentDelete()!.haCode + ')? All subscriptions and submissions will be erased.'))
-      : ''
-  "
-  [confirmLabel]="langService.isArabic() ? 'حذف نهائي من قاعدة البيانات' : 'Delete Permanently'"
+  [title]="permanentDeleteCopy().title"
+  [message]="permanentDeleteCopy().message"
+  [confirmLabel]="permanentDeleteCopy().confirmLabel"
   [busyLabel]="langService.isArabic() ? 'جاري الحذف...' : 'Deleting...'"
   [isBusy]="isDeletingStudent()"
   [dialogTestId]="'confirm-permanent-delete-modal'"

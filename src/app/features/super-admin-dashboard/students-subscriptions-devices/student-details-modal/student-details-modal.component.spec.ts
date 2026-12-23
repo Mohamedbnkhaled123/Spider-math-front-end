@@ -95,4 +95,54 @@ describe('StudentDetailsModalComponent', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('[data-testid="details-manage-units-btn"]')).toBeNull();
   });
+
+  it('should render permanent delete button for active students and parent accounts and emit requestDeleteRequested', () => {
+    const emitSpy = spyOn(component.requestDeleteRequested, 'emit');
+
+    const activeStudent: StudentAdminSummary = {
+      id: 'st-active',
+      name: 'Active Student',
+      haCode: 'HA1055',
+      email: 'active@example.com',
+      role: 'STUDENT',
+      curriculum: 'EGYPTIAN',
+      gradeLevel: 'PREP_1',
+      hasActiveSubscription: true,
+      subscriptionStatus: 'ACTIVE',
+      totalXp: 50,
+      approvedDevices: 1,
+      isLocked: false,
+      isArchived: false,
+      isLeaderboardHidden: false
+    };
+    fixture.componentRef.setInput('student', activeStudent);
+    fixture.detectChanges();
+    const studentDeleteBtn = fixture.nativeElement.querySelector('[data-testid="delete-student-btn"]') as HTMLButtonElement | null;
+    expect(studentDeleteBtn).toBeTruthy();
+    studentDeleteBtn!.click();
+    expect(emitSpy).toHaveBeenCalledWith(activeStudent);
+
+    const parentUser: StudentAdminSummary = {
+      id: 'pr-del',
+      name: 'Parent Delete Target',
+      haCode: '—',
+      email: 'parent@example.com',
+      role: 'PARENT',
+      curriculum: '',
+      gradeLevel: '',
+      hasActiveSubscription: false,
+      subscriptionStatus: 'CANCELLED',
+      totalXp: 0,
+      approvedDevices: 0,
+      isLocked: false,
+      isArchived: false,
+      isLeaderboardHidden: false
+    };
+    fixture.componentRef.setInput('student', parentUser);
+    fixture.detectChanges();
+    const parentDeleteBtn = fixture.nativeElement.querySelector('[data-testid="delete-parent-btn"]') as HTMLButtonElement | null;
+    expect(parentDeleteBtn).toBeTruthy();
+    parentDeleteBtn!.click();
+    expect(emitSpy).toHaveBeenCalledWith(parentUser);
+  });
 });

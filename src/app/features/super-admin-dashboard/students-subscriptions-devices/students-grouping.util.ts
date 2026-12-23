@@ -440,3 +440,47 @@ export function buildArchivedStudentPatch(
     isLeaderboardHidden: archived
   };
 }
+
+export function buildPermanentDeleteDialogCopy(
+  target: StudentAdminSummary | null,
+  isArabic: boolean
+): { title: string; message: string; confirmLabel: string; successToast: string; errorToast: string } {
+  if (!target) {
+    return {
+      title: isArabic ? 'تأكيد الحذف النهائي' : 'Confirm Permanent Deletion',
+      message: '',
+      confirmLabel: isArabic ? 'حذف نهائي' : 'Delete Permanently',
+      successToast: '',
+      errorToast: isArabic ? 'تعذر حذف الحساب نهائياً.' : 'Failed to permanently delete account.'
+    };
+  }
+
+  const isParent = target.role === 'PARENT';
+  const codeSuffix = !isParent && target.haCode ? ` (${target.haCode})` : '';
+
+  if (isParent) {
+    return {
+      title: isArabic ? 'تأكيد حذف حساب ولي الأمر نهائياً' : 'Confirm Permanent Parent Deletion',
+      message: isArabic
+        ? `هل أنتِ متأكدة من حذف حساب ولي الأمر «${target.name}» نهائياً؟ سيتم مسح الحساب والإشعارات واشتراكات التنبيهات والتقييمات والبيانات المرتبطة به بالكامل، ولن تتأثر حسابات الأبناء أو درجاتهم.`
+        : `Are you sure you want to permanently delete parent account "${target.name}"? The account, notifications, push subscriptions, reviews, and related records will be erased while linked children accounts and grades stay intact.`,
+      confirmLabel: isArabic ? 'حذف ولي الأمر نهائياً' : 'Delete Parent Permanently',
+      successToast: isArabic
+        ? `تم حذف حساب ولي الأمر ${target.name} وجميع بياناته نهائياً`
+        : `Permanently deleted parent ${target.name} and all related data`,
+      errorToast: isArabic ? 'تعذر حذف حساب ولي الأمر.' : 'Failed to delete parent account.'
+    };
+  }
+
+  return {
+    title: isArabic ? 'تأكيد حذف الطالب نهائياً' : 'Confirm Permanent Student Deletion',
+    message: isArabic
+      ? `هل أنتِ متأكدة من حذف حساب الطالب «${target.name}»${codeSuffix} نهائياً؟ سيتم مسح كل ما يتعلق به: الاشتراكات، التسليمات وصور الحلول، سجل المشاهدة، النقاط، الشهادات، عضوية وحضور اللايف، بنك الأخطاء، ملاحظات ولي الأمر، الإشعارات، اختبار تحديد المستوى، وبيانات التسجيل.`
+      : `Are you sure you want to permanently delete student "${target.name}"${codeSuffix}? Everything related will be erased: subscriptions, submissions and uploaded photos, watch history, XP logs, certificates, live memberships and attendance, mistake bank, parent notes, notifications, placement attempts, and leads.`,
+    confirmLabel: isArabic ? 'حذف نهائي من قاعدة البيانات' : 'Delete Permanently',
+    successToast: isArabic
+      ? `تم حذف سجل الطالب ${target.name} وجميع بياناته نهائياً`
+      : `Permanently deleted student ${target.name} and all related data`,
+    errorToast: isArabic ? 'تعذر حذف سجل الطالب.' : 'Failed to delete student account.'
+  };
+}

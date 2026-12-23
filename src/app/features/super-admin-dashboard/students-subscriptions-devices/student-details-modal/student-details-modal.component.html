@@ -323,8 +323,21 @@
         <div class="pt-3 border-t border-surface-border space-y-2.5" data-testid="student-details-actions">
           @if (s.role === 'PARENT') {
             <div class="p-3 rounded-2xl bg-surface-bg border border-surface-border text-center text-xs font-bold text-text-muted">
-              {{ langService.isArabic() ? 'حساب ولي أمر (متابعة فقط)' : 'Parent Account (View Only)' }}
+              {{
+                langService.isArabic()
+                  ? 'حساب ولي أمر (متابعة فقط — حذفه لا يحذف حسابات الأبناء أو درجاتهم)'
+                  : 'Parent Account (View Only — deleting it keeps children accounts and grades intact)'
+              }}
             </div>
+            <button
+              type="button"
+              (click)="requestDeleteRequested.emit(s)"
+              data-testid="delete-parent-btn"
+              class="w-full px-4 py-2.5 rounded-xl text-xs font-bold border border-rose-500/35 text-rose-500 bg-rose-500/10 hover:bg-rose-500/20 transition-colors cursor-pointer flex items-center justify-center gap-2"
+            >
+              <app-icon name="trash" [size]="14" />
+              <span>{{ langService.isArabic() ? 'حذف حساب ولي الأمر نهائياً' : 'Delete Parent Account Permanently' }}</span>
+            </button>
           } @else if (s.isArchived) {
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <button
@@ -377,6 +390,18 @@
                     ? (langService.isArabic() ? 'إظهار في لوحة الشرف' : 'Show in Hall of Fame')
                     : (langService.isArabic() ? 'إخفاء من لوحة الشرف' : 'Hide from Hall of Fame')
                 }}
+              </button>
+            </div>
+
+            <div class="pt-2.5 border-t border-rose-500/15">
+              <button
+                type="button"
+                (click)="requestDeleteRequested.emit(s)"
+                data-testid="delete-student-btn"
+                class="w-full sm:w-auto px-4 py-2.5 rounded-xl text-xs font-bold border border-rose-500/35 text-rose-500 bg-rose-500/10 hover:bg-rose-500/20 transition-colors cursor-pointer flex items-center justify-center gap-2"
+              >
+                <app-icon name="trash" [size]="14" />
+                <span>{{ langService.isArabic() ? 'حذف الطالب نهائياً' : 'Delete Student Permanently' }}</span>
               </button>
             </div>
           }

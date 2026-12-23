@@ -45,6 +45,7 @@ import {
   buildGradeFilterOptions,
   buildGulfCountryFilterOptions,
   buildIntlDivisionFilterOptions,
+  buildPermanentDeleteDialogCopy,
   buildPromotionStudentPatches,
   computeStudentsUserCounts,
   filterStudentsByCategory,
@@ -191,6 +192,9 @@ export class StudentsSubscriptionsDevicesComponent implements OnInit {
   readonly xpDefaultAmount = signal<number>(50);
   readonly selectedStudentForDevices = signal<StudentAdminSummary | null>(null);
   readonly studentPendingPermanentDelete = signal<StudentAdminSummary | null>(null);
+  readonly permanentDeleteCopy = computed(() =>
+    buildPermanentDeleteDialogCopy(this.studentPendingPermanentDelete(), this.langService.isArabic())
+  );
   readonly isDeletingStudent = signal<boolean>(false);
   readonly isUpdatingArchiveStudentId = signal<string | null>(null);
 
@@ -558,7 +562,6 @@ export class StudentsSubscriptionsDevicesComponent implements OnInit {
   }
 
   openPermanentDeleteModal(student: StudentAdminSummary): void {
-    if (student.role === 'PARENT') return;
     this.studentPendingPermanentDelete.set(student);
   }
 
@@ -570,27 +573,21 @@ export class StudentsSubscriptionsDevicesComponent implements OnInit {
   confirmPermanentDelete(): void {
     const target = this.studentPendingPermanentDelete();
     if (!target || this.isDeletingStudent()) return;
-
+    const copy = buildPermanentDeleteDialogCopy(target, this.langService.isArabic());
     this.isDeletingStudent.set(true);
-    this.api.permanentlyDeleteStudent(target.id).subscribe({
+    const delete$ = target.role === 'PARENT' ? this.api.permanentlyDeleteUser(target.id) : this.api.permanentlyDeleteStudent(target.id);
+    delete$.subscribe({
       next: () => {
         this.isDeletingStudent.set(false);
         this.studentPendingPermanentDelete.set(null);
-        if (this.selectedStudentDetailsId() === target.id) {
-          this.selectedStudentDetailsId.set(null);
-        }
+        if (this.selectedStudentDetailsId() === target.id) this.selectedStudentDetailsId.set(null);
         this.studentsDeleted.emit([target.id]);
         this.studentsReloadRequested.emit();
-        this.toastTriggered.emit({
-          text: this.langService.isArabic()
-            ? `تم حذف سجل الطالب ${target.name} نهائياً`
-            : `Permanently deleted student ${target.name}`,
-          type: 'warning'
-        });
+        this.toastTriggered.emit({ text: copy.successToast, type: 'warning' });
       },
       error: (err) => {
         this.isDeletingStudent.set(false);
-        this.emitError(err, 'تعذر حذف سجل الطالب.');
+        this.emitError(err, copy.errorToast);
       }
     });
   }

@@ -282,6 +282,12 @@ export class StudentsAdminApiService {
     );
   }
 
+  permanentlyDeleteUser(userId: string): Observable<{ success: boolean; data: unknown }> {
+    return this.http.delete<{ success: boolean; data: unknown }>(
+      `/api/v1/admin/users/${userId}`
+    );
+  }
+
   resetStudentPin(studentId: string): Observable<{ success: boolean; data: any }> {
     return this.http.post<{ success: boolean; data: any }>(
       `/api/v1/admin/users/${studentId}/reset-student-pin`,
