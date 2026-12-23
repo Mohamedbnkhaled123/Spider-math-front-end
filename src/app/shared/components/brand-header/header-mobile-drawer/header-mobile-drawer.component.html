@@ -21,7 +21,7 @@
   <!-- Pinned Aside Header -->
   <div class="flex items-center justify-between gap-3 px-4 py-3.5 border-b border-surface-border/70 shrink-0 bg-surface-bg/60">
     <div class="min-w-0">
-      <h2 class="text-sm font-black text-text-primary truncate">
+      <h2 class="text-sm font-black text-text-primary leading-snug break-words">
         @if (isActiveStudent()) {
           {{ authService.currentUser()?.full_name || (langService.isArabic() ? 'قائمة الطالب' : 'Student Menu') }}
         } @else {

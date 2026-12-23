@@ -76,7 +76,7 @@
           <button
             type="button"
             (click)="selectChild(child.studentId)"
-            class="child-switcher-card spider-rim-glass-card text-left rtl:text-right p-4 rounded-2xl transition-all duration-200 flex items-center justify-between gap-4 cursor-pointer relative overflow-hidden"
+            class="child-switcher-card spider-rim-glass-card text-left rtl:text-right p-4 rounded-2xl transition-all duration-200 flex flex-col gap-2.5 cursor-pointer relative overflow-hidden"
             [class.border-2]="selectedChildId() === child.studentId"
             [class.border-amber-400]="selectedChildId() === child.studentId"
             [class.shadow-gold-glow]="selectedChildId() === child.studentId"
@@ -84,8 +84,8 @@
             [class.border-surface-border]="selectedChildId() !== child.studentId"
             [class.hover:border-gold-accent/40]="selectedChildId() !== child.studentId"
           >
-            <div class="flex items-center gap-3.5 min-w-0">
-              <!-- Student Avatar Image or Initial with Presence Dot -->
+            <!-- Row 1: Avatar + Full Student Name (never truncated) -->
+            <div class="flex items-center gap-3 w-full">
               <div class="relative shrink-0">
                 @if (child.avatarUrl || child.avatar_url) {
                   <img
@@ -95,11 +95,11 @@
                     height="48"
                     loading="lazy"
                     decoding="async"
-                    class="w-12 h-12 rounded-2xl object-cover shrink-0 border border-surface-border shadow-sm"
+                    class="w-11 h-11 rounded-2xl object-cover shrink-0 border border-surface-border shadow-sm"
                   />
                 } @else {
                   <div
-                    class="w-12 h-12 rounded-2xl flex items-center justify-center font-black text-base shrink-0 transition-colors"
+                    class="w-11 h-11 rounded-2xl flex items-center justify-center font-black text-base shrink-0 transition-colors"
                     [class.bg-brand-primary]="selectedChildId() === child.studentId"
                     [class.text-white]="selectedChildId() === child.studentId"
                     [class.bg-surface-bg]="selectedChildId() !== child.studentId"
@@ -116,36 +116,36 @@
                 }
               </div>
 
-              <!-- Details -->
-              <div class="min-w-0">
-                <div class="text-sm font-bold text-text-primary truncate mb-0.5">
-                  {{ child.fullName }}
-                </div>
-                <div class="flex items-center flex-wrap gap-1.5 text-xs text-text-secondary">
-                  <span class="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-surface-bg border border-surface-border text-brand-secondary shrink-0">
-                    {{ child.haCode }}
-                  </span>
-                  <span class="text-text-muted">•</span>
-                  <span>{{ child.gradeLevel }}</span>
-                  <span class="text-text-muted">•</span>
-                  <span class="text-[11px] font-mono" [class.text-emerald-500]="child.isOnline" [class.font-bold]="child.isOnline">
-                    {{ formatChildLastSeen(child) }}
-                  </span>
-                </div>
+              <div class="text-sm font-bold text-text-primary leading-snug break-words flex-1 min-w-0">
+                {{ child.fullName }}
               </div>
             </div>
 
-            <!-- Selection Ring or XP Pill -->
-            <div class="flex flex-col items-end gap-1 shrink-0">
-              @if (selectedChildId() === child.studentId) {
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-brand-primary text-white flex items-center gap-1">
-                  <app-icon name="check" [size]="10" />
-                  <span>{{ langService.isArabic() ? 'المحدد' : 'Selected' }}</span>
+            <!-- Row 2: Code, Grade, Last Seen + Selection/XP -->
+            <div class="flex items-center justify-between gap-2 flex-wrap w-full pt-2 border-t border-surface-border/60">
+              <div class="flex items-center flex-wrap gap-1.5 text-xs text-text-secondary">
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-surface-bg border border-surface-border text-brand-secondary shrink-0">
+                  {{ child.haCode }}
                 </span>
-              }
-              <span class="text-[11px] font-mono font-black text-brand-primary dark:text-brand-accent">
-                +{{ child.totalXp }} XP
-              </span>
+                <span class="text-text-muted">•</span>
+                <span>{{ child.gradeLevel }}</span>
+                <span class="text-text-muted">•</span>
+                <span class="text-[11px] font-mono" [class.text-emerald-500]="child.isOnline" [class.font-bold]="child.isOnline">
+                  {{ formatChildLastSeen(child) }}
+                </span>
+              </div>
+
+              <div class="flex items-center gap-1.5 shrink-0">
+                <span class="text-[11px] font-mono font-black text-brand-primary dark:text-brand-accent">
+                  +{{ child.totalXp }} XP
+                </span>
+                @if (selectedChildId() === child.studentId) {
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-brand-primary text-white flex items-center gap-1">
+                    <app-icon name="check" [size]="10" />
+                    <span>{{ langService.isArabic() ? 'المحدد' : 'Selected' }}</span>
+                  </span>
+                }
+              </div>
             </div>
           </button>
         }
