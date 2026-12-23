@@ -206,10 +206,19 @@ export class AssessmentAttemptViewComponent implements OnInit, OnDestroy {
         index: idx,
         order: q.order || idx + 1,
         id: q.id,
+        type: q.type,
         isAnswered: this.isQuestionAnswered(q.id)
       }))
       .filter((q) => !q.isAnswered);
   });
+
+  readonly blockingUnansweredQuestions = computed(() =>
+    this.unansweredQuestions().filter((q) => q.type !== 'ESSAY' && (q.type as string) !== 'ESSAY_PHOTO')
+  );
+
+  readonly unansweredEssayCount = computed(() =>
+    this.unansweredQuestions().filter((q) => q.type === 'ESSAY' || (q.type as string) === 'ESSAY_PHOTO').length
+  );
 
   readonly unansweredCount = computed(() => this.unansweredQuestions().length);
   readonly answeredCount = computed(() => Math.max(0, this.totalQuestionsCount() - this.unansweredCount()));
@@ -423,7 +432,7 @@ export class AssessmentAttemptViewComponent implements OnInit, OnDestroy {
     if (this.currentModule() !== 1 || this.isModule1Locked() || this.isTransitioningModule()) return;
 
     if (!isAutoTransition) {
-      const unanswered = this.unansweredQuestions();
+      const unanswered = this.blockingUnansweredQuestions();
       if (unanswered.length > 0) {
         this.submissionWarning.set(
           formatUnansweredQuestionsWarning(unanswered.map((u) => u.order), this.langService.isArabic())
@@ -433,9 +442,17 @@ export class AssessmentAttemptViewComponent implements OnInit, OnDestroy {
         return;
       }
 
+      const missingEssay = this.unansweredEssayCount();
       const confirmed = await this.confirmDialogService.confirm({
         title: this.langService.isArabic() ? 'تسليم الموديول الأول' : 'Submit Module 1',
-        message: this.langService.isArabic() ? 'تسليم الموديول الأول؟' : 'Submit Module 1?',
+        message:
+          missingEssay > 0
+            ? this.langService.isArabic()
+              ? `تسليم الموديول الأول؟ (توجد ${missingEssay} أسئلة مقالية بدون صورة حل — يمكنك إرسالها للمعلمة لاحقاً)`
+              : `Submit Module 1? (${missingEssay} essay question(s) have no uploaded photo — you can send it to your teacher later)`
+            : this.langService.isArabic()
+              ? 'تسليم الموديول الأول؟'
+              : 'Submit Module 1?',
         confirmLabel: this.langService.isArabic() ? 'الانتقال للموديول الثاني' : 'Proceed to Module 2',
         cancelLabel: this.langService.isArabic() ? 'مراجعة الموديول الأول' : 'Review Module 1',
         icon: 'alert-triangle',
@@ -465,7 +482,7 @@ export class AssessmentAttemptViewComponent implements OnInit, OnDestroy {
     if (this.isSubmitting() || this.isSubmissionCompleted()) return;
 
     if (!isAutoSubmit) {
-      const unanswered = this.unansweredQuestions();
+      const unanswered = this.blockingUnansweredQuestions();
       if (unanswered.length > 0) {
         this.submissionWarning.set(
           formatUnansweredQuestionsWarning(unanswered.map((u) => u.order), this.langService.isArabic())
@@ -475,9 +492,17 @@ export class AssessmentAttemptViewComponent implements OnInit, OnDestroy {
         return;
       }
 
+      const missingEssay = this.unansweredEssayCount();
       const confirmed = await this.confirmDialogService.confirm({
         title: this.langService.isArabic() ? 'تسليم التقييم' : 'Submit Assessment',
-        message: this.langService.isArabic() ? 'تسليم التقييم نهائياً؟' : 'Submit assessment?',
+        message:
+          missingEssay > 0
+            ? this.langService.isArabic()
+              ? `تسليم التقييم نهائياً؟ (توجد ${missingEssay} أسئلة مقالية بدون صورة حل — يمكنك إرسالها للمعلمة لاحقاً)`
+              : `Submit assessment? (${missingEssay} essay question(s) have no uploaded photo — you can send it to your teacher later)`
+            : this.langService.isArabic()
+              ? 'تسليم التقييم نهائياً؟'
+              : 'Submit assessment?',
         confirmLabel: this.langService.isArabic() ? 'تسليم التقييم' : 'Submit Assessment',
         cancelLabel: this.langService.isArabic() ? 'مراجعة الإجابات' : 'Review Answers',
         icon: 'check-circle',

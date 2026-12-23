@@ -260,7 +260,7 @@
         <div class="flex items-center justify-between gap-2">
           <span class="text-xs font-bold text-text-primary flex items-center gap-2">
             <app-icon name="edit" [size]="16" className="text-brand-primary" />
-            <span>{{ langService.isArabic() ? 'ارفع صورة الحل:' : 'Upload solution photo:' }}</span>
+            <span>{{ langService.isArabic() ? 'ارفع صورة الحل (اختياري):' : 'Upload solution photo (optional):' }}</span>
           </span>
           @if (uploadedImageUrls().length > 0) {
             <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 font-numeric">

@@ -269,5 +269,40 @@ describe('AssessmentAttemptViewComponent', () => {
       expect(images[0].sizeKb).toBe(65);
       expect(images[0].rotationDeg).toBe(270);
     });
+
+    it('should allow submitting without blocking when an essay question has no uploaded photo', async () => {
+      component.bundle.set({
+        ...component.bundle(),
+        assessmentId: 'asm_essay_opt',
+        questions: [
+          { id: 'q_mcq_1', order: 1, textAr: 'سؤال اختر', textEn: '', options: [], type: 'MCQ', points: 2, requiresDesmos: false },
+          { id: 'q_essay_1', order: 2, textAr: 'مسألة مقالية', textEn: '', options: [], type: 'ESSAY', points: 5, requiresDesmos: false }
+        ]
+      });
+      component.quizCache.activeQuiz.set({
+        assessmentId: 'asm_essay_opt',
+        title: 'Test',
+        durationMinutes: 10,
+        questions: [],
+        elapsedSeconds: 0,
+        selectedAnswers: { q_mcq_1: 0 },
+        uploadedImages: [],
+        clientStartedAt: new Date().toISOString(),
+        cachedAt: Date.now(),
+        lastSavedAt: Date.now(),
+        isCompleted: false
+      });
+
+      expect(component.blockingUnansweredQuestions().length).toBe(0);
+      expect(component.unansweredEssayCount()).toBe(1);
+
+      const confirmSpy = spyOn(component.confirmDialogService, 'confirm').and.resolveTo(false);
+      await component.submitAssessment(false);
+
+      expect(component.submissionWarning()).toBe('');
+      expect(confirmSpy).toHaveBeenCalledTimes(1);
+      const confirmArg = confirmSpy.calls.mostRecent().args[0];
+      expect(confirmArg.message).toContain('بدون صورة حل');
+    });
   });
 });
