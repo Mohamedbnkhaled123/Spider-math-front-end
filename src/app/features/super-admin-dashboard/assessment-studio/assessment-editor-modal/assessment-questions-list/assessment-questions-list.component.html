@@ -100,9 +100,9 @@
           />
         </div>
       } @else {
-        <div class="flex items-center justify-between">
-          <div class="flex items-center gap-2">
-            <span class="w-6 h-6 rounded-lg bg-surface-bg border border-surface-border flex items-center justify-center font-mono font-bold text-xs text-text-primary">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
+            <span class="w-6 h-6 rounded-lg bg-surface-bg border border-surface-border flex items-center justify-center font-mono font-bold text-xs text-text-primary shrink-0">
               {{ q.order }}
             </span>
             @if (asm.isMultiModule) {
@@ -137,7 +137,7 @@
             }
           </div>
 
-          <div class="flex items-center gap-1">
+          <div class="flex flex-wrap items-center justify-end gap-1 pt-1.5 lg:pt-0 border-t border-surface-border/50 lg:border-t-0 shrink-0">
             <button
               type="button"
               (click)="store.moveQuestionUp(q)"
