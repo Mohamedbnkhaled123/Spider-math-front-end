@@ -56,6 +56,9 @@ export class NotificationsService implements OnDestroy {
       if (this.authService.isAuthenticated()) {
         this.startActiveTabPolling();
         this.refreshIfStale();
+        if (!this.isPushSubscribed() && this.isPushSupported() && Notification.permission === 'granted') {
+          void this.webPush.syncExistingPushSubscription();
+        }
       }
     } else {
       this.stopPollingTimer();
@@ -74,6 +77,12 @@ export class NotificationsService implements OnDestroy {
       this.ngZone.run(() => {
         if (this.authService.isAuthenticated()) {
           this.fetchNotifications(false, true);
+        }
+      });
+    } else if (data.type === 'PUSH_SUBSCRIPTION_CHANGED') {
+      this.ngZone.run(() => {
+        if (this.authService.isAuthenticated()) {
+          void this.webPush.syncExistingPushSubscription();
         }
       });
     } else if (data.type === 'NOTIFICATION_CLICK_NAVIGATE' && typeof data.url === 'string') {

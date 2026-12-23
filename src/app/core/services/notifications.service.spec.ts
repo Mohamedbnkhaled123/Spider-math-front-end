@@ -464,4 +464,34 @@ describe('NotificationsService', () => {
     expect(result).toBeFalse();
     expect(service.isPushBusy()).toBeFalse();
   });
+
+  it('should report honest failure feedback when backend test push sends to 0 devices', async () => {
+    service.isPushSubscribed.set(true);
+
+    const testPromise = service.sendTestPushNotification();
+    const req = httpMock.expectOne('/api/v1/notifications/push/test');
+    expect(req.request.method).toBe('POST');
+    req.flush({
+      success: true,
+      data: { attempted: 1, sent: 0, failed: 1, pruned: 0 }
+    });
+
+    await testPromise;
+    expect(service.pushFeedbackMessage()).toContain('تعذر توصيل الإشعار التجريبي');
+  });
+
+  it('should report success feedback when backend test push delivers to at least 1 device', async () => {
+    service.isPushSubscribed.set(true);
+
+    const testPromise = service.sendTestPushNotification();
+    const req = httpMock.expectOne('/api/v1/notifications/push/test');
+    expect(req.request.method).toBe('POST');
+    req.flush({
+      success: true,
+      data: { attempted: 1, sent: 1, failed: 0, pruned: 0 }
+    });
+
+    await testPromise;
+    expect(service.pushFeedbackMessage()).toContain('تم إرسال إشعار تجريبي إلى جهازك بنجاح');
+  });
 });

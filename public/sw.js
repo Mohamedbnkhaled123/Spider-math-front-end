@@ -112,6 +112,7 @@ self.addEventListener('push', (event) => {
     dir: 'rtl',
     lang: 'ar',
     vibrate: [200, 100, 200],
+    timestamp: Date.now(),
     tag: sanitizedPayload.tag || `spider-math-${Date.now()}`,
     renotify: true,
     data: {
@@ -135,5 +136,30 @@ self.addEventListener('push', (event) => {
         }
       })
     ])
+  );
+});
+
+// Automatically recover when mobile browser / FCM rotates the push endpoint token
+self.addEventListener('pushsubscriptionchange', (event) => {
+  event.waitUntil(
+    (async () => {
+      try {
+        const appServerKey = event.oldSubscription?.options?.applicationServerKey;
+        if (appServerKey && self.registration?.pushManager) {
+          await self.registration.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: appServerKey
+          });
+        }
+      } catch {
+        // Client page will re-sync on next activation if silent re-subscribe is unavailable
+      }
+      const clientList = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      for (const client of clientList) {
+        if (isSameOriginClient(client.url)) {
+          client.postMessage({ type: 'PUSH_SUBSCRIPTION_CHANGED' });
+        }
+      }
+    })()
   );
 });

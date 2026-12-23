@@ -4,6 +4,7 @@ import { HttpClient } from '@angular/common/http';
 import { catchError, firstValueFrom, of } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
 import {
+  areUint8ArraysEqual,
   detectBrowserPushCapabilities,
   markAutoPromptedThisSession,
   NOTIF_PROMPT_DISMISSED_KEY,
@@ -194,15 +195,15 @@ export class WebPushManagerService implements OnDestroy {
     }
 
     try {
-      const reg = await navigator.serviceWorker.getRegistration('/');
-      if (!reg) {
+      const perm = Notification.permission;
+      this.permissionStatus.set(perm);
+      if (perm !== 'granted') {
         this.isPushSubscribed.set(false);
         return;
       }
 
-      const perm = Notification.permission;
-      this.permissionStatus.set(perm);
-      if (perm !== 'granted') {
+      const reg = await this.getActiveServiceWorkerRegistration();
+      if (!reg) {
         this.isPushSubscribed.set(false);
         return;
       }
@@ -218,32 +219,69 @@ export class WebPushManagerService implements OnDestroy {
         return;
       }
 
-      this.isPushSubscribed.set(true);
-      if (this.authService.isAuthenticated()) {
-        const json = existing.toJSON();
-        if (json.endpoint && json.keys?.['p256dh'] && json.keys?.['auth']) {
-          const syncRes = await firstValueFrom(
-            this.http
-              .post<{ success?: boolean }>(`${this.apiBase}/push/subscribe`, {
-                endpoint: json.endpoint,
-                keys: { p256dh: json.keys['p256dh'], auth: json.keys['auth'] }
-              })
-              .pipe(
-                catchError((err: any) =>
-                  of({ __conflict: err?.status === 409 })
-                )
-              )
-          );
-          if ((syncRes as any)?.__conflict) {
-            await existing.unsubscribe().catch(() => false);
-            if (!readPushManuallyDisabled()) {
-              await this.subscribeAndRegisterWithBackend(reg, { sendTestPush: false, silent: true });
-            } else {
-              this.isPushSubscribed.set(false);
-            }
-          }
-        }
+      if (!this.authService.isAuthenticated()) {
+        this.isPushSubscribed.set(false);
+        return;
       }
+
+      // Detect stale browser subscription created under an older/rotated VAPID public key
+      const serverPublicKey = await this.fetchServerVapidPublicKey();
+      if (serverPublicKey && this.isSubscriptionKeyMismatched(existing, serverPublicKey)) {
+        await existing.unsubscribe().catch(() => false);
+        if (!readPushManuallyDisabled()) {
+          await this.subscribeAndRegisterWithBackend(reg, {
+            sendTestPush: false,
+            silent: true,
+            prefetchedPublicKey: serverPublicKey
+          });
+        } else {
+          this.isPushSubscribed.set(false);
+        }
+        return;
+      }
+
+      const json = existing.toJSON();
+      if (!json.endpoint || !json.keys?.['p256dh'] || !json.keys?.['auth']) {
+        this.isPushSubscribed.set(false);
+        return;
+      }
+
+      const syncRes = await firstValueFrom(
+        this.http
+          .post<{ success?: boolean }>(`${this.apiBase}/push/subscribe`, {
+            endpoint: json.endpoint,
+            keys: { p256dh: json.keys['p256dh'], auth: json.keys['auth'] }
+          })
+          .pipe(
+            catchError((err: { status?: number }) =>
+              of<{ success?: boolean; __conflict?: boolean; __failed?: boolean }>({
+                __conflict: err?.status === 409,
+                __failed: true
+              })
+            )
+          )
+      );
+
+      if ('__conflict' in syncRes && syncRes.__conflict) {
+        await existing.unsubscribe().catch(() => false);
+        if (!readPushManuallyDisabled()) {
+          await this.subscribeAndRegisterWithBackend(reg, {
+            sendTestPush: false,
+            silent: true,
+            prefetchedPublicKey: serverPublicKey
+          });
+        } else {
+          this.isPushSubscribed.set(false);
+        }
+        return;
+      }
+
+      if (('__failed' in syncRes && syncRes.__failed) || syncRes.success === false) {
+        this.isPushSubscribed.set(false);
+        return;
+      }
+
+      this.isPushSubscribed.set(true);
     } catch {
       // Non-fatal in headless/private modes
     }
@@ -311,7 +349,7 @@ export class WebPushManagerService implements OnDestroy {
       this.detachAutoPushGestureListener();
       this.isPushBusy.set(true);
 
-      const reg = await this.getOrRegisterServiceWorker();
+      const reg = await this.getActiveServiceWorkerRegistration();
       if (!reg) {
         if (!silent) {
           this.setTemporaryFeedback('تعذر تجهيز خدمة الإشعارات في الخلفية. أعد تحميل الصفحة.');
@@ -384,10 +422,38 @@ export class WebPushManagerService implements OnDestroy {
   async sendBackendTestPush(): Promise<void> {
     this.isPushBusy.set(true);
     try {
-      await firstValueFrom(
-        this.http.post(`${this.apiBase}/push/test`, {}).pipe(catchError(() => of(null)))
-      );
-      this.setTemporaryFeedback('تم إرسال إشعار تجريبي إلى جهازك!');
+      const dispatchTest = () =>
+        firstValueFrom(
+          this.http
+            .post<{ success?: boolean; data?: { attempted?: number; sent?: number; failed?: number; pruned?: number } }>(
+              `${this.apiBase}/push/test`,
+              {}
+            )
+            .pipe(catchError(() => of(null)))
+        );
+
+      let res = await dispatchTest();
+      let sent = Number(res?.data?.sent ?? 0);
+      let attempted = Number(res?.data?.attempted ?? 0);
+
+      // Auto-heal once if backend had no active subscription or pruned a stale one
+      if (sent === 0 && (attempted === 0 || Number(res?.data?.pruned ?? 0) > 0)) {
+        await this.syncExistingPushSubscription();
+        if (this.isPushSubscribed()) {
+          res = await dispatchTest();
+          sent = Number(res?.data?.sent ?? 0);
+          attempted = Number(res?.data?.attempted ?? 0);
+        }
+      }
+
+      if (sent > 0) {
+        this.setTemporaryFeedback('تم إرسال إشعار تجريبي إلى جهازك بنجاح!');
+      } else if (attempted === 0) {
+        this.isPushSubscribed.set(false);
+        this.setTemporaryFeedback('الجهاز غير مسجل لاستقبال الإشعارات بعد — اضغط تفعيل الإشعارات أولاً.');
+      } else {
+        this.setTemporaryFeedback('تعذر توصيل الإشعار التجريبي للجهاز. جرّب إيقاف ثم إعادة تفعيل الإشعارات.');
+      }
     } finally {
       this.isPushBusy.set(false);
     }
@@ -400,10 +466,29 @@ export class WebPushManagerService implements OnDestroy {
     }
   }
 
-  private async subscribeAndRegisterWithBackend(
-    reg: ServiceWorkerRegistration,
-    options: { sendTestPush: boolean; silent: boolean }
-  ): Promise<boolean> {
+  private async getActiveServiceWorkerRegistration(): Promise<ServiceWorkerRegistration | null> {
+    if (!isPlatformBrowser(this.platformId) || !('serviceWorker' in navigator)) {
+      return null;
+    }
+    const reg = (await this.getOrRegisterServiceWorker()) || (await navigator.serviceWorker.getRegistration('/'));
+    if (!reg) return null;
+    if (reg.active) return reg;
+    try {
+      let timer: ReturnType<typeof setTimeout> | null = null;
+      const readyReg = await Promise.race<ServiceWorkerRegistration | null>([
+        navigator.serviceWorker.ready,
+        new Promise<ServiceWorkerRegistration | null>((resolve) => {
+          timer = setTimeout(() => resolve(reg), 4000);
+        })
+      ]);
+      if (timer) clearTimeout(timer);
+      return readyReg || reg;
+    } catch {
+      return reg;
+    }
+  }
+
+  private async fetchServerVapidPublicKey(): Promise<string | null> {
     const keyRes = await firstValueFrom(
       this.http
         .get<{ success: boolean; data: { publicKey: string | null; isConfigured: boolean } }>(
@@ -411,10 +496,32 @@ export class WebPushManagerService implements OnDestroy {
         )
         .pipe(catchError(() => of(null)))
     );
+    const publicKey = keyRes?.data?.publicKey ?? null;
+    this.isPushServerConfigured.set(Boolean(publicKey));
+    return publicKey;
+  }
 
-    const publicKey = keyRes?.data?.publicKey;
+  private isSubscriptionKeyMismatched(
+    subscription: PushSubscription,
+    serverPublicKey: string
+  ): boolean {
+    try {
+      const existingRawKey = subscription.options?.applicationServerKey;
+      if (!existingRawKey) return false;
+      const existingBytes = new Uint8Array(existingRawKey);
+      const expectedBytes = urlBase64ToUint8Array(serverPublicKey);
+      return !areUint8ArraysEqual(existingBytes, expectedBytes);
+    } catch {
+      return false;
+    }
+  }
+
+  private async subscribeAndRegisterWithBackend(
+    reg: ServiceWorkerRegistration,
+    options: { sendTestPush: boolean; silent: boolean; prefetchedPublicKey?: string | null }
+  ): Promise<boolean> {
+    const publicKey = options.prefetchedPublicKey ?? (await this.fetchServerVapidPublicKey());
     if (!publicKey) {
-      this.isPushServerConfigured.set(false);
       if (!options.silent) {
         this.setTemporaryFeedback('مفاتيح VAPID غير مضافة بعد على السيرفر.');
       }
@@ -423,6 +530,10 @@ export class WebPushManagerService implements OnDestroy {
 
     this.isPushServerConfigured.set(true);
     let subscription = await reg.pushManager.getSubscription();
+    if (subscription && this.isSubscriptionKeyMismatched(subscription, publicKey)) {
+      await subscription.unsubscribe().catch(() => false);
+      subscription = null;
+    }
     if (!subscription) {
       subscription = await reg.pushManager.subscribe({
         userVisibleOnly: true,
