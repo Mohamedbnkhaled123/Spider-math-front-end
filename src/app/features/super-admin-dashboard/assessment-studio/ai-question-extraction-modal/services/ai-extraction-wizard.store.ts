@@ -17,6 +17,7 @@ export interface AiExtractionStoreCallbacks {
   isMultiModule: () => boolean;
   onSessionChanged: () => void;
   onExtractionSourceUpdated: (source: IAssessmentExtractionSource | null) => void;
+  onServerUpdatedAtSynced?: (assessmentId: string, updatedAt: string) => void;
   onMarkForCheck: () => void;
   onPersistState: () => void;
 }
@@ -239,9 +240,18 @@ export class AiExtractionWizardStore {
     const syncKey = `${asmId}:${source.fileUrl}:${source.pageNumber}:${source.totalPages}`;
     if (this.lastSyncedPageKey === syncKey) return;
     this.lastSyncedPageKey = syncKey;
-    const sent = this.fileCloud.patchExtractionSourceToBackend(asmId, source, () => {
-      if (this.lastSyncedPageKey === syncKey) this.lastSyncedPageKey = '';
-    });
+    const sent = this.fileCloud.patchExtractionSourceToBackend(
+      asmId,
+      source,
+      () => {
+        if (this.lastSyncedPageKey === syncKey) this.lastSyncedPageKey = '';
+      },
+      (updatedAt) => {
+        if (updatedAt) {
+          this.callbacks?.onServerUpdatedAtSynced?.(asmId, updatedAt);
+        }
+      }
+    );
     if (!sent && this.lastSyncedPageKey === syncKey) this.lastSyncedPageKey = '';
   }
 

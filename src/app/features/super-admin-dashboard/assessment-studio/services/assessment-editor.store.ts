@@ -45,6 +45,7 @@ import {
   shouldRedirectSlicerToAiModal
 } from './assessment-editor-slicer.helper';
 import {
+  AutoPersistSettledResult,
   EditorPersistenceHost,
   runAutoPersistAssessment,
   runSaveAssessmentEditor
@@ -81,6 +82,7 @@ export class AssessmentEditorStore {
   private callbacks: AssessmentEditorCallbacks | null = null;
   autoPersistSub: Subscription | null = null;
   private pendingAutoPersistAsm: AssessmentItem | null = null;
+  private onAutoPersistSettled: ((res: AutoPersistSettledResult) => void) | null = null;
   private hasPendingChanges = false;
   private closingFromExplicitSave = false;
   isDestroyed = false;
@@ -97,8 +99,6 @@ export class AssessmentEditorStore {
   readonly moduleFilterTab = signal<'ALL' | 1 | 2>('ALL');
   readonly isAiExtractionModalOpen = signal<boolean>(false);
   readonly assessmentFileSessions = signal<Record<string, ICachedFileSession>>({});
-
-  // Re-exposed Composer Signals
   readonly isExamOptionsOpen = this.composer.isExamOptionsOpen;
   readonly isQuestionDrawerOpen = this.composer.isQuestionDrawerOpen;
   readonly newQuestionType = this.composer.newQuestionType;
@@ -119,38 +119,13 @@ export class AssessmentEditorStore {
   readonly activeQuestionForSlicing = this.composer.activeQuestionForSlicing;
   readonly composerDraft = this.composer.composerDraft;
   readonly isComposerDirtyFromOriginal = this.composer.isComposerDirtyFromOriginal;
-
-  readonly cachedFileSession = computed<ICachedFileSession | null>(() => {
-    const asm = this.activeAssessment();
-    return asm?.id ? this.assessmentFileSessions()[asm.id] || null : null;
-  });
-  readonly module1QuestionsCount = computed(() =>
-    (this.activeAssessment()?.questions || []).filter((q) => q.moduleIndex !== 2).length
-  );
-  readonly module2QuestionsCount = computed(() =>
-    (this.activeAssessment()?.questions || []).filter((q) => q.moduleIndex === 2).length
-  );
-  readonly editorFilteredQuestions = computed(() => {
-    const asm = this.activeAssessment();
-    if (!asm?.questions) return [];
-    const tab = this.moduleFilterTab();
-    if (tab === 'ALL' || !asm.isMultiModule) return asm.questions;
-    return tab === 1
-      ? asm.questions.filter((q) => q.moduleIndex !== 2)
-      : asm.questions.filter((q) => q.moduleIndex === 2);
-  });
-  readonly editorSettingsFormValue = computed<AssessmentSettingsFormValue | null>(() => {
-    const asm = this.activeAssessment();
-    return asm ? buildEditorSettingsFormValue(asm) : null;
-  });
-
-  bindCallbacks(cb: AssessmentEditorCallbacks): void {
-    this.callbacks = cb;
-  }
-
-  hasEssayQuestions(asm: AssessmentItem | null | undefined = this.activeAssessment()): boolean {
-    return Boolean(asm?.questions?.some((q) => q.type === 'ESSAY' || (q.type as string) === 'ESSAY_PHOTO'));
-  }
+  readonly cachedFileSession = computed<ICachedFileSession | null>(() => { const asm = this.activeAssessment(); return asm?.id ? this.assessmentFileSessions()[asm.id] || null : null; });
+  readonly module1QuestionsCount = computed(() => (this.activeAssessment()?.questions || []).filter((q) => q.moduleIndex !== 2).length);
+  readonly module2QuestionsCount = computed(() => (this.activeAssessment()?.questions || []).filter((q) => q.moduleIndex === 2).length);
+  readonly editorFilteredQuestions = computed(() => { const asm = this.activeAssessment(); if (!asm?.questions) return []; const tab = this.moduleFilterTab(); return tab === 'ALL' || !asm.isMultiModule ? asm.questions : tab === 1 ? asm.questions.filter((q) => q.moduleIndex !== 2) : asm.questions.filter((q) => q.moduleIndex === 2); });
+  readonly editorSettingsFormValue = computed<AssessmentSettingsFormValue | null>(() => { const asm = this.activeAssessment(); return asm ? buildEditorSettingsFormValue(asm) : null; });
+  bindCallbacks(cb: AssessmentEditorCallbacks): void { this.callbacks = cb; }
+  hasEssayQuestions(asm: AssessmentItem | null | undefined = this.activeAssessment()): boolean { return Boolean(asm?.questions?.some((q) => q.type === 'ESSAY' || (q.type as string) === 'ESSAY_PHOTO')); }
 
   applySettingsFormChange(next: AssessmentSettingsFormValue): void {
     const asm = this.activeAssessment();
@@ -179,6 +154,7 @@ export class AssessmentEditorStore {
     let copy = prepareAssessmentEditorCopy(item);
     this.hasPendingChanges = false;
     this.pendingAutoPersistAsm = null;
+    this.onAutoPersistSettled = null;
 
     this.moduleFilterTab.set('ALL');
     const syncDraft = this.draftService.getDraftSync(copy.id);
@@ -501,6 +477,18 @@ export class AssessmentEditorStore {
   restoreComposerFromSnapshot = (snapshot?: AssessmentDraft['composerSnapshot']) =>
     this.composer.restoreFromSnapshot(snapshot, this.moduleFilterTab());
 
+  syncServerUpdatedAt(assessmentId: string, updatedAt: string): void {
+    const incomingMs = new Date(updatedAt).getTime();
+    if (!Number.isFinite(incomingMs)) return;
+    const cur = this.activeAssessment();
+    if (cur?.id !== assessmentId) return;
+    const currentMs = cur.updatedAt ? new Date(cur.updatedAt).getTime() : NaN;
+    if (Number.isFinite(currentMs) && incomingMs < currentMs) return;
+    const updated = { ...cur, updatedAt: new Date(incomingMs).toISOString() };
+    this.activeAssessment.set(updated);
+    this.callbacks?.onSyncItem(updated);
+  }
+
   private getPersistenceHost(): EditorPersistenceHost {
     return {
       isDestroyed: () => this.isDestroyed,
@@ -524,15 +512,14 @@ export class AssessmentEditorStore {
       onSyncItem: (item) => this.callbacks?.onSyncItem(item),
       onToast: (t) => this.callbacks?.onToast(t),
       onSavedSuccess: (item, regrade) => this.callbacks?.onSavedSuccess(item, regrade),
-      updateServerUpdatedAt: (id, updatedAt) => {
-        const cur = this.activeAssessment();
-        if (cur?.id === id) { const u = { ...cur, updatedAt }; this.activeAssessment.set(u); this.callbacks?.onSyncItem(u); }
-      },
+      updateServerUpdatedAt: (id, updatedAt) => this.syncServerUpdatedAt(id, updatedAt),
       markClean: () => (this.hasPendingChanges = false),
       getAutoPersistSub: () => this.autoPersistSub,
       setAutoPersistSub: (sub) => (this.autoPersistSub = sub),
       getPendingAutoPersistAsm: () => this.pendingAutoPersistAsm,
-      setPendingAutoPersistAsm: (asm) => (this.pendingAutoPersistAsm = asm)
+      setPendingAutoPersistAsm: (asm) => (this.pendingAutoPersistAsm = asm),
+      getOnAutoPersistSettled: () => this.onAutoPersistSettled,
+      setOnAutoPersistSettled: (cb) => (this.onAutoPersistSettled = cb)
     };
   }
 

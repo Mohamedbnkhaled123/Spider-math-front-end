@@ -453,6 +453,7 @@
     (questionsExtracted)="store.onQuestionsExtracted($event)"
     (fileSessionCached)="store.onFileSessionCached($event)"
     (extractionSourceUpdated)="store.onExtractionSourceUpdated($event)"
+    (serverUpdatedAtSynced)="store.syncServerUpdatedAt($event.assessmentId, $event.updatedAt)"
     (manualSlicingRequested)="store.onManualSlicingRequestedFromExtraction($event)"
     (cancelled)="store.isAiExtractionModalOpen.set(false)"
   />

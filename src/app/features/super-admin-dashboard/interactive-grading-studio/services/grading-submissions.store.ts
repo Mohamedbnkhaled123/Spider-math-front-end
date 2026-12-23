@@ -370,7 +370,6 @@ export class GradingSubmissionsStore {
       this.allSubmissions.set(memoryCache.submissions);
       this.submissionStats.set(memoryCache.stats);
       this.isLoadingSubmissions.set(false);
-      if (this.gradingApi.isMemoryCacheFresh()) return;
     }
 
     if (!memoryCache || useActiveCategoryParams || includeHidden) {

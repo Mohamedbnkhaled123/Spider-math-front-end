@@ -877,18 +877,18 @@ describe('AssessmentStudioComponent', () => {
       expect(mockHttpClient.patch).not.toHaveBeenCalled();
     });
 
-    it('should cancel in-flight background autoPersistSub before executing explicit saveAssessmentEditor', () => {
+    it('should wait for in-flight background autoPersistSub instead of unsubscribing before explicit saveAssessmentEditor', () => {
       component.openEditor(sampleAssessment, 'QUESTIONS');
 
-      const mockSub = jasmine.createSpyObj('Subscription', ['unsubscribe']);
+      const mockSub = jasmine.createSpyObj('Subscription', ['unsubscribe'], { closed: false });
       (component as any).autoPersistSub = mockSub;
 
       mockHttpClient.patch.calls.reset();
       component.saveAssessmentEditor();
 
-      expect(mockSub.unsubscribe).toHaveBeenCalled();
-      expect(mockHttpClient.patch).toHaveBeenCalled();
-      expect(component.isSaving()).toBeFalse();
+      expect(mockSub.unsubscribe).not.toHaveBeenCalled();
+      expect(mockHttpClient.patch).not.toHaveBeenCalled();
+      expect(component.isSaving()).toBeTrue();
     });
 
     it('should NOT send a blind PATCH when closing the editor without making any changes', () => {

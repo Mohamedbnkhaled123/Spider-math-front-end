@@ -40,6 +40,7 @@ import { AiExtractionApiService } from './services/ai-extraction-api.service';
 import { AiExtractionWizardStore } from './services/ai-extraction-wizard.store';
 import {
   AiPageCanvasCache,
+  applyOptionSliceResultToStaged,
   applySliceResultToStaged,
   buildDeleteStagedDialog,
   buildRemoveDiagramDialog,
@@ -115,6 +116,7 @@ export class AiQuestionExtractionModalComponent implements OnDestroy {
   readonly questionsExtracted = output<IAdminAssessmentQuestion[]>();
   readonly fileSessionCached = output<ICachedFileSession>();
   readonly extractionSourceUpdated = output<IAssessmentExtractionSource | null>();
+  readonly serverUpdatedAtSynced = output<{ assessmentId: string; updatedAt: string }>();
   readonly manualSlicingRequested = output<ICachedFileSession>();
   readonly cancelled = output<void>();
 
@@ -161,13 +163,36 @@ export class AiQuestionExtractionModalComponent implements OnDestroy {
   readonly selectedCount = this.store.selectedCount;
   readonly allChecked = this.store.allChecked;
 
-  get currentCanvas(): HTMLCanvasElement | null {
-    return this.store.currentCanvas;
-  }
-  set currentCanvas(value: HTMLCanvasElement | null) {
-    this.store.currentCanvas = value;
-  }
-
+  get currentCanvas(): HTMLCanvasElement | null { return this.store.currentCanvas; }
+  set currentCanvas(value: HTMLCanvasElement | null) { this.store.currentCanvas = value; }
+  get currentCanvasPageNumber(): number | null { return this.lifecycleHost.currentCanvasPageNumber; }
+  set currentCanvasPageNumber(value: number | null) { this.lifecycleHost.currentCanvasPageNumber = value; }
+  private restoreCachedSession(session: ICachedFileSession): void { this.store.restoreCachedSession(session); this.syncCanvasPageNumberFromCurrent(); }
+  private syncCanvasPageNumberFromCurrent(): void { this.currentCanvasPageNumber = this.currentCanvas ? this.currentPageNumber() : null; }
+  private cachePageCanvas(pageNum: number, source: HTMLCanvasElement, alreadyDetached = false): void { this.canvasCacheHelper.put(pageNum, source, this.currentCanvas, this.stagedQuestions(), alreadyDetached); }
+  private clearPageCanvasCache(): void { this.canvasCacheHelper.clear(this.currentCanvas); }
+  onFieldFocus = (target: HTMLInputElement | HTMLTextAreaElement | IVisualMathEditorTarget) => this.activeMathKeyboardInput.set(target);
+  openMathKeyboard(target: HTMLInputElement | HTMLTextAreaElement | IVisualMathEditorTarget): void { this.activeMathKeyboardInput.set(target); this.isMathKeyboardOpen.set(true); }
+  onDragOver(event: DragEvent): void { event.preventDefault(); event.stopPropagation(); this.isDragging.set(true); }
+  onDragLeave(event: DragEvent): void { event.preventDefault(); event.stopPropagation(); this.isDragging.set(false); }
+  private processImageFile(file: File): Promise<void> { return this.processMultipleImages([file]); }
+  private loadImageFileToCanvas(file: File) { return this.store.fileCloud.loadImageFileToCanvas(file); }
+  goToImagePage(pageNum: number): void { applyImagePageSelection(this.ingestionHost, pageNum); }
+  onPdfPageRendered(event: IPdfPageRenderEvent): void { handlePdfPageRenderedUpdate(this.ingestionHost, event); }
+  handleSelectedFile(file: File): void { handleSingleSelectedFile(this.ingestionHost, file); }
+  closeConfirmation = () => this.confirmationDialog.set(null);
+  removeCroppedImage(q: IStagedQuestion): void { this.stagedQuestions.update((l) => clearDiagramFromStaged(l, q.id)); this.persistCurrentExtractionState(); }
+  setTargetModuleIndex(mod: 1 | 2): void { this.targetModuleIndex.set(this.isMultiModule() && mod === 2 ? 2 : 1); this.persistCurrentExtractionState(); }
+  setCorrectOption(q: IStagedQuestion, index: number): void { q.correct_option_index = index; this.stagedQuestions.update((l) => [...l]); this.persistCurrentExtractionState(); }
+  insertSelectedQuestions = (): Promise<void> => runInsertSelectedQuestionsFlow(this.controllerHost);
+  startAiExtraction = (): Promise<void> => runStartAiExtractionFlow(this.controllerHost);
+  onMathKeyboardValueChange(val: string): void { applyMathKeyboardInputToTarget(this.activeMathKeyboardInput(), val); this.cdr.markForCheck(); }
+  getEffectiveAssessmentId = () => this.store.getEffectiveAssessmentId();
+  canPreviewPage = () => this.store.canPreviewPage();
+  buildCurrentExtractionSource = () => this.store.buildCurrentExtractionSource();
+  retryRemoteDownload = () => void this.hydrateRemoteExtractionSource(null);
+  emitFileSession = () => this.fileSessionCached.emit(this.store.buildCachedFileSession());
+  persistCurrentExtractionState = () => persistWizardExtractionState(this.store);
   readonly previewStepRef = viewChild(AiExtractionPreviewStepComponent);
   readonly stagingReviewRef = viewChild(AiExtractionStagingReviewComponent);
   readonly mathKeyboardRef = viewChild(MathVirtualKeyboardComponent);
@@ -176,6 +201,7 @@ export class AiQuestionExtractionModalComponent implements OnDestroy {
   readonly confirmationDialog = signal<IConfirmationDialogState | null>(null);
   readonly isSlicerOpen = signal<boolean>(false);
   readonly activeSlicingQuestion = signal<IStagedQuestion | null>(null);
+  readonly activeSlicingOptionIndex = signal<number | null>(null);
   readonly slicerInitialBox2d = signal<[number, number, number, number] | null>(null);
   readonly lightboxImageUrl = signal<string | null>(null);
   readonly activeMathKeyboardInput = signal<HTMLInputElement | HTMLTextAreaElement | IVisualMathEditorTarget | null>(null);
@@ -201,13 +227,6 @@ export class AiQuestionExtractionModalComponent implements OnDestroy {
     markForCheck: () => this.cdr.markForCheck()
   };
 
-  get currentCanvasPageNumber(): number | null {
-    return this.lifecycleHost.currentCanvasPageNumber;
-  }
-  set currentCanvasPageNumber(value: number | null) {
-    this.lifecycleHost.currentCanvasPageNumber = value;
-  }
-
   constructor() {
     this.store.bindCallbacks({
       getAssessmentId: () => this.assessmentId(),
@@ -217,6 +236,8 @@ export class AiQuestionExtractionModalComponent implements OnDestroy {
         this.emitFileSession();
       },
       onExtractionSourceUpdated: (source) => this.extractionSourceUpdated.emit(source),
+      onServerUpdatedAtSynced: (assessmentId, updatedAt) =>
+        this.serverUpdatedAtSynced.emit({ assessmentId, updatedAt }),
       onMarkForCheck: () => this.cdr.markForCheck(),
       onPersistState: () => this.persistCurrentExtractionState()
     });
@@ -247,16 +268,10 @@ export class AiQuestionExtractionModalComponent implements OnDestroy {
     this.modalNav.dismissModalWithoutHistoryBack('ai-question-extraction-modal');
   }
 
-  getEffectiveAssessmentId = () => this.store.getEffectiveAssessmentId();
-  canPreviewPage = () => this.store.canPreviewPage();
   persistPageToSessionStorage = (assessmentId: string, fileName: string, page: number) =>
     this.store.fileCloud.persistPageToSessionStorage(assessmentId, fileName, page, this.store.fallbackDraftId);
   getStoredPageFromSessionStorage = (assessmentId: string, fileName: string) =>
     this.store.fileCloud.getStoredPageFromSessionStorage(assessmentId, fileName, this.store.fallbackDraftId);
-  buildCurrentExtractionSource = () => this.store.buildCurrentExtractionSource();
-  retryRemoteDownload = () => void this.hydrateRemoteExtractionSource(null);
-  emitFileSession = () => this.fileSessionCached.emit(this.store.buildCachedFileSession());
-  persistCurrentExtractionState = () => persistWizardExtractionState(this.store);
   getOptimizedAiBase64 = (
     canvas: HTMLCanvasElement | null,
     fallbackDataUrl: string | null,
@@ -273,20 +288,6 @@ export class AiQuestionExtractionModalComponent implements OnDestroy {
         if (imgs[i]?.canvas) this.cachePageCanvas(i + 1, imgs[i].canvas);
       }
     }
-  }
-
-  private restoreCachedSession(session: ICachedFileSession): void {
-    this.store.restoreCachedSession(session);
-    this.syncCanvasPageNumberFromCurrent();
-  }
-  private syncCanvasPageNumberFromCurrent(): void {
-    this.currentCanvasPageNumber = this.currentCanvas ? this.currentPageNumber() : null;
-  }
-  private cachePageCanvas(pageNum: number, source: HTMLCanvasElement, alreadyDetached = false): void {
-    this.canvasCacheHelper.put(pageNum, source, this.currentCanvas, this.stagedQuestions(), alreadyDetached);
-  }
-  private clearPageCanvasCache(): void {
-    this.canvasCacheHelper.clear(this.currentCanvas);
   }
 
   onCustomApiKeyChanged(value: string): void {
@@ -341,8 +342,6 @@ export class AiQuestionExtractionModalComponent implements OnDestroy {
     this.store.scheduleRemotePageSync();
   }
 
-  onDragOver(event: DragEvent): void { event.preventDefault(); event.stopPropagation(); this.isDragging.set(true); }
-  onDragLeave(event: DragEvent): void { event.preventDefault(); event.stopPropagation(); this.isDragging.set(false); }
   onFileDropped(event: DragEvent): void {
     event.preventDefault();
     event.stopPropagation();
@@ -398,16 +397,6 @@ export class AiQuestionExtractionModalComponent implements OnDestroy {
     isImageFile: (f) => isImageUploadFile(f)
   };
 
-  handleSelectedFile(file: File): void {
-    handleSingleSelectedFile(this.ingestionHost, file);
-  }
-
-  private processImageFile(file: File): Promise<void> {
-    return this.processMultipleImages([file]);
-  }
-  private loadImageFileToCanvas(file: File) {
-    return this.store.fileCloud.loadImageFileToCanvas(file);
-  }
   private processMultipleImages(files: File[]): Promise<void> {
     return processMultipleImageUploads({
       files,
@@ -421,14 +410,6 @@ export class AiQuestionExtractionModalComponent implements OnDestroy {
       onEmitFileSession: () => this.emitFileSession(),
       onPersistState: () => this.persistCurrentExtractionState()
     });
-  }
-
-  goToImagePage(pageNum: number): void {
-    applyImagePageSelection(this.ingestionHost, pageNum);
-  }
-
-  onPdfPageRendered(event: IPdfPageRenderEvent): void {
-    handlePdfPageRenderedUpdate(this.ingestionHost, event);
   }
 
   useFileForManualSlicing(): void {
@@ -462,8 +443,6 @@ export class AiQuestionExtractionModalComponent implements OnDestroy {
     closeModal: () => this.close()
   };
 
-  startAiExtraction = (): Promise<void> => runStartAiExtractionFlow(this.controllerHost);
-
   // Staging Review & Slicer Actions
   toggleAll(checked: boolean): void { this.stagedQuestions.update((l) => l.map((q) => ({ ...q, checked }))); this.persistCurrentExtractionState(); }
   toggleQuestion(id: string): void { this.stagedQuestions.update((l) => l.map((q) => (q.id === id ? { ...q, checked: !q.checked } : q))); this.persistCurrentExtractionState(); }
@@ -482,9 +461,6 @@ export class AiQuestionExtractionModalComponent implements OnDestroy {
     const { updated, didRestore } = restoreStagedQuestionSnapshot(this.stagedQuestions(), id);
     if (didRestore) { this.stagedQuestions.set(updated); this.persistCurrentExtractionState(); this.cdr.markForCheck(); }
   }
-  closeConfirmation = () => this.confirmationDialog.set(null);
-  removeCroppedImage(q: IStagedQuestion): void { this.stagedQuestions.update((l) => clearDiagramFromStaged(l, q.id)); this.persistCurrentExtractionState(); }
-  setTargetModuleIndex(mod: 1 | 2): void { this.targetModuleIndex.set(this.isMultiModule() && mod === 2 ? 2 : 1); this.persistCurrentExtractionState(); }
   setAllStagedModule(mod: 1 | 2): void {
     const next: 1 | 2 = this.isMultiModule() && mod === 2 ? 2 : 1;
     this.targetModuleIndex.set(next);
@@ -514,30 +490,54 @@ export class AiQuestionExtractionModalComponent implements OnDestroy {
     this.persistCurrentExtractionState();
     this.cdr.markForCheck();
   }
-  resolveSlicerImageSource = () =>
-    this.canvasCacheHelper.resolveSlicerSource({
-      activeQuestion: this.activeSlicingQuestion(),
+  resolveSlicerImageSource = () => {
+    const q = this.activeSlicingQuestion();
+    const optIdx = this.activeSlicingOptionIndex();
+    const pageSrc = this.canvasCacheHelper.resolveSlicerSource({
+      activeQuestion: q,
       currentCanvas: this.currentCanvas,
       currentCanvasPageNumber: this.currentCanvasPageNumber,
       currentDataUrl: this.currentDataUrl(),
       fileType: this.fileType(),
       uploadedImages: this.uploadedImages()
     });
+    if (optIdx !== null && !pageSrc && q) {
+      return q.option_image_urls?.[optIdx] || q.localOptionCropPreviewUrls?.[optIdx] || null;
+    }
+    return pageSrc;
+  };
   openManualSlicerForQuestion(q: IStagedQuestion): void {
+    this.activeSlicingOptionIndex.set(null);
     this.activeSlicingQuestion.set(q);
     this.slicerInitialBox2d.set(q.box_2d || null);
+    this.isSlicerOpen.set(true);
+  }
+  openManualSlicerForOption(q: IStagedQuestion, optionIndex: number): void {
+    this.activeSlicingQuestion.set(q);
+    this.activeSlicingOptionIndex.set(optionIndex);
+    this.slicerInitialBox2d.set(q.option_boxes_2d?.[optionIndex] || null);
     this.isSlicerOpen.set(true);
   }
   onSliceSaved(result: ISliceResult): void {
     const activeQ = this.activeSlicingQuestion();
     if (!activeQ) return;
-    this.stagedQuestions.update((l) => applySliceResultToStaged(l, activeQ.id, result));
+    const optIdx = this.activeSlicingOptionIndex();
+    this.stagedQuestions.update((l) =>
+      optIdx !== null
+        ? applyOptionSliceResultToStaged(l, activeQ.id, optIdx, result)
+        : applySliceResultToStaged(l, activeQ.id, result)
+    );
     this.isSlicerOpen.set(false);
     this.activeSlicingQuestion.set(null);
+    this.activeSlicingOptionIndex.set(null);
     this.persistCurrentExtractionState();
     this.cdr.markForCheck();
   }
-  onSlicerCancelled(): void { this.isSlicerOpen.set(false); this.activeSlicingQuestion.set(null); }
+  onSlicerCancelled(): void {
+    this.isSlicerOpen.set(false);
+    this.activeSlicingQuestion.set(null);
+    this.activeSlicingOptionIndex.set(null);
+  }
   toggleMathKeyboard(): void {
     if (this.isMathKeyboardOpen()) { this.isMathKeyboardOpen.set(false); return; }
     if (!this.activeMathKeyboardInput()) {
@@ -545,13 +545,6 @@ export class AiQuestionExtractionModalComponent implements OnDestroy {
       if (fallback) this.activeMathKeyboardInput.set(fallback);
     }
     this.isMathKeyboardOpen.set(true);
-  }
-  onFieldFocus = (target: HTMLInputElement | HTMLTextAreaElement | IVisualMathEditorTarget) => this.activeMathKeyboardInput.set(target);
-  openMathKeyboard(target: HTMLInputElement | HTMLTextAreaElement | IVisualMathEditorTarget): void { this.activeMathKeyboardInput.set(target); this.isMathKeyboardOpen.set(true); }
-  onVisualAtomEditRequest(req: IVisualAtomEditRequest): void {
-    this.activeMathKeyboardInput.set(req.editor);
-    this.isMathKeyboardOpen.set(true);
-    this.mathKeyboardRef()?.openVisualAtomEditor(req.editor, req.atomId, req.latex);
   }
   onVisualQuestionTextChange(q: IStagedQuestion, val: string): void { q.question_text = val; this.persistCurrentExtractionState(); }
   onVisualOptionChange(q: IStagedQuestion, index: number, val: string): void { q.options[index] = val; this.persistCurrentExtractionState(); }
@@ -561,15 +554,17 @@ export class AiQuestionExtractionModalComponent implements OnDestroy {
     q.accepted_answers = q.acceptedAnswers;
     this.persistCurrentExtractionState();
   }
-  onMathKeyboardValueChange(val: string): void { applyMathKeyboardInputToTarget(this.activeMathKeyboardInput(), val); this.cdr.markForCheck(); }
-  setCorrectOption(q: IStagedQuestion, index: number): void { q.correct_option_index = index; this.stagedQuestions.update((l) => [...l]); this.persistCurrentExtractionState(); }
   updatePoints(q: IStagedQuestion, rawVal: any): void {
     const num = parseInt(rawVal, 10);
     q.points = isNaN(num) ? 1 : Math.max(1, Math.min(50, num));
     this.stagedQuestions.update((l) => [...l]);
     this.persistCurrentExtractionState();
   }
-  insertSelectedQuestions = (): Promise<void> => runInsertSelectedQuestionsFlow(this.controllerHost);
+  onVisualAtomEditRequest(req: IVisualAtomEditRequest): void {
+    this.activeMathKeyboardInput.set(req.editor);
+    this.isMathKeyboardOpen.set(true);
+    this.mathKeyboardRef()?.openVisualAtomEditor(req.editor, req.atomId, req.latex);
+  }
 
   goToStep(step: 'UPLOAD_AND_SELECT' | 'PREVIEW_AND_PAGE' | 'STAGING_REVIEW'): void {
     this.errorMessage.set(null);

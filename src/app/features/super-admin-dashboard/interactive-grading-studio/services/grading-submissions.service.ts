@@ -29,7 +29,7 @@ export interface SubmissionsQueryOptions {
   includeHidden: boolean;
 }
 
-const MEMORY_CACHE_TTL_MS = 60_000;
+const MEMORY_CACHE_TTL_MS = 0;
 const SUBMISSIONS_CACHE_KEY = 'admin_grading_submissions';
 
 /**

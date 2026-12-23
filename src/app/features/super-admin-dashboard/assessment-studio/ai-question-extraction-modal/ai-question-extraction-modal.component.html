@@ -180,6 +180,7 @@
             (removeAcceptedAnswerRequested)="removeAcceptedAnswer($event.question, $event.index)"
             (acceptedAnswerChanged)="onVisualAcceptedAnswerChange($event.question, $event.index, $event.value)"
             (openManualSlicerRequested)="openManualSlicerForQuestion($event)"
+            (openOptionSlicerRequested)="openManualSlicerForOption($event.question, $event.index)"
             (removeCroppedImageRequested)="promptRemoveCroppedImage($event)"
             (undoToOriginalRequested)="promptUndoToOriginal($event)"
             (imagePreviewRequested)="lightboxImageUrl.set($event)"
@@ -268,9 +269,11 @@
     [initialBox2d]="slicerInitialBox2d()"
     [uploadToCloudinary]="false"
     [modalTitle]="
-      activeSlicingQuestion()?.has_geometry_diagram
-        ? (langService.isArabic() ? 'تعديل مساحة القص' : 'Fine-tune Crop')
-        : (langService.isArabic() ? 'إرفاق رسم هندسي' : 'Attach Diagram')
+      activeSlicingOptionIndex() !== null
+        ? (langService.isArabic() ? 'تعديل قص صورة الاختيار' : 'Crop Option Image')
+        : activeSlicingQuestion()?.has_geometry_diagram
+          ? (langService.isArabic() ? 'تعديل مساحة القص' : 'Fine-tune Crop')
+          : (langService.isArabic() ? 'إرفاق رسم هندسي' : 'Attach Diagram')
     "
     (sliceSaved)="onSliceSaved($event)"
     (cancelled)="onSlicerCancelled()"

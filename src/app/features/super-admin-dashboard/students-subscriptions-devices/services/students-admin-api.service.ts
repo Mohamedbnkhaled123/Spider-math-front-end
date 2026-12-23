@@ -13,7 +13,6 @@ import {
 import { SwrCacheService } from '../../../../core/services/swr-cache.service';
 
 const ADMIN_UNITS_CACHE_KEY = 'admin_database_units';
-const ADMIN_UNITS_CACHE_TTL_MS = 5000;
 
 export function normalizeStudentCurriculumCode(c: string): string {
   const clean = (c || '').trim().toUpperCase();
@@ -113,11 +112,6 @@ export class StudentsAdminApiService {
   private readonly swrCache = inject(SwrCacheService);
 
   fetchDatabaseUnits(): Observable<any[] | null> {
-    const cached = this.swrCache.get<any[]>(ADMIN_UNITS_CACHE_KEY, ADMIN_UNITS_CACHE_TTL_MS);
-    if (cached && cached.length > 0) {
-      return of(cached);
-    }
-
     return this.http.get<{ success: boolean; data: any[] }>('/api/v1/admin/units').pipe(
       map((res) => (Array.isArray(res?.data) ? res.data : null)),
       tap((data) => {

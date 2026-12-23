@@ -325,8 +325,11 @@ export async function runInsertSelectedQuestionsFlow(host: ExtractionControllerH
   try {
     const needsImageUpload = checked.some((q) =>
       Boolean(
-        !q.question_image_url &&
-          (q.localCropBlob || q.localCropPreviewUrl?.startsWith('data:image/'))
+        (!q.question_image_url &&
+          (q.localCropBlob || q.localCropPreviewUrl?.startsWith('data:image/'))) ||
+          (q.type === 'MCQ' &&
+            (q.localOptionCropBlobs?.some(Boolean) ||
+              q.localOptionCropPreviewUrls?.some((u) => Boolean(u?.startsWith('data:image/')))))
       )
     );
     const finalQuestions = needsImageUpload

@@ -237,9 +237,11 @@ describe('StudentsSubscriptionsDevicesComponent', () => {
     expect(component.studentForSubscriptions()).toEqual(student);
     expect(component.studentToActivate()).toEqual(student);
 
-    // Flush loadStudentSubscriptions
+    // Flush loadStudentSubscriptions & fresh /api/v1/admin/units fetch (no blocking cache)
     const subReq = httpTesting.expectOne('/api/v1/admin/subscriptions/student/student_1');
     subReq.flush({ success: true, data: [] });
+    const unitsReq = httpTesting.expectOne('/api/v1/admin/units');
+    unitsReq.flush({ success: true, data: [] });
 
     // Activate a unit
     component.activationUnitId.set('u_sec1_1');
@@ -308,6 +310,8 @@ describe('StudentsSubscriptionsDevicesComponent', () => {
         }
       ]
     });
+    const unitsReq = httpTesting.expectOne('/api/v1/admin/units');
+    unitsReq.flush({ success: true, data: [] });
     fixture.detectChanges();
 
     expect(component.activeSubscriptionsCount()).toBe(1);
@@ -393,6 +397,8 @@ describe('StudentsSubscriptionsDevicesComponent', () => {
     component.openSubscriptionsModal(student);
     const subReq = httpTesting.expectOne('/api/v1/admin/subscriptions/student/student_bd');
     subReq.flush({ success: true, data: [] });
+    const unitsReq = httpTesting.expectOne('/api/v1/admin/units');
+    unitsReq.flush({ success: true, data: [] });
     fixture.detectChanges();
 
     expect(component.isSubscriptionsModalOpen()).toBe(true);

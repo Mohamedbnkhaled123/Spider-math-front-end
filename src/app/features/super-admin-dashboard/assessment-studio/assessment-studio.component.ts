@@ -552,9 +552,16 @@ export class AssessmentStudioComponent implements OnInit, OnDestroy {
       () => {
         this.revealingAssessmentId.set(item.id);
         this.studioService.revealAnswersNow(item.id).subscribe({
-          next: () => {
+          next: (res) => {
             this.revealingAssessmentId.set(null);
-            const updated: AssessmentItem = { ...item, answersRevealedManually: true };
+            const freshUpdatedAt = res?.data?.updatedAt
+              ? new Date(res.data.updatedAt).toISOString()
+              : item.updatedAt;
+            const updated: AssessmentItem = {
+              ...item,
+              answersRevealedManually: true,
+              updatedAt: freshUpdatedAt
+            };
             this.syncAssessmentInMemoryList(updated);
             this.studioService.invalidateAllCaches();
             this.toastTriggered.emit({

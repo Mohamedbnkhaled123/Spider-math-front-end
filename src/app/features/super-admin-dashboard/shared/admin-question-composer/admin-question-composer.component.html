@@ -151,8 +151,11 @@
     </div>
   </div>
 
-  <!-- Question Image Uploader (hidden cleanly when hideQuestionImageInput is enabled) -->
-  <div [style.display]="hideQuestionImageInput() ? 'none' : null" data-testid="composer-image-section">
+  <!-- Question Image Uploader (keeps preview/crop/delete visible if image is already attached) -->
+  <div
+    [style.display]="hideQuestionImageInput() && !draft().imageUrl ? 'none' : null"
+    data-testid="composer-image-section"
+  >
     <div class="flex items-center justify-between mb-1">
       <label class="block font-bold text-text-secondary">
         {{ langService.isArabic() ? 'صورة المسألة (اختياري):' : 'Question Image (Optional):' }}
@@ -185,12 +188,14 @@
         </div>
       }
     </div>
-    <app-image-compressor-uploader
-      [uploadTarget]="'question'"
-      [compact]="true"
-      [existingImageUrl]="draft().imageUrl"
-      (imageUploaded)="updateField('imageUrl', $event)"
-    />
+    <div [style.display]="hideQuestionImageInput() ? 'none' : null" data-testid="composer-image-uploader-wrap">
+      <app-image-compressor-uploader
+        [uploadTarget]="'question'"
+        [compact]="true"
+        [existingImageUrl]="draft().imageUrl"
+        (imageUploaded)="updateField('imageUrl', $event)"
+      />
+    </div>
     @if (draft().imageUrl; as attachedImageUrl) {
       <div class="relative mt-2 inline-flex flex-col items-start rounded-xl border border-surface-border bg-surface-card/90 p-2 shadow-sm animate-fade-in max-w-full">
         <button
@@ -210,15 +215,29 @@
             <span>{{ langService.isArabic() ? 'انقر لتكبير الصورة' : 'Click to enlarge' }}</span>
           </span>
         </button>
-        <button
-          type="button"
-          (click)="updateField('imageUrl', null)"
-          class="absolute top-2 end-2 p-1.5 rounded-lg bg-surface-card/90 border border-rose-500/30 text-rose-500 hover:bg-rose-500/15 transition-colors cursor-pointer shadow-xs"
-          [title]="langService.isArabic() ? 'حذف صورة المسألة' : 'Remove question image'"
-          [attr.aria-label]="langService.isArabic() ? 'حذف صورة المسألة' : 'Remove question image'"
-        >
-          <app-icon name="trash" [size]="14" />
-        </button>
+        <div class="absolute top-2 end-2 flex items-center gap-1">
+          @if (cachedFilePageNumber() !== null) {
+            <button
+              type="button"
+              (click)="manualSliceRequested.emit()"
+              data-testid="composer-question-image-crop-btn"
+              class="p-1.5 rounded-lg bg-surface-card/90 border border-amber-500/35 text-amber-500 hover:bg-amber-500/15 transition-colors cursor-pointer shadow-xs"
+              [title]="langService.isArabic() ? 'تعديل / قص صورة المسألة' : 'Crop / edit question image'"
+              [attr.aria-label]="langService.isArabic() ? 'تعديل / قص صورة المسألة' : 'Crop / edit question image'"
+            >
+              <app-icon name="edit" [size]="14" />
+            </button>
+          }
+          <button
+            type="button"
+            (click)="updateField('imageUrl', null)"
+            class="p-1.5 rounded-lg bg-surface-card/90 border border-rose-500/30 text-rose-500 hover:bg-rose-500/15 transition-colors cursor-pointer shadow-xs"
+            [title]="langService.isArabic() ? 'حذف صورة المسألة' : 'Remove question image'"
+            [attr.aria-label]="langService.isArabic() ? 'حذف صورة المسألة' : 'Remove question image'"
+          >
+            <app-icon name="trash" [size]="14" />
+          </button>
+        </div>
       </div>
     }
   </div>

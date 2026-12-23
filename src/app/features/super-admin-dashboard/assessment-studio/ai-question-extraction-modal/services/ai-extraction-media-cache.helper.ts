@@ -169,6 +169,11 @@ export function restoreStagedQuestionSnapshot(
       type: snap.type,
       question_text: snap.question_text,
       options: Array.isArray(snap.options) ? [...snap.options] : ['', '', '', ''],
+      option_image_urls: Array.isArray(snap.option_image_urls) ? [...snap.option_image_urls] : undefined,
+      localOptionCropBlobs: Array.isArray(snap.localOptionCropBlobs) ? [...snap.localOptionCropBlobs] : undefined,
+      localOptionCropPreviewUrls: Array.isArray(snap.localOptionCropPreviewUrls)
+        ? [...snap.localOptionCropPreviewUrls]
+        : undefined,
       correct_option_index: snap.correct_option_index,
       acceptedAnswers: restoredAccepted,
       accepted_answers: restoredAccepted ? [...restoredAccepted] : undefined,
@@ -243,6 +248,46 @@ export function applySliceResultToStaged(
         }
       : item
   );
+}
+
+export function applyOptionSliceResultToStaged(
+  list: readonly IStagedQuestion[],
+  targetId: string,
+  optionIndex: number,
+  result: ISliceResult
+): IStagedQuestion[] {
+  return list.map((item) => {
+    if (item.id !== targetId) return item;
+    const len = Math.max(4, item.options?.length || 0, optionIndex + 1);
+    const nextBlobs: Array<Blob | null> = Array.from(
+      { length: len },
+      (_, i) => item.localOptionCropBlobs?.[i] ?? null
+    );
+    const nextPreviews: Array<string | null> = Array.from(
+      { length: len },
+      (_, i) => item.localOptionCropPreviewUrls?.[i] ?? null
+    );
+    const nextUrls: Array<string | null> = Array.from(
+      { length: len },
+      (_, i) => item.option_image_urls?.[i] ?? null
+    );
+    const nextBoxes: Array<[number, number, number, number] | null> = Array.from(
+      { length: len },
+      (_, i) => item.option_boxes_2d?.[i] ?? null
+    );
+    nextBlobs[optionIndex] = result.blob;
+    nextPreviews[optionIndex] = result.dataUrl;
+    nextUrls[optionIndex] = null;
+    if (result.box_2d) nextBoxes[optionIndex] = result.box_2d;
+    return {
+      ...item,
+      localOptionCropBlobs: nextBlobs,
+      localOptionCropPreviewUrls: nextPreviews,
+      option_image_urls: nextUrls.some(Boolean) ? nextUrls : undefined,
+      option_boxes_2d: nextBoxes.some(Boolean) ? nextBoxes : item.option_boxes_2d,
+      isManualCrop: true
+    };
+  });
 }
 
 export function clearDiagramFromStaged(

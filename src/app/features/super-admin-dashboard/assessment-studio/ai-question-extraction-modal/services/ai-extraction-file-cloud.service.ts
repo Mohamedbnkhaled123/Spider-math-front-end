@@ -226,7 +226,8 @@ export class AiExtractionFileCloudService {
   patchExtractionSourceToBackend(
     assessmentId: string,
     source: IAssessmentExtractionSource,
-    onError?: () => void
+    onError?: () => void,
+    onSuccess?: (updatedAt: string | null) => void
   ): boolean {
     if (!isValidMongoObjectId(assessmentId) || !source?.fileUrl) return false;
     const payload = toBackendExtractionSourcePayload(source);
@@ -238,7 +239,12 @@ export class AiExtractionFileCloudService {
         { extraction_source: payload }
       )
       .subscribe({
-        next: () => {},
+        next: (res) => {
+          const updatedAt = res?.data?.updatedAt
+            ? new Date(res.data.updatedAt).toISOString()
+            : null;
+          onSuccess?.(updatedAt);
+        },
         error: () => {
           onError?.();
         }

@@ -6,6 +6,12 @@ import {
   ISkippedQuestionReport
 } from './assessment-studio.service';
 
+export interface AutoPersistSettledResult {
+  readonly ok: boolean;
+  readonly status?: number;
+  readonly error?: unknown;
+}
+
 export interface EditorPersistenceHost {
   readonly isDestroyed: () => boolean;
   readonly isArabic: () => boolean;
@@ -35,6 +41,8 @@ export interface EditorPersistenceHost {
   setAutoPersistSub: (sub: Subscription | null) => void;
   getPendingAutoPersistAsm?: () => AssessmentItem | null;
   setPendingAutoPersistAsm?: (asm: AssessmentItem | null) => void;
+  getOnAutoPersistSettled?: () => ((res: AutoPersistSettledResult) => void) | null;
+  setOnAutoPersistSettled?: (cb: ((res: AutoPersistSettledResult) => void) | null) => void;
 }
 
 export function formatPartialSaveWarning(
@@ -98,6 +106,14 @@ export function runAutoPersistAssessment(
         host.onSyncItem?.(api.mapDocToAssessmentItem(res.data));
       }
 
+      const settledCb = host.getOnAutoPersistSettled?.() ?? null;
+      if (settledCb) {
+        host.setOnAutoPersistSettled?.(null);
+        host.setPendingAutoPersistAsm?.(null);
+        settledCb({ ok: true });
+        return;
+      }
+
       const queuedAsm = host.getPendingAutoPersistAsm?.() ?? null;
       if (queuedAsm && !host.isDestroyed() && !host.isSaving()) {
         host.setPendingAutoPersistAsm?.(null);
@@ -121,6 +137,12 @@ export function runAutoPersistAssessment(
       syncDone = true;
       host.setAutoPersistSub(null);
       host.setPendingAutoPersistAsm?.(null);
+      const settledCb = host.getOnAutoPersistSettled?.() ?? null;
+      if (settledCb) {
+        host.setOnAutoPersistSettled?.(null);
+        settledCb({ ok: false, status: err?.status, error: err });
+        return;
+      }
       if (err?.status === 409) {
         const msg = api.extractHttpError(
           err,
@@ -136,28 +158,21 @@ export function runAutoPersistAssessment(
   if (!syncDone && !sub.closed) host.setAutoPersistSub(sub);
 }
 
-export function runSaveAssessmentEditor(
+function executeManualSavePatch(
   api: AssessmentStudioService,
   draftService: AssessmentDraftService,
   host: EditorPersistenceHost
 ): void {
-  if (host.isSaving() || !host.activeAssessment()) return;
-  host.setPendingAutoPersistAsm?.(null);
-  host.getAutoPersistSub()?.unsubscribe();
-  host.setAutoPersistSub(null);
-
-  if (host.editingQuestionId() || host.hasUnsavedComposerInput()) {
-    if (!host.saveQuestionWithoutPersist()) return;
-  }
   const currentAsm = host.activeAssessment();
-  if (!currentAsm) return;
-
-  host.clearTransientOverlays();
-  host.setEditorError(null);
+  if (!currentAsm || host.isDestroyed()) {
+    host.setSaving(false);
+    return;
+  }
 
   const isAr = host.isArabic();
   const validation = api.validateAssessmentBeforeSave(currentAsm, isAr);
   if (validation) {
+    host.setSaving(false);
     host.setEditorError(validation.error);
     host.setEditorActiveTab(validation.tab);
     host.onToast({ text: validation.error, type: 'error' });
@@ -168,6 +183,7 @@ export function runSaveAssessmentEditor(
   try {
     payload = api.buildUpdatePayload(currentAsm, isAr, false);
   } catch {
+    host.setSaving(false);
     const msg = isAr ? 'خطأ في معالجة بيانات الامتحان' : 'Failed to process assessment data';
     host.setEditorError(msg);
     host.onToast({ text: msg, type: 'error' });
@@ -180,13 +196,21 @@ export function runSaveAssessmentEditor(
     next: (res) => {
       host.setSaving(false);
       api.invalidateAllCaches();
+      const freshUpdatedAt = res?.data?.updatedAt
+        ? new Date(res.data.updatedAt).toISOString()
+        : null;
       const savedItem =
         res?.data && (res.data._id || res.data.id)
           ? api.mapDocToAssessmentItem(res.data)
-          : currentAsm;
+          : freshUpdatedAt
+            ? { ...currentAsm, updatedAt: freshUpdatedAt }
+            : currentAsm;
       const skipped = Array.isArray(res?.skipped_questions) ? res.skipped_questions : [];
 
       if (skipped.length > 0) {
+        if (freshUpdatedAt) {
+          host.updateServerUpdatedAt?.(currentAsm.id, freshUpdatedAt);
+        }
         const skippedIndices = new Set<number>(skipped.map((s) => s.index));
         if (!host.isDestroyed() && Array.isArray(res?.data?.questions)) {
           host.reconcileServerQuestionIds(currentAsm.id, res.data.questions, skippedIndices);
@@ -218,4 +242,61 @@ export function runSaveAssessmentEditor(
       host.onToast({ text: msg, type: 'error' });
     }
   });
+}
+
+export function runSaveAssessmentEditor(
+  api: AssessmentStudioService,
+  draftService: AssessmentDraftService,
+  host: EditorPersistenceHost
+): void {
+  if (host.isSaving() || !host.activeAssessment()) return;
+  host.setPendingAutoPersistAsm?.(null);
+
+  if (host.editingQuestionId() || host.hasUnsavedComposerInput()) {
+    if (!host.saveQuestionWithoutPersist()) return;
+  }
+  const currentAsm = host.activeAssessment();
+  if (!currentAsm) return;
+
+  host.clearTransientOverlays();
+  host.setEditorError(null);
+
+  const isAr = host.isArabic();
+  const validation = api.validateAssessmentBeforeSave(currentAsm, isAr);
+  if (validation) {
+    host.setEditorError(validation.error);
+    host.setEditorActiveTab(validation.tab);
+    host.onToast({ text: validation.error, type: 'error' });
+    return;
+  }
+
+  // Wait for any in-flight background autoPersist PATCH to settle so we capture its fresh
+  // updatedAt & server question IDs instead of racing our own request into an HTTP 409.
+  const inFlightSub = host.getAutoPersistSub();
+  if (inFlightSub && !inFlightSub.closed && host.setOnAutoPersistSettled) {
+    host.setSaving(true);
+    host.setOnAutoPersistSettled((result) => {
+      if (host.isDestroyed()) {
+        host.setSaving(false);
+        return;
+      }
+      if (!result.ok && result.status === 409) {
+        host.setSaving(false);
+        const msg = api.extractHttpError(
+          result.error,
+          isAr
+            ? 'تم حفظ تعديل أحدث لهذا الاختبار بالفعل. يرجى تحديث النافذة قبل الحفظ لتجنب فقدان التعديلات الأحدث.'
+            : 'A newer version of this assessment was saved. Please refresh before saving.',
+          isAr
+        );
+        host.setEditorError(msg);
+        host.onToast({ text: msg, type: 'error' });
+        return;
+      }
+      executeManualSavePatch(api, draftService, host);
+    });
+    return;
+  }
+
+  executeManualSavePatch(api, draftService, host);
 }

@@ -45,6 +45,7 @@ export class AiExtractionStagingReviewComponent {
   readonly removeAcceptedAnswerRequested = output<{ question: IStagedQuestion; index: number }>();
   readonly acceptedAnswerChanged = output<{ question: IStagedQuestion; index: number; value: string }>();
   readonly openManualSlicerRequested = output<IStagedQuestion>();
+  readonly openOptionSlicerRequested = output<{ question: IStagedQuestion; index: number }>();
   readonly removeCroppedImageRequested = output<IStagedQuestion>();
   readonly undoToOriginalRequested = output<IStagedQuestion>();
   readonly imagePreviewRequested = output<string>();
@@ -97,6 +98,16 @@ export class AiExtractionStagingReviewComponent {
     if (curOpts.length !== snapOpts.length) return true;
     for (let i = 0; i < curOpts.length; i++) {
       if ((curOpts[i] || '') !== (snapOpts[i] || '')) return true;
+    }
+    const curOptUrls = q.option_image_urls || [];
+    const curOptPrevs = q.localOptionCropPreviewUrls || [];
+    const snapOptUrls = snap.option_image_urls || [];
+    const snapOptPrevs = snap.localOptionCropPreviewUrls || [];
+    const maxOptImgLen = Math.max(curOptUrls.length, curOptPrevs.length, snapOptUrls.length, snapOptPrevs.length);
+    for (let i = 0; i < maxOptImgLen; i++) {
+      if ((curOptUrls[i] || curOptPrevs[i] || null) !== (snapOptUrls[i] || snapOptPrevs[i] || null)) {
+        return true;
+      }
     }
 
     if (q.type === 'INPUT_TEXT' || snap.type === 'INPUT_TEXT') {

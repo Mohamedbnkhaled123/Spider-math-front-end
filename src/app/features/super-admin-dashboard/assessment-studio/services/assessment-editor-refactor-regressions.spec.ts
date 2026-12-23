@@ -1,13 +1,25 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { Subject } from 'rxjs';
+import { Subject, Subscription } from 'rxjs';
+import { IStagedQuestion } from '@core/models';
+import { AssessmentDraftService } from '../../../../core/offline-db/assessment-draft.service';
 import { AssessmentItem } from '../assessment-studio.models';
+import { AssessmentStudioService } from './assessment-studio.service';
+import { AiExtractionApiService } from '../ai-question-extraction-modal/services/ai-extraction-api.service';
 import {
+  AutoPersistSettledResult,
   EditorPersistenceHost,
   runAutoPersistAssessment,
   runSaveAssessmentEditor
 } from './assessment-editor-persistence.helper';
+import { applyOptionSliceResultToStaged, restoreStagedQuestionSnapshot } from '../ai-question-extraction-modal/services/ai-extraction-media-cache.helper';
+import { AiExtractionStagingReviewComponent } from '../ai-question-extraction-modal/ai-extraction-staging-review/ai-extraction-staging-review.component';
+import { AiExtractionWizardStore } from '../ai-question-extraction-modal/services/ai-extraction-wizard.store';
+import { runInsertSelectedQuestionsFlow } from '../ai-question-extraction-modal/services/ai-extraction-runner.helper';
+import { AdminQuestionComposerComponent } from '../../shared/admin-question-composer/admin-question-composer.component';
+import { AssessmentStudioCatalogStore } from './assessment-studio-catalog.store';
+import { SwrCacheService } from '../../../../core/services/swr-cache.service';
 import { reconcileQuestionsWithServerIds } from './assessment-editor-questions.util';
 import { validateAssessmentBeforeSaveHelper } from './assessment-studio-validators.helper';
 import {
@@ -304,5 +316,317 @@ describe('God-file refactor regression guards', () => {
     expect(deleteDraftSpy).not.toHaveBeenCalled();
     expect(errorSpy).toHaveBeenCalled();
     expect(toastSpy).toHaveBeenCalledWith(jasmine.objectContaining({ type: 'warning' }));
+  });
+
+  it('waits for in-flight autoPersist PATCH before manual save and uses fresh updatedAt to prevent self-409', () => {
+    const autoPersist$ = new Subject<Record<string, unknown>>();
+    const manualSave$ = new Subject<Record<string, unknown>>();
+    let liveAsm: AssessmentItem = { ...createSampleAssessment(), updatedAt: '2026-12-23T10:00:00.000Z' };
+    const sentPayloads: Array<{ isExplicit: boolean; expected: unknown }> = [];
+    let currentSub: Subscription | null = null;
+    let settledCb: ((r: AutoPersistSettledResult) => void) | null = null;
+    const savedSuccessSpy = jasmine.createSpy('onSavedSuccess');
+    const closeSpy = jasmine.createSpy('closeEditor');
+
+    const apiStub = {
+      validateAssessmentBeforeSave: () => null,
+      buildUpdatePayload: (a: AssessmentItem) => ({ expected_updated_at: a.updatedAt, questions: a.questions }),
+      patchAssessment: (_id: string, payload: Record<string, unknown>, isExplicit: boolean) => {
+        sentPayloads.push({ isExplicit, expected: payload['expected_updated_at'] });
+        return isExplicit ? manualSave$.asObservable() : autoPersist$.asObservable();
+      },
+      invalidateAllCaches: () => {},
+      mapDocToAssessmentItem: (doc: { updatedAt?: string }) => ({ ...liveAsm, updatedAt: doc.updatedAt })
+    } as unknown as AssessmentStudioService;
+    const draftStub = {
+      lastSavedTimestamp: { set: () => {} },
+      deleteDraft: () => Promise.resolve()
+    } as unknown as AssessmentDraftService;
+
+    const host: EditorPersistenceHost = {
+      isDestroyed: () => false,
+      isArabic: () => true,
+      isSaving: () => false,
+      setSaving: () => {},
+      setClosingFromExplicitSave: () => {},
+      activeAssessment: () => liveAsm,
+      autoRegradeWarning: () => false,
+      hasUnsavedComposerInput: () => false,
+      editingQuestionId: () => null,
+      saveQuestionWithoutPersist: () => true,
+      clearTransientOverlays: () => {},
+      setEditorError: () => {},
+      setEditorActiveTab: () => {},
+      closeEditor: closeSpy,
+      reconcileServerQuestionIds: () => {},
+      updateServerUpdatedAt: (_id, updatedAt) => {
+        liveAsm = { ...liveAsm, updatedAt };
+      },
+      onToast: () => {},
+      onSavedSuccess: savedSuccessSpy,
+      getAutoPersistSub: () => currentSub,
+      setAutoPersistSub: (sub) => (currentSub = sub),
+      getOnAutoPersistSettled: () => settledCb,
+      setOnAutoPersistSettled: (cb) => (settledCb = cb)
+    };
+
+    runAutoPersistAssessment(apiStub, draftStub, host, liveAsm);
+    expect(sentPayloads.length).toBe(1);
+
+    // Clicking Save Changes while autoPersist is still in flight MUST NOT unsubscribe or send stale T0
+    runSaveAssessmentEditor(apiStub, draftStub, host);
+    expect(currentSub!.closed).toBeFalse();
+    expect(sentPayloads.length).toBe(1);
+
+    // Server finishes autoPersist and bumps updatedAt to T1
+    autoPersist$.next({ data: { _id: liveAsm.id, updatedAt: '2026-12-23T10:00:08.000Z', questions: [{ _id: 'srv_q1' }] } });
+    autoPersist$.complete();
+
+    // Manual save fires right after with fresh T1 updatedAt (no self-409!)
+    expect(sentPayloads.length).toBe(2);
+    expect(sentPayloads[1]).toEqual({ isExplicit: true, expected: '2026-12-23T10:00:08.000Z' });
+
+    manualSave$.next({ data: { _id: liveAsm.id, updatedAt: '2026-12-23T10:00:09.000Z', questions: [{ _id: 'srv_q1' }] } });
+    manualSave$.complete();
+    expect(closeSpy).toHaveBeenCalled();
+    expect(savedSuccessSpy).toHaveBeenCalled();
+  });
+
+  it('aborts manual save with 409 error when in-flight autoPersist hits a real conflict from another device', () => {
+    const autoPersist$ = new Subject<Record<string, unknown>>();
+    let currentSub: Subscription | null = null;
+    let settledCb: ((r: AutoPersistSettledResult) => void) | null = null;
+    const errorSpy = jasmine.createSpy('setEditorError');
+    const patchCalls: boolean[] = [];
+
+    const apiStub = {
+      validateAssessmentBeforeSave: () => null,
+      buildUpdatePayload: () => ({ title_ar: 'اختبار' }),
+      patchAssessment: (_id: string, _payload: Record<string, unknown>, isExplicit: boolean) => {
+        patchCalls.push(isExplicit);
+        return autoPersist$.asObservable();
+      },
+      extractHttpError: (_err: unknown, fallback: string) => fallback
+    } as unknown as AssessmentStudioService;
+    const draftStub = {
+      lastSavedTimestamp: { set: () => {} },
+      deleteDraft: () => Promise.resolve()
+    } as unknown as AssessmentDraftService;
+
+    const host: EditorPersistenceHost = {
+      isDestroyed: () => false,
+      isArabic: () => true,
+      isSaving: () => false,
+      setSaving: () => {},
+      setClosingFromExplicitSave: () => {},
+      activeAssessment: () => createSampleAssessment(),
+      autoRegradeWarning: () => false,
+      hasUnsavedComposerInput: () => false,
+      editingQuestionId: () => null,
+      saveQuestionWithoutPersist: () => true,
+      clearTransientOverlays: () => {},
+      setEditorError: errorSpy,
+      setEditorActiveTab: () => {},
+      closeEditor: () => {},
+      reconcileServerQuestionIds: () => {},
+      onToast: () => {},
+      onSavedSuccess: () => {},
+      getAutoPersistSub: () => currentSub,
+      setAutoPersistSub: (sub) => (currentSub = sub),
+      getOnAutoPersistSettled: () => settledCb,
+      setOnAutoPersistSettled: (cb) => (settledCb = cb)
+    };
+
+    runAutoPersistAssessment(apiStub, draftStub, host, createSampleAssessment());
+    runSaveAssessmentEditor(apiStub, draftStub, host);
+    autoPersist$.error({ status: 409 });
+
+    expect(patchCalls).toEqual([false]);
+    expect(errorSpy).toHaveBeenCalled();
+  });
+
+  it('updates open editor updatedAt after partial save so fixing a skipped question does not trigger 409', () => {
+    const asm = createSampleAssessment();
+    asm.updatedAt = '2026-12-23T10:00:00.000Z';
+    const response$ = new Subject<Record<string, unknown>>();
+    const updateUpdatedAtSpy = jasmine.createSpy('updateServerUpdatedAt');
+    const apiStub = {
+      validateAssessmentBeforeSave: () => null,
+      buildUpdatePayload: () => ({ title_ar: asm.titleAr }),
+      patchAssessment: () => response$.asObservable(),
+      invalidateAllCaches: () => {},
+      mapDocToAssessmentItem: (d: { updatedAt?: string }) => ({ ...asm, updatedAt: d.updatedAt, questions: [asm.questions[0]] })
+    } as unknown as AssessmentStudioService;
+    const host: EditorPersistenceHost = {
+      isDestroyed: () => false,
+      isArabic: () => true,
+      isSaving: () => false,
+      setSaving: () => {},
+      setClosingFromExplicitSave: () => {},
+      activeAssessment: () => asm,
+      autoRegradeWarning: () => false,
+      hasUnsavedComposerInput: () => false,
+      editingQuestionId: () => null,
+      saveQuestionWithoutPersist: () => true,
+      clearTransientOverlays: () => {},
+      setEditorError: () => {},
+      setEditorActiveTab: () => {},
+      closeEditor: () => {},
+      reconcileServerQuestionIds: () => {},
+      updateServerUpdatedAt: updateUpdatedAtSpy,
+      onToast: () => {},
+      onSavedSuccess: () => {},
+      getAutoPersistSub: () => null,
+      setAutoPersistSub: () => {}
+    };
+
+    runSaveAssessmentEditor(apiStub, { deleteDraft: () => Promise.resolve() } as unknown as AssessmentDraftService, host);
+    response$.next({
+      success: true,
+      data: { _id: asm.id, updatedAt: '2026-12-23T10:05:00.000Z', questions: [{ _id: 'srv_1' }] },
+      skipped_questions: [{ index: 1, order: 2, reason: 'invalid' }],
+      saved_questions_count: 1
+    });
+    response$.complete();
+
+    expect(updateUpdatedAtSpy).toHaveBeenCalledWith(asm.id, '2026-12-23T10:05:00.000Z');
+  });
+
+  it('always fetches assessments from server in AssessmentStudioCatalogStore even with warm cache', () => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting(), AssessmentStudioCatalogStore]
+    });
+    const catalogStore = TestBed.inject(AssessmentStudioCatalogStore);
+    const studioService = TestBed.inject(AssessmentStudioService);
+    const swrCache = TestBed.inject(SwrCacheService);
+    const staleAsm = { ...createSampleAssessment(), titleAr: 'قديم من الكاش' };
+    swrCache.set('admin_asm_EGYPTIAN_SEC_3_TERM_1', [staleAsm]);
+
+    const fetchSpy = spyOn(studioService, 'fetchAssessments').and.callFake(() => {
+      const s = new Subject<{ success: boolean; data: Record<string, unknown>[] }>();
+      setTimeout(() => {
+        s.next({
+          success: true,
+          data: [{ _id: 'srv_fresh', title_ar: 'جديد من السيرفر', curriculum: 'EGYPTIAN', grade_level: 'SEC_3', academic_term: 'TERM_1', questions: [] }]
+        });
+        s.complete();
+      }, 0);
+      return s.asObservable();
+    });
+
+    catalogStore.selectedCurriculum.set('EGYPTIAN');
+    catalogStore.selectedGrade.set('SEC_3');
+    catalogStore.selectedTerm.set('TERM_1');
+    catalogStore.loadAssessments(false);
+
+    expect(fetchSpy).toHaveBeenCalledWith('EGYPTIAN', 'SEC_3', 'TERM_1');
+  });
+
+  it('keeps image preview, crop button, and delete visible when hideQuestionImageInput is enabled on an imaged question', () => {
+    TestBed.configureTestingModule({
+      imports: [AdminQuestionComposerComponent]
+    });
+    const fixture = TestBed.createComponent(AdminQuestionComposerComponent);
+    fixture.componentRef.setInput('hideQuestionImageInput', true);
+    fixture.componentRef.setInput('cachedFilePageNumber', 4);
+    fixture.componentRef.setInput('draft', {
+      type: 'MCQ',
+      textAr: 'سؤال مع صورة',
+      imageUrl: 'https://res.cloudinary.com/demo/image/upload/spider-math-questions/q1.webp',
+      options: ['1', '2', '3', '4'],
+      correctIndex: 0,
+      acceptedAnswers: [''],
+      points: 2,
+      moduleIndex: 1,
+      youtubeUrl: '',
+      solutionType: 'VIDEO'
+    });
+    fixture.detectChanges();
+
+    const section = fixture.nativeElement.querySelector('[data-testid="composer-image-section"]') as HTMLElement;
+    const uploaderWrap = fixture.nativeElement.querySelector('[data-testid="composer-image-uploader-wrap"]') as HTMLElement;
+    const cropBtn = fixture.nativeElement.querySelector('[data-testid="composer-question-image-crop-btn"]') as HTMLElement;
+    expect(section.style.display).not.toBe('none');
+    expect(uploaderWrap.style.display).toBe('none');
+    expect(cropBtn).not.toBeNull();
+  });
+
+  it('renders crop button for auto-cropped MCQ option images, applies option slice, and triggers upload on insert', async () => {
+    TestBed.configureTestingModule({
+      imports: [AiExtractionStagingReviewComponent],
+      providers: [provideHttpClient(), provideHttpClientTesting(), AiExtractionWizardStore]
+    });
+    const fixture = TestBed.createComponent(AiExtractionStagingReviewComponent);
+    const store = fixture.debugElement.injector.get(AiExtractionWizardStore);
+    const stagedQ: IStagedQuestion = {
+      id: 'st_opt_1',
+      checked: true,
+      question_text: 'Choose graph',
+      type: 'MCQ',
+      options: ['', '', '', ''],
+      localOptionCropPreviewUrls: ['data:image/webp;base64,OPT_A', null, null, null],
+      correct_option_index: 0,
+      points: 2,
+      has_geometry_diagram: false,
+      originalSnapshot: {
+        type: 'MCQ',
+        question_text: 'Choose graph',
+        options: ['', '', '', ''],
+        localOptionCropPreviewUrls: ['data:image/webp;base64,OPT_A', null, null, null],
+        correct_option_index: 0,
+        points: 2,
+        has_geometry_diagram: false
+      }
+    };
+    store.stagedQuestions.set([stagedQ]);
+    fixture.detectChanges();
+
+    let emittedPayload: { question: IStagedQuestion; index: number } | null = null;
+    fixture.componentInstance.openOptionSlicerRequested.subscribe((ev) => (emittedPayload = ev));
+    const optCropBtn = fixture.nativeElement.querySelector('[data-testid="staged-option-image-crop-btn"]') as HTMLButtonElement;
+    expect(optCropBtn).not.toBeNull();
+    optCropBtn.click();
+    expect(emittedPayload!.index).toBe(0);
+
+    const slicedBlob = new Blob(['opt'], { type: 'image/webp' });
+    const updatedList = applyOptionSliceResultToStaged([stagedQ], 'st_opt_1', 0, {
+      imageUrl: 'data:image/webp;base64,NEW_A',
+      blob: slicedBlob,
+      dataUrl: 'data:image/webp;base64,NEW_A',
+      sizeKb: 10,
+      width: 100,
+      height: 80,
+      box_2d: [10, 20, 30, 40]
+    });
+    expect(fixture.componentInstance.isQuestionModified(updatedList[0])).toBeTrue();
+    const restored = restoreStagedQuestionSnapshot(updatedList, 'st_opt_1');
+    expect(restored.updated[0].localOptionCropPreviewUrls?.[0]).toBe('data:image/webp;base64,OPT_A');
+
+    // Verify runInsertSelectedQuestionsFlow calls prepareQuestionsForInsertion for option-only crops
+    const prepareSpy = jasmine.createSpy('prepareQuestionsForInsertion').and.resolveTo([]);
+    const syncSpy = jasmine.createSpy('buildFinalQuestionsSync').and.returnValue([]);
+    store.stagedQuestions.set(updatedList);
+    await runInsertSelectedQuestionsFlow({
+      store,
+      extractionApi: {
+        prepareQuestionsForInsertion: prepareSpy,
+        buildFinalQuestionsSync: syncSpy
+      } as unknown as AiExtractionApiService,
+      isArabic: () => true,
+      curriculum: () => 'EGYPTIAN',
+      gradeLevel: () => 'SEC_3',
+      isMultiModule: () => false,
+      getPdfViewer: () => undefined,
+      cachePageCanvas: () => {},
+      setCanvasPageNumber: () => {},
+      persistPage: () => {},
+      emitFileSession: () => {},
+      persistState: () => {},
+      useFileForManualSlicing: () => {},
+      emitQuestionsExtracted: () => {},
+      closeModal: () => {}
+    });
+    expect(prepareSpy).toHaveBeenCalled();
+    expect(syncSpy).not.toHaveBeenCalled();
   });
 });

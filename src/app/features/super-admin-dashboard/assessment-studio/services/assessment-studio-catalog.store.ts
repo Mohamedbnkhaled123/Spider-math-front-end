@@ -21,6 +21,7 @@ import {
   validateCreateAssessmentSettings
 } from '../assessment-studio-drafts.helper';
 import { AssessmentStudioService } from './assessment-studio.service';
+import { isLocalDraftNewerThanServer } from './assessment-editor-questions.util';
 
 export interface AssessmentCatalogCallbacks {
   onToast: (toast: { text: string; type: 'success' | 'warning' | 'error' }) => void;
@@ -251,23 +252,7 @@ export class AssessmentStudioCatalogStore {
     this.assessmentsFetchSub?.unsubscribe();
     const generation = ++this.assessmentsLoadGeneration;
 
-    if (!forceRefresh) {
-      const freshCached = this.studioService.getCachedAssessments(curr, gr, tm, 60_000);
-      if (freshCached) {
-        this.assessmentsList.set(freshCached);
-        this.isLoading.set(false);
-        return;
-      }
-      const staleCached = this.studioService.getCachedAssessments(curr, gr, tm, 24 * 60 * 60 * 1000);
-      if (staleCached && staleCached.length > 0) {
-        this.assessmentsList.set(staleCached);
-        this.isLoading.set(false);
-      } else {
-        this.isLoading.set(true);
-      }
-    } else {
-      this.isLoading.set(true);
-    }
+    this.isLoading.set(true);
 
     this.assessmentsFetchSub = this.studioService.fetchAssessments(curr, gr, tm).subscribe({
       next: (res) => {
@@ -278,9 +263,13 @@ export class AssessmentStudioCatalogStore {
           .map((a: any) => this.studioService.mapDocToAssessmentItem(a))
           .map((item: AssessmentItem) => {
             const localDraft = this.draftService.getDraftSync(item.id);
-            return localDraft?.questions?.length
-              ? this.studioService.applyDraftToAssessmentItem(item, localDraft)
-              : item;
+            if (localDraft?.questions?.length) {
+              if (isLocalDraftNewerThanServer(localDraft, item.updatedAt)) {
+                return this.studioService.applyDraftToAssessmentItem(item, localDraft);
+              }
+              this.draftService.deleteDraft(item.id).catch(() => {});
+            }
+            return item;
           });
         this.assessmentsList.set(items);
         this.studioService.setCachedAssessments(curr, gr, tm, items);
@@ -289,9 +278,8 @@ export class AssessmentStudioCatalogStore {
       error: () => {
         if (generation !== this.assessmentsLoadGeneration) return;
         this.isLoading.set(false);
-        if (!this.studioService.getCachedAssessments(curr, gr, tm, 24 * 60 * 60 * 1000)) {
-          this.assessmentsList.set([]);
-        }
+        const fallback = this.studioService.getCachedAssessments(curr, gr, tm, 24 * 60 * 60 * 1000);
+        this.assessmentsList.set(fallback || []);
       }
     });
   }
@@ -468,10 +456,15 @@ export class AssessmentStudioCatalogStore {
       `${actionText} "${item.titleAr}"؟`,
       () => {
         this.studioService.patchAssessment(item.id, { is_published: nextState }).subscribe({
-          next: () => {
+          next: (res) => {
             this.studioService.invalidateAllCaches();
+            const freshUpdatedAt = res?.data?.updatedAt
+              ? new Date(res.data.updatedAt).toISOString()
+              : item.updatedAt;
             this.assessmentsList.update((list) =>
-              list.map((a) => (a.id === item.id ? { ...a, isPublished: nextState } : a))
+              list.map((a) =>
+                a.id === item.id ? { ...a, isPublished: nextState, updatedAt: freshUpdatedAt } : a
+              )
             );
             this.cb?.onToast({ text: `تم ${actionText} الامتحان`, type: 'success' });
           },
@@ -507,6 +500,12 @@ export class AssessmentStudioCatalogStore {
     );
     this.studioService.toggleFree(item.id).subscribe({
       next: (res) => {
+        const freshUpdatedAt = res?.data?.updatedAt
+          ? new Date(res.data.updatedAt).toISOString()
+          : item.updatedAt;
+        this.assessmentsList.update((list) =>
+          list.map((a) => (a.id === item.id ? { ...a, updatedAt: freshUpdatedAt } : a))
+        );
         const text =
           res?.message ||
           (newStatus
