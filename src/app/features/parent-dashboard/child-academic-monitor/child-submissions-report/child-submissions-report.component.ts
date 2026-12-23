@@ -9,8 +9,8 @@ import {
   signal
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
-import { MathFormulaComponent } from '../../../../shared/components/math-formula/math-formula.component';
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
 import { pickLocalizedLabel } from '../../../../core/utils/bilingual-display.util';
 import { isYoutubeCommunityPost } from '../../../../core/utils/youtube-url.util';
@@ -24,7 +24,7 @@ import {
 @Component({
   selector: 'app-child-submissions-report',
   standalone: true,
-  imports: [CommonModule, AppIconComponent, MathFormulaComponent],
+  imports: [CommonModule, RouterLink, AppIconComponent],
   templateUrl: './child-submissions-report.component.html',
   styleUrl: './child-submissions-report.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -44,7 +44,6 @@ export class ChildSubmissionsReportComponent {
   readonly isGroupedByUnit = signal<boolean>(false);
 
   readonly expandedSubmissionIds = signal<Set<string>>(new Set<string>());
-  readonly selectedReviewSubmission = signal<ChildSubmissionSummary | null>(null);
 
   private lastChildId = '';
 
@@ -56,7 +55,6 @@ export class ChildSubmissionsReportComponent {
         this.selectedCategoryFilter.set('ALL');
         this.selectedUnitFilter.set('ALL');
         this.expandedSubmissionIds.set(new Set<string>());
-        this.selectedReviewSubmission.set(null);
       }
     });
   }
@@ -75,14 +73,6 @@ export class ChildSubmissionsReportComponent {
 
   isSubmissionExpanded(submissionId: string): boolean {
     return this.expandedSubmissionIds().has(submissionId);
-  }
-
-  openSubmissionReviewModal(sub: ChildSubmissionSummary): void {
-    this.selectedReviewSubmission.set(sub);
-  }
-
-  closeSubmissionReviewModal(): void {
-    this.selectedReviewSubmission.set(null);
   }
 
   setCategoryFilter(category: AssessmentCategoryType): void {

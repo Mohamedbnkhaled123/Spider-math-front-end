@@ -27,6 +27,8 @@ export interface ChildUnitWatchMetric {
   watchPercentage: number;
   completedLectures: number;
   totalLectures: number;
+  totalQuizzes?: number;
+  accessScope?: string | null;
   subscriptionExpiresAt: string;
   subscriptionExpiresAtIso?: string;
   isExpired: boolean;

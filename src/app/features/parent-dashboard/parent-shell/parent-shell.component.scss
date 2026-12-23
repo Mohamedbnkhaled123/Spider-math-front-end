@@ -11,17 +11,15 @@
 }
 
 .active-child-workspace {
-  animation: childCrossFade 200ms ease-out forwards;
+  animation: childCrossFade 200ms ease-out;
 }
 
 @keyframes childCrossFade {
   0% {
     opacity: 0;
-    transform: translateY(6px);
   }
   100% {
     opacity: 1;
-    transform: translateY(0);
   }
 }
 

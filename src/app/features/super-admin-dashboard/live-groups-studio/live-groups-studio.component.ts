@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { catchError, forkJoin, map, of } from 'rxjs';
 import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.component';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
 import { CurriculumCode } from '../../../core/constants/curriculum-tree.constant';
@@ -70,7 +71,8 @@ export class LiveGroupsStudioComponent implements OnInit {
   // Add Member Modal State
   readonly isAddMemberModalOpen = signal<boolean>(false);
   readonly addMemberSearch = signal<string>('');
-  readonly addMemberStudentId = signal<string>('');
+  readonly addMemberStudentIds = signal<string[]>([]);
+  readonly addMemberShowAllGrades = signal<boolean>(false);
   readonly addMemberStartDate = signal<string>(getTodayDateKey());
   readonly addMemberDurationDays = signal<number>(30);
 
@@ -112,9 +114,16 @@ export class LiveGroupsStudioComponent implements OnInit {
   readonly eligibleStudentsToAdd = computed<StudentAdminSummary[]>(() => {
     const group = this.selectedGroup();
     const existingIds = new Set((group?.members || []).map((m) => m.studentId));
+    const showAll = this.addMemberShowAllGrades();
     const q = this.addMemberSearch().trim().toLowerCase();
     return this.studentsList()
       .filter((s) => s.role !== 'PARENT' && !s.isArchived && !existingIds.has(s.id))
+      .filter((s) => {
+        if (showAll || !group) return true;
+        const matchesGrade = !group.gradeLevel || s.gradeLevel === group.gradeLevel;
+        const matchesCurr = !group.curriculum || !s.curriculum || s.curriculum === group.curriculum;
+        return matchesGrade && matchesCurr;
+      })
       .filter((s) => {
         if (!q) return true;
         return (
@@ -123,7 +132,7 @@ export class LiveGroupsStudioComponent implements OnInit {
           (s.phone || '').toLowerCase().includes(q)
         );
       })
-      .slice(0, 60);
+      .slice(0, 200);
   });
 
   readonly transferTargetGroups = computed<LiveGroupAdminItem[]>(() => {
@@ -250,18 +259,36 @@ export class LiveGroupsStudioComponent implements OnInit {
 
   openAddMemberModal(): void {
     this.addMemberSearch.set('');
-    this.addMemberStudentId.set('');
+    this.addMemberStudentIds.set([]);
+    this.addMemberShowAllGrades.set(false);
     this.addMemberStartDate.set(getTodayDateKey());
     this.addMemberDurationDays.set(30);
     this.isAddMemberModalOpen.set(true);
   }
 
+  toggleAddMemberStudent(studentId: string): void {
+    this.addMemberStudentIds.update((ids) =>
+      ids.includes(studentId) ? ids.filter((id) => id !== studentId) : [...ids, studentId]
+    );
+  }
+
+  selectAllVisibleAddMembers(): void {
+    const visibleIds = this.eligibleStudentsToAdd().map((s) => s.id);
+    this.addMemberStudentIds.update((ids) => Array.from(new Set([...ids, ...visibleIds])));
+  }
+
+  clearSelectedAddMembers(): void {
+    this.addMemberStudentIds.set([]);
+  }
+
   submitAddMember(): void {
     const group = this.selectedGroup();
-    const studentId = this.addMemberStudentId();
-    if (!group || !studentId) {
+    const studentIds = this.addMemberStudentIds();
+    if (!group || studentIds.length === 0) {
       this.toastTriggered.emit({
-        text: this.langService.isArabic() ? 'يرجى اختيار طالب لإضافته.' : 'Please select a student.',
+        text: this.langService.isArabic()
+          ? 'يرجى اختيار طالب واحد على الأقل لإضافته.'
+          : 'Please select at least one student.',
         type: 'warning'
       });
       return;
@@ -278,30 +305,45 @@ export class LiveGroupsStudioComponent implements OnInit {
       return;
     }
 
+    const startDate = this.addMemberStartDate();
     this.isBusy.set(true);
-    this.api
-      .addMember(group.id, {
-        student_id: studentId,
-        subscription_start_date: this.addMemberStartDate(),
-        subscription_duration_days: durationDays
-      })
-      .subscribe({
-        next: () => {
-          this.isBusy.set(false);
-          this.isAddMemberModalOpen.set(false);
-          this.toastTriggered.emit({
-            text: this.langService.isArabic()
-              ? 'تمت إضافة الطالب إلى مجموعة اللايف بنجاح'
-              : 'Student added to live group',
-            type: 'success'
-          });
-          this.loadGroups(group.id);
-        },
-        error: (err) => {
-          this.isBusy.set(false);
-          this.emitError(err, 'تعذر إضافة الطالب إلى المجموعة.');
-        }
-      });
+    forkJoin(
+      studentIds.map((studentId) =>
+        this.api
+          .addMember(group.id, {
+            student_id: studentId,
+            subscription_start_date: startDate,
+            subscription_duration_days: durationDays
+          })
+          .pipe(
+            map(() => true),
+            catchError(() => of(false))
+          )
+      )
+    ).subscribe((results) => {
+      this.isBusy.set(false);
+      const addedCount = results.filter(Boolean).length;
+      const failedCount = results.length - addedCount;
+      if (addedCount > 0) {
+        this.isAddMemberModalOpen.set(false);
+        this.addMemberStudentIds.set([]);
+        this.toastTriggered.emit({
+          text: this.langService.isArabic()
+            ? failedCount > 0
+              ? `تمت إضافة ${addedCount} طالب وتعذرت إضافة ${failedCount}.`
+              : addedCount === 1
+                ? 'تمت إضافة الطالب إلى مجموعة اللايف بنجاح'
+                : `تمت إضافة ${addedCount} طلاب إلى مجموعة اللايف بنجاح`
+            : failedCount > 0
+              ? `Added ${addedCount} student(s); ${failedCount} failed.`
+              : `Added ${addedCount} student(s) to live group`,
+          type: failedCount > 0 ? 'warning' : 'success'
+        });
+        this.loadGroups(group.id);
+      } else {
+        this.emitError(null, 'تعذر إضافة الطلاب إلى المجموعة.');
+      }
+    });
   }
 
   openRenewModal(member: LiveGroupMemberAdminItem): void {

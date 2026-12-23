@@ -31,4 +31,42 @@ describe('EnrolledUnitCardComponent', () => {
     expect(() => fixture.detectChanges()).not.toThrow();
     expect(fixture.nativeElement).toBeTruthy();
   });
+
+  it('should hide watch rate bar and video icon for empty units', () => {
+    fixture.componentRef.setInput('unit', {
+      id: 'u_empty',
+      titleAr: 'وحدة فارغة',
+      titleEn: 'Empty Unit',
+      watchPercentage: 0,
+      completedLectures: 0,
+      totalLectures: 0,
+      totalQuizzes: 0,
+      lectures: []
+    });
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[data-testid="enrolled-unit-watch-rate"]')).toBeNull();
+    expect(el.querySelector('[data-testid="enrolled-unit-lectures-count"]')?.textContent?.trim()).toBe('قريباً');
+  });
+
+  it('should render quiz count without watch rate bar for quiz-only units', () => {
+    fixture.componentRef.setInput('unit', {
+      id: 'u_quiz',
+      titleAr: 'بنك اختبارات',
+      titleEn: 'Quiz Bank',
+      watchPercentage: 0,
+      completedLectures: 0,
+      totalLectures: 0,
+      totalQuizzes: 4,
+      accessScope: 'ASSESSMENTS_ONLY',
+      lectures: []
+    });
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[data-testid="enrolled-unit-watch-rate"]')).toBeNull();
+    expect(el.querySelector('[data-testid="enrolled-unit-assessments-only-badge"]')).toBeTruthy();
+    expect(el.querySelector('[data-testid="enrolled-unit-lectures-count"]')?.textContent).toContain('4');
+  });
 });

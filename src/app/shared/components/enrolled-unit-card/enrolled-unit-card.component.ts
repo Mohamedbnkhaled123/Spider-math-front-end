@@ -61,6 +61,11 @@ export class EnrolledUnitCardComponent {
     const lecCount = Math.max(Number(u.totalLectures) || 0, (u.lectures || []).length);
     return lecCount === 0 && (Number(u.totalQuizzes) || 0) > 0;
   });
+  readonly isEmptyUnit = computed(() => {
+    const u = this.unit();
+    const lecCount = Math.max(Number(u.totalLectures) || 0, (u.lectures || []).length);
+    return lecCount === 0 && (Number(u.totalQuizzes) || 0) === 0;
+  });
   readonly visibleLectures = computed<ReadonlyArray<IEnrolledUnitLectureRow>>(() =>
     (this.unit().lectures || []).slice(0, this.visibleLecturesLimit())
   );

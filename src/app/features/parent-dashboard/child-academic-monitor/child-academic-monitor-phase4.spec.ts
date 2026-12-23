@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
+import { provideRouter } from '@angular/router';
 import { PLATFORM_ID } from '@angular/core';
 import { ChildAcademicMonitorComponent } from './child-academic-monitor.component';
 import { ChildAcademicReport } from './child-academic-monitor.models';
@@ -113,6 +114,7 @@ describe('ChildAcademicMonitor Phase 4 (Parent Insights, Print PDF & Share)', ()
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
+        provideRouter([]),
         { provide: PLATFORM_ID, useValue: 'browser' }
       ]
     }).compileComponents();

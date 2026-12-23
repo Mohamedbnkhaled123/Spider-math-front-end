@@ -6,11 +6,11 @@
   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 pb-4 mb-6 sm:mb-8 border-b border-surface-border">
     <div class="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
       <a
-        [routerLink]="returnToHome() ? '/' : '/student'"
+        [routerLink]="backLink()"
         class="px-3.5 py-1.5 rounded-xl border border-surface-border bg-surface-card hover:border-brand-accent text-xs font-bold text-text-primary transition-all flex items-center gap-1.5 shadow-sm shrink-0"
       >
         <app-icon name="arrow-right" [size]="14" />
-        <span>{{ returnToHome() ? (langService.isArabic() ? 'الرئيسية' : 'Home') : (langService.isArabic() ? 'لوحة الطالب' : 'Dashboard') }}</span>
+        <span>{{ backLabel() }}</span>
       </a>
 
       @if (pickText(feedback().unitTitleAr, feedback().unitTitleEn, 'Course Unit')) {
@@ -105,9 +105,9 @@
           <app-icon name="rotate-ccw" [size]="14" />
           <span>{{ langService.isArabic() ? 'تحديث النتيجة' : 'Refresh Result' }}</span>
         </button>
-        <a [routerLink]="returnToHome() ? '/' : '/student'" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-surface-border bg-surface-bg text-text-primary text-xs font-bold hover:border-brand-accent transition-all">
+        <a [routerLink]="backLink()" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-surface-border bg-surface-bg text-text-primary text-xs font-bold hover:border-brand-accent transition-all">
           <app-icon name="arrow-right" [size]="14" />
-          <span>{{ returnToHome() ? (langService.isArabic() ? 'الرئيسية' : 'Home') : (langService.isArabic() ? 'لوحة الطالب' : 'Dashboard') }}</span>
+          <span>{{ backLabel() }}</span>
         </a>
       </div>
     </div>
@@ -118,9 +118,9 @@
       </div>
       <h2 class="text-lg font-black text-text-primary mb-2">{{ langService.isArabic() ? 'لا يوجد تسليم لهذا الامتحان' : 'No submission found' }}</h2>
       <p class="text-xs text-text-secondary max-w-md mx-auto mb-6 leading-relaxed">{{ loadError() }}</p>
-      <a [routerLink]="returnToHome() ? '/' : '/student'" class="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-gradient-spider text-white text-xs font-bold shadow-md hover:opacity-95 transition-all">
+      <a [routerLink]="backLink()" class="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-gradient-spider text-white text-xs font-bold shadow-md hover:opacity-95 transition-all">
         <app-icon name="arrow-right" [size]="14" />
-        <span>{{ returnToHome() ? (langService.isArabic() ? 'الرئيسية' : 'Home') : (langService.isArabic() ? 'لوحة الطالب' : 'Dashboard') }}</span>
+        <span>{{ backLabel() }}</span>
       </a>
     </div>
   } @else {
@@ -426,11 +426,11 @@
             </p>
             <div class="pt-2">
               <a
-                [routerLink]="returnToHome() ? '/' : '/student'"
+                [routerLink]="backLink()"
                 class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-brand-primary text-white text-xs font-bold hover:bg-brand-primary/90 transition-all shadow-md"
               >
                 <app-icon name="arrow-right" [size]="14" />
-                <span>{{ returnToHome() ? (langService.isArabic() ? 'الرئيسية' : 'Home') : (langService.isArabic() ? 'لوحة الدرجات' : 'Grades') }}</span>
+                <span>{{ isParentViewer() ? backLabel() : (returnToHome() ? (langService.isArabic() ? 'الرئيسية' : 'Home') : (langService.isArabic() ? 'لوحة الدرجات' : 'Grades')) }}</span>
               </a>
             </div>
           </div>
@@ -515,8 +515,8 @@
     [totalScore]="feedback().maxScore"
     [percentage]="scorePercentage()"
     [xpEarned]="earnedXp()"
-    [returnUrl]="returnToHome() ? '/' : '/student'"
-    [returnLabel]="returnToHome() ? (langService.isArabic() ? 'الرئيسية' : 'Home') : (langService.isArabic() ? 'لوحة الطالب' : 'Dashboard')"
+    [returnUrl]="backLink()"
+    [returnLabel]="backLabel()"
     [reviewLabel]="langService.isArabic() ? 'شوف الإجابات' : 'Review Answers'"
     [showReviewButton]="true"
     (closed)="closeCelebration()"

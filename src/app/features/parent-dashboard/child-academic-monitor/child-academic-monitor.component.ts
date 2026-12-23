@@ -31,6 +31,7 @@ import {
   isYoutubeCommunityPost,
   safeYoutubeEmbedUrl
 } from '../../../core/utils/youtube-url.util';
+import { isUnitContentEmpty } from '../../../core/utils/unit-math-art.util';
 
 /**
  * Spider Math Educational Platform (v2.2)
@@ -85,6 +86,8 @@ export class ChildAcademicMonitorComponent implements OnDestroy {
         watchPercentage: u.watchPercentage,
         completedLectures: u.completedLectures,
         totalLectures: u.totalLectures,
+        totalQuizzes: u.totalQuizzes ?? 0,
+        accessScope: u.accessScope ?? null,
         isExpired: u.isExpired,
         lectures: (u.lectures || []).map((lec) => ({
           id: lec.lectureId,
@@ -255,6 +258,8 @@ export class ChildAcademicMonitorComponent implements OnDestroy {
         watchPercentage: u.watchPercentage ?? 0,
         completedLectures: u.completedLectures ?? 0,
         totalLectures: u.totalLectures ?? 0,
+        totalQuizzes: u.totalQuizzes ?? u.quizzes_count ?? u.total_assessments_count ?? 0,
+        accessScope: u.accessScope ?? u.access_scope ?? null,
         subscriptionExpiresAt: '',
         subscriptionExpiresAtIso: undefined,
         isExpired: false,
@@ -437,6 +442,10 @@ export class ChildAcademicMonitorComponent implements OnDestroy {
 
   formatUnitExpiryLabel(_unit: ChildUnitWatchMetric): string {
     return this.langService.isArabic() ? 'اشتراك مفعل' : 'Active Subscription';
+  }
+
+  isUnitEmpty(unit: ChildUnitWatchMetric): boolean {
+    return isUnitContentEmpty(unit);
   }
 
   formatDuration(seconds?: number): string {

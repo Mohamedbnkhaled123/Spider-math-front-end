@@ -279,4 +279,83 @@ describe('LiveGroupsStudioComponent & 15-Second Attendance', () => {
     transferReq.flush({ success: true, data: {} });
     httpMock.expectOne('/api/v1/admin/live-groups').flush(mockGroupsResponse);
   });
+
+  it('should filter eligible students by group grade by default and allow multi-select batch add', () => {
+    fixture.componentRef.setInput('studentsList', [
+      {
+        id: 'stu_s3_a',
+        name: 'عمر 3 ثانوي',
+        haCode: 'HA3001',
+        email: 'a@example.com',
+        curriculum: 'EGYPTIAN',
+        gradeLevel: 'SEC_3',
+        role: 'STUDENT',
+        hasActiveSubscription: true,
+        subscriptionStatus: 'ACTIVE',
+        totalXp: 0,
+        approvedDevices: 1,
+        isLocked: false,
+        isLeaderboardHidden: false
+      },
+      {
+        id: 'stu_s3_b',
+        name: 'منى 3 ثانوي',
+        haCode: 'HA3002',
+        email: 'b@example.com',
+        curriculum: 'EGYPTIAN',
+        gradeLevel: 'SEC_3',
+        role: 'STUDENT',
+        hasActiveSubscription: true,
+        subscriptionStatus: 'ACTIVE',
+        totalXp: 0,
+        approvedDevices: 1,
+        isLocked: false,
+        isLeaderboardHidden: false
+      },
+      {
+        id: 'stu_p1_other',
+        name: 'طفل 1 إعدادي',
+        haCode: 'HA1009',
+        email: 'c@example.com',
+        curriculum: 'EGYPTIAN',
+        gradeLevel: 'PREP_1',
+        role: 'STUDENT',
+        hasActiveSubscription: true,
+        subscriptionStatus: 'ACTIVE',
+        totalXp: 0,
+        approvedDevices: 1,
+        isLocked: false,
+        isLeaderboardHidden: false
+      }
+    ]);
+    fixture.detectChanges();
+
+    component.openAddMemberModal();
+    fixture.detectChanges();
+
+    // Only SEC_3 EGYPTIAN students appear by default (PREP_1 excluded)
+    expect(component.eligibleStudentsToAdd().map((s) => s.id)).toEqual(['stu_s3_a', 'stu_s3_b']);
+
+    // Toggling show-all includes PREP_1 student
+    component.addMemberShowAllGrades.set(true);
+    fixture.detectChanges();
+    expect(component.eligibleStudentsToAdd().length).toBe(3);
+
+    // Back to group grade only, select all, and submit batch add
+    component.addMemberShowAllGrades.set(false);
+    component.selectAllVisibleAddMembers();
+    expect(component.addMemberStudentIds()).toEqual(['stu_s3_a', 'stu_s3_b']);
+
+    component.addMemberStartDate.set('2026-06-15');
+    component.addMemberDurationDays.set(30);
+    component.submitAddMember();
+
+    const addReqs = httpMock.match('/api/v1/admin/live-groups/grp_1/members');
+    expect(addReqs.length).toBe(2);
+    expect(addReqs.map((r) => r.request.body.student_id)).toEqual(['stu_s3_a', 'stu_s3_b']);
+    addReqs.forEach((r) => r.flush({ success: true, data: {} }));
+
+    httpMock.expectOne('/api/v1/admin/live-groups').flush(mockGroupsResponse);
+    expect(component.isAddMemberModalOpen()).toBeFalse();
+  });
 });

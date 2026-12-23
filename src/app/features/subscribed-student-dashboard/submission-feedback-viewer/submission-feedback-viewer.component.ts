@@ -81,6 +81,16 @@ export class SubmissionFeedbackViewerComponent implements OnInit, OnDestroy {
   readonly isQueuedSync = signal<boolean>(false);
   readonly submissionId = signal<string>('');
   readonly returnToHome = computed<boolean>(() => this.route.snapshot.queryParamMap.get('returnToHome') === 'true');
+  readonly isParentViewer = computed<boolean>(() => this.authService.currentUser()?.role === 'PARENT');
+  readonly backLink = computed<string>(() =>
+    this.returnToHome() ? '/' : this.isParentViewer() ? '/parent' : '/student'
+  );
+  readonly backLabel = computed<string>(() => {
+    const isAr = this.langService.isArabic();
+    if (this.returnToHome()) return isAr ? 'الرئيسية' : 'Home';
+    if (this.isParentViewer()) return isAr ? 'بوابة ولي الأمر' : 'Parent Portal';
+    return isAr ? 'لوحة الطالب' : 'Dashboard';
+  });
 
   constructor() {
     registerEscapeKeyHandler(() => this.onEscapePressed());
@@ -167,7 +177,7 @@ export class SubmissionFeedbackViewerComponent implements OnInit, OnDestroy {
   );
 
   readonly canRetake = computed(
-    () => !!this.feedback().canRetake && !!this.feedback().assessmentId
+    () => !this.isParentViewer() && !!this.feedback().canRetake && !!this.feedback().assessmentId
   );
 
   readonly remainingAttempts = computed(() =>
@@ -263,6 +273,9 @@ export class SubmissionFeedbackViewerComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     const id = this.route.snapshot.paramMap.get('id');
     const isQueued = this.route.snapshot.queryParamMap.get('queued') === 'true';
+    if (this.route.snapshot.queryParamMap.get('tab') === 'mistakes') {
+      this.activeReviewTab.set('MISTAKES_ONLY');
+    }
     if (id) {
       this.submissionId.set(id);
       if (isQueued) {
@@ -416,7 +429,7 @@ export class SubmissionFeedbackViewerComponent implements OnInit, OnDestroy {
         this.loadError.set(null);
         this.isLoading.set(false);
 
-        if (!fromCache && this.isPublished() && isPlatformBrowser(this.platformId)) {
+        if (!fromCache && this.isPublished() && !this.isParentViewer() && isPlatformBrowser(this.platformId)) {
           const openTierModal = () => {
             if (this.scorePercentage() >= 70) {
               this.isCelebrationOpen.set(true);
@@ -477,11 +490,7 @@ export class SubmissionFeedbackViewerComponent implements OnInit, OnDestroy {
   onCelebrationReturn(): void {
     this.isCelebrationOpen.set(false);
     this.isEncouragementOpen.set(false);
-    if (this.returnToHome()) {
-      this.router.navigate(['/']);
-    } else {
-      this.router.navigate(['/student']);
-    }
+    this.router.navigate([this.backLink()]);
   }
 
   onCelebrationReviewAnswers(): void {

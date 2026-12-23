@@ -162,6 +162,7 @@
             [isExpanded]="expandedUnitId() === item.card.id"
             [isInteractive]="false"
             [showMathWatermark]="false"
+            [isEmpty]="isUnitEmpty(item.raw)"
             [expiryLabel]="formatUnitExpiryLabel(item.raw)"
             (toggleLectures)="toggleUnitLectures($event)"
           />
