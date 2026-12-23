@@ -302,7 +302,7 @@
     <!-- Responsive Top Action Toolbar (in flex flow so it never overlaps or clips on mobile) -->
     <div
       (click)="$event.stopPropagation()"
-      class="shrink-0 w-full max-w-4xl flex flex-wrap items-center justify-between sm:justify-end gap-2 z-20"
+      class="shrink-0 w-full max-w-4xl flex flex-wrap items-center justify-center gap-2 z-20"
     >
       <div class="flex items-center gap-1.5">
         <div class="flex items-center gap-1 bg-surface-card/95 border border-surface-border rounded-xl px-2 py-1 text-xs text-text-primary shadow-lg backdrop-blur-sm">
@@ -320,27 +320,18 @@
           <app-icon name="rotate-cw" [size]="16" />
         </button>
       </div>
-
-      <!-- Prominent Close / Cancel Button with Icon & Label -->
-      <button
-        type="button"
-        (click)="previewCloseRequested.emit()"
-        class="h-9 px-3 sm:px-3.5 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-bold text-xs flex items-center gap-1.5 shadow-xl transition-all cursor-pointer shrink-0 whitespace-nowrap"
-      >
-        <app-icon name="x" [size]="15" />
-        <span>{{ langService.isArabic() ? 'إغلاق' : 'Close' }}</span>
-      </button>
     </div>
 
-    <!-- Image Viewport -->
+    <!-- Image Viewport (clicking empty area outside the image closes the preview) -->
     <div
-      (click)="$event.stopPropagation()"
-      class="flex-1 min-h-0 w-full max-w-4xl overflow-auto flex items-center justify-center p-1 sm:p-3"
+      data-testid="inspector-lightbox-viewport"
+      class="flex-1 min-h-0 w-full max-w-4xl overflow-auto flex items-center justify-center p-1 sm:p-3 cursor-pointer"
     >
       <img
         [src]="previewUrl"
+        (click)="$event.stopPropagation()"
         [alt]="langService.isArabic() ? 'معاينة حل الطالب' : 'Student Solution Preview'"
-        class="max-w-full max-h-full object-contain transition-transform duration-200 rounded-xl shadow-2xl"
+        class="max-w-full max-h-full object-contain transition-transform duration-200 rounded-xl shadow-2xl cursor-default"
         [style.transform]="'scale(' + previewImageZoom() + ') rotate(' + previewImageRotation() + 'deg)'"
       />
     </div>

@@ -90,4 +90,10 @@ describe('ParentShellComponent', () => {
     component.closeLinkModal();
     expect(component.isLinkModalOpen()).toBeFalse();
   });
+
+  it('should not render supervision badge in parent portal header', () => {
+    const text = (fixture.nativeElement as HTMLElement).textContent || '';
+    expect(text).not.toContain('إشراف: م. هبة عبد الوهاب');
+    expect(text).not.toContain('Supervision: Eng. Heba Abdel-Wahab');
+  });
 });

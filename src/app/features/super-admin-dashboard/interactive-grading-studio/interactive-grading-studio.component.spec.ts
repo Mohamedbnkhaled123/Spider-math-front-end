@@ -433,11 +433,18 @@ describe('InteractiveGradingStudioComponent', () => {
       expect(toolbar).toBeTruthy();
       expect(toolbar?.classList.contains('shrink-0')).toBeTrue();
 
-      // Close button inside toolbar (4th button in toolbar controls)
+      // Close button was removed from toolbar; clicking empty viewport/backdrop closes lightbox
       const allButtons = toolbar?.querySelectorAll('button');
-      const closeBtn = allButtons ? allButtons[allButtons.length - 1] as HTMLButtonElement : null;
-      expect(closeBtn).toBeTruthy();
-      closeBtn?.click();
+      expect(allButtons?.length).toBe(3);
+
+      const previewImg = lightbox?.querySelector('img') as HTMLImageElement | null;
+      expect(previewImg).toBeTruthy();
+      previewImg?.click();
+      expect(component.previewImageUrl()).toBe('https://example.com/solution-essay.jpg');
+
+      const viewport = lightbox?.querySelector('[data-testid="inspector-lightbox-viewport"]') as HTMLElement | null;
+      expect(viewport).toBeTruthy();
+      viewport?.click();
       expect(component.previewImageUrl()).toBeNull();
     });
 
