@@ -11,6 +11,11 @@ import {
   curriculumHasTerms
 } from '../../../core/constants/curriculum-tree.constant';
 import {
+  computeNextWindowTransitionDelayMs,
+  computeServerClockOffsetMs,
+  getAuthoritativeNowMs
+} from '../../../core/utils/exam-time-window.util';
+import {
   EnrolledUnitSummary,
   LeaderboardRankEntry,
   StudentCompletedGradeItem,
@@ -41,6 +46,8 @@ export class StudentOverviewFacadeService implements OnDestroy {
   private gradesSub?: Subscription;
   private leaderboardSub?: Subscription;
   private unitsGeneration = 0;
+  private serverClockOffsetMs: number | null = null;
+  private windowTransitionTimer: ReturnType<typeof setTimeout> | null = null;
 
   readonly selectedTerm = signal<AcademicTermCode>(
     (this.authService.currentUser()?.academic_term as AcademicTermCode) || 'TERM_1'
@@ -122,11 +129,20 @@ export class StudentOverviewFacadeService implements OnDestroy {
     this.landingSub?.unsubscribe();
     this.activeGradesSub?.unsubscribe();
     this.clearTermSubscriptions();
+    this.clearWindowTransitionTimer();
     this.gradesSub?.unsubscribe();
     this.leaderboardSub?.unsubscribe();
   }
 
+  private clearWindowTransitionTimer(): void {
+    if (this.windowTransitionTimer !== null) {
+      clearTimeout(this.windowTransitionTimer);
+      this.windowTransitionTimer = null;
+    }
+  }
+
   private clearTermSubscriptions(): void {
+    this.clearWindowTransitionTimer();
     this.unitsSubs.forEach((sub) => sub.unsubscribe());
     this.unitsSubs = [];
     this.lectureHydrationSubs.forEach((sub) => sub.unsubscribe());
@@ -387,8 +403,16 @@ export class StudentOverviewFacadeService implements OnDestroy {
     }
 
     const fetcher$ = this.http
-      .get<{ success: boolean; data: any }>(`/api/v1/assessments?curriculum=${curr}&gradeLevel=${grade}${termQuery}&limit=30`)
-      .pipe(map((res) => (Array.isArray(res?.data) ? res.data : (res?.data?.assessments || []))));
+      .get<{ success: boolean; serverNow?: string; data: any }>(`/api/v1/assessments?curriculum=${curr}&gradeLevel=${grade}${termQuery}&limit=30`)
+      .pipe(
+        map((res) => {
+          const offset = computeServerClockOffsetMs(res?.serverNow);
+          if (offset !== null) {
+            this.serverClockOffsetMs = offset;
+          }
+          return Array.isArray(res?.data) ? res.data : (res?.data?.assessments || []);
+        })
+      );
 
     const sub = this.swrCache.execute<any[]>(asmsKey, fetcher$, {
       onData: (rawList, fromCache) => {
@@ -398,6 +422,7 @@ export class StudentOverviewFacadeService implements OnDestroy {
         this.processDueQuizzes();
       },
       onError: () => {
+        this.clearWindowTransitionTimer();
         this.rawAssessmentsList.set([]);
         this.dueQuizzes.set([]);
         this.isLoadingQuizzes.set(false);
@@ -410,8 +435,35 @@ export class StudentOverviewFacadeService implements OnDestroy {
   }
 
   processDueQuizzes(): void {
+    const rawList = this.rawAssessmentsList();
     const allSubs = this.allMySubmissions().length > 0 ? this.allMySubmissions() : this.completedGrades();
-    this.dueQuizzes.set(buildDueQuizzesList(this.rawAssessmentsList(), allSubs));
+    const nowMs = getAuthoritativeNowMs(this.serverClockOffsetMs);
+    this.dueQuizzes.set(buildDueQuizzesList(rawList, allSubs, new Date(nowMs)));
+    this.scheduleNextWindowTransition(rawList, nowMs);
+  }
+
+  private scheduleNextWindowTransition(
+    rawList: ReadonlyArray<{
+      available_from?: string | Date | null;
+      availableFrom?: string | Date | null;
+      available_until?: string | Date | null;
+      availableUntil?: string | Date | null;
+    }>,
+    nowMs: number
+  ): void {
+    this.clearWindowTransitionTimer();
+    const delayMs = computeNextWindowTransitionDelayMs(
+      rawList.map((a) => ({
+        availableFrom: a?.available_from ?? a?.availableFrom ?? null,
+        availableUntil: a?.available_until ?? a?.availableUntil ?? null
+      })),
+      nowMs
+    );
+    if (delayMs === null) return;
+    this.windowTransitionTimer = setTimeout(() => {
+      this.windowTransitionTimer = null;
+      this.processDueQuizzes();
+    }, delayMs);
   }
 
   fetchLeaderboard(): void {

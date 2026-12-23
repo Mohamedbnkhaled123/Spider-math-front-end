@@ -79,6 +79,7 @@ export interface UnitAssessmentItem {
 
 export interface UnitWorkspaceData {
   unitId: string;
+  serverNow?: string | null;
   titleAr: string;
   titleEn: string;
   curriculum: string;

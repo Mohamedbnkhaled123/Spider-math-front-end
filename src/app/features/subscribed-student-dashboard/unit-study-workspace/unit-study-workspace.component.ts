@@ -46,6 +46,12 @@ import { LessonLectureItem, UnitWorkspaceData, UnitAssessmentItem } from './unit
 import { IPlaybackProgress } from '../../../shared/components/protected-youtube-player/protected-youtube-player.models';
 import { getUnitMathTheme } from '../../../core/utils/unit-math-art.util';
 import { SwrCacheService } from '../../../core/services/swr-cache.service';
+import {
+  computeNextWindowTransitionDelayMs,
+  computeServerClockOffsetMs,
+  getAuthoritativeNowMs,
+  resolveExamTimeWindowState
+} from '../../../core/utils/exam-time-window.util';
 import { UnitsSubscriptionsService } from '../../../core/services/units-subscriptions.service';
 import { LectureMediaService } from '../../../core/services/lecture-media.service';
 
@@ -96,6 +102,8 @@ export class UnitStudyWorkspaceComponent implements OnInit, OnDestroy {
   private querySub?: Subscription;
   private curriculumSub?: Subscription;
   private playbackTokenSub?: Subscription;
+  private serverClockOffsetMs: number | null = null;
+  private windowTransitionTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly pdfCompleteSubs = new Map<string, Subscription>();
   private readonly acknowledgedPdfLectureIds = new Set<string>();
   fallbackLectureId: string | null = null;
@@ -243,10 +251,50 @@ export class UnitStudyWorkspaceComponent implements OnInit, OnDestroy {
     this.querySub?.unsubscribe();
     this.curriculumSub?.unsubscribe();
     this.playbackTokenSub?.unsubscribe();
+    this.clearWindowTransitionTimer();
     for (const sub of this.pdfCompleteSubs.values()) {
       sub.unsubscribe();
     }
     this.pdfCompleteSubs.clear();
+  }
+
+  private clearWindowTransitionTimer(): void {
+    if (this.windowTransitionTimer !== null) {
+      clearTimeout(this.windowTransitionTimer);
+      this.windowTransitionTimer = null;
+    }
+  }
+
+  private applyLiveTimeWindowStates(workspace: UnitWorkspaceData, nowMs: number): UnitWorkspaceData {
+    if (!workspace.assessments?.length) return workspace;
+    let changed = false;
+    const nextAssessments = workspace.assessments.map((asm) => {
+      if (!asm.studentAttemptStatus || (!asm.availableFrom && !asm.availableUntil)) return asm;
+      const liveState = resolveExamTimeWindowState(asm.availableFrom, asm.availableUntil, nowMs);
+      if (asm.studentAttemptStatus.timeWindowState === liveState) return asm;
+      changed = true;
+      return {
+        ...asm,
+        studentAttemptStatus: {
+          ...asm.studentAttemptStatus,
+          timeWindowState: liveState
+        }
+      };
+    });
+    return changed ? { ...workspace, assessments: nextAssessments } : workspace;
+  }
+
+  private scheduleNextWindowTransition(assessments: ReadonlyArray<UnitAssessmentItem>, nowMs: number): void {
+    this.clearWindowTransitionTimer();
+    const delayMs = computeNextWindowTransitionDelayMs(assessments, nowMs);
+    if (delayMs === null) return;
+    this.windowTransitionTimer = setTimeout(() => {
+      this.windowTransitionTimer = null;
+      const nextNowMs = getAuthoritativeNowMs(this.serverClockOffsetMs);
+      const updated = this.applyLiveTimeWindowStates(this.workspaceData(), nextNowMs);
+      this.workspaceData.set(updated);
+      this.scheduleNextWindowTransition(updated.assessments, nextNowMs);
+    }, delayMs);
   }
 
   loadUnitCurriculum(unitId: string): void {
@@ -264,10 +312,19 @@ export class UnitStudyWorkspaceComponent implements OnInit, OnDestroy {
       .pipe(map((res) => mapUnitWorkspacePayload(res as { success?: boolean; data?: Record<string, unknown> }, targetUnitId)));
 
     this.curriculumSub = this.swrCache.execute<UnitWorkspaceData>(cacheKey, fetcher$, {
-      onData: (workspace, fromCache) => {
+      onData: (rawWorkspace, fromCache) => {
+        if (!fromCache && rawWorkspace.serverNow) {
+          const offset = computeServerClockOffsetMs(rawWorkspace.serverNow);
+          if (offset !== null) {
+            this.serverClockOffsetMs = offset;
+          }
+        }
+        const nowMs = getAuthoritativeNowMs(this.serverClockOffsetMs);
+        const workspace = this.applyLiveTimeWindowStates(rawWorkspace, nowMs);
         const previousSelectedId = this.selectedLectureId();
         const previousLocked = this.isLectureLocked();
         this.workspaceData.set(workspace);
+        this.scheduleNextWindowTransition(workspace.assessments, nowMs);
         this.isLoading.set(false);
         if (workspace.lectures?.length > 0) {
           const queryLecId = this.route.snapshot.queryParams['lectureId'] || this.fallbackLectureId;

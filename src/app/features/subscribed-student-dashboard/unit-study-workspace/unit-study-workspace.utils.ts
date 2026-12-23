@@ -278,6 +278,7 @@ export function mapUnitWorkspacePayload(
   targetUnitId: string
 ): {
   unitId: string;
+  serverNow: string | null;
   titleAr: string;
   titleEn: string;
   curriculum: string;
@@ -306,6 +307,7 @@ export function mapUnitWorkspacePayload(
   const titleAr = String(unit['title_ar'] || '');
   return {
     unitId: String(unit['_id'] || targetUnitId),
+    serverNow: typeof data['serverNow'] === 'string' ? data['serverNow'] : null,
     titleAr,
     titleEn: sanitizeEnglishText(String(unit['title_en'] || ''), titleAr, 'Study Unit'),
     curriculum: String(unit['curriculum'] || 'EGYPTIAN'),
