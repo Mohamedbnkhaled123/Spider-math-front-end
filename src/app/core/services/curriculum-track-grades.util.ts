@@ -184,16 +184,21 @@ export function resolveGradeTitle(
   tracks: ReadonlyArray<ICurriculumTrackItemData>,
   activeGrades: ReadonlyArray<string>
 ): string {
+  const cleanCode = (gradeCode || '').trim();
+  const upperCode = cleanCode.toUpperCase();
   const grades = resolveAvailableGradesForCurriculum(curr, tracks, activeGrades, false);
-  const grade = grades.find((g) => g.code === gradeCode);
+  const grade = grades.find((g) => g.code.trim().toUpperCase() === upperCode);
   if (grade) {
     return isAr ? grade.titleAr : grade.titleEn || grade.titleAr;
   }
   for (const track of tracks) {
-    const match = track.grades?.find((g) => g.code === gradeCode);
+    const match = track.grades?.find((g) => g.code.trim().toUpperCase() === upperCode);
     if (match) {
       return isAr ? match.titleAr : match.titleEn || match.titleAr;
     }
   }
-  return gradeCode;
+  if (upperCode === 'GRADE_CUSTOM' || upperCode.startsWith('CUSTOM_')) {
+    return isAr ? 'صف مخصص' : 'Custom Grade';
+  }
+  return cleanCode;
 }

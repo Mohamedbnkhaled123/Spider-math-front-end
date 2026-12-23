@@ -13,6 +13,7 @@ import { AppIconComponent } from '../../../../shared/components/app-icon/app-ico
 import { XpSourceBreakdownComponent } from '../../../../shared/components/xp-source-breakdown/xp-source-breakdown.component';
 import { StudentAdminInsightsPanelComponent } from './student-admin-insights-panel/student-admin-insights-panel.component';
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
+import { AdminCurriculumCatalogService } from '../../shared/admin-curriculum-catalog.service';
 import {
   IStudentXpBreakdown,
   XpBreakdownService
@@ -37,6 +38,7 @@ import { buildStudentWhatsAppUrl } from '../students-grouping.util';
 export class StudentDetailsModalComponent {
   readonly langService = inject(LangService);
   private readonly xpBreakdownService = inject(XpBreakdownService);
+  private readonly catalog = inject(AdminCurriculumCatalogService);
 
   readonly student = input<StudentAdminSummary | null>(null);
   readonly isUpdatingArchiveStudentId = input<string | null>(null);
@@ -122,7 +124,8 @@ export class StudentDetailsModalComponent {
     return getGradeDisplayLabel(
       student.curriculum,
       student.gradeLevel,
-      this.langService.isArabic()
+      this.langService.isArabic(),
+      this.catalog.curriculaTracks()
     );
   }
 

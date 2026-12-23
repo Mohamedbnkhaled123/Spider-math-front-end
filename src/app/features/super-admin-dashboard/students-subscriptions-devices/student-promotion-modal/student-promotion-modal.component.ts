@@ -376,7 +376,12 @@ export class StudentPromotionModalComponent {
   }
 
   formatGradeLabel(student: StudentAdminSummary): string {
-    return getGradeDisplayLabel(student.curriculum, student.gradeLevel, this.langService.isArabic());
+    return getGradeDisplayLabel(
+      student.curriculum,
+      student.gradeLevel,
+      this.langService.isArabic(),
+      this.curriculumCatalog.curriculaTracks()
+    );
   }
 
   formatTermLabel(student: StudentAdminSummary): string {
@@ -389,6 +394,11 @@ export class StudentPromotionModalComponent {
   }
 
   formatGradeCodeLabel(curriculum: string | null | undefined, gradeCode: string | null | undefined): string {
-    return getGradeDisplayLabel(curriculum, gradeCode, this.langService.isArabic());
+    return getGradeDisplayLabel(
+      curriculum,
+      gradeCode,
+      this.langService.isArabic(),
+      this.curriculumCatalog.curriculaTracks()
+    );
   }
 }

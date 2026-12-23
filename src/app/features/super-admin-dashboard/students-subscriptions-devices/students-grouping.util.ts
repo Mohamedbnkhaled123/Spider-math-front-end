@@ -3,6 +3,7 @@ import {
   CANONICAL_CURRICULUM_TREE,
   INTERNATIONAL_DIVISIONS_DATA
 } from '../../../core/constants/curriculum-tree.constant';
+import { ICurriculumTrack } from '@core/models';
 import {
   ADMIN_GULF_COUNTRIES,
   normalizeCountryCode
@@ -194,7 +195,8 @@ export function buildGradeFilterOptions(
   selectedCurriculum: string,
   isArabic: boolean,
   gulfCountryFilter = 'ALL',
-  intlDivisionFilter = 'ALL'
+  intlDivisionFilter = 'ALL',
+  tracks?: readonly ICurriculumTrack[]
 ): IStudentFilterOption[] {
   const map = new Map<string, { label: string; count: number; order?: number }>();
 
@@ -234,7 +236,7 @@ export function buildGradeFilterOptions(
       existing.count += 1;
     } else {
       map.set(gradeKey, {
-        label: getGradeDisplayLabel(s.curriculum, s.gradeLevel, isArabic),
+        label: getGradeDisplayLabel(s.curriculum, s.gradeLevel, isArabic, tracks),
         count: 1
       });
     }
@@ -311,7 +313,8 @@ export function filterStudentsDirectory(params: {
  */
 export function groupStudentsByCurriculumAndGrade(
   students: StudentAdminSummary[],
-  isArabic: boolean
+  isArabic: boolean,
+  tracks?: readonly ICurriculumTrack[]
 ): IStudentCurriculumGroup[] {
   const curriculumMap = new Map<
     string,
@@ -338,7 +341,7 @@ export function groupStudentsByCurriculumAndGrade(
       ? isArabic
         ? 'حسابات أولياء الأمور'
         : 'Parent Accounts'
-      : getGradeDisplayLabel(student.curriculum, student.gradeLevel, isArabic);
+      : getGradeDisplayLabel(student.curriculum, student.gradeLevel, isArabic, tracks);
 
     let gBucket = cBucket.grades.get(gKey);
     if (!gBucket) {

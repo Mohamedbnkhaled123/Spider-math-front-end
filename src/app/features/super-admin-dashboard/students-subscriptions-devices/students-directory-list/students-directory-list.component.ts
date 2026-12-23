@@ -9,6 +9,7 @@ import {
 import { CommonModule } from '@angular/common';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
+import { AdminCurriculumCatalogService } from '../../shared/admin-curriculum-catalog.service';
 import { StudentAdminSummary } from '../students-subscriptions-devices.models';
 import {
   getCurriculumDisplayLabel,
@@ -29,6 +30,7 @@ import {
 })
 export class StudentsDirectoryListComponent {
   readonly langService = inject(LangService);
+  private readonly catalog = inject(AdminCurriculumCatalogService);
 
   readonly students = input.required<StudentAdminSummary[]>();
   readonly isLoading = input<boolean>(false);
@@ -36,7 +38,11 @@ export class StudentsDirectoryListComponent {
   readonly studentSelected = output<StudentAdminSummary>();
 
   readonly groupedStudents = computed<IStudentCurriculumGroup[]>(() =>
-    groupStudentsByCurriculumAndGrade(this.students(), this.langService.isArabic())
+    groupStudentsByCurriculumAndGrade(
+      this.students(),
+      this.langService.isArabic(),
+      this.catalog.curriculaTracks()
+    )
   );
 
   formatCurriculumLabel(student: StudentAdminSummary): string {
@@ -51,7 +57,8 @@ export class StudentsDirectoryListComponent {
     return getGradeDisplayLabel(
       student.curriculum,
       student.gradeLevel,
-      this.langService.isArabic()
+      this.langService.isArabic(),
+      this.catalog.curriculaTracks()
     );
   }
 }

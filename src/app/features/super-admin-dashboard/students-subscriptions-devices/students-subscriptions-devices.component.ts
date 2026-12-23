@@ -34,6 +34,7 @@ import { StudentAccountModalsComponent } from './student-account-modals/student-
 import { UiReloadStateService } from '../../../core/services/ui-reload-state.service';
 import { ScrollRestorationService } from '../../../core/services/scroll-restoration.service';
 import { AdminUiTriggerService } from '../../../core/services/admin-ui-trigger.service';
+import { AdminCurriculumCatalogService } from '../shared/admin-curriculum-catalog.service';
 import {
   bindStudentsDirectoryReloadState,
   bindStudentsNotificationFocus
@@ -80,6 +81,7 @@ export class StudentsSubscriptionsDevicesComponent implements OnInit {
   private readonly reloadState = inject(UiReloadStateService);
   private readonly scrollRestoration = inject(ScrollRestorationService);
   private readonly adminUiTrigger = inject(AdminUiTriggerService);
+  private readonly catalog = inject(AdminCurriculumCatalogService);
 
   // Inputs
   readonly studentsList = input.required<StudentAdminSummary[]>();
@@ -137,7 +139,8 @@ export class StudentsSubscriptionsDevicesComponent implements OnInit {
       this.selectedCurriculumFilter(),
       this.langService.isArabic(),
       this.selectedGulfCountryFilter(),
-      this.selectedIntlDivisionFilter()
+      this.selectedIntlDivisionFilter(),
+      this.catalog.curriculaTracks()
     )
   );
 

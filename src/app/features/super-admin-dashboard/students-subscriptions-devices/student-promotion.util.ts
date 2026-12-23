@@ -4,6 +4,7 @@ import {
   findGradeByCode,
   INTERNATIONAL_DIVISIONS_DATA
 } from '../../../core/constants/curriculum-tree.constant';
+import { ICurriculumTrack } from '@core/models';
 import {
   PromotionEvaluationResult,
   PromotionMode,
@@ -254,11 +255,32 @@ export function getCurriculumDisplayLabel(curriculumCode: string | null | undefi
 export function getGradeDisplayLabel(
   curriculumCode: string | null | undefined,
   gradeCode: string | null | undefined,
-  isArabic: boolean
+  isArabic: boolean,
+  tracks?: readonly ICurriculumTrack[]
 ): string {
   if (!gradeCode) return '—';
   const effective = normalizePromotionCurriculum(curriculumCode, gradeCode);
   const normGrade = gradeCode.trim().toUpperCase();
+
+  if (tracks && tracks.length > 0) {
+    for (const track of tracks) {
+      if (effective && track.code !== effective) continue;
+      const liveGrade = track.grades.find((g) => g.code.trim().toUpperCase() === normGrade);
+      if (liveGrade) {
+        return isArabic
+          ? liveGrade.shortLabelAr || liveGrade.titleAr
+          : liveGrade.shortLabelEn || liveGrade.titleEn || liveGrade.titleAr;
+      }
+    }
+    for (const track of tracks) {
+      const liveGrade = track.grades.find((g) => g.code.trim().toUpperCase() === normGrade);
+      if (liveGrade) {
+        return isArabic
+          ? liveGrade.shortLabelAr || liveGrade.titleAr
+          : liveGrade.shortLabelEn || liveGrade.titleEn || liveGrade.titleAr;
+      }
+    }
+  }
 
   const meta = findGradeByCode(effective, normGrade);
   if (meta) {
@@ -275,6 +297,9 @@ export function getGradeDisplayLabel(
   if (normGrade === 'SAT_MATH') return isArabic ? 'Digital SAT Math' : 'SAT Math';
   if (normGrade === 'EST_MATH') return isArabic ? 'EST Math' : 'EST Math';
   if (normGrade === 'ACT_MATH') return isArabic ? 'ACT Math' : 'ACT Math';
+  if (normGrade === 'GRADE_CUSTOM' || normGrade.startsWith('CUSTOM_')) {
+    return isArabic ? 'صف مخصص' : 'Custom Grade';
+  }
 
   return gradeCode;
 }

@@ -27,6 +27,8 @@ import {
 } from '../../../core/services/live-attendance.service';
 import { IResolvedDailyMessage } from '../../../core/services/analytics.models';
 import { StudentAnalyticsService } from '../../../core/services/student-analytics.service';
+import { PublicDiscoveryService } from '../../../core/services/public-discovery.service';
+import { resolveGradeTitle } from '../../../core/services/curriculum-track-grades.util';
 import { resolveLocalDailyMessage } from '../../../core/services/public-discovery.defaults';
 import { ViewTransitionService } from '../../../core/services/view-transition.service';
 import { UiReloadStateService } from '../../../core/services/ui-reload-state.service';
@@ -78,6 +80,7 @@ export class StudentOverviewComponent implements OnInit {
   private readonly xpBreakdownService = inject(XpBreakdownService);
   private readonly liveAttendanceService = inject(LiveAttendanceService);
   private readonly studentAnalyticsService = inject(StudentAnalyticsService);
+  private readonly discoveryService = inject(PublicDiscoveryService);
   readonly authService = inject(AuthService);
   readonly langService = inject(LangService);
   readonly confirmDialogService = inject(ConfirmDialogService);
@@ -236,6 +239,18 @@ export class StudentOverviewComponent implements OnInit {
     if (gradeMeta) {
       const gradeTitle = isAr ? (gradeMeta.shortLabelAr || gradeMeta.titleAr) : (gradeMeta.shortLabelEn || gradeMeta.titleEn);
       return `${currTitle} • ${gradeTitle}`;
+    }
+    if (rawGrade) {
+      const dynamicTitle = resolveGradeTitle(
+        effectiveCurr as 'EGYPTIAN' | 'GULF' | 'INTERNATIONAL' | 'AMERICAN',
+        rawGrade,
+        isAr,
+        this.discoveryService.curriculaTracks(),
+        this.discoveryService.activeGrades()
+      );
+      if (dynamicTitle && dynamicTitle.toUpperCase() !== rawGrade) {
+        return `${currTitle} • ${dynamicTitle}`;
+      }
     }
     return currTitle;
   }

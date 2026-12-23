@@ -540,6 +540,7 @@ export class AdminCurriculumCatalogService {
   ): string {
     const clean = (gradeCode || '').trim();
     if (!clean) return '';
+    const upperClean = clean.toUpperCase();
     const normCurr = normalizeCurriculumCode(curriculumRaw);
     const normCountry = normalizeCountryCode(countryRaw);
     if (
@@ -548,23 +549,26 @@ export class AdminCurriculumCatalogService {
     ) {
       const gulfTrack = tracks.find((t) => t.code === 'GULF');
       const liveGulfMatch = resolveGulfGradesFromTrack(gulfTrack, normCountry).find(
-        (g) => g.code === clean
+        (g) => g.code.trim().toUpperCase() === upperClean
       );
       if (liveGulfMatch) {
         return isArabic ? liveGulfMatch.titleAr : liveGulfMatch.titleEn || liveGulfMatch.titleAr;
       }
       const countryData = findGulfCountry(normCountry);
-      const found = countryData?.grades.find((g) => g.code === clean);
+      const found = countryData?.grades.find((g) => g.code.trim().toUpperCase() === upperClean);
       if (found) return isArabic ? found.titleAr : found.titleEn;
     }
     for (const track of tracks) {
       if (normCurr && track.code !== normCurr) continue;
-      const found = track.grades.find((g) => g.code === clean);
+      const found = track.grades.find((g) => g.code.trim().toUpperCase() === upperClean);
       if (found) return isArabic ? found.titleAr : found.titleEn || found.titleAr;
     }
     for (const track of tracks) {
-      const found = track.grades.find((g) => g.code === clean);
+      const found = track.grades.find((g) => g.code.trim().toUpperCase() === upperClean);
       if (found) return isArabic ? found.titleAr : found.titleEn || found.titleAr;
+    }
+    if (upperClean === 'GRADE_CUSTOM' || upperClean.startsWith('CUSTOM_')) {
+      return isArabic ? 'صف مخصص' : 'Custom Grade';
     }
     return clean;
   }
