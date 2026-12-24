@@ -39,6 +39,7 @@ import {
   mergeUploadedQuestionImages,
   readSavedExamQuestionIndex,
   resolveAssessmentStartError,
+  resolveOnlineSubmissionClientError,
   saveExamQuestionIndex
 } from './assessment-submission.helper';
 
@@ -521,8 +522,7 @@ export class AssessmentAttemptViewComponent implements OnInit, OnDestroy {
       const active = this.quizCache.activeQuiz();
       const idempotencyKey = active?.idempotencyKey || this.syncQueue.generateUUIDv4();
       const telemetrySnapshot = this.telemetryTracker.getSnapshot();
-      const record = await this.quizCache.completeQuizLocally();
-      const built = buildAssessmentSubmissionPayload(record, idempotencyKey, isAutoSubmit, telemetrySnapshot);
+      const built = buildAssessmentSubmissionPayload(active, idempotencyKey, isAutoSubmit, telemetrySnapshot);
       const returnToHome = this.route.snapshot.queryParamMap.get('returnToHome') === 'true';
       const navExtras = returnToHome ? { queryParams: { returnToHome: 'true' } } : undefined;
 
@@ -534,6 +534,7 @@ export class AssessmentAttemptViewComponent implements OnInit, OnDestroy {
               built.payload
             )
           );
+          await this.quizCache.completeQuizLocally();
           await this.quizCache.clearQuiz(this.bundle().assessmentId);
           clearSavedExamQuestionIndex(this.bundle().assessmentId);
           clearExamStudyToolsState(`assessment_${this.bundle().assessmentId}`);
@@ -543,10 +544,19 @@ export class AssessmentAttemptViewComponent implements OnInit, OnDestroy {
           this.router.navigate(['/student/submissions', subId, 'feedback'], navExtras);
           return;
         } catch (onlineErr) {
+          const clientRejectionMsg = resolveOnlineSubmissionClientError(
+            onlineErr,
+            this.langService.isArabic()
+          );
+          if (clientRejectionMsg) {
+            this.submissionWarning.set(clientRejectionMsg);
+            return;
+          }
           console.warn('Direct online submission failed, falling back to sync queue:', onlineErr);
         }
       }
 
+      await this.quizCache.completeQuizLocally();
       await this.syncQueue.queueAttempt(
         this.bundle().assessmentId,
         built.mcqAnswers,

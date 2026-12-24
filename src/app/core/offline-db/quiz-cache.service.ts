@@ -253,7 +253,7 @@ export class QuizCacheService implements OnDestroy {
     current.lastSavedAt = Date.now();
     this.activeQuiz.set({ ...current });
 
-    this.scheduleDraftSync();
+    this.scheduleDraftSync(true);
     await this.storage.updateFields(
       current,
       { uploadedImages: current.uploadedImages, lastSavedAt: current.lastSavedAt },
@@ -271,7 +271,7 @@ export class QuizCacheService implements OnDestroy {
     current.lastSavedAt = Date.now();
     this.activeQuiz.set({ ...current });
 
-    this.scheduleDraftSync();
+    this.scheduleDraftSync(true);
     await this.storage.updateFields(
       current,
       { uploadedImages: current.uploadedImages, lastSavedAt: current.lastSavedAt },
@@ -350,21 +350,29 @@ export class QuizCacheService implements OnDestroy {
     }
   }
 
-  private scheduleDraftSync(): void {
+  private dispatchDraftSyncNow(): void {
+    const quiz = this.activeQuiz();
+    if (!quiz || quiz.isCompleted || !quiz.idempotencyKey || navigator.onLine === false) return;
+
+    this.http
+      .patch(
+        `${this.apiBase}/${quiz.assessmentId}/save-draft`,
+        buildDraftSyncPayload(quiz, this.elapsedSeconds())
+      )
+      .pipe(catchError(() => of(null)))
+      .subscribe();
+  }
+
+  private scheduleDraftSync(immediate = false): void {
     if (!isPlatformBrowser(this.platformId) || navigator.onLine === false) return;
     this.clearDraftSyncTimer();
+    if (immediate) {
+      this.dispatchDraftSyncNow();
+      return;
+    }
     this.draftSyncTimerId = setTimeout(() => {
       this.draftSyncTimerId = null;
-      const quiz = this.activeQuiz();
-      if (!quiz || quiz.isCompleted || !quiz.idempotencyKey || navigator.onLine === false) return;
-
-      this.http
-        .patch(
-          `${this.apiBase}/${quiz.assessmentId}/save-draft`,
-          buildDraftSyncPayload(quiz, this.elapsedSeconds())
-        )
-        .pipe(catchError(() => of(null)))
-        .subscribe();
+      this.dispatchDraftSyncNow();
     }, 1500);
   }
 }

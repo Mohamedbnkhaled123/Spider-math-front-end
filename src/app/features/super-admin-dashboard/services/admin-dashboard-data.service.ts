@@ -80,7 +80,7 @@ export class AdminDashboardDataService {
 
   fetchPendingGradingQueue(): Observable<PendingEssayGrading[]> {
     return this.http
-      .get<{ success: boolean; data: any }>('/api/v1/admin/submissions/pending-review')
+      .get<{ success: boolean; data: any }>('/api/v1/admin/submissions/pending-review?limit=200')
       .pipe(
         map((res) => {
           const rawSubmissions: any[] = Array.isArray(res?.data)

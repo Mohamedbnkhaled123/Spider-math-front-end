@@ -367,4 +367,35 @@ describe('QuizCacheService', () => {
 
     await service.clearQuiz(assessmentId);
   });
+
+  it('should flush save-draft immediately when a solution photo is uploaded so no image is lost before submit', async () => {
+    const assessmentId = 'test_asm_immediate_img_draft';
+    service.activeQuiz.set({
+      assessmentId,
+      idempotencyKey: 'idem_img_flush_1',
+      title: 'Essay Draft Test',
+      durationMinutes: 15,
+      questions: [],
+      elapsedSeconds: 42,
+      selectedAnswers: {},
+      uploadedImages: [],
+      clientStartedAt: new Date().toISOString(),
+      cachedAt: Date.now(),
+      lastSavedAt: Date.now(),
+      isCompleted: false
+    });
+
+    await service.recordHomeworkImages(
+      [{ questionId: 'q_essay_1', imageUrl: 'https://cdn.example.com/sol_immediate.webp', rotationDeg: 0, sizeKb: 55 }],
+      'q_essay_1'
+    );
+
+    const draftReq = httpMock.expectOne(`/api/v1/assessments/${assessmentId}/save-draft`);
+    expect(draftReq.request.method).toBe('PATCH');
+    expect(draftReq.request.body.uploaded_solution_imgs.length).toBe(1);
+    expect(draftReq.request.body.uploaded_solution_imgs[0].image_url).toBe('https://cdn.example.com/sol_immediate.webp');
+    draftReq.flush({ success: true, data: { saved: true } });
+
+    await service.clearQuiz(assessmentId);
+  });
 });

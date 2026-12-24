@@ -254,6 +254,34 @@ export function resolveAssessmentStartError(err: any, isArabic: boolean): IAsses
 }
 
 /**
+ * Returns a user-facing error message when the backend explicitly rejects an online
+ * submission with a deterministic 4xx client/validation error (400/403/404/409).
+ * Returns null for transient network/5xx/429 failures that should fall back to offline sync.
+ */
+export function resolveOnlineSubmissionClientError(err: unknown, isArabic: boolean): string | null {
+  const errObj = err as {
+    status?: number;
+    error?: { error?: { message?: string }; message?: string };
+  } | null;
+  const status = Number(errObj?.status);
+  if (status !== 400 && status !== 403 && status !== 404 && status !== 409) {
+    return null;
+  }
+  const serverMessage =
+    typeof errObj?.error?.error?.message === 'string' && errObj.error.error.message.trim()
+      ? errObj.error.error.message.trim()
+      : typeof errObj?.error?.message === 'string' && errObj.error.message.trim()
+        ? errObj.error.message.trim()
+        : '';
+  if (serverMessage) {
+    return serverMessage;
+  }
+  return isArabic
+    ? 'تعذر تسليم التقييم. يرجى مراجعة الإجابات والمحاولة مرة أخرى.'
+    : 'Unable to submit assessment. Please review your answers and try again.';
+}
+
+/**
  * Formats the unanswered questions warning message before module transition or submission.
  */
 export function formatUnansweredQuestionsWarning(

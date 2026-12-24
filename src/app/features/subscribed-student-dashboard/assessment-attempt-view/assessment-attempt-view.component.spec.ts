@@ -304,5 +304,49 @@ describe('AssessmentAttemptViewComponent', () => {
       const confirmArg = confirmSpy.calls.mostRecent().args[0];
       expect(confirmArg.message).toContain('بدون صورة حل');
     });
+
+    it('should surface backend 400 validation errors instead of silently queuing into offline sync', async () => {
+      component.bundle.set({
+        ...component.bundle(),
+        assessmentId: 'asm_reject_400',
+        questions: [
+          { id: 'q_mcq_1', order: 1, textAr: 'سؤال اختر', textEn: '', options: [], type: 'MCQ', points: 2, requiresDesmos: false }
+        ]
+      });
+      component.quizCache.activeQuiz.set({
+        assessmentId: 'asm_reject_400',
+        idempotencyKey: 'idem_400_test',
+        title: 'Test',
+        durationMinutes: 10,
+        questions: [],
+        elapsedSeconds: 10,
+        selectedAnswers: { q_mcq_1: 0 },
+        uploadedImages: [],
+        clientStartedAt: new Date().toISOString(),
+        cachedAt: Date.now(),
+        lastSavedAt: Date.now(),
+        isCompleted: false
+      });
+
+      spyOn(component.confirmDialogService, 'confirm').and.resolveTo(true);
+      const queueSpy = spyOn(component.syncQueue, 'queueAttempt').and.resolveTo('idem_400_test');
+      const apiSvc = (component as unknown as {
+        studentAssessmentApi: { syncSubmissionOnline: (...args: unknown[]) => unknown };
+      }).studentAssessmentApi;
+      const { throwError } = await import('rxjs');
+      spyOn(apiSvc, 'syncSubmissionOnline').and.returnValue(
+        throwError(() => ({
+          status: 400,
+          error: { error: { message: 'رسالة تحقق من السيرفر' } }
+        }))
+      );
+
+      await component.submitAssessment(false);
+
+      expect(component.submissionWarning()).toBe('رسالة تحقق من السيرفر');
+      expect(component.isSubmissionCompleted()).toBeFalse();
+      expect(queueSpy).not.toHaveBeenCalled();
+      expect(component.quizCache.activeQuiz()?.isCompleted).toBeFalse();
+    });
   });
 });
