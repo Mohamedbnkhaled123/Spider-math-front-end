@@ -6,7 +6,7 @@
         {{ currentGradeTitle() }}
       </h4>
       <p class="text-xs text-brand-gold mt-0.5">
-        {{ (langService.isArabic() ? currentSelectedGrade()?.stageAr : currentSelectedGrade()?.stageEn) || '' }}@if (formattedTermLabel(); as termLabel) { • {{ termLabel }} }
+        {{ (langService.isArabic() ? currentSelectedGrade()?.stageAr : currentSelectedGrade()?.stageEn) || '' }}@if (currentCurriculumHasTerms()) { • {{ selectedTermCode() === 'TERM_1' ? (langService.isArabic() ? 'الترم الأول' : 'Term 1') : (langService.isArabic() ? 'الترم الثاني' : 'Term 2') }} }
       </p>
     </div>
 

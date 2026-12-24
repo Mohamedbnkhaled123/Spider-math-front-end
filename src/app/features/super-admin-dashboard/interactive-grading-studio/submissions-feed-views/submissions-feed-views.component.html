@@ -58,7 +58,7 @@
                       {{ group.haCode }}
                     </span>
                     <span class="text-xs text-text-muted font-bold">
-                      {{ catalog.getGradeLabel(group.gradeLevel, group.curriculum, group.country) }} • {{ catalog.getCurriculumLabel(group.curriculum) }}@if (catalog.getCountryLabel(group.country) && catalog.getCurriculumLabel(group.curriculum) === catalog.getCurriculumTrackName('GULF')) { ({{ catalog.getCountryLabel(group.country) }})}@if (catalog.getTermLabel(group.academicTerm, group.curriculum, group.gradeLevel); as termLabel) { • {{ termLabel }}}
+                      {{ catalog.getGradeLabel(group.gradeLevel, group.curriculum, group.country) }} • {{ catalog.getCurriculumLabel(group.curriculum) }}@if (catalog.getCountryLabel(group.country) && catalog.getCurriculumLabel(group.curriculum) === catalog.getCurriculumTrackName('GULF')) { ({{ catalog.getCountryLabel(group.country) }})}@if (catalog.getTermLabel(group.academicTerm)) { • {{ catalog.getTermLabel(group.academicTerm) }}}
                     </span>
                     @if (group.parentPhone) {
                       <span class="text-xs text-text-muted font-mono flex items-center gap-1" dir="ltr">
@@ -318,7 +318,7 @@
                     </span>
                   }
                   <span class="text-xs text-text-muted font-bold">
-                    {{ catalog.getGradeLabel(sub.gradeLevel, sub.curriculum, sub.country) }} • {{ catalog.getCurriculumLabel(sub.curriculum) }}@if (catalog.getCountryLabel(sub.country) && catalog.getCurriculumLabel(sub.curriculum) === catalog.getCurriculumTrackName('GULF')) { ({{ catalog.getCountryLabel(sub.country) }})}@if (catalog.getTermLabel(sub.academicTerm, sub.curriculum, sub.gradeLevel); as termLabel) { • {{ termLabel }}}
+                    {{ catalog.getGradeLabel(sub.gradeLevel, sub.curriculum, sub.country) }} • {{ catalog.getCurriculumLabel(sub.curriculum) }}@if (catalog.getCountryLabel(sub.country) && catalog.getCurriculumLabel(sub.curriculum) === catalog.getCurriculumTrackName('GULF')) { ({{ catalog.getCountryLabel(sub.country) }})}@if (catalog.getTermLabel(sub.academicTerm)) { • {{ catalog.getTermLabel(sub.academicTerm) }}}
                   </span>
                   @if (sub.parentPhone) {
                     <span class="text-xs text-text-muted font-mono flex items-center gap-1" dir="ltr">
@@ -543,7 +543,7 @@
             </span>
             @if (sub.curriculum || sub.gradeLevel) {
               <span class="text-xs text-text-muted font-bold">
-                {{ catalog.getGradeLabel(sub.gradeLevel, sub.curriculum, sub.country) }}@if (catalog.getCurriculumLabel(sub.curriculum)) { • {{ catalog.getCurriculumLabel(sub.curriculum) }}}@if (catalog.getCountryLabel(sub.country) && catalog.getCurriculumLabel(sub.curriculum) === catalog.getCurriculumTrackName('GULF')) { ({{ catalog.getCountryLabel(sub.country) }})}@if (catalog.getTermLabel(sub.academicTerm, sub.curriculum, sub.gradeLevel); as termLabel) { • {{ termLabel }}}
+                {{ catalog.getGradeLabel(sub.gradeLevel, sub.curriculum, sub.country) }}@if (catalog.getCurriculumLabel(sub.curriculum)) { • {{ catalog.getCurriculumLabel(sub.curriculum) }}}@if (catalog.getCountryLabel(sub.country) && catalog.getCurriculumLabel(sub.curriculum) === catalog.getCurriculumTrackName('GULF')) { ({{ catalog.getCountryLabel(sub.country) }})}@if (catalog.getTermLabel(sub.academicTerm)) { • {{ catalog.getTermLabel(sub.academicTerm) }}}
               </span>
             }
             <span class="text-xs text-text-muted">• {{ formatTime(sub.submittedAtIso, sub.submittedAt) }}</span>

@@ -17,11 +17,7 @@ import {
   IGradeItemData
 } from './public-discovery.models';
 import { IPublicSocialProofResponse } from './analytics.models';
-import {
-  AcademicTermCode,
-  CurriculumCode,
-  curriculumHasTerms
-} from '../constants/curriculum-tree.constant';
+import { CurriculumCode, AcademicTermCode } from '../constants/curriculum-tree.constant';
 import { SwrCacheService } from './swr-cache.service';
 import { UnitsSubscriptionsService } from './units-subscriptions.service';
 import {
@@ -305,39 +301,26 @@ export class PublicDiscoveryService {
   getPlacementTest(
     curriculum: CurriculumCode,
     gradeLevel: string,
-    term?: AcademicTermCode | null
+    term: AcademicTermCode
   ): Observable<IPlacementTestResponse> {
-    const tracks = this.curriculaTracks();
-    const hasTerms = curriculumHasTerms(curriculum, gradeLevel, tracks);
-    const effectiveTerm: AcademicTermCode | null = hasTerms ? term || 'TERM_1' : null;
-    const cacheKey = `pub_placement_${curriculum}_${gradeLevel}_${hasTerms ? effectiveTerm : 'TERMLESS'}`;
-    let params = new HttpParams()
+    const cacheKey = `pub_placement_${curriculum}_${gradeLevel}_${term}`;
+    const params = new HttpParams()
       .set('curriculum', curriculum)
-      .set('gradeLevel', gradeLevel);
-    if (hasTerms && effectiveTerm) {
-      params = params.set('term', effectiveTerm);
-    }
+      .set('gradeLevel', gradeLevel)
+      .set('term', term);
 
     return this.http
       .get<{ success: boolean; data: any }>(`${this.apiBase}/public/placement-test`, { params })
       .pipe(
         map((res) => {
-          const parsed = normalizePlacementTestResponse(
-            res?.data,
-            curriculum,
-            gradeLevel,
-            effectiveTerm,
-            tracks
-          );
+          const parsed = normalizePlacementTestResponse(res?.data, curriculum, gradeLevel, term);
           this.swrCache.set(cacheKey, parsed);
           return parsed;
         }),
         catchError(() => {
           const cached = this.swrCache.get<IPlacementTestResponse>(cacheKey);
           if (cached) return of(cached);
-          return of(
-            normalizePlacementTestResponse(null, curriculum, gradeLevel, effectiveTerm, tracks)
-          );
+          return of(normalizePlacementTestResponse(null, curriculum, gradeLevel, term));
         })
       );
   }
@@ -348,19 +331,15 @@ export class PublicDiscoveryService {
   getUnitsCatalog(
     curriculum?: string,
     gradeLevel?: string,
-    term?: string | null,
+    term?: string,
     type?: string
   ): Observable<any[]> {
-    const effectiveTerm =
-      term && (!curriculum || curriculumHasTerms(curriculum, gradeLevel, this.curriculaTracks()))
-        ? term
-        : undefined;
-    const cacheKey = `${curriculum || ''}|${gradeLevel || ''}|${effectiveTerm || ''}|${type || ''}`;
+    const cacheKey = `${curriculum || ''}|${gradeLevel || ''}|${term || ''}|${type || ''}`;
     const cached = this.unitsCatalogCache.get(cacheKey);
     if (cached) return cached;
 
     const req$ = this.unitsService
-      .getRawUnits({ curriculum, gradeLevel, term: effectiveTerm, type })
+      .getRawUnits({ curriculum, gradeLevel, term, type })
       .pipe(
         map((res) => {
           const data = res?.data || [];
@@ -384,17 +363,15 @@ export class PublicDiscoveryService {
   getGradeQuizzes(
     curriculum: string,
     gradeLevel: string,
-    term?: string | null
+    term?: string
   ): Observable<IGradeQuizzesResponse> {
-    const hasTerms = curriculumHasTerms(curriculum, gradeLevel, this.curriculaTracks());
-    const effectiveTerm = hasTerms && term ? term : undefined;
-    const cacheKey = `${curriculum}|${gradeLevel}|${effectiveTerm || ''}`;
+    const cacheKey = `${curriculum}|${gradeLevel}|${term || ''}`;
     const cached = this.gradeQuizzesCache.get(cacheKey);
     if (cached) return cached;
 
     let params = new HttpParams().set('curriculum', curriculum).set('gradeLevel', gradeLevel);
-    if (effectiveTerm) {
-      params = params.set('term', effectiveTerm);
+    if (term) {
+      params = params.set('term', term);
     }
 
     const req$ = this.http
@@ -449,7 +426,7 @@ export class PublicDiscoveryService {
     return this.http
       .get<{ success: boolean; data: any }>(`${this.apiBase}/public/placement-test/my-attempt`)
       .pipe(
-        map((res) => normalizeMyPlacementAttempt(res?.data, this.curriculaTracks())),
+        map((res) => normalizeMyPlacementAttempt(res?.data)),
         catchError(() => of(null))
       );
   }
@@ -476,8 +453,6 @@ export class PublicDiscoveryService {
         `${this.apiBase}/auth/complete-student-profile`,
         payload
       )
-      .pipe(
-        map((res) => normalizeCompleteProfileResponse(res.data, payload, this.curriculaTracks()))
-      );
+      .pipe(map((res) => normalizeCompleteProfileResponse(res.data, payload)));
   }
 }

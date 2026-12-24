@@ -34,9 +34,9 @@
             <span class="px-2.5 py-0.5 rounded-md bg-surface-bg border border-surface-border">
               {{ gradeLevel() }}
             </span>
-            @if (hasAcademicTerms() && formattedTermLabel(); as termLabel) {
+            @if (hasAcademicTerms()) {
               <span class="px-2.5 py-0.5 rounded-md bg-surface-bg border border-surface-border">
-                {{ termLabel }}
+                {{ term() }}
               </span>
             }
           </div>

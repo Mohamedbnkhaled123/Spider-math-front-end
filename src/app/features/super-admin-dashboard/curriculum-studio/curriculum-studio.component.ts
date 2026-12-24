@@ -231,7 +231,7 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
   private readonly assessmentFileSessions = this.editorStore.assessmentFileSessions;
 
   readonly currentCurriculumHasTerms = computed<boolean>(() =>
-    curriculumHasTerms(this.selectedCurriculum(), this.selectedGrade(), this.allCurriculaTracks())
+    curriculumHasTerms(this.selectedCurriculum())
   );
   readonly gradeOptions = computed<IGradeOption[]>(() =>
     this.gradesStore.getGradeOptionsForCurriculum(this.selectedCurriculum())
@@ -323,7 +323,7 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
     bindCurriculumStudioReloadState(
       this,
       this.editorStore.editorActiveTab,
-      (asm) => toAssessmentItem(asm, getScope(), this.allCurriculaTracks()),
+      (asm) => toAssessmentItem(asm, getScope()),
       this.reloadState,
       this.scrollRestoration
     );
@@ -554,7 +554,7 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
         curriculum: this.selectedCurriculum(),
         gradeLevel: this.selectedGrade(),
         term: this.selectedTerm()
-      }, this.allCurriculaTracks()),
+      }),
       'QUESTIONS',
       this.selectedGulfCountry(),
       this.selectedIntlDivision()

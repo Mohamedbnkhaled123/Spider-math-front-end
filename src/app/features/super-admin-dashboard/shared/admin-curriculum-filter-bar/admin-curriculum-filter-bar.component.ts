@@ -16,8 +16,7 @@ import {
 } from '@core/models';
 import {
   IGulfStageDefinition,
-  INTERNATIONAL_DIVISIONS_DATA,
-  curriculumHasTerms
+  INTERNATIONAL_DIVISIONS_DATA
 } from '../../../../core/constants/curriculum-tree.constant';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
@@ -76,9 +75,7 @@ export class AdminCurriculumFilterBarComponent {
   );
 
   readonly currentCurriculumHasTerms = computed<boolean>(() =>
-    this.tracks()
-      ? curriculumHasTerms(this.selectedCurriculum(), this.selectedGrade(), this.resolvedTracks())
-      : this.catalog.curriculumHasTerms(this.selectedCurriculum(), this.selectedGrade())
+    this.catalog.curriculumHasTerms(this.selectedCurriculum())
   );
 
   readonly hasActiveFilter = computed<boolean>(

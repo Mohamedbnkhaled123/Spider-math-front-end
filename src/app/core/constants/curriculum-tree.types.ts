@@ -8,107 +8,12 @@ import {
 export { ACADEMIC_TERM_CODES, CURRICULUM_CODES };
 export type { AcademicTermCode, CurriculumCode };
 
-export type CurriculumTrackTermMeta = {
-  readonly code: string;
-  readonly hasTerms?: boolean;
-  readonly has_terms?: boolean;
-};
-
-export function resolveTrackHasTermsFlag(
-  track: { readonly hasTerms?: boolean; readonly has_terms?: boolean } | null | undefined,
-  fallback?: boolean
-): boolean | undefined {
-  if (typeof track?.hasTerms === 'boolean') return track.hasTerms;
-  if (typeof track?.has_terms === 'boolean') return track.has_terms;
-  return fallback;
-}
-
-export function normalizeCurriculumCodeForTerms(
-  curriculum?: string | null,
-  gradeLevel?: string | null
-): string {
-  const cleanCurr = (curriculum || '').trim().toUpperCase();
-  if (!cleanCurr) return '';
-  if (cleanCurr === 'ALL') return 'ALL';
-
-  let normCurr = cleanCurr;
-  if (cleanCurr === 'EGYPTIAN' || cleanCurr.includes('EGYPT') || cleanCurr.includes('مصر')) {
-    normCurr = 'EGYPTIAN';
-  } else if (cleanCurr === 'GULF' || cleanCurr.includes('GULF') || cleanCurr.includes('خليج')) {
-    normCurr = 'GULF';
-  } else if (
-    cleanCurr === 'INTERNATIONAL' ||
-    cleanCurr.includes('INT') ||
-    cleanCurr.includes('IGCSE') ||
-    cleanCurr.includes('بريطان') ||
-    cleanCurr.includes('دول')
-  ) {
-    normCurr = 'INTERNATIONAL';
-  } else if (
-    cleanCurr === 'AMERICAN' ||
-    cleanCurr.includes('AMER') ||
-    cleanCurr.includes('أمر') ||
-    cleanCurr.includes('امريك') ||
-    cleanCurr.includes('دبلوم')
-  ) {
-    normCurr = 'AMERICAN';
-  }
-
-  const cleanGrade = (gradeLevel || '').trim().toUpperCase();
-  if (normCurr === 'AMERICAN' && /^US_GRADE_\d+$/i.test(cleanGrade)) {
-    return 'INTERNATIONAL';
-  }
-  return normCurr;
-}
-
 /**
  * Pure helper function to determine whether a given curriculum operates on academic terms (Term 1 / Term 2).
- * Respects explicit `hasTerms`/`has_terms` on dynamic CMS tracks and falls back to EGYPTIAN | GULF.
- * Maps AMERICAN + US_GRADE_* to INTERNATIONAL (term-less).
+ * Only EGYPTIAN and GULF have academic terms. AMERICAN and INTERNATIONAL operate continuously without terms.
  */
-export function curriculumHasTerms(
-  curriculum: string | null | undefined,
-  gradeLevel?: string | null,
-  tracks?: readonly CurriculumTrackTermMeta[]
-): boolean {
-  const effective = normalizeCurriculumCodeForTerms(curriculum, gradeLevel);
-  if (!effective || effective === 'ALL') {
-    return false;
-  }
-  if (tracks?.length) {
-    const track = tracks.find((t) => t.code?.trim().toUpperCase() === effective);
-    const trackFlag = resolveTrackHasTermsFlag(track);
-    if (typeof trackFlag === 'boolean') {
-      return trackFlag;
-    }
-  }
-  return effective === 'EGYPTIAN' || effective === 'GULF';
-}
-
-export function normalizeAcademicTermCode(raw?: string | null): AcademicTermCode | '' {
-  const val = (raw || '').trim().toUpperCase();
-  if (!val) return '';
-  if (val === 'TERM_1' || val === 'TERM 1' || val.includes('أول') || val.includes('اول')) return 'TERM_1';
-  if (val === 'TERM_2' || val === 'TERM 2' || val.includes('ثان')) return 'TERM_2';
-  return '';
-}
-
-export function formatCurriculumTermLabel(params: {
-  curriculum?: string | null;
-  gradeLevel?: string | null;
-  term?: string | null;
-  isArabic: boolean;
-  tracks?: readonly CurriculumTrackTermMeta[];
-  defaultTermIfMissing?: boolean;
-}): string {
-  if (!curriculumHasTerms(params.curriculum, params.gradeLevel, params.tracks)) {
-    return '';
-  }
-  const code =
-    normalizeAcademicTermCode(params.term) || (params.defaultTermIfMissing ? 'TERM_1' : '');
-  if (code === 'TERM_1') return params.isArabic ? 'الترم الأول' : 'Term 1';
-  if (code === 'TERM_2') return params.isArabic ? 'الترم الثاني' : 'Term 2';
-  return '';
+export function curriculumHasTerms(curriculumCode: string | null | undefined): boolean {
+  return curriculumCode === 'EGYPTIAN' || curriculumCode === 'GULF';
 }
 
 export interface IGradeLevelMeta {

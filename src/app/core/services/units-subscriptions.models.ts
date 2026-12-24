@@ -3,7 +3,7 @@ export interface IRawUnitPackageDto {
   readonly id?: string;
   readonly curriculum: 'EGYPTIAN' | 'GULF' | 'INTERNATIONAL' | 'AMERICAN';
   readonly grade_level: string;
-  readonly academic_term?: string | null;
+  readonly academic_term?: string;
   readonly type?: string;
   readonly title_ar: string;
   readonly title_en?: string;
@@ -34,7 +34,7 @@ export interface IUnitPackageItem {
   readonly _id: string;
   readonly curriculum: string;
   readonly grade_level: string;
-  readonly academic_term: string | null;
+  readonly academic_term: string;
   readonly type: 'STUDY_UNIT';
   readonly title_ar: string;
   readonly title_en: string;

@@ -67,7 +67,7 @@ export interface ITeacherBio {
 export interface IScheduleItem {
   curriculum: CurriculumCode;
   gradeLevel: string;
-  term: AcademicTermCode | null;
+  term: AcademicTermCode;
   dayOfWeekAr?: string;
   dayOfWeekEn?: string;
   dayOfWeek?: string;
@@ -234,7 +234,7 @@ export interface IPlacementTestResponse {
   title: string;
   curriculum: CurriculumCode;
   grade_level: string;
-  academic_term: AcademicTermCode | null;
+  academic_term: AcademicTermCode;
   total_questions: number;
   time_limit_minutes: number;
   graph_calculator?: 'NONE' | 'DESMOS';
@@ -250,7 +250,7 @@ export interface IPublicUnitSummary {
   description_en?: string;
   curriculum: string;
   grade_level: string;
-  academic_term: string | null;
+  academic_term: string;
   package_type?: string;
   price_egp?: number;
   total_lectures_count?: number;
@@ -263,7 +263,7 @@ export interface IPublicUnitSummary {
 export interface ISubmitPlacementPayload {
   curriculum: CurriculumCode;
   gradeLevel: string;
-  academicTerm?: AcademicTermCode | null;
+  academicTerm: AcademicTermCode;
   answers: Array<{
     questionId: string;
     selectedOption?: number;
@@ -326,7 +326,7 @@ export interface ICompleteProfilePayload {
   parentPhone: string;
   curriculum: CurriculumCode;
   gradeLevel: string;
-  academicTerm?: AcademicTermCode | null;
+  academicTerm: AcademicTermCode;
   country: string;
   governorate?: string | null;
   placementAttemptId?: string;
@@ -343,7 +343,7 @@ export interface ICompleteProfileResult {
     student_ha_code: string;
     curriculum: string;
     grade_level: string;
-    academic_term: string | null;
+    academic_term: string;
     governorate?: string;
   };
 }

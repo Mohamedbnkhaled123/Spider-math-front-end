@@ -1,5 +1,4 @@
 import { IUserDto, UserRole } from './auth.service';
-import { curriculumHasTerms } from '../constants/curriculum-tree.constant';
 
 export interface IAuthUserMapOptions {
   readonly defaultRole?: UserRole;
@@ -35,9 +34,7 @@ export function mapRawAuthUserToDto(raw: any, options: IAuthUserMapOptions = {})
     role: (u.role || options.defaultRole || 'STUDENT') as UserRole,
     curriculum: u.curriculum || undefined,
     grade_level: u.grade_level || u.gradeLevel || undefined,
-    academic_term: curriculumHasTerms(u.curriculum, u.grade_level || u.gradeLevel)
-      ? u.academic_term || u.academicTerm || undefined
-      : undefined,
+    academic_term: u.academic_term || u.academicTerm || undefined,
     governorate: u.governorate || undefined,
     total_xp: u.total_xp ?? u.totalXp ?? options.defaultTotalXp ?? 0,
     has_active_subscription: resolvedSubscription,

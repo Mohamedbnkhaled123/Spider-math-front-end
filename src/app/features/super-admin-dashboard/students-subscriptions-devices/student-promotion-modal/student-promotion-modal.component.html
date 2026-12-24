@@ -243,10 +243,8 @@
                       <span class="font-semibold text-text-secondary">{{ formatCurriculumLabel(row.student) }}</span>
                       <span>•</span>
                       <span>{{ formatGradeLabel(row.student) }}</span>
-                      @if (formatTermLabel(row.student); as termLabel) {
-                        <span>•</span>
-                        <span>{{ termLabel }}</span>
-                      }
+                      <span>•</span>
+                      <span>{{ formatTermLabel(row.student) }}</span>
                     </div>
                   </div>
                 </div>

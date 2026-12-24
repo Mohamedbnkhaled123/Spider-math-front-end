@@ -107,7 +107,7 @@ export class GradeStudentPreviewModalComponent implements OnDestroy {
 
   // Derived Signals
   readonly currentCurriculumHasTerms = computed<boolean>(() =>
-    curriculumHasTerms(this.previewCurriculum(), this.previewGrade(), this.catalog.curriculaTracks())
+    curriculumHasTerms(this.previewCurriculum())
   );
 
   readonly gulfCountries = this.catalog.gulfCountries;
@@ -159,7 +159,7 @@ export class GradeStudentPreviewModalComponent implements OnDestroy {
   });
 
   readonly activeTermLabel = computed<string>(() =>
-    this.catalog.getTermLabel(this.previewTerm(), this.previewCurriculum(), this.previewGrade(), this.langService.isArabic())
+    this.catalog.getTermLabel(this.previewTerm(), this.langService.isArabic())
   );
 
   private wasOpen = false;
@@ -181,7 +181,7 @@ export class GradeStudentPreviewModalComponent implements OnDestroy {
         } else if (open && this.wasOpen && this.lastLoadedTerm !== activeTerm) {
           this.lastLoadedTerm = activeTerm;
           this.previewTerm.set(activeTerm);
-          if (curriculumHasTerms(this.previewCurriculum(), this.previewGrade(), this.catalog.curriculaTracks())) {
+          if (curriculumHasTerms(this.previewCurriculum())) {
             this.closeLectureViewer();
             this.loadCurrentGradeContent(activeTerm);
           }

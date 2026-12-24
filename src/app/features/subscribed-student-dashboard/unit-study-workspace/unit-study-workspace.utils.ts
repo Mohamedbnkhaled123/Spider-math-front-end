@@ -1,5 +1,4 @@
 import { sanitizeEnglishText } from '../../../core/utils/bilingual-display.util';
-import { curriculumHasTerms } from '../../../core/constants/curriculum-tree.constant';
 import {
   LecturePdfAttachment,
   LessonLectureItem,
@@ -306,16 +305,14 @@ export function mapUnitWorkspacePayload(
   );
 
   const titleAr = String(unit['title_ar'] || '');
-  const curriculum = String(unit['curriculum'] || 'EGYPTIAN');
-  const gradeLevel = String(unit['grade_level'] || 'SEC_3');
   return {
     unitId: String(unit['_id'] || targetUnitId),
     serverNow: typeof data['serverNow'] === 'string' ? data['serverNow'] : null,
     titleAr,
     titleEn: sanitizeEnglishText(String(unit['title_en'] || ''), titleAr, 'Study Unit'),
-    curriculum,
-    gradeLevel,
-    term: curriculumHasTerms(curriculum, gradeLevel) ? String(unit['academic_term'] || 'TERM_1') : '',
+    curriculum: String(unit['curriculum'] || 'EGYPTIAN'),
+    gradeLevel: String(unit['grade_level'] || 'SEC_3'),
+    term: String(unit['academic_term'] || 'TERM_1'),
     isSubscribed,
     accessScope,
     lectures: mappedLectures,

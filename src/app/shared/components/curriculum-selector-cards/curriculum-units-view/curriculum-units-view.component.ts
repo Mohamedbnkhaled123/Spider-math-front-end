@@ -1,12 +1,8 @@
-import { Component, ChangeDetectionStrategy, computed, inject, input, output } from '@angular/core';
+import { Component, ChangeDetectionStrategy, inject, input, output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { AppIconComponent } from '../../app-icon/app-icon.component';
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
-import {
-  AcademicTermCode,
-  CurriculumCode,
-  formatCurriculumTermLabel
-} from '../../../../core/constants/curriculum-tree.constant';
+import { AcademicTermCode } from '../../../../core/constants/curriculum-tree.constant';
 import { IGradeQuizzesResponse, IGradeQuizItem } from '../../../../core/services/public-discovery.models';
 import { getUnitMathTheme, getUnitMediaCounts, isUnitContentEmpty } from '../../../../core/utils/unit-math-art.util';
 import {
@@ -29,20 +25,8 @@ export class CurriculumUnitsViewComponent {
 
   readonly currentSelectedGrade = input<IGradeLevelAvailability | undefined>(undefined);
   readonly currentGradeTitle = input<string>('');
-  readonly curriculumCode = input<CurriculumCode | string | null>(null);
   readonly currentCurriculumHasTerms = input<boolean>(true);
   readonly selectedTermCode = input<AcademicTermCode>('TERM_1');
-
-  readonly formattedTermLabel = computed<string>(() => {
-    if (!this.currentCurriculumHasTerms()) return '';
-    return formatCurriculumTermLabel({
-      curriculum: this.curriculumCode() ?? 'EGYPTIAN',
-      gradeLevel: this.currentSelectedGrade()?.code,
-      term: this.selectedTermCode(),
-      isArabic: this.langService.isArabic(),
-      defaultTermIfMissing: true
-    });
-  });
   readonly publishedUnits = input<readonly any[]>([]);
   readonly isLoadingUnits = input<boolean>(false);
   readonly gradeQuizzesData = input<IGradeQuizzesResponse>({ units: [], generalQuizzes: [] });

@@ -8,11 +8,7 @@ import {
   IWhatsAppLinkResponse
 } from './units-subscriptions.models';
 import { AuthService } from '../auth/auth.service';
-import {
-  curriculumHasTerms,
-  findCurriculumByCode,
-  findGradeByCode
-} from '../constants/curriculum-tree.constant';
+import { findCurriculumByCode, findGradeByCode } from '../constants/curriculum-tree.constant';
 import { buildUnitSubscriptionWhatsAppLink } from '../utils/whatsapp-link.util';
 
 @Injectable({
@@ -35,12 +31,7 @@ export class UnitsSubscriptionsService {
     let params = new HttpParams();
     if (query?.curriculum) params = params.set('curriculum', query.curriculum);
     if (query?.gradeLevel) params = params.set('gradeLevel', query.gradeLevel);
-    if (
-      query?.term &&
-      (!query?.curriculum || curriculumHasTerms(query.curriculum, query.gradeLevel))
-    ) {
-      params = params.set('term', query.term);
-    }
+    if (query?.term) params = params.set('term', query.term);
     if (query?.type) params = params.set('type', query.type);
 
     return this.http.get<{ success: boolean; data: IRawUnitPackageDto[] }>(
@@ -78,9 +69,7 @@ export class UnitsSubscriptionsService {
           _id: u._id || u.id || '',
           curriculum: u.curriculum,
           grade_level: u.grade_level,
-          academic_term: curriculumHasTerms(u.curriculum, u.grade_level)
-            ? u.academic_term || 'TERM_1'
-            : null,
+          academic_term: u.academic_term || 'TERM_1',
           type: (u.type as IUnitPackageItem['type']) || 'STUDY_UNIT',
           title_ar: u.title_ar,
           title_en: u.title_en || '',

@@ -2,6 +2,7 @@ import { Component, ChangeDetectionStrategy, computed, effect, signal, inject, O
 import { CommonModule } from '@angular/common';
 import { Subscription } from 'rxjs';
 import { AcademicTermCode, CurriculumCode, IAdminAssessmentQuestion, IAssessmentExtractionSource, ICachedFileSession } from '@core/models';
+import { curriculumHasTerms } from '../../../core/constants/curriculum-tree.constant';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
 import { AssessmentDraftService } from '../../../core/offline-db/assessment-draft.service';
 import { AssessmentDraft } from '../../../core/offline-db/assessment-draft.models';
@@ -382,8 +383,7 @@ export class AssessmentStudioComponent implements OnInit, OnDestroy {
   discardDraft = (draftId: string) => this.catalogStore.discardDraft(draftId);
 
   // Catalog & Create Modal Facade
-  hasCurriculumTerms = (curr: string | null | undefined, gradeLevel?: string | null) =>
-    this.catalog.curriculumHasTerms(curr, gradeLevel);
+  hasCurriculumTerms = (curr: string | null | undefined) => curriculumHasTerms(curr);
   getSelectedGradeTitle = () => this.catalogStore.getSelectedGradeTitle();
   selectCurriculum = (curr: CurriculumCode | 'ALL') => { this.filtersStore.resetUnitAndSearchOnScopeChange(); this.catalogStore.selectCurriculum(curr); };
   selectGulfCountry = (code: AdminGulfCountryCode | 'ALL') => { this.filtersStore.resetUnitAndSearchOnScopeChange(); this.catalogStore.selectGulfCountry(code); };

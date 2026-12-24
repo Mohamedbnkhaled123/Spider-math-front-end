@@ -1,5 +1,4 @@
 import { mapBackendExtractionSource } from '@core/models';
-import { curriculumHasTerms } from '../../../core/constants/curriculum-tree.constant';
 import {
   AssessmentAdminItem,
   LeadAdminItem,
@@ -55,9 +54,7 @@ export function mapUnitPackageItem(
     titleEn: u.title_en || '',
     curriculum: u.curriculum,
     gradeLevel: u.grade_level,
-    term: curriculumHasTerms(u.curriculum, u.grade_level)
-      ? u.academic_term || u.term || 'TERM_1'
-      : null,
+    term: u.academic_term || u.term || 'TERM_1',
     type: u.package_type || 'STUDY_UNIT',
     isPublished: !!u.is_published,
     priceEgp: u.price_egp || 0,
@@ -238,9 +235,7 @@ export function mapStudentSummaryItem(u: any): StudentAdminSummary {
     parentPhone: u.parent_phone,
     curriculum: roleCurriculum,
     gradeLevel: roleGrade,
-    academicTerm: curriculumHasTerms(roleCurriculum, roleGrade)
-      ? ((u.academic_term || u.academicTerm || 'TERM_1') as 'TERM_1' | 'TERM_2')
-      : null,
+    academicTerm: (u.academic_term || u.academicTerm || 'TERM_1') as 'TERM_1' | 'TERM_2',
     country: u.country || 'EG',
     isArchived: !!(u.is_archived ?? u.isArchived),
     archivedAt: u.archived_at || u.archivedAt || null,
@@ -303,19 +298,6 @@ export function mapPendingSubmissionItems(
               : 10)
           : 10;
 
-    const resolvedCurr =
-      (assessmentObj ? assessmentObj.curriculum : '') ||
-      (typeof s.student_id === 'object' ? s.student_id?.curriculum : '') ||
-      '';
-    const resolvedGrade =
-      (assessmentObj ? assessmentObj.grade_level : '') ||
-      (typeof s.student_id === 'object' ? s.student_id?.grade_level : '') ||
-      '';
-    const resolvedTerm =
-      (assessmentObj ? assessmentObj.academic_term : '') ||
-      (typeof s.student_id === 'object' ? s.student_id?.academic_term : '') ||
-      '';
-
     return {
       id: s._id,
       studentId: typeof s.student_id === 'object' ? s.student_id?._id : s.student_id,
@@ -334,9 +316,18 @@ export function mapPendingSubmissionItems(
           | 'QUIZ'
           | 'EXAM'
           | 'HOMEWORK',
-      curriculum: resolvedCurr,
-      gradeLevel: resolvedGrade,
-      academicTerm: curriculumHasTerms(resolvedCurr, resolvedGrade) ? resolvedTerm : '',
+      curriculum:
+        (assessmentObj ? assessmentObj.curriculum : '') ||
+        (typeof s.student_id === 'object' ? s.student_id?.curriculum : '') ||
+        '',
+      gradeLevel:
+        (assessmentObj ? assessmentObj.grade_level : '') ||
+        (typeof s.student_id === 'object' ? s.student_id?.grade_level : '') ||
+        '',
+      academicTerm:
+        (assessmentObj ? assessmentObj.academic_term : '') ||
+        (typeof s.student_id === 'object' ? s.student_id?.academic_term : '') ||
+        '',
       country: typeof s.student_id === 'object' ? s.student_id?.country || '' : '',
       questionNumber: resolvedQuestionNum,
       questionText: resolvedQuestionText,

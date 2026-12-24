@@ -13,7 +13,6 @@ import {
   findGulfCountry,
   findInternationalDivision,
   normalizeDynamicTrackGrades,
-  resolveTrackHasTermsFlag,
   sortGradesDescending
 } from '../../../../core/constants/curriculum-tree.constant';
 import { AppIconName } from '../../../../shared/components/app-icon/app-icon.component';
@@ -38,7 +37,6 @@ export function buildInitialCurriculaTracks(): ICurriculumTrack[] {
     code: c.code as CurriculumCode,
     nameAr: c.titleAr,
     nameEn: c.titleEn,
-    hasTerms: c.hasTerms,
     divisions:
       c.code === 'INTERNATIONAL'
         ? INTERNATIONAL_DIVISIONS_DATA.map((d) => ({
@@ -88,13 +86,10 @@ export function normalizeApiCurriculaTracks(rawTracks: any[]): ICurriculumTrack[
           : grades;
       }
     }
-    const hasTerms = resolveTrackHasTermsFlag(t);
     return {
       code: t.code,
       nameAr,
       nameEn,
-      ...(typeof hasTerms === 'boolean' ? { hasTerms } : {}),
-      ...(typeof t?.has_terms === 'boolean' ? { has_terms: t.has_terms } : {}),
       divisions,
       grades: normalizeDynamicTrackGrades(grades)
     };

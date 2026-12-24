@@ -20,7 +20,7 @@ export interface EnrolledUnitSummary {
   type: 'STUDY_UNIT';
   curriculum: CurriculumCode;
   gradeLevel: string;
-  term: AcademicTermCode | null;
+  term: AcademicTermCode;
   totalLectures: number;
   completedLectures: number;
   completionPercentage: number;

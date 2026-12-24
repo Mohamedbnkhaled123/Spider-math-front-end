@@ -74,13 +74,7 @@ export class AssessmentSettingsFormComponent {
     { value: 99, labelAr: 'غير محدود', labelEn: 'Unlimited' }
   ];
 
-  readonly hasTerms = computed(() =>
-    curriculumHasTerms(
-      this.formValue().curriculum,
-      this.formValue().gradeLevel,
-      this.catalog.curriculaTracks()
-    )
-  );
+  readonly hasTerms = computed(() => curriculumHasTerms(this.formValue().curriculum));
   readonly isScopeLocked = computed(() => this.mode() === 'edit' && this.submissionsCount() > 0);
   readonly isLectureGateActive = computed(
     () => Boolean(this.formValue().lectureId) && this.formValue().requiresPassToUnlockNext !== false

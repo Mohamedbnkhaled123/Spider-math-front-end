@@ -103,7 +103,7 @@ export class AdminDashboardDataService {
       .getRawUnits({
         curriculum,
         gradeLevel,
-        ...(curriculumHasTerms(curriculum, gradeLevel) ? { term } : {})
+        ...(curriculumHasTerms(curriculum) ? { term } : {})
       })
       .pipe(
       map((res) => {

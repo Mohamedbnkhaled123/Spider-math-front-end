@@ -3,10 +3,6 @@ import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { AcademicTermCode, CurriculumCode } from '@core/models';
 import {
-  CurriculumTrackTermMeta,
-  curriculumHasTerms
-} from '../../../../core/constants/curriculum-tree.constant';
-import {
   AllQuizSubmissionItem,
   QuestionAnswerDetail,
   QuizSubmissionStats
@@ -41,10 +37,7 @@ const SUBMISSIONS_CACHE_KEY = 'admin_grading_submissions';
  * `AllQuizSubmissionItem` rows while preserving per-question essay image isolation
  * and exact fractional manual grades (e.g., 0.5 half-point awards).
  */
-export function mapRawSubmissions(
-  rawList: any[],
-  tracks?: readonly CurriculumTrackTermMeta[]
-): AllQuizSubmissionItem[] {
+export function mapRawSubmissions(rawList: any[]): AllQuizSubmissionItem[] {
   return (rawList || []).map((s: any) => {
     const student = s.student_id || {};
     const assessment = s.assessment_id || {};
@@ -297,19 +290,15 @@ export function mapRawSubmissions(
         : computedFinalScore;
     const scorePercentage = totalPoints > 0 ? Math.round((finalScore / totalPoints) * 100) : 0;
 
-    const resolvedCurriculum = assessment.curriculum || student.curriculum || 'EGYPTIAN';
-    const resolvedGradeLevel = assessment.grade_level || student.grade_level || '';
-    const hasTerms = curriculumHasTerms(resolvedCurriculum, resolvedGradeLevel, tracks);
-
     return {
       id: s._id,
       studentId: student._id || student.id || '',
       studentName: student.full_name || 'طالب سبايدر ماث',
       haCode: student.student_code || 'HA1001',
       parentPhone: student.parent_phone || student.phone_number || student.phone,
-      curriculum: resolvedCurriculum,
-      gradeLevel: resolvedGradeLevel,
-      academicTerm: hasTerms ? assessment.academic_term || student.academic_term || '' : '',
+      curriculum: assessment.curriculum || student.curriculum || 'EGYPTIAN',
+      gradeLevel: assessment.grade_level || student.grade_level || '',
+      academicTerm: assessment.academic_term || student.academic_term || '',
       country: student.country || '',
       assessmentCurriculum: assessment.curriculum || '',
       assessmentGradeLevel: assessment.grade_level || '',

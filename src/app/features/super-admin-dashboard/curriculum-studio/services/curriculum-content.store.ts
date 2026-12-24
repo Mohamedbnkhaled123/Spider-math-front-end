@@ -1,8 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { curriculumHasTerms } from '../../../../core/constants/curriculum-tree.constant';
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
-import { AdminCurriculumCatalogService } from '../../shared/admin-curriculum-catalog.service';
 import { UnitPackageAdminItem } from '../curriculum-studio.models';
 import { CurriculumScope, computeUnitDiscount, emptyUnitForm } from '../curriculum-studio.mappers';
 import { UnitFormValue } from '../unit-and-lecture-modals/unit-and-lecture-modals.component';
@@ -30,7 +28,6 @@ export interface CurriculumContentCallbacks {
 export class CurriculumContentStore {
   private readonly http = inject(HttpClient);
   private readonly langService = inject(LangService);
-  private readonly catalog = inject(AdminCurriculumCatalogService);
   readonly lectures = inject(CurriculumLecturesStore);
   private cb: CurriculumContentCallbacks | null = null;
 
@@ -265,12 +262,6 @@ export class CurriculumContentStore {
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-+|-+$/g, '') || 'unit';
     const { isDiscountActive, originalPrice, discountPct } = computeUnitDiscount(form);
-    const hasTerms = curriculumHasTerms(
-      scope.curriculum,
-      scope.gradeLevel,
-      this.catalog.curriculaTracks()
-    );
-    const resolvedTerm = hasTerms ? scope.term : null;
 
     const payload = {
       title_ar: form.titleAr.trim(),
@@ -278,7 +269,7 @@ export class CurriculumContentStore {
       slug: `${cleanSlug}-${Date.now().toString(36)}`,
       curriculum: scope.curriculum,
       grade_level: scope.gradeLevel,
-      academic_term: resolvedTerm,
+      academic_term: scope.term,
       package_type: form.type,
       price_egp: form.priceEgp,
       original_price_egp: originalPrice,
@@ -299,7 +290,7 @@ export class CurriculumContentStore {
           titleEn: c?.title_en || titleEn,
           curriculum: c?.curriculum || scope.curriculum,
           gradeLevel: c?.grade_level || scope.gradeLevel,
-          term: hasTerms ? (c?.academic_term ?? resolvedTerm) : null,
+          term: c?.academic_term || scope.term,
           type: c?.package_type || form.type,
           isPublished: c?.is_published ?? true,
           priceEgp: c?.price_egp ?? form.priceEgp,

@@ -1,8 +1,4 @@
 import { AcademicTermCode, CurriculumCode, IAssessmentExtractionSource } from '@core/models';
-import {
-  CurriculumTrackTermMeta,
-  curriculumHasTerms
-} from '../../../core/constants/curriculum-tree.constant';
 import { AssessmentDraft } from '../../../core/offline-db/assessment-draft.models';
 import {
   AssessmentItem,
@@ -92,19 +88,15 @@ export function emptyNewAssessmentForm(targetLectureId?: string | null): NewAsse
 export function mapNewAssessmentFormToSettings(
   f: NewAssessmentFormState,
   unit: UnitPackageAdminItem | null,
-  scope: CurriculumScope,
-  tracks?: readonly CurriculumTrackTermMeta[]
+  scope: CurriculumScope
 ): AssessmentSettingsFormValue {
-  const curriculum = unit?.curriculum || scope.curriculum;
-  const gradeLevel = unit?.gradeLevel || scope.gradeLevel;
-  const hasTerms = curriculumHasTerms(curriculum, gradeLevel, tracks);
   return {
     assessmentType: f.type,
     titleAr: f.titleAr,
     titleEn: f.titleAr,
-    curriculum,
-    gradeLevel,
-    term: hasTerms ? (unit?.term ?? scope.term) : null,
+    curriculum: unit?.curriculum || scope.curriculum,
+    gradeLevel: unit?.gradeLevel || scope.gradeLevel,
+    term: unit?.term || scope.term,
     unitPackageId: unit?.id || null,
     lectureId: f.lectureId,
     durationMinutes: f.durationMinutes,
@@ -247,12 +239,7 @@ export function computeUnitDiscount(form: UnitFormValue): {
   return { isDiscountActive, originalPrice, discountPct };
 }
 
-export function toAssessmentItem(
-  asm: AssessmentAdminItem,
-  scope: CurriculumScope,
-  tracks?: readonly CurriculumTrackTermMeta[]
-): AssessmentItem {
-  const hasTerms = curriculumHasTerms(scope.curriculum, scope.gradeLevel, tracks);
+export function toAssessmentItem(asm: AssessmentAdminItem, scope: CurriculumScope): AssessmentItem {
   return {
     id: asm.id,
     unitId: asm.unitId || null,
@@ -261,7 +248,7 @@ export function toAssessmentItem(
     titleEn: asm.titleEn || asm.titleAr || '',
     curriculum: scope.curriculum,
     gradeLevel: scope.gradeLevel,
-    term: hasTerms ? scope.term : null,
+    term: scope.term,
     calculatorType: asm.calculatorType || 'NONE',
     referenceSheetUrl: asm.referenceSheetUrl || null,
     extractionSource: asm.extractionSource || null,

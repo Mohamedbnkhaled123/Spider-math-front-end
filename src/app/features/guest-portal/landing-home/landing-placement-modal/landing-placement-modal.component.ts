@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, computed, inject, input, output } from '@angular/core';
+import { Component, ChangeDetectionStrategy, inject, input, output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
@@ -7,10 +7,8 @@ import {
   GULF_COUNTRIES_DATA,
   INTERNATIONAL_DIVISIONS_DATA,
   CurriculumCode,
-  CurriculumTrackTermMeta,
   AcademicTermCode,
-  IStageGroupedGrades,
-  formatCurriculumTermLabel
+  IStageGroupedGrades
 } from '../../../../core/constants/curriculum-tree.constant';
 import { IGradeItemData } from '../../../../core/services/public-discovery.models';
 import type { PlacementGulfCode, PlacementIntlDivisionCode } from './landing-placement-modal.models';
@@ -40,17 +38,6 @@ export class LandingPlacementModalComponent {
   readonly gradeGroups = input<readonly IStageGroupedGrades<IGradeItemData>[]>([]);
   readonly hasTerms = input<boolean>(true);
   readonly activeAcademicTerm = input<AcademicTermCode>('TERM_1');
-  readonly tracks = input<readonly CurriculumTrackTermMeta[] | undefined>(undefined);
-
-  readonly activeTermDisplayLabel = computed<string>(() =>
-    formatCurriculumTermLabel({
-      curriculum: this.curriculum(),
-      gradeLevel: this.grade(),
-      term: this.activeAcademicTerm(),
-      isArabic: this.langService.isArabic(),
-      tracks: this.tracks()
-    })
-  );
 
   readonly closed = output<void>();
   readonly curriculumSelected = output<CurriculumCode>();

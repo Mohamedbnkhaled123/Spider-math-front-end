@@ -7,8 +7,7 @@ import {
   AcademicTermCode,
   GULF_COUNTRIES_DATA,
   IGulfCountryData,
-  IInternationalDivisionData,
-  formatCurriculumTermLabel
+  IInternationalDivisionData
 } from '../../../../core/constants/curriculum-tree.constant';
 import { IGradeQuizzesResponse, IGradeQuizItem } from '../../../../core/services/public-discovery.models';
 import { ICurriculumUiCard, IGradeLevelAvailability, IStageGradesGroup } from '../curriculum-selector-cards.models';
@@ -129,19 +128,6 @@ export class CurriculumTrackPanelComponent {
     const grade = this.currentSelectedGrade();
     if (!grade) return '';
     return (this.langService.isArabic() ? grade.titleAr : grade.titleEn) || this.getGradeDisplayTitle(grade);
-  });
-
-  readonly activeTermBadgeLabel = computed<string>(() => {
-    if (!this.currentCurriculumHasTerms()) return '';
-    const isAr = this.langService.isArabic();
-    const label = formatCurriculumTermLabel({
-      curriculum: this.selectedCurriculumCode(),
-      gradeLevel: this.currentSelectedGrade()?.code,
-      term: this.selectedTermCode(),
-      isArabic: isAr,
-      defaultTermIfMissing: true
-    });
-    return label ? `${label} ${isAr ? '(نشط)' : '(Active)'}` : '';
   });
 
   getDivisionIcon(name?: string, code?: string): AppIconName {

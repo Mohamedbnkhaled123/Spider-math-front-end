@@ -136,11 +136,8 @@ export class LandingHomeComponent implements OnInit, AfterViewInit, OnDestroy {
   readonly placementGulfCountry = signal<PlacementGulfCode>('SA');
   readonly placementIntlDivision = signal<PlacementIntlDivisionCode>('AMERICAN_CURRICULUM');
   readonly placementGrade = signal<string>('SEC_3');
-  readonly curriculaTracks = this.discoveryService.curriculaTracks;
   readonly isPlacementModalOpen = signal<boolean>(false);
-  readonly placementHasTerms = computed<boolean>(() =>
-    curriculumHasTerms(this.placementCurriculum(), this.placementGrade(), this.curriculaTracks())
-  );
+  readonly placementHasTerms = computed<boolean>(() => curriculumHasTerms(this.placementCurriculum()));
   readonly placementAvailableGrades = computed<readonly IGradeItemData[]>(() => {
     const curr = this.placementCurriculum();
     const subFilter = curr === 'GULF'
@@ -428,9 +425,8 @@ export class LandingHomeComponent implements OnInit, AfterViewInit, OnDestroy {
     this.publicTelemetry.recordLandingEngagedClickOnce();
     this.isPlacementModalOpen.set(false);
     const curr = this.placementCurriculum();
-    const grade = this.placementGrade();
-    const queryParams: Record<string, string> = { curriculum: curr, gradeLevel: grade };
-    if (curriculumHasTerms(curr, grade, this.curriculaTracks())) queryParams['term'] = this.activeAcademicTerm();
+    const queryParams: Record<string, string> = { curriculum: curr, gradeLevel: this.placementGrade() };
+    if (curriculumHasTerms(curr)) queryParams['term'] = this.activeAcademicTerm();
     if (curr === 'GULF') queryParams['countryCode'] = this.placementGulfCountry();
     else if (curr === 'INTERNATIONAL') queryParams['divisionCode'] = this.placementIntlDivision();
     this.router.navigate(['/placement-test'], { queryParams });
@@ -461,13 +457,7 @@ export class LandingHomeComponent implements OnInit, AfterViewInit, OnDestroy {
   loadStudentUnits(): void {
     this.studentUnitsSub?.unsubscribe();
     const generation = ++this.studentUnitsGeneration;
-    const hasTerms = curriculumHasTerms(
-      this.selectedCurriculum(),
-      this.selectedGradeLevel(),
-      this.curriculaTracks()
-    );
-    const effectiveTerm = hasTerms ? this.selectedTerm() : undefined;
-    const cacheKey = `pub_units_${this.selectedCurriculum()}|${this.selectedGradeLevel()}|${effectiveTerm || ''}|`;
+    const cacheKey = `pub_units_${this.selectedCurriculum()}|${this.selectedGradeLevel()}|${this.selectedTerm()}|`;
     const cached = this.swrCache.get<any[]>(cacheKey);
     if (cached && cached.length > 0) {
       this.studentUnits.set(cached);
@@ -477,7 +467,7 @@ export class LandingHomeComponent implements OnInit, AfterViewInit, OnDestroy {
     }
 
     this.studentUnitsSub = this.discoveryService
-      .getUnitsCatalog(this.selectedCurriculum(), this.selectedGradeLevel(), effectiveTerm)
+      .getUnitsCatalog(this.selectedCurriculum(), this.selectedGradeLevel(), this.selectedTerm())
       .subscribe({
         next: (units) => {
           if (generation !== this.studentUnitsGeneration) return;
