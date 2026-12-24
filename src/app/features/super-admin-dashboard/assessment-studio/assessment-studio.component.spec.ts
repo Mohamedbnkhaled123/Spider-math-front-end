@@ -4,6 +4,7 @@ import { HttpClient } from '@angular/common/http';
 import { of, throwError, TimeoutError } from 'rxjs';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
 import { AssessmentItem } from './assessment-studio.models';
+import { AssessmentStudioService } from './services/assessment-studio.service';
 import { AssessmentDraftService } from '../../../core/offline-db/assessment-draft.service';
 import { AssessmentDraft } from '../../../core/offline-db/assessment-draft.models';
 import { AiExtractionSessionService } from '../../../core/offline-db/ai-extraction-session.service';
@@ -1669,6 +1670,67 @@ describe('AssessmentStudioComponent', () => {
 
       expect(headerBadge?.textContent).toContain('24');
       expect(toolbarBadge?.textContent).toContain('24');
+    });
+  });
+
+  describe('Quiz studio filtering & default draft regressions', () => {
+    it('should default newly created assessments to is_published: false', () => {
+      const svc = TestBed.inject(AssessmentStudioService);
+      const payload = svc.buildCreatePayload({
+        assessmentType: 'QUIZ',
+        titleAr: 'كويز جديد',
+        titleEn: 'New Quiz',
+        curriculum: 'EGYPTIAN',
+        gradeLevel: 'SEC_3',
+        term: 'TERM_1',
+        unitPackageId: null,
+        lectureId: null,
+        durationMinutes: 20,
+        isMultiModule: false,
+        module1TimeMinutes: 35,
+        module2TimeMinutes: 35,
+        passPercentage: 60,
+        maxAttempts: 1,
+        isScheduled: false,
+        availableFrom: null,
+        availableUntil: null,
+        calculatorType: 'NONE',
+        referenceSheetUrl: null,
+        isPlacementTest: false,
+        requiresTeacherReview: false
+      });
+      expect(payload['is_published']).toBeFalse();
+    });
+
+    it('should preserve ALL_TERMS and compatible AMERICAN quizzes in scopedAssessments and reset category filter on scope change', () => {
+      component.selectedCurriculum.set('EGYPTIAN');
+      component.selectedGrade.set('SEC_3');
+      component.selectedTerm.set('TERM_2');
+      component.assessmentsList.set([
+        { ...sampleAssessment, id: 'term2_q', term: 'TERM_2' },
+        { ...sampleAssessment, id: 'all_terms_q', term: 'TERM_1', matchesAllTerms: true },
+        { ...sampleAssessment, id: 'term1_only_q', term: 'TERM_1', matchesAllTerms: false }
+      ]);
+
+      expect(component.scopedAssessments().map((a) => a.id)).toEqual(['term2_q', 'all_terms_q']);
+
+      component.selectedCurriculum.set('INTERNATIONAL');
+      component.selectedGrade.set('US_GRADE_10');
+      component.assessmentsList.set([
+        { ...sampleAssessment, id: 'us_intl', curriculum: 'INTERNATIONAL', gradeLevel: 'US_GRADE_10' },
+        {
+          ...sampleAssessment,
+          id: 'us_legacy_american',
+          curriculum: 'AMERICAN' as unknown as AssessmentItem['curriculum'],
+          gradeLevel: 'US_GRADE_10'
+        }
+      ]);
+      expect(component.scopedAssessments().map((a) => a.id)).toEqual(['us_intl', 'us_legacy_american']);
+
+      component.filtersStore.setCategoryFilter('HOMEWORK');
+      expect(component.filtersStore.selectedCategoryFilter()).toBe('HOMEWORK');
+      component.selectGrade('US_GRADE_11');
+      expect(component.filtersStore.selectedCategoryFilter()).toBe('ALL');
     });
   });
 });

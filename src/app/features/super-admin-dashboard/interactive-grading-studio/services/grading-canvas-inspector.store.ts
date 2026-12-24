@@ -266,9 +266,9 @@ export class GradingCanvasInspectorStore {
     });
   }
 
-  // Post-Approval Final Score Edit Modal
+  // Pre-Approval & Post-Approval Final Score Edit Modal
   openEditFinalScoreModal(sub: AllQuizSubmissionItem): void {
-    if (!sub || sub.status !== 'PUBLISHED') return;
+    if (!sub || sub.status === 'IN_PROGRESS') return;
     this.editingFinalScoreSubmission.set(sub);
     this.editedFinalScoreInput.set(sub.finalTotalScore);
   }
@@ -291,7 +291,7 @@ export class GradingCanvasInspectorStore {
 
   saveEditedFinalScore(): void {
     const sub = this.editingFinalScoreSubmission();
-    if (!sub || sub.status !== 'PUBLISHED' || this.isSavingFinalScore()) return;
+    if (!sub || sub.status === 'IN_PROGRESS' || this.isSavingFinalScore()) return;
 
     const rawScore = Number(this.editedFinalScoreInput());
     if (!Number.isFinite(rawScore) || rawScore < 0 || (sub.totalPoints > 0 && rawScore > sub.totalPoints)) {

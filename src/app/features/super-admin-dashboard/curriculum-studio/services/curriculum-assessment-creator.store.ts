@@ -227,7 +227,7 @@ export class CurriculumAssessmentCreatorStore {
       available_until: untilIso,
       xp_reward: Number(form.xpReward),
       is_free: isHw ? false : !!form.isFree,
-      is_published: true,
+      is_published: false,
       requires_teacher_review: requiresTeacherReview,
       requires_pass_to_unlock_next: requiresPassToUnlockNext,
       questions: []
@@ -257,7 +257,7 @@ export class CurriculumAssessmentCreatorStore {
           isScheduled: !!(fromIso || untilIso),
           availableFrom: fromIso,
           availableUntil: untilIso,
-          isPublished: true,
+          isPublished: Boolean(created?.is_published),
           isPlacementTest: false,
           isFree: isHw ? false : !!form.isFree,
           xpReward: form.xpReward,

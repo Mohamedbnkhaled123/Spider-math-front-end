@@ -256,10 +256,14 @@ export function recalculateSubmissionTotalsForApproval(sub: AllQuizSubmissionIte
     ? Math.round(essayAnswersScore * 100) / 100
     : Math.round((Number(sub.essayManualScore) || 0) * 100) / 100;
   const freshTotal = Math.round((autoScore + effectiveEssay) * 100) / 100;
+  const effectiveFinal = sub.isFinalScoreOverridden
+    ? Math.round(Number(sub.finalTotalScore) * 100) / 100
+    : freshTotal;
   sub.mcqAutoScore = autoScore;
   sub.essayManualScore = effectiveEssay;
-  sub.finalTotalScore = freshTotal;
-  sub.scorePercentage = sub.totalPoints > 0 ? Math.round((freshTotal / sub.totalPoints) * 100) : 0;
+  sub.finalTotalScore = effectiveFinal;
+  sub.scorePercentage =
+    sub.totalPoints > 0 ? Math.round((effectiveFinal / sub.totalPoints) * 100) : 0;
 }
 
 export function applyBulkDeleteStateUpdate(

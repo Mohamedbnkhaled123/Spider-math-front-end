@@ -431,9 +431,13 @@
   confirmTestId="edit-final-score-save-btn"
   cancelTestId="edit-final-score-cancel-btn"
   [title]="langService.isArabic() ? 'تعديل الدرجة النهائية' : 'Edit Final Grade'"
-  [message]="langService.isArabic()
-    ? 'أدخلي الدرجة النهائية المعتمدة للطالب. سيتم تحديث الدرجة في سجل الطالب وولي الأمر دون إرسال إشعار مكرر.'
-    : 'Enter the final grade for this student. The grade will update across student and parent views without sending duplicate notifications.'"
+  [message]="editingFinalScoreSubmission()?.status === 'PENDING'
+    ? (langService.isArabic()
+      ? 'أدخلي الدرجة النهائية للطالب قبل الاعتماد. سيتم حفظها واعتمادها عند نشر النتيجة.'
+      : 'Enter the final grade before approval. It will be preserved when you publish the result.')
+    : (langService.isArabic()
+      ? 'أدخلي الدرجة النهائية المعتمدة للطالب. سيتم تحديث الدرجة في سجل الطالب وولي الأمر دون إرسال إشعار مكرر.'
+      : 'Enter the final grade for this student. The grade will update across student and parent views without sending duplicate notifications.')"
   [confirmLabel]="langService.isArabic() ? 'حفظ الدرجة النهائية' : 'Save Final Grade'"
   [cancelLabel]="langService.isArabic() ? 'إلغاء' : 'Cancel'"
   [busyLabel]="langService.isArabic() ? 'جاري الحفظ...' : 'Saving...'"

@@ -156,16 +156,17 @@
     [style.display]="hideQuestionImageInput() && !draft().imageUrl ? 'none' : null"
     data-testid="composer-image-section"
   >
-    <div class="flex items-center justify-between mb-1">
+    <div class="flex flex-wrap items-center justify-between gap-1.5 mb-1.5">
       <label class="block font-bold text-text-secondary">
         {{ langService.isArabic() ? 'صورة المسألة (اختياري):' : 'Question Image (Optional):' }}
       </label>
       @if (cachedFilePageNumber() !== null) {
-        <div class="flex items-center gap-1.5">
+        <div class="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             (click)="manualSliceRequested.emit()"
-            class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-500/15 text-amber-500 hover:bg-amber-500/25 border border-amber-500/30 flex items-center gap-1 cursor-pointer transition-all shadow-sm active:scale-95"
+            data-testid="composer-manual-slice-btn"
+            class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-500/15 text-amber-500 hover:bg-amber-500/25 border border-amber-500/30 flex items-center gap-1 cursor-pointer transition-all shadow-sm active:scale-95 whitespace-nowrap"
             [title]="langService.isArabic() ? 'قص صورة المسألة' : 'Crop from cached file'"
           >
             <app-icon name="image" [size]="12" />
@@ -180,7 +181,7 @@
           <button
             type="button"
             (click)="changeCachedFileRequested.emit()"
-            class="px-2 py-1 rounded-lg text-[10px] text-text-muted hover:text-text-primary hover:bg-surface-card border border-surface-border transition-colors cursor-pointer"
+            class="px-2 py-1 rounded-lg text-[10px] text-text-muted hover:text-text-primary hover:bg-surface-card border border-surface-border transition-colors cursor-pointer whitespace-nowrap"
             [title]="langService.isArabic() ? 'تغيير صفحة الـ PDF أو تغيير الملف' : 'Change page or file'"
           >
             <span>{{ langService.isArabic() ? 'تغيير الصفحة' : 'Change Page' }}</span>

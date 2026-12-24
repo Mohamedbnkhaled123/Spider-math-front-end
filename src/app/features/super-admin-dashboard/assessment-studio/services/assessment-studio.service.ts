@@ -227,6 +227,10 @@ export class AssessmentStudioService {
       curriculum: a.curriculum,
       gradeLevel: a.grade_level || a.gradeLevel,
       term: a.academic_term || a.term || 'TERM_1',
+      matchesAllTerms:
+        !a.academic_term ||
+        a.academic_term === 'ALL_TERMS' ||
+        a.term === 'ALL_TERMS',
       calculatorType:
         a.graph_calculator === 'DESMOS' ||
         a.calculator_mode === 'DESMOS' ||
@@ -382,7 +386,7 @@ export class AssessmentStudioService {
       delayed_answer_reveal: !!form.delayedAnswerReveal,
       hide_youtube_solution_input: !!form.hideYoutubeSolutionInput,
       hide_question_image_input: !!form.hideQuestionImageInput,
-      is_published: true,
+      is_published: false,
       questions: []
     };
 

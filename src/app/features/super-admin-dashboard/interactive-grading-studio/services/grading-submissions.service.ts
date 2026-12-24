@@ -281,7 +281,7 @@ export function mapRawSubmissions(rawList: any[]): AllQuizSubmissionItem[] {
     const computedFinalScore = Math.round((autoScore + effectiveEssayScore) * 100) / 100;
     const isFinalScoreOverridden = Boolean(s.is_final_score_overridden);
     const finalScore =
-      status === 'PUBLISHED' &&
+      status !== 'IN_PROGRESS' &&
       isFinalScoreOverridden &&
       s.final_total_score !== undefined &&
       s.final_total_score !== null &&

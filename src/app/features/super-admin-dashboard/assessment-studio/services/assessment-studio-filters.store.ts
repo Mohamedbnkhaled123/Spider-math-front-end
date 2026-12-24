@@ -122,6 +122,7 @@ export class AssessmentStudioFiltersStore {
 
   resetUnitAndSearchOnScopeChange(): void {
     this.selectedUnitFilter.set('ALL');
+    this.selectedCategoryFilter.set('ALL');
     this.searchQuery.set('');
     this.collapsedGroupKeys.set(new Set());
   }

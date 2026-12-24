@@ -16,6 +16,7 @@ export interface AssessmentItem extends IBaseAdminAssessment {
   curriculum: CurriculumCode;
   gradeLevel: string;
   term: AcademicTermCode;
+  matchesAllTerms?: boolean;
   passPercentage: number;
   maxAttempts: number;
   availableFrom?: string | null;

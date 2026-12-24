@@ -99,14 +99,26 @@ export class AssessmentStudioCatalogStore {
     )
   );
 
-  readonly scopedAssessments = computed<AssessmentItem[]>(() =>
-    this.assessmentsList().filter(
-      (a) =>
-        a.curriculum === this.selectedCurriculum() &&
-        a.gradeLevel === this.selectedGrade() &&
-        (!this.currentCurriculumHasTerms() || a.term === this.selectedTerm())
-    )
-  );
+  readonly scopedAssessments = computed<AssessmentItem[]>(() => {
+    const selectedCurr = this.selectedCurriculum();
+    const selectedGr = this.selectedGrade();
+    const selectedTm = this.selectedTerm();
+    const hasTerms = this.currentCurriculumHasTerms();
+
+    return this.assessmentsList().filter((a) => {
+      const currMatches =
+        a.curriculum === selectedCurr ||
+        (selectedCurr === 'INTERNATIONAL' &&
+          (a.curriculum as string) === 'AMERICAN' &&
+          /^US_GRADE_\d+$/.test(a.gradeLevel || ''));
+      const termMatches =
+        !hasTerms ||
+        a.matchesAllTerms === true ||
+        (a.term as string) === 'ALL_TERMS' ||
+        a.term === selectedTm;
+      return currMatches && a.gradeLevel === selectedGr && termMatches;
+    });
+  });
 
   readonly totalItems = computed(() => this.scopedAssessments().length);
   readonly visibleAssessments = computed(() =>

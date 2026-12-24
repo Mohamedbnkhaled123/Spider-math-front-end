@@ -3,6 +3,7 @@ import {
   renderAtomKatexHtml,
   VisualEditorNode
 } from './visual-math-editor.models';
+import { escapeUnescapedSetBracesInLatex } from '../math-formula/math-formula-braces.util';
 
 /**
  * Browser-safe DOM construction, serialization, cursor Range tracking,
@@ -113,7 +114,7 @@ function serializeNode(node: Node, atomLatexMap: Map<string, string>): string {
     if (atomCount === 1 && pieces.length === 1) {
       return combined;
     }
-    return `$${combined}$`;
+    return `$${escapeUnescapedSetBracesInLatex(combined)}$`;
   }
 
   let inner = '';

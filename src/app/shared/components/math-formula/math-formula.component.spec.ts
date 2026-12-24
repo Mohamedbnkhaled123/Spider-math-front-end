@@ -407,5 +407,51 @@ describe('MathFormulaComponent', () => {
         expect(wraps[0].getAttribute('dir')).toBe('ltr');
       }
     });
+
+    it('should keep English prose spaces intact when unwrapped LaTeX is embedded instead of turning the whole sentence into italic KaTeX', () => {
+      const sentence = 'Central angle of a sector with area \\frac{1}{2} of the circle is ....';
+      expect(isPureLatex(sentence)).toBeFalse();
+      expect(isPureLatex('\\frac{1}{2} of the circle is shaded')).toBeFalse();
+      expect(isPureLatex('Find the value of x if x^2 = 9')).toBeFalse();
+
+      // Genuine pure math expressions must still be classified as pure LaTeX
+      expect(isPureLatex('\\frac{1}{2}')).toBeTrue();
+      expect(isPureLatex('x^2 + 5x - 6 = 0')).toBeTrue();
+      expect(isPureLatex('sin^2(x) + cos^2(x) = 1')).toBeTrue();
+      expect(isPureLatex('△ABC ≅ △DEF')).toBeTrue();
+      expect(isPureLatex('AB ⊥ CD')).toBeTrue();
+
+      const tokens = parseMathTokens(sentence);
+      expect(tokens.length).toBe(3);
+      expect(tokens[0]).toEqual({ type: 'TEXT', raw: 'Central angle of a sector with area ' });
+      expect(tokens[1]).toEqual({ type: 'INLINE_MATH', raw: '\\frac{1}{2}' });
+      expect(tokens[2]).toEqual({ type: 'TEXT', raw: ' of the circle is ....' });
+
+      fixture.componentRef.setInput('text', sentence);
+      fixture.detectChanges();
+      const el: HTMLElement = fixture.nativeElement;
+      expect(el.querySelectorAll('.katex').length).toBe(1);
+      const plainTexts = Array.from(el.querySelectorAll('.math-plain-text')).map((n) => n.textContent);
+      expect(plainTexts).toEqual(['Central angle of a sector with area ', ' of the circle is ....']);
+    });
+
+    it('should preserve literal set curly braces inside math mode without harming structural LaTeX braces', () => {
+      expect(normalizeForKaTeX('A = {1, 2, 3}')).toBe('A = \\{1, 2, 3\\}');
+      expect(normalizeForKaTeX('x \\in {1, 2}')).toBe('x \\in \\{1, 2\\}');
+      expect(normalizeForKaTeX('\\mathbb{R} \\setminus {0}')).toBe('\\mathbb{R} \\setminus \\{0\\}');
+      expect(normalizeForKaTeX('{\\frac{1}{2}, -3}')).toBe('\\{\\frac{1}{2}, -3\\}');
+      expect(normalizeForKaTeX('{}^{5}P_{2}')).toBe('{}^{5}P_{2}');
+
+      fixture.componentRef.setInput('text', 'إذا كانت مجموعة الحل = $A = {1, 2, 3}$');
+      fixture.detectChanges();
+      const el: HTMLElement = fixture.nativeElement;
+      expect(el.querySelectorAll('.katex-error').length).toBe(0);
+      const clone = el.cloneNode(true) as HTMLElement;
+      clone.querySelectorAll('.katex-mathml').forEach((n) => n.remove());
+      const visibleText = clone.textContent || '';
+      expect(visibleText).toContain('{');
+      expect(visibleText).toContain('}');
+      expect(visibleText).toContain('1,2,3');
+    });
   });
 });

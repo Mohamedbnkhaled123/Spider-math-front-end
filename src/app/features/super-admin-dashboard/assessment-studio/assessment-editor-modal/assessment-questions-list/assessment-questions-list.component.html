@@ -107,7 +107,7 @@
             </span>
             @if (asm.isMultiModule) {
               <span
-                class="px-2 py-0.5 rounded-full text-[10px] font-bold border"
+                class="px-2 py-0.5 rounded-full text-[10px] font-bold border whitespace-nowrap shrink-0"
                 [class.bg-blue-500/10]="q.moduleIndex !== 2"
                 [class.border-blue-500/20]="q.moduleIndex !== 2"
                 [class.text-blue-500]="q.moduleIndex !== 2"
@@ -118,7 +118,7 @@
                 {{ q.moduleIndex === 2 ? (langService.isArabic() ? 'الموديول 2' : 'Module 2') : (langService.isArabic() ? 'الموديول 1' : 'Module 1') }}
               </span>
             }
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-surface-bg text-text-muted">
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-surface-bg text-text-muted whitespace-nowrap shrink-0">
               @if (q.type === 'MCQ') {
                 {{ langService.isArabic() ? 'اختيار من متعدد' : 'Multiple Choice' }}
               } @else if (q.type === 'INPUT_TEXT') {
@@ -127,11 +127,11 @@
                 {{ langService.isArabic() ? 'مسألة مقالية أو بيانية' : 'Essay / Graphing' }}
               }
             </span>
-            <span class="font-bold text-emerald-500 font-mono text-xs">
+            <span class="font-bold text-emerald-500 font-mono text-xs whitespace-nowrap shrink-0">
               {{ q.points }} {{ langService.isArabic() ? 'درجات' : 'Pts' }}
             </span>
             @if (q.topicKey) {
-              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 whitespace-nowrap shrink-0">
                 {{ getTopicLabel(q.topicKey) }}
               </span>
             }
@@ -162,9 +162,12 @@
               <button
                 type="button"
                 (click)="store.openManualSlicerForExistingQuestion(q)"
-                class="p-1.5 rounded-lg text-text-muted hover:text-amber-500 hover:bg-amber-500/10 transition-all cursor-pointer flex items-center gap-1 text-xs"
+                data-testid="question-card-crop-btn"
+                [title]="langService.isArabic() ? 'قص صورة من الملف' : 'Crop image from file'"
+                class="px-2 py-1.5 rounded-lg text-amber-600 dark:text-amber-400 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/25 transition-all cursor-pointer flex items-center gap-1 text-xs whitespace-nowrap shrink-0"
               >
                 <app-icon name="image" [size]="14" />
+                <span class="text-[11px] font-bold sm:hidden">{{ langService.isArabic() ? 'قص' : 'Crop' }}</span>
                 <span class="text-[11px] font-bold hidden sm:inline">{{ langService.isArabic() ? 'قص من الملف' : 'Crop' }}</span>
               </button>
             }

@@ -188,27 +188,64 @@ describe('InteractiveGradingStudioComponent', () => {
     req3.flush({ success: true, data: {} });
   });
 
-  it('should allow editing final grade ONLY after result approval (PUBLISHED)', () => {
-    const pendingSub: any = {
+  it('should allow editing final grade both before (PENDING) and after (PUBLISHED) approval while blocking IN_PROGRESS', () => {
+    const inProgressSub = {
+      id: 'sub_in_progress_edit',
+      studentName: 'Youssef',
+      assessmentTitle: 'Quiz 1',
+      totalPoints: 35,
+      finalTotalScore: 0,
+      scorePercentage: 0,
+      status: 'IN_PROGRESS'
+    } as Parameters<typeof component.openEditFinalScoreModal>[0];
+
+    // Must ignore IN_PROGRESS submission
+    component.openEditFinalScoreModal(inProgressSub);
+    expect(component.editingFinalScoreSubmission()).toBeNull();
+
+    // Before approval (PENDING), modal opens and persists override via PATCH /:id/final-score
+    const pendingSub = {
       id: 'sub_pending_edit',
       studentName: 'Omar',
       assessmentTitle: 'Quiz 1',
       totalPoints: 35,
       finalTotalScore: 28,
       scorePercentage: 80,
-      status: 'PENDING'
-    };
+      status: 'PENDING',
+      answers: []
+    } as unknown as Parameters<typeof component.openEditFinalScoreModal>[0];
+    component.allSubmissions.set([pendingSub]);
+    component.openAnswersInspector(pendingSub);
 
-    // Must ignore PENDING submission
     component.openEditFinalScoreModal(pendingSub);
-    expect(component.editingFinalScoreSubmission()).toBeNull();
+    expect(component.editingFinalScoreSubmission()).toEqual(pendingSub);
+    expect(component.editedFinalScoreInput()).toBe(28);
 
-    // After approval (PUBLISHED), modal opens and persists override via PATCH /:id/final-score
-    const publishedSub: any = {
+    component.updateEditedFinalScoreInput('31');
+    component.saveEditedFinalScore();
+
+    const pendingPatchReq = httpMock.expectOne('/api/v1/admin/submissions/sub_pending_edit/final-score');
+    expect(pendingPatchReq.request.method).toBe('PATCH');
+    expect(pendingPatchReq.request.body).toEqual({ final_total_score: 31 });
+    pendingPatchReq.flush({ success: true, data: { final_total_score: 31, is_final_score_overridden: true } });
+
+    expect(pendingSub.finalTotalScore).toBe(31);
+    expect(pendingSub.isFinalScoreOverridden).toBe(true);
+    expect(component.selectedSubmissionForReview()?.finalTotalScore).toBe(31);
+
+    // Preparing approval must preserve the pre-approval final score override
+    component.confirmAndApproveSubmission(pendingSub);
+    expect(pendingSub.finalTotalScore).toBe(31);
+    component.cancelApprovalConfirmation();
+
+    // After approval (PUBLISHED), modal also opens and persists override via PATCH /:id/final-score
+    const publishedSub = {
       ...pendingSub,
       id: 'sub_published_edit',
+      finalTotalScore: 28,
+      isFinalScoreOverridden: false,
       status: 'PUBLISHED'
-    };
+    } as Parameters<typeof component.openEditFinalScoreModal>[0];
     component.allSubmissions.set([publishedSub]);
     component.openAnswersInspector(publishedSub);
 

@@ -1,4 +1,8 @@
 import { SafeHtml } from '@angular/platform-browser';
+import {
+  containsEnglishProse,
+  escapeUnescapedSetBracesInLatex
+} from './math-formula-braces.util';
 
 /**
  * Spider Math Educational Platform (v2.2)
@@ -74,6 +78,9 @@ export function sanitizeKatexRenderedHtml(rendered: string): string {
 export function isPureLatex(text: string): boolean {
   const trimmed = text.trim();
   if (!trimmed) return false;
+  // Never treat natural English prose sentences containing an embedded formula (e.g.
+  // "Central angle of a sector with area \frac{1}{2} of the circle is ....") as pure math mode.
+  if (containsEnglishProse(trimmed)) return false;
   // If starts with a backslash command or environment: e.g. \frac, \sqrt, \int, \begin{bmatrix}
   if (/^\\[a-zA-Z]+/.test(trimmed)) return true;
   // Single math variable letter (with optional combining overbar like x̄)
@@ -132,7 +139,7 @@ const UNICODE_TO_ASCII_SUB: Record<string, string> = {
  */
 export function normalizeForKaTeX(mathStr: string): string {
   if (!mathStr) return '';
-  return mathStr
+  const normalized = mathStr
     .replace(/\\n(?![a-zA-Z])/g, ' ')
     .replace(/\\r(?![a-zA-Z])/g, ' ')
     .replace(/\\newline\b/g, ' ')
@@ -179,6 +186,8 @@ export function normalizeForKaTeX(mathStr: string): string {
     .replace(/√([0-9a-zA-Z]+)/g, '\\sqrt{$1}')
     .replace(/\(([^/()]+)\/([^/()]+)\)/g, '\\frac{$1}{$2}')
     .trim();
+
+  return escapeUnescapedSetBracesInLatex(normalized);
 }
 
 /**
