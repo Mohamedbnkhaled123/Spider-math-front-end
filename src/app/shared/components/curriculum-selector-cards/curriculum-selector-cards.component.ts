@@ -77,7 +77,7 @@ export class CurriculumSelectorCardsComponent implements OnInit, AfterViewInit, 
   readonly selectedCurriculumCode = signal<CurriculumCode>('EGYPTIAN');
   readonly selectedGradeCode = signal<string>('SEC_3');
   readonly selectedTermCode = signal<AcademicTermCode>('TERM_1');
-  readonly currentCurriculumHasTerms = computed<boolean>(() => curriculumHasTerms(this.selectedCurriculumCode()));
+  readonly currentCurriculumHasTerms = computed<boolean>(() => curriculumHasTerms(this.selectedCurriculumCode(), this.selectedGradeCode(), this.discoveryService.curriculaTracks()));
   readonly dynamicTree = signal<ICurriculumTreeItem[]>([]);
   readonly isLoading = signal<boolean>(true);
   readonly publishedUnits = signal<any[]>([]);
@@ -129,7 +129,8 @@ export class CurriculumSelectorCardsComponent implements OnInit, AfterViewInit, 
     supportPhone: this.supportWhatsappNumber(), unitTitle: this.lockedContentTitle(),
     curriculum: this.selectedCurriculum(), curriculumCode: this.selectedCurriculumCode(),
     gradeLabel: this.currentSelectedGrade() ? this.getGradeDisplayTitle(this.currentSelectedGrade()!) : this.selectedGradeCode(),
-    hasTerms: this.currentCurriculumHasTerms(), termCode: this.selectedTermCode(),
+    gradeLevel: this.selectedGradeCode(), tracks: this.discoveryService.curriculaTracks(),
+    hasTerms: this.currentCurriculumHasTerms(), termCode: this.currentCurriculumHasTerms() ? this.selectedTermCode() : null,
     studentName: this.authService.currentUser()?.full_name, studentCode: this.authService.currentUser()?.student_ha_code,
     isAr: this.langService.isArabic()
   }));
@@ -425,7 +426,7 @@ export class CurriculumSelectorCardsComponent implements OnInit, AfterViewInit, 
       this.closeTrackModalImmediate();
       if (quiz.isPlacementTest) {
         this.router.navigate(['/placement-test'], {
-          queryParams: { curriculum: this.selectedCurriculumCode(), gradeLevel: this.selectedGradeCode(), term: this.selectedTermCode(), testId: quiz.id }
+          queryParams: { curriculum: this.selectedCurriculumCode(), gradeLevel: this.selectedGradeCode(), ...(this.currentCurriculumHasTerms() ? { term: this.selectedTermCode() } : {}), testId: quiz.id }
         });
       } else {
         this.confirmDialogService.confirm(buildQuizStartConfirmConfig(quiz, this.langService.isArabic()))
@@ -433,7 +434,7 @@ export class CurriculumSelectorCardsComponent implements OnInit, AfterViewInit, 
       }
       return;
     }
-    this.pendingTargetUrl.set(buildGuestQuizReturnUrl(quiz, this.selectedCurriculumCode(), this.selectedGradeCode(), this.selectedTermCode()));
+    this.pendingTargetUrl.set(buildGuestQuizReturnUrl(quiz, this.selectedCurriculumCode(), this.selectedGradeCode(), this.currentCurriculumHasTerms() ? this.selectedTermCode() : null, this.discoveryService.curriculaTracks()));
     this.authGateActionMessage.set(this.langService.isArabic() ? 'سجل دخولك لبدء الاختبار.' : 'Sign in to start quiz.');
     this.showAuthGateModal.set(true);
   }

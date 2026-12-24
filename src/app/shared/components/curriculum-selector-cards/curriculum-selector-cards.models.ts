@@ -2,12 +2,15 @@ import {
   CANONICAL_CURRICULUM_TREE,
   CurriculumCode,
   AcademicTermCode,
+  CurriculumTrackTermMeta,
   ICurriculumNode,
   IGradeLevelMeta,
   IGulfCountryData,
   IInternationalDivisionData,
   IInternationalStageDefinition,
-  IGulfStageDefinition
+  IGulfStageDefinition,
+  curriculumHasTerms,
+  formatCurriculumTermLabel
 } from '../../../core/constants/curriculum-tree.constant';
 import { IGradeQuizzesResponse, IGradeQuizItem } from '../../../core/services/public-discovery.models';
 import { StageFilterType, resolveCustomStageLabel } from './curriculum-grade-resolver.util';
@@ -196,11 +199,14 @@ export function buildGuestQuizReturnUrl(
   quiz: IGradeQuizItem,
   curriculum: CurriculumCode,
   gradeLevel: string,
-  term: AcademicTermCode
+  term?: AcademicTermCode | null,
+  tracks?: readonly CurriculumTrackTermMeta[]
 ): string {
-  return quiz.isPlacementTest
-    ? `/placement-test?curriculum=${curriculum}&gradeLevel=${gradeLevel}&term=${term}&testId=${quiz.id}`
-    : `/student/assessments/${quiz.id}?returnToHome=true`;
+  if (!quiz.isPlacementTest) {
+    return `/student/assessments/${quiz.id}?returnToHome=true`;
+  }
+  const termParam = curriculumHasTerms(curriculum, gradeLevel, tracks) && term ? `&term=${term}` : '';
+  return `/placement-test?curriculum=${curriculum}&gradeLevel=${gradeLevel}${termParam}&testId=${quiz.id}`;
 }
 
 export function resolveLockedQuizTitle(quiz: IGradeQuizItem, isAr: boolean): string {
@@ -224,16 +230,23 @@ export function buildLockedUnitWhatsAppUrl(params: {
   curriculum?: ICurriculumUiCard;
   curriculumCode: CurriculumCode;
   gradeLabel: string;
+  gradeLevel?: string | null;
   hasTerms: boolean;
-  termCode: AcademicTermCode;
+  termCode?: AcademicTermCode | null;
+  tracks?: readonly CurriculumTrackTermMeta[];
   studentName?: string | null;
   studentCode?: string | null;
   isAr: boolean;
 }): string {
   const termLabel = params.hasTerms
-    ? params.termCode === 'TERM_2'
-      ? params.isAr ? 'الترم الثاني' : 'Term 2'
-      : params.isAr ? 'الترم الأول' : 'Term 1'
+    ? formatCurriculumTermLabel({
+        curriculum: params.curriculumCode,
+        gradeLevel: params.gradeLevel,
+        term: params.termCode,
+        isArabic: params.isAr,
+        tracks: params.tracks,
+        defaultTermIfMissing: true
+      }) || null
     : null;
   return buildUnitSubscriptionWhatsAppLink(
     params.supportPhone,

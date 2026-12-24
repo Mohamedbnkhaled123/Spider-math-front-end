@@ -5,7 +5,9 @@ import { ParentPortalApiService } from '../services/parent-portal-api.service';
 import { EMPTY, Subscription, finalize, of, switchMap } from 'rxjs';
 import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.component';
 import { AuthService } from '../../../core/auth/auth.service';
+import { curriculumHasTerms } from '../../../core/constants/curriculum-tree.constant';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
+import { PublicDiscoveryService } from '../../../core/services/public-discovery.service';
 import { SwrCacheService } from '../../../core/services/swr-cache.service';
 import { UiReloadStateService } from '../../../core/services/ui-reload-state.service';
 import { ScrollRestorationService } from '../../../core/services/scroll-restoration.service';
@@ -29,6 +31,7 @@ import { formatLastSeen } from '../../../core/utils/last-seen.util';
 export class ParentShellComponent implements OnInit, OnDestroy {
   private readonly platformId = inject(PLATFORM_ID);
   private readonly parentApi = inject(ParentPortalApiService);
+  private readonly discoveryService = inject(PublicDiscoveryService, { optional: true });
   private readonly swrCache = inject(SwrCacheService);
   private readonly reloadState = inject(UiReloadStateService);
   private readonly scrollRestoration = inject(ScrollRestorationService);
@@ -115,9 +118,13 @@ export class ParentShellComponent implements OnInit, OnDestroy {
           res?.children ||
           (Array.isArray(res?.data) ? res.data : []);
         if (Array.isArray(rawChildren) && rawChildren.length > 0) {
+          const tracks = this.discoveryService?.curriculaTracks();
           const children: LinkedChildSummary[] = rawChildren.map((c: any) => ({
             ...c,
             haCode: c.haCode || c.studentCode || '',
+            academicTerm: curriculumHasTerms(c.curriculum, c.gradeLevel ?? c.grade_level, tracks)
+              ? (c.academicTerm ?? c.academic_term ?? null)
+              : null,
             isOnline: !!(c.isOnline ?? c.presence?.isOnline),
             lastSeenAt: c.lastSeenAt || c.presence?.lastSeenAt || c.presence?.lastHeartbeatAt || null
           }));

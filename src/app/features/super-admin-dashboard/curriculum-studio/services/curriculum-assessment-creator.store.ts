@@ -1,6 +1,8 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
+import { curriculumHasTerms } from '../../../../core/constants/curriculum-tree.constant';
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
+import { AdminCurriculumCatalogService } from '../../shared/admin-curriculum-catalog.service';
 import { AssessmentDraftService } from '../../../../core/offline-db/assessment-draft.service';
 import { AssessmentDraft } from '../../../../core/offline-db/assessment-draft.models';
 import { AiExtractionSessionService } from '../../../../core/offline-db/ai-extraction-session.service';
@@ -42,6 +44,7 @@ export interface CurriculumAssessmentCreatorCallbacks {
 export class CurriculumAssessmentCreatorStore {
   private readonly http = inject(HttpClient);
   private readonly langService = inject(LangService);
+  private readonly catalog = inject(AdminCurriculumCatalogService);
   readonly draftService = inject(AssessmentDraftService);
   private readonly aiExtractionSessionService = inject(AiExtractionSessionService);
   private readonly assessmentStudioService = inject(AssessmentStudioService);
@@ -72,7 +75,12 @@ export class CurriculumAssessmentCreatorStore {
 
   readonly createModalFormValue = computed<AssessmentSettingsFormValue>(() => {
     const scope = this.cb?.getScope() ?? { curriculum: 'EGYPTIAN', gradeLevel: 'SEC_3', term: 'TERM_1' };
-    return mapNewAssessmentFormToSettings(this.newAssessmentForm(), this.activeUnitForAssessment(), scope);
+    return mapNewAssessmentFormToSettings(
+      this.newAssessmentForm(),
+      this.activeUnitForAssessment(),
+      scope,
+      this.catalog.curriculaTracks()
+    );
   });
 
   readonly activeUnitLectureOptions = computed<AssessmentLectureOption[]>(() =>
@@ -204,12 +212,15 @@ export class CurriculumAssessmentCreatorStore {
     const requiresTeacherReview = isHw ? true : !!form.requiresTeacherReview;
     const requiresPassToUnlockNext = form.requiresPassToUnlockNext !== false;
 
+    const effectiveCurr = unit ? unit.curriculum : scope.curriculum;
+    const effectiveGrade = unit ? unit.gradeLevel : scope.gradeLevel;
+    const hasTerms = curriculumHasTerms(effectiveCurr, effectiveGrade, this.catalog.curriculaTracks());
     const payload = {
       unit_package_id: unit ? unit.id : null,
       ...(unit ? { lecture_id: form.lectureId || null } : {}),
-      curriculum: unit ? unit.curriculum : scope.curriculum,
-      grade_level: unit ? unit.gradeLevel : scope.gradeLevel,
-      academic_term: unit ? unit.term : scope.term,
+      curriculum: effectiveCurr,
+      grade_level: effectiveGrade,
+      academic_term: hasTerms ? (unit ? unit.term : scope.term) : null,
       title_ar: form.titleAr.trim(),
       title_en: form.titleAr.trim(),
       assessment_type: form.type,

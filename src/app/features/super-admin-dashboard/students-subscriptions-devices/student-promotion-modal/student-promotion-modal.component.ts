@@ -389,7 +389,8 @@ export class StudentPromotionModalComponent {
       student.curriculum,
       student.gradeLevel,
       student.academicTerm,
-      this.langService.isArabic()
+      this.langService.isArabic(),
+      this.curriculumCatalog.curriculaTracks()
     );
   }
 

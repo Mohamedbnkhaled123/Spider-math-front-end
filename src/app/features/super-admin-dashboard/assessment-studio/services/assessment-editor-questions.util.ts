@@ -1,4 +1,5 @@
 import { AcademicTermCode, CurriculumCode, IAdminAssessmentQuestion } from '@core/models';
+import { curriculumHasTerms } from '../../../../core/constants/curriculum-tree.constant';
 import { AssessmentDraft } from '../../../../core/offline-db/assessment-draft.models';
 import { AssessmentItem, AssessmentSettingsFormValue } from '../assessment-studio.models';
 
@@ -146,18 +147,23 @@ export function buildExtractedQuestionsAssessment(
 export function buildAssessmentDraftPayload(
   asm: AssessmentItem,
   composerSnapshot: AssessmentDraft['composerSnapshot'],
-  scope?: { curriculum: CurriculumCode; gradeLevel: string; term: AcademicTermCode },
+  scope?: { curriculum: CurriculumCode; gradeLevel: string; term: AcademicTermCode | null },
   studioContext?: 'ASSESSMENT_STUDIO' | 'CURRICULUM_STUDIO'
 ): AssessmentDraft {
+  const resolvedCurriculum = asm.curriculum || scope?.curriculum || 'EGYPTIAN';
+  const resolvedGrade = asm.gradeLevel || scope?.gradeLevel || 'SEC_3';
+  const resolvedTerm: AcademicTermCode | null = curriculumHasTerms(resolvedCurriculum, resolvedGrade)
+    ? asm.term || scope?.term || 'TERM_1'
+    : null;
   return {
     draftId: asm.id || 'new_assessment_draft',
     assessmentId: asm.id || null,
     draftType: 'EDIT',
     titleAr: asm.titleAr || '',
     titleEn: asm.titleEn || '',
-    curriculum: asm.curriculum || scope?.curriculum || 'EGYPTIAN',
-    gradeLevel: asm.gradeLevel || scope?.gradeLevel || 'SEC_3',
-    term: asm.term || scope?.term || 'TERM_1',
+    curriculum: resolvedCurriculum,
+    gradeLevel: resolvedGrade,
+    term: resolvedTerm,
     calculatorType: asm.calculatorType || 'NONE',
     referenceSheetUrl: asm.referenceSheetUrl || null,
     durationMinutes: asm.durationMinutes || 30,

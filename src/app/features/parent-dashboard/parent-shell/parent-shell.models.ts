@@ -11,6 +11,7 @@ export interface LinkedChildSummary {
   haCode: string;
   curriculum: CurriculumCode;
   gradeLevel: string;
+  academicTerm?: string | null;
   avatarSeed?: string;
   avatarUrl?: string;
   avatar_url?: string;

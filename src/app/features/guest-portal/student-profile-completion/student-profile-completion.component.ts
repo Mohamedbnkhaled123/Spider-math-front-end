@@ -104,7 +104,13 @@ export class StudentProfileCompletionComponent implements OnInit {
     this.curriculum() === 'GULF' ? this.country() : this.studentPhoneCountry()
   );
   readonly isEgypt = computed<boolean>(() => this.effectiveCountry() === 'EG');
-  readonly hasTerms = computed<boolean>(() => curriculumHasTerms(this.curriculum()));
+  readonly hasTerms = computed<boolean>(() =>
+    curriculumHasTerms(
+      this.curriculum(),
+      this.gradeLevel(),
+      this.discoveryService.curriculaTracks()
+    )
+  );
 
   readonly availableGrades = computed(() => {
     const curr = this.curriculum();
@@ -297,7 +303,7 @@ export class StudentProfileCompletionComponent implements OnInit {
       parentPhone: prPhone,
       curriculum: this.curriculum(),
       gradeLevel: this.gradeLevel(),
-      academicTerm: this.academicTerm(),
+      academicTerm: this.hasTerms() ? this.academicTerm() : null,
       country: selectedCountry,
       governorate: this.isEgypt() ? this.governorate() : null,
       ...(isValidMongoObjectId(activeAttemptId) ? { placementAttemptId: activeAttemptId! } : {})
@@ -328,7 +334,7 @@ export class StudentProfileCompletionComponent implements OnInit {
           role: 'STUDENT' as const,
           curriculum: this.curriculum(),
           grade_level: this.gradeLevel(),
-          academic_term: this.academicTerm(),
+          academic_term: this.hasTerms() ? this.academicTerm() : undefined,
           governorate: this.isEgypt() ? this.governorate() : undefined,
           has_active_subscription: false,
           total_xp: 50

@@ -4,6 +4,7 @@ import { Observable, forkJoin, of } from 'rxjs';
 import { catchError, map, switchMap } from 'rxjs/operators';
 import { AcademicTermCode, CurriculumCode } from '@core/models';
 import { curriculumHasTerms } from '../../../../core/constants/curriculum-tree.constant';
+import { AdminCurriculumCatalogService } from '../../shared/admin-curriculum-catalog.service';
 import { AssessmentItem } from '../../assessment-studio/assessment-studio.models';
 import { AssessmentStudioService } from '../../assessment-studio/services/assessment-studio.service';
 import { UnitsSubscriptionsService } from '../../../../core/services/units-subscriptions.service';
@@ -26,6 +27,7 @@ interface RawUnitSummary {
 @Injectable({ providedIn: 'root' })
 export class GradeStudentPreviewService {
   private readonly http = inject(HttpClient);
+  private readonly catalog = inject(AdminCurriculumCatalogService);
   private readonly assessmentStudioService = inject(AssessmentStudioService);
   private readonly unitsService = inject(UnitsSubscriptionsService);
 
@@ -44,7 +46,7 @@ export class GradeStudentPreviewService {
       });
     }
 
-    const hasTerms = curriculumHasTerms(curriculum);
+    const hasTerms = curriculumHasTerms(curriculum, gradeLevel, this.catalog.curriculaTracks());
     const unitsTermQuery = hasTerms ? `&term=${activeAcademicTerm}` : '';
     const adminAsmTermQuery = hasTerms ? `&academicTerm=${activeAcademicTerm}` : '';
 
@@ -261,11 +263,14 @@ export class GradeStudentPreviewService {
     term: AcademicTermCode,
     unitMeta?: RawUnitSummary
   ): GradePreviewQuizItem {
+    const resolvedCurr = doc.curriculum || curriculum;
+    const resolvedGrade = doc.grade_level || doc.gradeLevel || gradeLevel;
+    const hasTerms = curriculumHasTerms(resolvedCurr, resolvedGrade, this.catalog.curriculaTracks());
     const mapped: AssessmentItem = this.assessmentStudioService.mapDocToAssessmentItem({
       ...doc,
-      curriculum: doc.curriculum || curriculum,
-      grade_level: doc.grade_level || doc.gradeLevel || gradeLevel,
-      academic_term: doc.academic_term || doc.term || term
+      curriculum: resolvedCurr,
+      grade_level: resolvedGrade,
+      academic_term: hasTerms ? (doc.academic_term || doc.term || term) : null
     });
 
     const unitObj = typeof doc.unit_package_id === 'object' && doc.unit_package_id ? doc.unit_package_id : null;

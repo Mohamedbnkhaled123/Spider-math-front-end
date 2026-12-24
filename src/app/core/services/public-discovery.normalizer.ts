@@ -11,7 +11,12 @@ import {
   IPublicSocialProofResponse,
   IResolvedDailyMessage
 } from './analytics.models';
-import { AcademicTermCode, CurriculumCode } from '../constants/curriculum-tree.constant';
+import {
+  AcademicTermCode,
+  CurriculumCode,
+  CurriculumTrackTermMeta,
+  curriculumHasTerms
+} from '../constants/curriculum-tree.constant';
 import { normalizePlacementQuestion } from '../utils/quiz-question-normalizer.util';
 
 const DEFAULT_QUALIFICATIONS_EN: string[] = [
@@ -91,18 +96,24 @@ export function normalizeLandingCmsPayload(
         ? raw.schedules
         : [];
 
-  const normalizedSchedules: IScheduleItem[] = rawSchedules.map((s: any) => ({
-    curriculum: s.curriculum || 'EGYPTIAN',
-    gradeLevel: s.gradeLevel || s.grade_level || 'SEC_3',
-    term: s.term || s.academic_term || 'TERM_1',
-    dayOfWeekAr: s.dayOfWeekAr || s.days_ar || s.dayOfWeek || 'الأحد والثلاثاء',
-    dayOfWeekEn: s.dayOfWeekEn || s.days_en || 'Sun & Tue',
-    dayOfWeek: s.dayOfWeek || s.days_ar || s.dayOfWeekAr || 'الأحد والثلاثاء',
-    timeSlot: s.timeSlot || s.time_slot || '',
-    lectureTitleAr: s.lectureTitleAr || s.lectureSubject || s.lecture_subject || '',
-    lectureTitleEn: s.lectureTitleEn || '',
-    lectureSubject: s.lectureSubject || s.lecture_subject || s.lectureTitleAr || ''
-  }));
+  const normalizedSchedules: IScheduleItem[] = rawSchedules.map((s: any) => {
+    const schedCurr = s.curriculum || 'EGYPTIAN';
+    const schedGrade = s.gradeLevel || s.grade_level || 'SEC_3';
+    return {
+      curriculum: schedCurr,
+      gradeLevel: schedGrade,
+      term: curriculumHasTerms(schedCurr, schedGrade)
+        ? s.term || s.academic_term || 'TERM_1'
+        : null,
+      dayOfWeekAr: s.dayOfWeekAr || s.days_ar || s.dayOfWeek || 'الأحد والثلاثاء',
+      dayOfWeekEn: s.dayOfWeekEn || s.days_en || 'Sun & Tue',
+      dayOfWeek: s.dayOfWeek || s.days_ar || s.dayOfWeekAr || 'الأحد والثلاثاء',
+      timeSlot: s.timeSlot || s.time_slot || '',
+      lectureTitleAr: s.lectureTitleAr || s.lectureSubject || s.lecture_subject || '',
+      lectureTitleEn: s.lectureTitleEn || '',
+      lectureSubject: s.lectureSubject || s.lecture_subject || s.lectureTitleAr || ''
+    };
+  });
 
   const teacherQualificationsAr =
     raw.teacherQualificationsAr?.length > 0
@@ -274,8 +285,16 @@ export function normalizePlacementTestResponse(
   raw: any,
   curriculum: CurriculumCode,
   gradeLevel: string,
-  term: AcademicTermCode
+  term?: AcademicTermCode | null,
+  tracks?: readonly CurriculumTrackTermMeta[]
 ): IPlacementTestResponse {
+  const resolvedCurriculum = (raw?.curriculum || curriculum) as CurriculumCode;
+  const resolvedGrade = raw?.grade_level || raw?.gradeLevel || gradeLevel;
+  const hasTerms = curriculumHasTerms(resolvedCurriculum, resolvedGrade, tracks);
+  const resolvedTerm: AcademicTermCode | null = hasTerms
+    ? ((raw?.academic_term || raw?.academicTerm || term || 'TERM_1') as AcademicTermCode)
+    : null;
+
   if (!raw || raw.hasTest === false || !Array.isArray(raw.questions) || raw.questions.length === 0) {
     return {
       hasTest: false,
@@ -283,7 +302,7 @@ export function normalizePlacementTestResponse(
       title: raw?.titleAr || raw?.title || `امتحان تحديد المستوى — ${curriculum} (${gradeLevel})`,
       curriculum,
       grade_level: gradeLevel,
-      academic_term: term,
+      academic_term: resolvedTerm,
       total_questions: 0,
       time_limit_minutes: 15,
       questions: []
@@ -295,9 +314,9 @@ export function normalizePlacementTestResponse(
     hasTest: true,
     assessment_id: raw.assessment_id || raw.assessmentId || `placement_${curriculum}_${gradeLevel}`,
     title: raw.title || raw.titleAr || `امتحان تحديد المستوى — ${curriculum} (${gradeLevel})`,
-    curriculum: raw.curriculum || curriculum,
-    grade_level: raw.grade_level || raw.gradeLevel || gradeLevel,
-    academic_term: raw.academic_term || raw.academicTerm || term,
+    curriculum: resolvedCurriculum,
+    grade_level: resolvedGrade,
+    academic_term: resolvedTerm,
     total_questions: raw.questions.length,
     time_limit_minutes: raw.time_limit_minutes || raw.timeLimitMinutes || 15,
     graph_calculator: defaultDesmos ? 'DESMOS' : 'NONE',
@@ -307,16 +326,20 @@ export function normalizePlacementTestResponse(
   };
 }
 
-export function normalizeMyPlacementAttempt(raw: any): ISubmitPlacementResult | null {
+export function normalizeMyPlacementAttempt(
+  raw: any,
+  tracks?: readonly CurriculumTrackTermMeta[]
+): ISubmitPlacementResult | null {
   if (!raw) return null;
   const pct = raw.percentage ?? raw.scorePercentage ?? 0;
   const totalQ = raw.totalQuestions ?? 0;
   const correctCnt = raw.correctAnswersCount ?? raw.correctCount ?? 0;
+  const hasTerms = curriculumHasTerms(raw.curriculum, raw.gradeLevel, tracks);
   return {
     attemptId: raw.attemptId,
     curriculum: raw.curriculum,
     gradeLevel: raw.gradeLevel,
-    academicTerm: raw.academicTerm,
+    academicTerm: hasTerms ? raw.academicTerm ?? undefined : undefined,
     score: raw.score ?? correctCnt,
     maxScore: raw.maxScore ?? Math.max(1, totalQ),
     percentage: pct,
@@ -329,9 +352,13 @@ export function normalizeMyPlacementAttempt(raw: any): ISubmitPlacementResult | 
 
 export function normalizeCompleteProfileResponse(
   raw: any,
-  payload: ICompleteProfilePayload
+  payload: ICompleteProfilePayload,
+  tracks?: readonly CurriculumTrackTermMeta[]
 ): ICompleteProfileResult {
   const code = raw.studentCode || raw.studentHaCode || raw.user?.studentCode || raw.user?.student_code;
+  const resolvedCurriculum = raw.user?.curriculum || payload.curriculum;
+  const resolvedGrade = raw.user?.gradeLevel || raw.user?.grade_level || payload.gradeLevel;
+  const hasTerms = curriculumHasTerms(resolvedCurriculum, resolvedGrade, tracks);
   return {
     studentHaCode: code,
     token: raw.token,
@@ -341,9 +368,11 @@ export function normalizeCompleteProfileResponse(
       email: raw.user?.email || `${(code || '').toLowerCase()}@spidermath.edu`,
       role: raw.user?.role || 'STUDENT',
       student_ha_code: code,
-      curriculum: raw.user?.curriculum || payload.curriculum,
-      grade_level: raw.user?.gradeLevel || raw.user?.grade_level || payload.gradeLevel,
-      academic_term: raw.user?.academicTerm || raw.user?.academic_term || payload.academicTerm,
+      curriculum: resolvedCurriculum,
+      grade_level: resolvedGrade,
+      academic_term: hasTerms
+        ? raw.user?.academicTerm || raw.user?.academic_term || payload.academicTerm || null
+        : null,
       governorate: raw.user?.governorate || payload.governorate || undefined
     }
   };

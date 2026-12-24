@@ -1,6 +1,7 @@
 import {
   AcademicTermCode,
   CurriculumCode,
+  curriculumHasTerms,
   detectInternationalDivisionForGrade
 } from '../../../core/constants/curriculum-tree.constant';
 import {
@@ -36,7 +37,9 @@ export function resolvePlacementLoginInitState(
 
   const curriculum = (qp['curriculum'] || pending?.curriculum) as CurriculumCode | undefined;
   const gradeLevel = qp['gradeLevel'] || pending?.gradeLevel || undefined;
-  const academicTerm = (qp['term'] || pending?.academicTerm) as AcademicTermCode | undefined;
+  const rawTerm = (qp['term'] || pending?.academicTerm) as AcademicTermCode | undefined;
+  const academicTerm =
+    curriculum && !curriculumHasTerms(curriculum, gradeLevel) ? undefined : rawTerm;
   const rawCountry = qp['countryCode'] || pending?.countryCode;
   const rawDivision = qp['divisionCode'] || pending?.divisionCode;
 
@@ -132,9 +135,11 @@ export function buildCompleteProfileQueryParams(params: {
   attemptId: string | null;
   curriculum: CurriculumCode;
   gradeLevel: string;
-  academicTerm: AcademicTermCode;
+  academicTerm: AcademicTermCode | null;
   targetReturnUrl: string;
 }): Record<string, string> {
+  const includeTerm =
+    curriculumHasTerms(params.curriculum, params.gradeLevel) && Boolean(params.academicTerm);
   return {
     fullName: params.fullName,
     ...(params.isFromPlacementTest ? { from: 'placement-test' } : {}),
@@ -143,7 +148,7 @@ export function buildCompleteProfileQueryParams(params: {
       ? {
           curriculum: params.curriculum,
           gradeLevel: params.gradeLevel,
-          academicTerm: params.academicTerm
+          ...(includeTerm ? { academicTerm: params.academicTerm! } : {})
         }
       : {}),
     ...(params.targetReturnUrl !== '/student' ? { returnUrl: params.targetReturnUrl } : {})

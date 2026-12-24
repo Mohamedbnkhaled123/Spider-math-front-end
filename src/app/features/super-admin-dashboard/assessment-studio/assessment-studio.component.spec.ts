@@ -709,7 +709,7 @@ describe('AssessmentStudioComponent', () => {
       component.assessmentsList.set([sampleAssessment]);
       component.selectedCurriculum.set(sampleAssessment.curriculum);
       component.selectedGrade.set(sampleAssessment.gradeLevel);
-      component.selectedTerm.set(sampleAssessment.term);
+      component.selectedTerm.set(sampleAssessment.term ?? 'TERM_1');
       fixture.detectChanges();
 
       const hostEl: HTMLElement = fixture.nativeElement;

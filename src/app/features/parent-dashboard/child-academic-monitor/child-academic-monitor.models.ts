@@ -81,6 +81,7 @@ export interface ChildAcademicReport {
   haCode: string;
   curriculum?: string;
   gradeLevel?: string;
+  academicTerm?: string | null;
   avatarUrl?: string;
   avatar_url?: string;
   presence: ChildPresenceStatus;

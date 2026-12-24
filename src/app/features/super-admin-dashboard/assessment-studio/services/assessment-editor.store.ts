@@ -57,7 +57,7 @@ export interface AssessmentEditorCallbacks {
   getDefaultScope?: () => {
     curriculum: CurriculumCode;
     gradeLevel: string;
-    term: AcademicTermCode;
+    term: AcademicTermCode | null;
   };
   onToast: (toast: { text: string; type: 'success' | 'warning' | 'error' }) => void;
   onSyncItem: (asm: AssessmentItem) => void;

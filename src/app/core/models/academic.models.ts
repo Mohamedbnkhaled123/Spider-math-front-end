@@ -49,6 +49,8 @@ export interface IGradeOption {
   countryTitles?: ICountryGradeTitlesMap;
   divisionCode?: string;
   isCustom?: boolean;
+  hasTerms?: boolean;
+  has_terms?: boolean;
 }
 
 export interface ICurriculumStage {
@@ -71,6 +73,8 @@ export interface ICurriculumTrack {
   code: CurriculumCode;
   nameAr: string;
   nameEn?: string;
+  hasTerms?: boolean;
+  has_terms?: boolean;
   divisions?: ICurriculumDivision[];
   stages?: ICurriculumStage[];
   grades: IGradeOption[];

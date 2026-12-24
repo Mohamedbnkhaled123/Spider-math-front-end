@@ -134,7 +134,8 @@ export class StudentDetailsModalComponent {
       student.curriculum,
       student.gradeLevel,
       student.academicTerm,
-      this.langService.isArabic()
+      this.langService.isArabic(),
+      this.catalog.curriculaTracks()
     );
   }
 }

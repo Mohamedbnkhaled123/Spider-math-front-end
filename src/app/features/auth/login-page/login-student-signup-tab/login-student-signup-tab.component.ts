@@ -15,6 +15,7 @@ import { IUserDto } from '../../../../core/auth/auth.service';
 import { DeviceFingerprintService } from '../../../../core/auth/device-fingerprint.service';
 import { mapRawAuthUserToDto } from '../../../../core/auth/auth-user-mapper.util';
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
+import { PublicDiscoveryService } from '../../../../core/services/public-discovery.service';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
 import { PhoneDialInputComponent } from '../../../../shared/components/phone-dial-input/phone-dial-input.component';
 import {
@@ -22,7 +23,8 @@ import {
   CurriculumCode,
   AcademicTermCode,
   GULF_COUNTRIES_DATA,
-  INTERNATIONAL_DIVISIONS_DATA
+  INTERNATIONAL_DIVISIONS_DATA,
+  curriculumHasTerms
 } from '../../../../core/constants/curriculum-tree.constant';
 import { IGradeItemData } from '../../../../core/services/public-discovery.models';
 import { EGYPT_GOVERNORATES } from '../../../../core/constants/governorates.constant';
@@ -52,6 +54,7 @@ export type { IDirectRegistrationSuccess } from './login-student-signup-tab.mode
 export class LoginStudentSignupTabComponent {
   private readonly authPortalApi = inject(AuthPortalApiService);
   private readonly fingerprintService = inject(DeviceFingerprintService);
+  private readonly discoveryService = inject(PublicDiscoveryService, { optional: true });
   readonly langService = inject(LangService);
 
   // Two-way synced academic track state shared with LoginPageComponent
@@ -177,6 +180,11 @@ export class LoginStudentSignupTabComponent {
     const deviceIdentity = await this.fingerprintService.getOrCreateDeviceIdentity();
     const attemptId = this.placementAttemptId() || getPendingPlacementResult()?.attemptId || null;
 
+    const hasTerms = curriculumHasTerms(
+      this.regCurriculum(),
+      this.regGradeLevel(),
+      this.discoveryService?.curriculaTracks()
+    );
     this.authPortalApi
       .registerStudentDirect({
         fullName: name,
@@ -186,7 +194,7 @@ export class LoginStudentSignupTabComponent {
         studentPin,
         curriculum: this.regCurriculum(),
         gradeLevel: this.regGradeLevel(),
-        academicTerm: this.regAcademicTerm(),
+        academicTerm: hasTerms ? this.regAcademicTerm() : null,
         country,
         governorate: this.isRegEgypt() ? this.regGovernorate() : null,
         ...(isValidMongoObjectId(attemptId) ? { placementAttemptId: attemptId! } : {}),

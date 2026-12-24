@@ -87,7 +87,7 @@ export class GradingSubmissionsStore {
   }
 
   readonly currentCurriculumHasTerms = computed<boolean>(() =>
-    this.catalog.curriculumHasTerms(this.selectedCurriculum())
+    this.catalog.curriculumHasTerms(this.selectedCurriculum(), this.selectedGrade())
   );
 
   readonly hasActiveCategoryFilter = computed<boolean>(
@@ -396,7 +396,7 @@ export class GradingSubmissionsStore {
           this.submissionStats.set(stats);
         }
 
-        const mapped = mapRawSubmissions(rawList);
+        const mapped = mapRawSubmissions(rawList, this.allCurriculaTracks());
         this.allSubmissions.set(mapped);
         if (!useActiveCategoryParams && !includeHidden) {
           this.swrCache.set('admin_all_submissions', mapped);

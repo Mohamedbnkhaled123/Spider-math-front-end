@@ -12,6 +12,7 @@ import { curriculumHasTerms } from '../../../../core/constants/curriculum-tree.c
 import { AssessmentDraft } from '../../../../core/offline-db/assessment-draft.models';
 import { SwrCacheService } from '../../../../core/services/swr-cache.service';
 import { cleanOptionText } from '../../../../shared/utils/option-formatter.util';
+import { AdminCurriculumCatalogService } from '../../shared/admin-curriculum-catalog.service';
 import { sanitizeMcqOptionsForSave } from '../../shared/admin-math-answer.util';
 import { AdminQuestionComposerDraft } from '../../shared/admin-question-composer/admin-question-composer.component';
 import { AssessmentItem, AssessmentSettingsFormValue } from '../assessment-studio.models';
@@ -65,15 +66,19 @@ export interface IAssessmentSaveResponse {
 export class AssessmentStudioService {
   private readonly http = inject(HttpClient);
   private readonly swrCache = inject(SwrCacheService);
+  private readonly catalog = inject(AdminCurriculumCatalogService);
 
-  getCacheKey(curr: CurriculumCode, grade: string, term: AcademicTermCode): string {
-    return `${ADMIN_ASM_CACHE_PREFIX}${curr}_${grade}_${term}`;
+  getCacheKey(curr: CurriculumCode, grade: string, term: AcademicTermCode | null): string {
+    const termSeg = curriculumHasTerms(curr, grade, this.catalog.curriculaTracks())
+      ? term || 'TERM_1'
+      : 'TERMLESS';
+    return `${ADMIN_ASM_CACHE_PREFIX}${curr}_${grade}_${termSeg}`;
   }
 
   getCachedAssessments(
     curr: CurriculumCode,
     grade: string,
-    term: AcademicTermCode,
+    term: AcademicTermCode | null,
     ttlMs = ADMIN_ASM_CACHE_TTL_MS
   ): AssessmentItem[] | null {
     return this.swrCache.get<AssessmentItem[]>(this.getCacheKey(curr, grade, term), ttlMs);
@@ -82,7 +87,7 @@ export class AssessmentStudioService {
   setCachedAssessments(
     curr: CurriculumCode,
     grade: string,
-    term: AcademicTermCode,
+    term: AcademicTermCode | null,
     items: AssessmentItem[]
   ): void {
     this.swrCache.set(this.getCacheKey(curr, grade, term), items);
@@ -95,7 +100,7 @@ export class AssessmentStudioService {
     this.swrCache.remove('admin_grading_submissions');
   }
 
-  invalidateScopeCache(curr: CurriculumCode, grade: string, term: AcademicTermCode): void {
+  invalidateScopeCache(curr: CurriculumCode, grade: string, term: AcademicTermCode | null): void {
     this.swrCache.remove(this.getCacheKey(curr, grade, term));
   }
 
@@ -113,9 +118,12 @@ export class AssessmentStudioService {
   fetchAssessments(
     curr: CurriculumCode,
     grade: string,
-    term: AcademicTermCode
+    term: AcademicTermCode | null
   ): Observable<{ success: boolean; data: any[] }> {
-    const termQuery = curriculumHasTerms(curr) ? `&academicTerm=${term}` : '';
+    const termQuery =
+      curriculumHasTerms(curr, grade, this.catalog.curriculaTracks()) && term
+        ? `&academicTerm=${term}`
+        : '';
     return this.http.get<{ success: boolean; data: any[] }>(
       `/api/v1/admin/assessments?curriculum=${curr}&gradeLevel=${grade}${termQuery}`
     );
@@ -226,7 +234,9 @@ export class AssessmentStudioService {
       titleEn: a.title_en || a.titleEn || a.title_ar || a.titleAr || a.title || '',
       curriculum: a.curriculum,
       gradeLevel: a.grade_level || a.gradeLevel,
-      term: a.academic_term || a.term || 'TERM_1',
+      term: curriculumHasTerms(a.curriculum, a.grade_level || a.gradeLevel, this.catalog.curriculaTracks())
+        ? a.academic_term || a.term || 'TERM_1'
+        : null,
       calculatorType:
         a.graph_calculator === 'DESMOS' ||
         a.calculator_mode === 'DESMOS' ||
@@ -302,7 +312,13 @@ export class AssessmentStudioService {
       titleEn: draft.titleEn ?? baseItem.titleEn,
       curriculum: draft.curriculum || baseItem.curriculum,
       gradeLevel: draft.gradeLevel || baseItem.gradeLevel,
-      term: draft.term || baseItem.term,
+      term: curriculumHasTerms(
+        draft.curriculum || baseItem.curriculum,
+        draft.gradeLevel || baseItem.gradeLevel,
+        this.catalog.curriculaTracks()
+      )
+        ? draft.term || baseItem.term || 'TERM_1'
+        : null,
       calculatorType: draft.calculatorType || baseItem.calculatorType,
       referenceSheetUrl:
         draft.referenceSheetUrl !== undefined
@@ -355,7 +371,9 @@ export class AssessmentStudioService {
       title_en: (form.titleEn || rawTitle).trim(),
       curriculum: form.curriculum,
       grade_level: form.gradeLevel,
-      academic_term: form.term,
+      academic_term: curriculumHasTerms(form.curriculum, form.gradeLevel, this.catalog.curriculaTracks())
+        ? form.term || 'TERM_1'
+        : null,
       unit_package_id: form.unitPackageId || null,
       lecture_id: form.lectureId || null,
       assessment_type: computedType,
@@ -425,7 +443,9 @@ export class AssessmentStudioService {
       title_en: (asm.titleEn || rawTitle).trim(),
       curriculum: asm.curriculum,
       grade_level: asm.gradeLevel,
-      academic_term: asm.term,
+      academic_term: curriculumHasTerms(asm.curriculum, asm.gradeLevel, this.catalog.curriculaTracks())
+        ? asm.term || 'TERM_1'
+        : null,
       unit_package_id: asm.unitId && /^[0-9a-fA-F]{24}$/.test(asm.unitId) ? asm.unitId : null,
       lecture_id: asm.lectureId && /^[0-9a-fA-F]{24}$/.test(asm.lectureId) ? asm.lectureId : null,
       calculator_mode: asm.calculatorType,

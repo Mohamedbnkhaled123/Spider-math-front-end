@@ -57,7 +57,7 @@ export interface UnitPackageAdminItem {
   titleEn: string;
   curriculum: CurriculumCode;
   gradeLevel: string;
-  term: AcademicTermCode;
+  term: AcademicTermCode | null;
   type: 'STUDY_UNIT';
   isPublished: boolean;
   priceEgp: number;

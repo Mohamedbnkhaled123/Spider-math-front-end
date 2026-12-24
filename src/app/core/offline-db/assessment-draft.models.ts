@@ -58,7 +58,7 @@ export interface AssessmentDraft extends IBaseAssessmentTiming {
   titleEn?: string;
   curriculum: CurriculumCode;
   gradeLevel: string;
-  term: AcademicTermCode;
+  term: AcademicTermCode | null;
   calculatorType: CalculatorType;
   passPercentage: number;
   maxAttempts: number;

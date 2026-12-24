@@ -142,8 +142,8 @@ export class AssessmentEditorModalComponent {
       : 'editing-in-place-top-banner';
   }
 
-  hasTerms(curr: CurriculumCode): boolean {
-    return curriculumHasTerms(curr);
+  hasTerms(curr: CurriculumCode, gradeLevel?: string | null): boolean {
+    return curriculumHasTerms(curr, gradeLevel, this.catalog.curriculaTracks());
   }
 
   onCurriculumChange(curr: CurriculumCode): void {

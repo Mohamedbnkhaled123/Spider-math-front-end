@@ -101,7 +101,13 @@ export class LoginPageComponent implements OnInit, OnDestroy {
   readonly regGradeLevel = signal<string>('SEC_3');
   readonly regAcademicTerm = signal<AcademicTermCode>('TERM_1');
   readonly regSelectedIntlDivision = signal<IntlDivisionCode>('AMERICAN_CURRICULUM');
-  readonly regHasTerms = computed<boolean>(() => curriculumHasTerms(this.regCurriculum()));
+  readonly regHasTerms = computed<boolean>(() =>
+    curriculumHasTerms(
+      this.regCurriculum(),
+      this.regGradeLevel(),
+      this.discoveryService.curriculaTracks()
+    )
+  );
 
   readonly regAvailableGrades = computed(() => {
     const curr = this.regCurriculum();
@@ -328,7 +334,7 @@ export class LoginPageComponent implements OnInit, OnDestroy {
                 attemptId: this.placementAttemptId() || getPendingPlacementResult()?.attemptId || null,
                 curriculum: this.regCurriculum(),
                 gradeLevel: this.regGradeLevel(),
-                academicTerm: this.regAcademicTerm(),
+                academicTerm: this.regHasTerms() ? this.regAcademicTerm() : null,
                 targetReturnUrl: this.getPostAuthUrl()
               })
             });

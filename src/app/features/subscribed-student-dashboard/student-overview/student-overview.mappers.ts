@@ -1,4 +1,9 @@
 import { sanitizeEnglishText as cleanEnglishText } from '../../../core/utils/bilingual-display.util';
+import {
+  AcademicTermCode,
+  CurriculumTrackTermMeta,
+  curriculumHasTerms
+} from '../../../core/constants/curriculum-tree.constant';
 import { formatLocalDateTimeWithZone } from '../../../shared/utils/format-date.util';
 import {
   EnrolledUnitSummary,
@@ -17,7 +22,20 @@ export function isInProgressSubmission(sub: StudentCompletedGradeItem | any): bo
   );
 }
 
-export function mapApiUnitsToSummaries(rawApiUnits: ReadonlyArray<any>): EnrolledUnitSummary[] {
+export function resolveInitialStudentTerm(
+  user: { curriculum?: string | null; grade_level?: string | null; academic_term?: string | null } | null | undefined,
+  tracks?: readonly CurriculumTrackTermMeta[]
+): AcademicTermCode | null {
+  if (!curriculumHasTerms(user?.curriculum || 'EGYPTIAN', user?.grade_level || 'SEC_3', tracks)) {
+    return null;
+  }
+  return (user?.academic_term as AcademicTermCode) || 'TERM_1';
+}
+
+export function mapApiUnitsToSummaries(
+  rawApiUnits: ReadonlyArray<any>,
+  tracks?: readonly CurriculumTrackTermMeta[]
+): EnrolledUnitSummary[] {
   const hasExplicitSubFlags = rawApiUnits.some((u: any) => typeof u?.isSubscribed === 'boolean');
   const apiUnits = hasExplicitSubFlags
     ? rawApiUnits.filter((u: any) => u.isSubscribed === true)
@@ -34,7 +52,9 @@ export function mapApiUnitsToSummaries(rawApiUnits: ReadonlyArray<any>): Enrolle
       type: u.package_type || 'STUDY_UNIT',
       curriculum: u.curriculum,
       gradeLevel: u.grade_level,
-      term: u.academic_term || 'TERM_1',
+      term: curriculumHasTerms(u.curriculum, u.grade_level, tracks)
+        ? ((u.academic_term || 'TERM_1') as AcademicTermCode)
+        : null,
       totalLectures: u.lectures_count || 0,
       completedLectures: 0,
       completionPercentage: 0,

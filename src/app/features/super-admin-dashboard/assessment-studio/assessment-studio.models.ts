@@ -15,7 +15,7 @@ export interface AssessmentItem extends IBaseAdminAssessment {
   lectureTitle?: string | null;
   curriculum: CurriculumCode;
   gradeLevel: string;
-  term: AcademicTermCode;
+  term: AcademicTermCode | null;
   passPercentage: number;
   maxAttempts: number;
   availableFrom?: string | null;
@@ -43,7 +43,7 @@ export interface AssessmentSettingsFormValue {
   titleEn: string;
   curriculum: CurriculumCode;
   gradeLevel: string;
-  term: AcademicTermCode;
+  term: AcademicTermCode | null;
   unitPackageId: string | null;
   lectureId: string | null;
   durationMinutes: number;

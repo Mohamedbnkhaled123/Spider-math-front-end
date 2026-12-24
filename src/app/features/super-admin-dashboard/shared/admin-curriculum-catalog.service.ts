@@ -16,11 +16,16 @@ import {
   curriculumHasTerms,
   findGulfCountry,
   findInternationalDivision,
+  formatCurriculumTermLabel,
+  normalizeAcademicTermCode,
   normalizeDynamicTrackGrades,
+  resolveTrackHasTermsFlag,
   sortGradesDescending
 } from '../../../core/constants/curriculum-tree.constant';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
 import { PublicDiscoveryService } from '../../../core/services/public-discovery.service';
+
+export { normalizeAcademicTermCode };
 
 export type AdminGulfCountryCode = 'SA' | 'QA' | 'AE' | 'KW';
 export type AdminIntlDivisionCode = 'AMERICAN_CURRICULUM' | 'BRITISH_CURRICULUM';
@@ -56,34 +61,10 @@ export interface ActiveGradesApiResponse {
 }
 
 export const ADMIN_GULF_COUNTRIES: readonly AdminGulfCountryOption[] = [
-  {
-    code: 'SA',
-    nameAr: 'المملكة العربية السعودية',
-    shortNameAr: 'السعودية',
-    nameEn: 'Saudi Arabia',
-    shortNameEn: 'Saudi'
-  },
-  {
-    code: 'QA',
-    nameAr: 'دولة قطر',
-    shortNameAr: 'قطر',
-    nameEn: 'Qatar',
-    shortNameEn: 'Qatar'
-  },
-  {
-    code: 'AE',
-    nameAr: 'الإمارات العربية المتحدة',
-    shortNameAr: 'الإمارات',
-    nameEn: 'United Arab Emirates',
-    shortNameEn: 'UAE'
-  },
-  {
-    code: 'KW',
-    nameAr: 'دولة الكويت',
-    shortNameAr: 'الكويت',
-    nameEn: 'Kuwait',
-    shortNameEn: 'Kuwait'
-  }
+  { code: 'SA', nameAr: 'المملكة العربية السعودية', shortNameAr: 'السعودية', nameEn: 'Saudi Arabia', shortNameEn: 'Saudi' },
+  { code: 'QA', nameAr: 'دولة قطر', shortNameAr: 'قطر', nameEn: 'Qatar', shortNameEn: 'Qatar' },
+  { code: 'AE', nameAr: 'الإمارات العربية المتحدة', shortNameAr: 'الإمارات', nameEn: 'United Arab Emirates', shortNameEn: 'UAE' },
+  { code: 'KW', nameAr: 'دولة الكويت', shortNameAr: 'الكويت', nameEn: 'Kuwait', shortNameEn: 'Kuwait' }
 ];
 
 export function normalizeCurriculumCode(raw?: string | null): CurriculumCode | '' {
@@ -119,19 +100,12 @@ export function normalizeCountryCode(raw?: string | null): string {
   return val;
 }
 
-export function normalizeAcademicTermCode(raw?: string | null): AcademicTermCode | '' {
-  const val = (raw || '').trim().toUpperCase();
-  if (!val) return '';
-  if (val === 'TERM_1' || val === 'TERM 1' || val.includes('أول') || val.includes('اول')) return 'TERM_1';
-  if (val === 'TERM_2' || val === 'TERM 2' || val.includes('ثان')) return 'TERM_2';
-  return '';
-}
-
 export function buildCanonicalCurriculumTracks(): ICurriculumTrack[] {
   return CANONICAL_CURRICULUM_TREE.map((c) => ({
     code: c.code as CurriculumCode,
     nameAr: c.titleAr,
     nameEn: c.titleEn,
+    hasTerms: c.hasTerms,
     divisions:
       c.code === 'INTERNATIONAL'
         ? INTERNATIONAL_DIVISIONS_DATA.map((d) => ({
@@ -206,10 +180,13 @@ export function mergeRemoteCurriculumTracks(remoteTracks: any[]): ICurriculumTra
       t.grades.length > 0 &&
       !(node.code === 'INTERNATIONAL' && t.grades.length <= 4);
 
+    const hasTerms = resolveTrackHasTermsFlag(t, node.hasTerms);
     return {
       code: node.code as CurriculumCode,
       nameAr,
       nameEn,
+      ...(typeof hasTerms === 'boolean' ? { hasTerms } : {}),
+      ...(typeof t?.has_terms === 'boolean' ? { has_terms: t.has_terms } : {}),
       divisions,
       grades: hasRemoteGrades ? normalizeDynamicTrackGrades(grades) : sortGradesDescending(grades)
     };
@@ -322,14 +299,15 @@ export class AdminCurriculumCatalogService {
       this.curriculaTracks.set(
         curriculaTracks.map((t) => ({
           ...t,
+          ...(typeof resolveTrackHasTermsFlag(t) === 'boolean' ? { hasTerms: resolveTrackHasTermsFlag(t) } : {}),
           grades: normalizeDynamicTrackGrades(t.grades || [])
         }))
       );
     }
   }
 
-  curriculumHasTerms(curr: 'ALL' | CurriculumCode): boolean {
-    return curr !== 'ALL' && curriculumHasTerms(curr);
+  curriculumHasTerms(curr: 'ALL' | CurriculumCode | string | null | undefined, gradeLevel?: string | null): boolean {
+    return Boolean(curr && curr !== 'ALL' && curriculumHasTerms(curr, gradeLevel, this.curriculaTracks()));
   }
 
   getCurriculumTrackName(
@@ -573,10 +551,13 @@ export class AdminCurriculumCatalogService {
     return clean;
   }
 
-  getTermLabel(termRaw?: string, isArabic: boolean = this.langService.isArabic()): string {
-    const code = normalizeAcademicTermCode(termRaw);
-    if (code === 'TERM_1') return isArabic ? 'الترم الأول' : 'Term 1';
-    if (code === 'TERM_2') return isArabic ? 'الترم الثاني' : 'Term 2';
-    return '';
+  getTermLabel(
+    termRaw?: string | null,
+    curriculumOrIsArabic?: string | boolean | null,
+    gradeLevel?: string | null,
+    isArabic: boolean = this.langService.isArabic()
+  ): string {
+    if (typeof curriculumOrIsArabic === 'boolean' || !curriculumOrIsArabic) return '';
+    return formatCurriculumTermLabel({ curriculum: curriculumOrIsArabic, gradeLevel, term: termRaw, isArabic, tracks: this.curriculaTracks() });
   }
 }

@@ -26,7 +26,8 @@ import {
   buildDueQuizzesList,
   isInProgressSubmission,
   mapApiUnitsToSummaries,
-  mapUnitLecturesFromContents
+  mapUnitLecturesFromContents,
+  resolveInitialStudentTerm
 } from './student-overview.mappers';
 
 @Injectable()
@@ -49,8 +50,8 @@ export class StudentOverviewFacadeService implements OnDestroy {
   private serverClockOffsetMs: number | null = null;
   private windowTransitionTimer: ReturnType<typeof setTimeout> | null = null;
 
-  readonly selectedTerm = signal<AcademicTermCode>(
-    (this.authService.currentUser()?.academic_term as AcademicTermCode) || 'TERM_1'
+  readonly selectedTerm = signal<AcademicTermCode | null>(
+    resolveInitialStudentTerm(this.authService.currentUser(), this.discoveryService?.curriculaTracks())
   );
   readonly isLoadingLeaderboard = signal<boolean>(false);
   readonly isLoadingActiveGrades = signal<boolean>(true);
@@ -69,7 +70,13 @@ export class StudentOverviewFacadeService implements OnDestroy {
 
   readonly currentUserGrade = computed(() => this.authService.currentUser()?.grade_level || 'SEC_3');
   readonly currentUserCurriculum = computed(() => this.authService.currentUser()?.curriculum || 'EGYPTIAN');
-  readonly hasAcademicTerms = computed<boolean>(() => curriculumHasTerms(this.currentUserCurriculum()));
+  readonly hasAcademicTerms = computed<boolean>(() =>
+    curriculumHasTerms(
+      this.currentUserCurriculum(),
+      this.currentUserGrade(),
+      this.discoveryService?.curriculaTracks()
+    )
+  );
   readonly isCurrentGradeActive = computed(() => this.activeGrades().includes(this.currentUserGrade()));
 
   readonly filteredUnits = computed(() => {
@@ -181,6 +188,10 @@ export class StudentOverviewFacadeService implements OnDestroy {
   }
 
   private syncActiveTermFromLanding(onTermSynced?: () => void): void {
+    if (!this.hasAcademicTerms()) {
+      this.selectedTerm.set(null);
+      return;
+    }
     const landingRes: any = this.discoveryService?.getLandingData?.();
     const activeTerm = landingRes?.activeAcademicTerm;
     if (activeTerm) {
@@ -189,6 +200,10 @@ export class StudentOverviewFacadeService implements OnDestroy {
       this.landingSub?.unsubscribe();
       this.landingSub = landingRes.subscribe({
         next: (data: any) => {
+          if (!this.hasAcademicTerms()) {
+            this.selectedTerm.set(null);
+            return;
+          }
           if (data?.activeAcademicTerm && data.activeAcademicTerm !== this.selectedTerm()) {
             this.selectedTerm.set(data.activeAcademicTerm as AcademicTermCode);
             onTermSynced?.();
@@ -201,7 +216,8 @@ export class StudentOverviewFacadeService implements OnDestroy {
 
   initialize(): void {
     this.syncActiveTermFromLanding(() => {
-      this.setTerm(this.selectedTerm());
+      const t = this.selectedTerm();
+      if (this.hasAcademicTerms() && t) this.setTerm(t);
     });
 
     this.loadActiveGrades();
@@ -223,10 +239,10 @@ export class StudentOverviewFacadeService implements OnDestroy {
     this.fetchCompletedGrades();
   }
 
-  setTerm(term: AcademicTermCode): void {
+  setTerm(term: AcademicTermCode | null): void {
     this.unitsGeneration++;
     this.clearTermSubscriptions();
-    this.selectedTerm.set(term);
+    this.selectedTerm.set(this.hasAcademicTerms() ? (term || 'TERM_1') : null);
     this.lectures.set([]);
     this.fetchRealStudentData();
     this.fetchRealAssessments();
@@ -296,21 +312,23 @@ export class StudentOverviewFacadeService implements OnDestroy {
     const uid = this.authService.currentUser()?._id || 'me';
     const curr = this.currentUserCurriculum();
     const grade = this.currentUserGrade();
-    const term = this.selectedTerm();
-    const unitsKey = `student_units_${uid}_${curr}_${grade}_${term}`;
+    const hasTerms = this.hasAcademicTerms();
+    const activeTerm = hasTerms ? (this.selectedTerm() || 'TERM_1') : null;
+    const unitsKey = `student_units_${uid}_${curr}_${grade}_${activeTerm || 'TERMLESS'}`;
     const generation = this.unitsGeneration;
 
     if (this.filteredUnits().length === 0) {
       this.isLoadingUnits.set(true);
     }
 
+    const tracks = this.discoveryService?.curriculaTracks();
     const fetcher$ = this.unitsService
       .getRawUnits({
         curriculum: curr,
         gradeLevel: grade,
-        ...(this.hasAcademicTerms() ? { term } : {})
+        ...(activeTerm ? { term: activeTerm } : {})
       })
-      .pipe(map((res) => mapApiUnitsToSummaries(res?.data || [])));
+      .pipe(map((res) => mapApiUnitsToSummaries(res?.data || [], tracks)));
 
     const sub = this.swrCache.execute<EnrolledUnitSummary[]>(unitsKey, fetcher$, {
       onData: (mappedUnits, fromCache) => {
@@ -394,9 +412,10 @@ export class StudentOverviewFacadeService implements OnDestroy {
     const uid = this.authService.currentUser()?._id || 'me';
     const curr = this.currentUserCurriculum();
     const grade = this.currentUserGrade();
-    const term = this.selectedTerm();
-    const asmsKey = `student_asms_${uid}_${curr}_${grade}_${term}`;
-    const termQuery = this.hasAcademicTerms() ? `&term=${term}` : '';
+    const hasTerms = this.hasAcademicTerms();
+    const activeTerm = hasTerms ? (this.selectedTerm() || 'TERM_1') : null;
+    const asmsKey = `student_asms_${uid}_${curr}_${grade}_${activeTerm || 'TERMLESS'}`;
+    const termQuery = activeTerm ? `&term=${activeTerm}` : '';
 
     if (this.dueQuizzes().length === 0) {
       this.isLoadingQuizzes.set(true);

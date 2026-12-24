@@ -1,8 +1,11 @@
 import {
+  CurriculumTrackTermMeta,
   curriculumHasTerms as treeCurriculumHasTerms,
   findCurriculumByCode,
   findGradeByCode,
-  INTERNATIONAL_DIVISIONS_DATA
+  formatCurriculumTermLabel,
+  INTERNATIONAL_DIVISIONS_DATA,
+  normalizeCurriculumCodeForTerms
 } from '../../../core/constants/curriculum-tree.constant';
 import { ICurriculumTrack } from '@core/models';
 import {
@@ -44,25 +47,15 @@ const AMERICAN_LEGACY_HS_CHAIN: readonly string[] = [
 ];
 
 export function normalizePromotionCurriculum(curriculum?: string | null, gradeLevel?: string | null): string {
-  const cleanCurr = (curriculum || '').trim().toUpperCase();
-  const cleanGrade = (gradeLevel || '').trim().toUpperCase();
-
-  let normCurr = cleanCurr;
-  if (!normCurr) normCurr = '';
-  else if (cleanCurr === 'EGYPTIAN' || cleanCurr.includes('EGYPT') || cleanCurr.includes('مصر')) normCurr = 'EGYPTIAN';
-  else if (cleanCurr === 'GULF' || cleanCurr.includes('GULF') || cleanCurr.includes('خليج')) normCurr = 'GULF';
-  else if (cleanCurr === 'INTERNATIONAL' || cleanCurr.includes('INT') || cleanCurr.includes('IGCSE') || cleanCurr.includes('بريطان') || cleanCurr.includes('دول')) normCurr = 'INTERNATIONAL';
-  else if (cleanCurr === 'AMERICAN' || cleanCurr.includes('AMER') || cleanCurr.includes('أمر')) normCurr = 'AMERICAN';
-
-  if (normCurr === 'AMERICAN' && /^US_GRADE_\d+$/.test(cleanGrade)) {
-    return 'INTERNATIONAL';
-  }
-  return normCurr;
+  return normalizeCurriculumCodeForTerms(curriculum, gradeLevel);
 }
 
-export function curriculumSupportsTerms(curriculum?: string | null, gradeLevel?: string | null): boolean {
-  const effective = normalizePromotionCurriculum(curriculum, gradeLevel);
-  return treeCurriculumHasTerms(effective);
+export function curriculumSupportsTerms(
+  curriculum?: string | null,
+  gradeLevel?: string | null,
+  tracks?: readonly CurriculumTrackTermMeta[]
+): boolean {
+  return treeCurriculumHasTerms(curriculum, gradeLevel, tracks);
 }
 
 export function resolveNextGrade(
@@ -308,13 +301,15 @@ export function getTermDisplayLabel(
   curriculumCode: string | null | undefined,
   gradeLevel: string | null | undefined,
   term: string | null | undefined,
-  isArabic: boolean
+  isArabic: boolean,
+  tracks?: readonly CurriculumTrackTermMeta[]
 ): string {
-  if (!curriculumSupportsTerms(curriculumCode, gradeLevel)) {
-    return isArabic ? 'بدون ترم' : 'No Term';
-  }
-  if (term === 'TERM_2') {
-    return isArabic ? 'الترم الثاني' : 'Term 2';
-  }
-  return isArabic ? 'الترم الأول' : 'Term 1';
+  return formatCurriculumTermLabel({
+    curriculum: curriculumCode,
+    gradeLevel,
+    term,
+    isArabic,
+    tracks,
+    defaultTermIfMissing: true
+  });
 }

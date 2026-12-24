@@ -40,9 +40,9 @@
               <app-icon name="book-open" [size]="10" className="text-brand-primary shrink-0" />
               <span>{{ catalog.getCurriculumLabel(asm.curriculum) }}</span>
             </span>
-            @if (hasTerms(asm.curriculum)) {
+            @if (hasTerms(asm.curriculum, asm.gradeLevel) && catalog.getTermLabel(asm.term, asm.curriculum, asm.gradeLevel); as termLabel) {
               <span class="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded-md bg-surface-bg border border-surface-border font-semibold text-text-secondary shrink-0 whitespace-nowrap">
-                {{ langService.isArabic() ? (asm.term === 'TERM_1' ? 'الترم 1' : 'الترم 2') : (asm.term === 'TERM_1' ? 'Term 1' : 'Term 2') }}
+                {{ termLabel }}
               </span>
             }
             <span

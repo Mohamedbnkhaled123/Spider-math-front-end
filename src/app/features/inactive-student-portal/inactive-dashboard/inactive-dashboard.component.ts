@@ -29,7 +29,8 @@ import {
   AcademicTermCode,
   curriculumHasTerms,
   findCurriculumByCode,
-  findGradeByCode
+  findGradeByCode,
+  formatCurriculumTermLabel
 } from '../../../core/constants/curriculum-tree.constant';
 import {
   getUnitMathTheme,
@@ -107,8 +108,21 @@ export class InactiveDashboardComponent implements OnInit, OnDestroy {
   readonly studentName = computed(() => this.student()?.full_name ?? (this.langService.isArabic() ? 'طالب سبايدر ماث' : 'Spider Math Student'));
   readonly curriculum = computed<CurriculumCode>(() => (this.student()?.curriculum as CurriculumCode) ?? 'EGYPTIAN');
   readonly gradeLevel = computed<string>(() => this.student()?.grade_level ?? '—');
-  readonly term = computed<AcademicTermCode>(() => (this.student()?.academic_term as AcademicTermCode) ?? 'TERM_1');
-  readonly hasAcademicTerms = computed<boolean>(() => curriculumHasTerms(this.curriculum()));
+  readonly hasAcademicTerms = computed<boolean>(() =>
+    curriculumHasTerms(this.curriculum(), this.gradeLevel(), this.discoveryService.curriculaTracks())
+  );
+  readonly term = computed<AcademicTermCode | null>(() =>
+    this.hasAcademicTerms() ? ((this.student()?.academic_term as AcademicTermCode) ?? 'TERM_1') : null
+  );
+  readonly formattedTermLabel = computed<string>(() =>
+    formatCurriculumTermLabel({
+      curriculum: this.curriculum(),
+      gradeLevel: this.gradeLevel(),
+      term: this.term(),
+      isArabic: this.langService.isArabic(),
+      tracks: this.discoveryService.curriculaTracks()
+    })
+  );
 
   // UI Interactive States
   readonly isCopied = signal<boolean>(false);
@@ -279,13 +293,14 @@ export class InactiveDashboardComponent implements OnInit, OnDestroy {
   }
 
   loadUnitPackages(): void {
-    const unitsKey = `inactive_units_${this.curriculum()}_${this.gradeLevel()}_${this.term()}`;
+    const activeTerm = this.term();
+    const unitsKey = `inactive_units_${this.curriculum()}_${this.gradeLevel()}_${this.hasAcademicTerms() ? (activeTerm || 'TERM_1') : 'TERMLESS'}`;
     this.isLoadingUnits.set(true);
 
     const fetcher$ = this.unitsService.getUnitsCatalog({
       curriculum: this.curriculum(),
       gradeLevel: this.gradeLevel(),
-      ...(this.hasAcademicTerms() ? { term: this.term() } : {})
+      ...(this.hasAcademicTerms() && activeTerm ? { term: activeTerm } : {})
     }).pipe(map((units) => units || []));
 
     this.subs.add(
@@ -323,20 +338,28 @@ export class InactiveDashboardComponent implements OnInit, OnDestroy {
             const lecs = (cRes?.data?.lectures as any[]) || [];
             const freeLecs = lecs.filter((l: any) => l.is_free || l.is_free_trial || l.isFree || l.isFreeTrial);
             if (freeLecs.length > 0) {
-              const mapped: ITrialLecture[] = freeLecs.map((fl: any) => ({
-                _id: fl._id || fl.id,
-                titleAr: fl.lecture_title_ar || fl.title_ar,
-                titleEn: fl.lecture_title_en || fl.title_en || '',
-                durationMinutes: fl.video_duration_sec ? Math.round(fl.video_duration_sec / 60) : (fl.duration_minutes || 45),
-                curriculum: unit.curriculum as CurriculumCode,
-                gradeLevel: (unit as any).grade_level || (unit as any).gradeLevel,
-                academicTerm: (unit as any).academic_term || (unit as any).term,
-                descriptionAr: fl.description_ar || 'حصة تجريبية مجانية.',
-                descriptionEn: fl.description_en || 'Free trial lesson.',
-                is_free_trial: true,
-                hasVideo: fl.hasVideo !== undefined ? Boolean(fl.hasVideo) : Boolean(fl.youtube_video_id || fl.youtube_url || fl.video_duration_sec),
-                videoEmbedId: fl.youtube_video_id || fl.youtube_url || fl.encrypted_video_id || fl.videoEmbedId || ''
-              }));
+              const mapped: ITrialLecture[] = freeLecs.map((fl: any) => {
+                const uGrade = (unit as any).grade_level || (unit as any).gradeLevel;
+                const uHasTerms = curriculumHasTerms(
+                  unit.curriculum,
+                  uGrade,
+                  this.discoveryService.curriculaTracks()
+                );
+                return {
+                  _id: fl._id || fl.id,
+                  titleAr: fl.lecture_title_ar || fl.title_ar,
+                  titleEn: fl.lecture_title_en || fl.title_en || '',
+                  durationMinutes: fl.video_duration_sec ? Math.round(fl.video_duration_sec / 60) : (fl.duration_minutes || 45),
+                  curriculum: unit.curriculum as CurriculumCode,
+                  gradeLevel: uGrade,
+                  academicTerm: uHasTerms ? ((unit as any).academic_term || (unit as any).term || null) : null,
+                  descriptionAr: fl.description_ar || 'حصة تجريبية مجانية.',
+                  descriptionEn: fl.description_en || 'Free trial lesson.',
+                  is_free_trial: true,
+                  hasVideo: fl.hasVideo !== undefined ? Boolean(fl.hasVideo) : Boolean(fl.youtube_video_id || fl.youtube_url || fl.video_duration_sec),
+                  videoEmbedId: fl.youtube_video_id || fl.youtube_url || fl.encrypted_video_id || fl.videoEmbedId || ''
+                };
+              });
               this.trialLectures.update(existing => {
                 const existingIds = new Set(existing.map(e => e._id));
                 const news = mapped.filter(m => !existingIds.has(m._id));
@@ -411,9 +434,14 @@ export class InactiveDashboardComponent implements OnInit, OnDestroy {
   subscribeViaWhatsApp(unit: IUnitPackageItem): void {
     this.subscribingUnitId.set(unit._id);
     const isAr = this.langService.isArabic();
-    const termLabel = this.hasAcademicTerms()
-      ? (this.term() === 'TERM_2' ? (isAr ? 'الترم الثاني' : 'Term 2') : (isAr ? 'الترم الأول' : 'Term 1'))
-      : null;
+    const termLabel = formatCurriculumTermLabel({
+      curriculum: unit.curriculum || this.curriculum(),
+      gradeLevel: unit.grade_level || this.gradeLevel(),
+      term: this.term(),
+      isArabic: isAr,
+      tracks: this.discoveryService.curriculaTracks(),
+      defaultTermIfMissing: true
+    }) || null;
 
     this.unitsService.requestWhatsAppSubscription(unit._id, {
       titleAr: unit.title_ar,
@@ -435,9 +463,14 @@ export class InactiveDashboardComponent implements OnInit, OnDestroy {
         const isAr = this.langService.isArabic();
         const currMeta = findCurriculumByCode(unit.curriculum || this.curriculum());
         const gradeMeta = findGradeByCode(unit.curriculum || this.curriculum(), unit.grade_level || this.gradeLevel());
-        const termLabel = this.hasAcademicTerms()
-          ? (this.term() === 'TERM_2' ? (isAr ? 'الترم الثاني' : 'Term 2') : (isAr ? 'الترم الأول' : 'Term 1'))
-          : null;
+        const termLabel = formatCurriculumTermLabel({
+          curriculum: unit.curriculum || this.curriculum(),
+          gradeLevel: unit.grade_level || this.gradeLevel(),
+          term: this.term(),
+          isArabic: isAr,
+          tracks: this.discoveryService.curriculaTracks(),
+          defaultTermIfMissing: true
+        }) || null;
         const url = buildUnitSubscriptionWhatsAppLink(this.teacherWhatsAppNumber(), {
           unitTitle: isAr ? unit.title_ar : (unit.title_en || unit.title_ar),
           curriculumLabel: currMeta ? (isAr ? currMeta.titleAr : currMeta.titleEn) : this.curriculum(),

@@ -213,14 +213,10 @@
         }
 
         <!-- Active Term Indicator (UNITS step) -->
-        @if (modalStep() === 'UNITS' && currentCurriculumHasTerms()) {
+        @if (modalStep() === 'UNITS' && currentCurriculumHasTerms() && activeTermBadgeLabel()) {
           <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-surface-card border border-surface-border text-xs font-semibold backdrop-blur-md text-brand-gold shadow-sm select-none">
             <span class="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-            <span>
-              {{ selectedTermCode() === 'TERM_1'
-                ? (langService.isArabic() ? 'الترم الأول (نشط)' : 'Term 1 (Active)')
-                : (langService.isArabic() ? 'الترم الثاني (نشط)' : 'Term 2 (Active)') }}
-            </span>
+            <span>{{ activeTermBadgeLabel() }}</span>
           </div>
         }
       </div>
@@ -348,6 +344,7 @@
         <app-curriculum-units-view
           [currentSelectedGrade]="currentSelectedGrade()"
           [currentGradeTitle]="currentGradeDisplayHeading()"
+          [curriculumCode]="selectedCurriculumCode()"
           [currentCurriculumHasTerms]="currentCurriculumHasTerms()"
           [selectedTermCode]="selectedTermCode()"
           [publishedUnits]="publishedUnits()"

@@ -88,7 +88,7 @@ export class AssessmentStudioCatalogStore {
   readonly createForm = signal<AssessmentSettingsFormValue>(buildEmptyAssessmentCreateForm());
 
   readonly currentCurriculumHasTerms = computed<boolean>(() =>
-    curriculumHasTerms(this.selectedCurriculum())
+    curriculumHasTerms(this.selectedCurriculum(), this.selectedGrade(), this.catalog.curriculaTracks())
   );
 
   readonly gradeOptions = computed<IGradeOption[]>(() =>

@@ -49,7 +49,7 @@ export class StudentUnitsSectionComponent {
   readonly isSubmissionsSynced = input<boolean>(false);
   readonly isLoadingUnits = input<boolean>(false);
   readonly hasAcademicTerms = input<boolean>(false);
-  readonly selectedTerm = input<AcademicTermCode>('TERM_1');
+  readonly selectedTerm = input<AcademicTermCode | null>(null);
   readonly expandedUnitId = input<string | null>(null);
 
   readonly unitClicked = output<{ unit: EnrolledUnitSummary; event?: Event }>();

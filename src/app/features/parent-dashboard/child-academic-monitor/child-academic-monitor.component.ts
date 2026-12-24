@@ -11,7 +11,9 @@ import {
 import { YoutubeSolutionModalComponent } from '../../../shared/components/youtube-solution-modal/youtube-solution-modal.component';
 import { XpSourceBreakdownComponent } from '../../../shared/components/xp-source-breakdown/xp-source-breakdown.component';
 import { LiveAttendanceCardComponent } from '../../../shared/components/live-attendance-card/live-attendance-card.component';
+import { curriculumHasTerms } from '../../../core/constants/curriculum-tree.constant';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
+import { PublicDiscoveryService } from '../../../core/services/public-discovery.service';
 import { SwrCacheService } from '../../../core/services/swr-cache.service';
 import { UiReloadStateService } from '../../../core/services/ui-reload-state.service';
 import { ChildAcademicReport, ChildSubmissionSummary, ChildUnitWatchMetric, IParentInsights } from './child-academic-monitor.models';
@@ -60,6 +62,7 @@ export class ChildAcademicMonitorComponent implements OnDestroy {
 
   private readonly platformId = inject(PLATFORM_ID);
   private readonly parentApi = inject(ParentPortalApiService);
+  private readonly discoveryService = inject(PublicDiscoveryService, { optional: true });
   private readonly swrCache = inject(SwrCacheService);
   private readonly reloadState = inject(UiReloadStateService);
   private readonly sanitizer = inject(DomSanitizer);
@@ -347,12 +350,23 @@ export class ChildAcademicMonitorComponent implements OnDestroy {
         }
       : null;
 
+    const studentCurriculum = data.student?.curriculum;
+    const studentGradeLevel = data.student?.gradeLevel ?? data.student?.grade_level;
+    const resolvedTerm = curriculumHasTerms(
+      studentCurriculum,
+      studentGradeLevel,
+      this.discoveryService?.curriculaTracks()
+    )
+      ? (data.student?.academicTerm ?? data.student?.academic_term ?? null)
+      : null;
+
     return {
       studentId: data.student?.studentId || studentId,
       studentName: data.student?.fullName || data.studentName || 'الطالب',
       haCode: data.student?.studentCode || data.haCode || '',
-      curriculum: data.student?.curriculum,
-      gradeLevel: data.student?.gradeLevel,
+      curriculum: studentCurriculum,
+      gradeLevel: studentGradeLevel,
+      academicTerm: resolvedTerm,
       presence: {
         isOnline,
         lastSeenAt,

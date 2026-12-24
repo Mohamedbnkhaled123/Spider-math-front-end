@@ -142,11 +142,11 @@
         </div>
 
         <!-- Active Term Notice -->
-        @if (hasTerms()) {
+        @if (hasTerms() && activeTermDisplayLabel(); as termLabel) {
           <div class="p-3 rounded-xl bg-surface-bg border border-surface-border text-[11px] text-text-secondary flex items-center justify-between">
             <span class="font-bold text-text-muted">{{ langService.isArabic() ? 'الترم:' : 'Term:' }}</span>
             <span class="font-extrabold text-brand-primary dark:text-brand-accent">
-              {{ activeAcademicTerm() === 'TERM_1' ? (langService.isArabic() ? 'الترم الأول' : 'Term 1') : (langService.isArabic() ? 'الترم الثاني' : 'Term 2') }}
+              {{ termLabel }}
             </span>
           </div>
         }
