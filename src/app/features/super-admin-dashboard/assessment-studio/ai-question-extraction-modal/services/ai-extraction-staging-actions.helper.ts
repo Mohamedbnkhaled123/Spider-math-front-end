@@ -5,13 +5,17 @@ import {
 } from '../../../../../shared/components/math-virtual-keyboard/math-virtual-keyboard.models';
 import { AiExtractionWizardStore } from './ai-extraction-wizard.store';
 import { RenderedImageEntry } from './ai-extraction-file-cloud.service';
+import type { AiExtractionApiService } from './ai-extraction-api.service';
 
 export function applyStagedQuestionTypeChange(
   q: IStagedQuestion,
   type: 'MCQ' | 'ESSAY' | 'INPUT_TEXT'
 ): void {
   q.type = type;
-  if (type === 'MCQ' && !q.options?.length) q.options = ['', '', '', ''];
+  if (type === 'MCQ') {
+    if (!q.options?.length) q.options = ['', '', '', ''];
+    if (q.answer_key_matched === false) q.correct_option_index = -1;
+  }
   if (type === 'INPUT_TEXT') {
     if (!q.acceptedAnswers?.length) {
       q.acceptedAnswers = q.accepted_answers?.length ? [...q.accepted_answers] : [''];
@@ -38,6 +42,7 @@ export function applyMathKeyboardInputToTarget(
 export async function processMultipleImageUploads(params: {
   files: File[];
   store: AiExtractionWizardStore;
+  extractionApi?: AiExtractionApiService;
   isArabic: boolean;
   assessmentId: string;
   loadImageFileToCanvas: (file: File) => Promise<RenderedImageEntry>;
@@ -63,19 +68,27 @@ export async function processMultipleImageUploads(params: {
     for (const f of capped) items.push(await params.loadImageFileToCanvas(f));
     if (!items.length) return;
 
+    const prevFileName = store.fileName();
     store.uploadedFile.set(capped[0]);
     store.uploadedImages.set(items);
     store.fileType.set('image');
+    const nextFileName = isMulti
+      ? isArabic
+        ? `${items[0].fileName} (+${items.length - 1} صور)`
+        : `${items[0].fileName} (+${items.length - 1} images)`
+      : items[0].fileName;
     if (isMulti) {
-      store.fileName.set(
-        isArabic
-          ? `${items[0].fileName} (+${items.length - 1} صور)`
-          : `${items[0].fileName} (+${items.length - 1} images)`
-      );
+      store.fileName.set(nextFileName);
       store.pageScopeMode.set('PAGE_RANGE');
       store.rangeStartPage.set(1);
       store.rangeEndPage.set(Math.min(items.length, store.maxExtractablePages));
     }
+    params.extractionApi?.syncAnswerKeyForSourceFile(
+      store.getEffectiveAssessmentId(),
+      nextFileName,
+      prevFileName,
+      capped.map((f) => `${f.name}:${f.size}:${f.lastModified}`).join('|')
+    );
     params.onClearCache();
     store.totalPages.set(items.length);
     store.currentPageNumber.set(1);
@@ -88,7 +101,6 @@ export async function processMultipleImageUploads(params: {
     store.nextUploadTokenFor(store.getEffectiveAssessmentId());
     store.bumpCloudDownloadToken();
     store.resetCloudState('image');
-    store.currentStep.set('PREVIEW_AND_PAGE');
     params.onEmitFileSession();
     params.onPersistState();
 
@@ -109,6 +121,7 @@ export async function processMultipleImageUploads(params: {
 
 export interface IngestionHost {
   readonly store: AiExtractionWizardStore;
+  readonly extractionApi?: AiExtractionApiService;
   readonly isArabic: () => boolean;
   readonly assessmentId: () => string;
   readonly setPendingPdfPageNav: (page: number | null) => void;
@@ -127,9 +140,25 @@ export interface IngestionHost {
 
 export function handleSingleSelectedFile(host: IngestionHost, file: File): void {
   const store = host.store;
+  const isSupported = host.isPdfFile(file) || host.isImageFile(file);
+  if (!isSupported) {
+    store.errorMessage.set(
+      host.isArabic()
+        ? 'صيغة غير مدعومة. اختر ملف PDF أو صورة صالحة.'
+        : 'Unsupported format. Choose a PDF file or a valid image.'
+    );
+    return;
+  }
+  const prevFileName = store.fileName();
   store.errorMessage.set(null);
   store.uploadedImages.set([]);
-  const isDifferentFile = store.fileName() !== file.name;
+  const isDifferentFile = prevFileName !== file.name;
+  host.extractionApi?.syncAnswerKeyForSourceFile(
+    store.getEffectiveAssessmentId(),
+    file.name,
+    prevFileName,
+    `${file.size}:${file.lastModified}`
+  );
   if (isDifferentFile) {
     store.pageScopeMode.set('CURRENT_PAGE');
     store.rangeStartPage.set(1);
@@ -153,22 +182,15 @@ export function handleSingleSelectedFile(host: IngestionHost, file: File): void 
     store.bumpCloudDownloadToken();
     store.resetCloudState('raw');
     store.fileType.set('pdf');
-    store.currentStep.set('PREVIEW_AND_PAGE');
     host.emitFileSession();
     host.persistState();
     const rawAsmId = (host.assessmentId() || '').trim();
     if (store.fileCloud.isValidAssessmentObjectId(rawAsmId)) {
       void store.syncLocalPdfToCloud(file, rawAsmId);
     }
-  } else if (host.isImageFile(file)) {
+  } else {
     store.fileType.set('image');
     void host.processImageFile(file);
-  } else {
-    store.errorMessage.set(
-      host.isArabic()
-        ? 'صيغة غير مدعومة. اختر ملف PDF أو صورة صالحة.'
-        : 'Unsupported format. Choose a PDF file or a valid image.'
-    );
   }
 }
 

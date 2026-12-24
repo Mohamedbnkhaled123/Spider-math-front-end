@@ -142,7 +142,8 @@ export async function executeMultiPageAiExtraction(
           gradeLevel: ctx.gradeLevel,
           customApiKey: ctx.customApiKey,
           isMultiModule: ctx.isMultiModule,
-          targetModuleIndex: ctx.targetModuleIndex
+          targetModuleIndex: ctx.targetModuleIndex,
+          isArabic: isAr
         });
         succeededPages.push(p);
         allExtractedStaged.push(...pageQuestions);
@@ -317,6 +318,17 @@ export async function runInsertSelectedQuestionsFlow(host: ExtractionControllerH
   if (!checked.length) {
     store.errorMessage.set(
       host.isArabic() ? 'حددي سؤالاً واحداً على الأقل.' : 'Select at least one question.'
+    );
+    return;
+  }
+  const hasUnmatchedMcq = checked.some(
+    (q) => q.type === 'MCQ' && q.answer_key_matched === false && q.correct_option_index < 0
+  );
+  if (hasUnmatchedMcq) {
+    store.errorMessage.set(
+      host.isArabic()
+        ? 'يوجد سؤال أو أكثر غير مطابق مع نموذج الإجابة ولم يتم تحديد إجابته الصحيحة يدوياً. يرجى تحديد الإجابة الصحيحة أو إلغاء تحديد السؤال قبل الإدراج.'
+        : 'One or more checked MCQ questions were not matched with the answer key and have no answer selected. Please select the correct option or uncheck them before inserting.'
     );
     return;
   }

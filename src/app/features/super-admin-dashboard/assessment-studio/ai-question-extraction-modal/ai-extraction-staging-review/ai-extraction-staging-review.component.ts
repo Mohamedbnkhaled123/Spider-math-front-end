@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { IStagedQuestion } from '@core/models';
 import { AppIconComponent } from '../../../../../shared/components/app-icon/app-icon.component';
 import { ImageCompressorUploaderComponent } from '../../../../../shared/components/image-compressor-uploader/image-compressor-uploader.component';
+import { MathFormulaComponent } from '../../../../../shared/components/math-formula/math-formula.component';
 import {
   IVisualAtomEditRequest,
   VisualMathEditorComponent
@@ -16,7 +17,7 @@ import { AiExtractionWizardStore } from '../services/ai-extraction-wizard.store'
 @Component({
   selector: 'app-ai-extraction-staging-review',
   standalone: true,
-  imports: [CommonModule, FormsModule, AppIconComponent, VisualMathEditorComponent, ImageCompressorUploaderComponent],
+  imports: [CommonModule, FormsModule, AppIconComponent, MathFormulaComponent, VisualMathEditorComponent, ImageCompressorUploaderComponent],
   templateUrl: './ai-extraction-staging-review.component.html',
   styleUrl: './ai-extraction-staging-review.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush

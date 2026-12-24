@@ -83,7 +83,7 @@
         <button
           type="button"
           (click)="startAiExtractionRequested.emit()"
-          [disabled]="store.isProcessing() || !store.currentDataUrl() || !store.isRangeValid()"
+          [disabled]="store.isProcessing() || !store.currentDataUrl() || !store.isRangeValid() || extractionApi.isReadingAnswerKey() || extractionApi.isRenderingAnswerKeyPage()"
           class="flex-auto sm:flex-initial px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-brand-primary hover:opacity-95 text-white font-bold transition-all cursor-pointer inline-flex items-center justify-center shadow-sm disabled:opacity-50 text-[11px] whitespace-nowrap"
           data-testid="start-ai-extraction-btn"
         >
@@ -110,6 +110,11 @@
       }
     </div>
   </div>
+
+  <!-- Attached Answer Key Status & Controls (with optional PDF page selector) -->
+  @if (store.extractionMode() !== 'MANUAL_CROP') {
+    <app-ai-extraction-answer-key-panel [compact]="true" />
+  }
 
   <!-- Two-Module Target Selector for Step 2 -->
   @if (isMultiModule()) {

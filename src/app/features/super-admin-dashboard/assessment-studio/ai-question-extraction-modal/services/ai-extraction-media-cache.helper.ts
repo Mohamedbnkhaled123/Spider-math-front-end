@@ -182,6 +182,9 @@ export function restoreStagedQuestionSnapshot(
       accepted_answers: restoredAccepted ? [...restoredAccepted] : undefined,
       points: snap.points,
       moduleIndex: (snap.moduleIndex === 2 ? 2 : 1) as 1 | 2,
+      source_question_number: snap.source_question_number,
+      answer_key_value: snap.answer_key_value,
+      answer_key_matched: snap.answer_key_matched,
       has_geometry_diagram: Boolean(snap.has_geometry_diagram),
       box_2d: Array.isArray(snap.box_2d)
         ? ([...snap.box_2d] as [number, number, number, number])

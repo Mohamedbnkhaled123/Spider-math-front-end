@@ -1,22 +1,20 @@
-import { ChangeDetectionStrategy, Component, inject, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { AiExtractionMode } from '@core/models';
-import { AppIconComponent, AppIconName } from '../../../../../shared/components/app-icon/app-icon.component';
+import { AppIconComponent } from '../../../../../shared/components/app-icon/app-icon.component';
 import { LangService } from '../../../../../core/seo-theme-i18n/lang.service';
 import { AiExtractionApiService } from '../services/ai-extraction-api.service';
 import { AiExtractionWizardStore } from '../services/ai-extraction-wizard.store';
 import { getCloudFileReadErrorMessage } from '../services/ai-extraction-staging-actions.helper';
-
-const MAX_ANSWER_KEY_PDF_BYTES = 2.5 * 1024 * 1024;
-const MAX_ANSWER_KEY_IMAGE_DATA_URL_LEN = 4_000_000;
+import { computeSourceFileFingerprint } from '../services/ai-extraction-answer-key.helper';
+import { AiExtractionAnswerKeyPanelComponent } from '../ai-extraction-answer-key-panel/ai-extraction-answer-key-panel.component';
 
 import type { ExtractionModeOption } from './ai-extraction-upload-step.models';
 
 @Component({
   selector: 'app-ai-extraction-upload-step',
   standalone: true,
-  imports: [CommonModule, FormsModule, AppIconComponent],
+  imports: [CommonModule, FormsModule, AppIconComponent, AiExtractionAnswerKeyPanelComponent],
   templateUrl: './ai-extraction-upload-step.component.html',
   styleUrl: './ai-extraction-upload-step.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -26,18 +24,11 @@ export class AiExtractionUploadStepComponent {
   readonly store = inject(AiExtractionWizardStore);
   readonly extractionApi = inject(AiExtractionApiService);
 
-  readonly isReadingAnswerKey = signal<boolean>(false);
-  readonly answerKeyError = signal<string | null>(null);
+  readonly isReadingAnswerKey = this.extractionApi.isReadingAnswerKey;
+  readonly answerKeyError = this.extractionApi.answerKeyError;
 
   clearAnswerKeySelection(): void {
-    this.answerKeyError.set(null);
     this.extractionApi.clearAnswerKey();
-  }
-
-  private buildPdfTooLargeError(isAr: boolean): string {
-    return isAr
-      ? 'حجم ملف PDF لنموذج الإجابة يتجاوز الحد المسموح (2.5 ميجابايت). يرجى ضغط الملف أو إرفاق صورة لصفحة الإجابة.'
-      : 'Answer key PDF exceeds the 2.5 MB limit. Please compress it or attach an image of the answer page.';
   }
 
   async onAnswerKeyFileSelected(event: Event): Promise<void> {
@@ -47,78 +38,15 @@ export class AiExtractionUploadStepComponent {
     if (!rawFile) return;
 
     const isAr = this.langService.isArabic();
-    this.answerKeyError.set(null);
-
-    const rawMime = (rawFile.type || '').toLowerCase();
-    const rawName = (rawFile.name || '').toLowerCase();
-    const looksLikePdf = rawMime === 'application/pdf' || rawName.endsWith('.pdf');
-    if (looksLikePdf && rawFile.size > MAX_ANSWER_KEY_PDF_BYTES) {
-      this.answerKeyError.set(this.buildPdfTooLargeError(isAr));
-      return;
-    }
-
-    this.isReadingAnswerKey.set(true);
-
-    try {
-      const [file] = await this.store.fileCloud.materializeUserFiles([rawFile]);
-      const mime = (file.type || '').toLowerCase();
-      const lowerName = (file.name || '').toLowerCase();
-      const isPdf = mime === 'application/pdf' || lowerName.endsWith('.pdf');
-      const isImage =
-        mime.startsWith('image/') || /\.(png|jpe?g|webp|bmp|gif)$/i.test(lowerName);
-
-      if (isPdf) {
-        if (file.size > MAX_ANSWER_KEY_PDF_BYTES) {
-          this.answerKeyError.set(this.buildPdfTooLargeError(isAr));
-          return;
-        }
-        const dataUrl = await this.store.fileCloud.readBlobAsDataUrl(file);
-        if (!dataUrl || dataUrl.length < 20) {
-          throw new Error('EMPTY_ANSWER_KEY_PDF');
-        }
-        this.extractionApi.answerKeyImageBase64.set(dataUrl);
-        this.extractionApi.answerKeyMimeType.set('application/pdf');
-        this.extractionApi.answerKeyFileName.set(file.name);
-        this.extractionApi.includeStepByStepSolutions.set(true);
-        return;
-      }
-
-      if (isImage) {
-        const rendered = await this.store.fileCloud.loadImageFileToCanvas(file);
-        let optimized = this.extractionApi.getOptimizedAiBase64(
-          rendered.canvas,
-          rendered.dataUrl,
-          1800,
-          0.85
-        );
-        if (optimized.length > MAX_ANSWER_KEY_IMAGE_DATA_URL_LEN) {
-          optimized = this.extractionApi.getOptimizedAiBase64(
-            rendered.canvas,
-            rendered.dataUrl,
-            1400,
-            0.72
-          );
-        }
-        if (!optimized || optimized.length < 20) {
-          throw new Error('INVALID_ANSWER_KEY_IMAGE');
-        }
-        this.extractionApi.answerKeyImageBase64.set(optimized);
-        this.extractionApi.answerKeyMimeType.set('image/webp');
-        this.extractionApi.answerKeyFileName.set(file.name);
-        this.extractionApi.includeStepByStepSolutions.set(true);
-        return;
-      }
-
-      this.answerKeyError.set(
-        isAr
-          ? 'يرجى اختيار ملف PDF أو صورة صالحة لنموذج الإجابة.'
-          : 'Please choose a valid PDF file or image for the answer key.'
-      );
-    } catch {
-      this.answerKeyError.set(getCloudFileReadErrorMessage(isAr));
-    } finally {
-      this.isReadingAnswerKey.set(false);
-    }
+    await this.extractionApi.attachAnswerKeyFile(
+      rawFile,
+      isAr,
+      this.store.fileCloud,
+      this.store.getEffectiveAssessmentId(),
+      this.store.fileName(),
+      getCloudFileReadErrorMessage(isAr),
+      computeSourceFileFingerprint(this.store.uploadedFile())
+    );
   }
 
   readonly dragOverEvent = output<DragEvent>();

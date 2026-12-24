@@ -38,6 +38,9 @@ export interface IStagedQuestionOriginalSnapshot {
   model_answer_text?: string;
   topicId?: string | null;
   topicKey?: string | null;
+  source_question_number?: string;
+  answer_key_value?: string;
+  answer_key_matched?: boolean;
   has_geometry_diagram: boolean;
   box_2d?: [number, number, number, number];
   localCropBlob?: Blob | null;
@@ -72,6 +75,9 @@ export interface IStagedQuestion {
   model_answer_text?: string;
   topicId?: string | null;
   topicKey?: string | null;
+  source_question_number?: string;
+  answer_key_value?: string;
+  answer_key_matched?: boolean;
   originalSnapshot?: IStagedQuestionOriginalSnapshot;
 }
 

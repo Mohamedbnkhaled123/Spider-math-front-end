@@ -5,12 +5,14 @@ import { AppIconComponent } from '../../../../../shared/components/app-icon/app-
 import { PdfPageViewerComponent } from '../../../../../shared/components/pdf-page-viewer/pdf-page-viewer.component';
 import { IPdfPageRenderEvent } from '../../../../../shared/components/pdf-page-viewer/pdf-page-viewer.models';
 import { LangService } from '../../../../../core/seo-theme-i18n/lang.service';
+import { AiExtractionApiService } from '../services/ai-extraction-api.service';
 import { AiExtractionWizardStore } from '../services/ai-extraction-wizard.store';
+import { AiExtractionAnswerKeyPanelComponent } from '../ai-extraction-answer-key-panel/ai-extraction-answer-key-panel.component';
 
 @Component({
   selector: 'app-ai-extraction-preview-step',
   standalone: true,
-  imports: [CommonModule, AppIconComponent, PdfPageViewerComponent],
+  imports: [CommonModule, AppIconComponent, PdfPageViewerComponent, AiExtractionAnswerKeyPanelComponent],
   templateUrl: './ai-extraction-preview-step.component.html',
   styleUrl: './ai-extraction-preview-step.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -18,6 +20,7 @@ import { AiExtractionWizardStore } from '../services/ai-extraction-wizard.store'
 export class AiExtractionPreviewStepComponent {
   readonly langService = inject(LangService);
   readonly store = inject(AiExtractionWizardStore);
+  readonly extractionApi = inject(AiExtractionApiService);
   readonly pdfViewer = viewChild<PdfPageViewerComponent>(PdfPageViewerComponent);
 
   readonly isMultiModule = input<boolean>(false);

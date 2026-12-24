@@ -44,6 +44,9 @@ export interface IAiExtractionBackendResponse {
       points: number;
       model_answer_text?: string;
       topic_key?: string;
+      source_question_number?: string;
+      answer_key_value?: string;
+      answer_key_matched?: boolean;
     }>;
     count: number;
   };

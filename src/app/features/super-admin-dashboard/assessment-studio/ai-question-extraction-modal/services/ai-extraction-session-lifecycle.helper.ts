@@ -1,9 +1,11 @@
 import { ICachedFileSession, IStagedQuestion } from '@core/models';
 import { AiExtractionWizardStore } from './ai-extraction-wizard.store';
+import type { AiExtractionApiService } from './ai-extraction-api.service';
 import { doesSessionNeedRecovery } from './ai-extraction-media-cache.helper';
 
 export interface ExtractionLifecycleHost {
   readonly store: AiExtractionWizardStore;
+  readonly extractionApi?: AiExtractionApiService;
   lastAssessmentId: string | null;
   wasOpen: boolean;
   activeHydrationToken: number;
@@ -89,6 +91,7 @@ export function syncExtractionModalOpenState(
   }
 
   if (host.lastAssessmentId !== currentId) {
+    host.extractionApi?.syncAnswerKeyForAssessment(effId);
     host.lastAssessmentId = currentId;
     host.pendingPdfPageNavigation = null;
     host.activeHydrationToken++;

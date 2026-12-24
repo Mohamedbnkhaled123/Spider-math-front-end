@@ -1,0 +1,366 @@
+@if (resolvedVariant() === 'compact') {
+  <div
+    class="p-2.5 sm:px-3.5 sm:py-2 rounded-2xl bg-surface-card border border-surface-border space-y-2 text-xs"
+    data-testid="preview-answer-key-bar"
+  >
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="flex flex-wrap items-center gap-2 min-w-0">
+        <span class="font-bold text-text-secondary inline-flex items-center gap-1.5 shrink-0">
+          <app-icon
+            [name]="extractionApi.answerKeyMimeType() === 'application/pdf' ? 'file-text' : 'check-circle'"
+            [size]="13"
+            [className]="extractionApi.answerKeyFileName() ? 'text-emerald-500' : 'text-text-muted'"
+          />
+          <span>{{ langService.isArabic() ? 'نموذج الإجابة:' : 'Answer Key:' }}</span>
+        </span>
+
+        @if (extractionApi.answerKeyFileName(); as keyFile) {
+          <span
+            class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-emerald-600 dark:text-emerald-400 text-[11px] font-bold"
+            data-testid="answer-key-attached-badge"
+          >
+            <span class="truncate max-w-[180px]">{{ keyFile }}</span>
+            <button
+              type="button"
+              (click)="clearAnswerKeySelection()"
+              class="text-rose-500 hover:text-rose-600 cursor-pointer shrink-0"
+              [title]="langService.isArabic() ? 'إزالة نموذج الإجابة' : 'Remove answer key'"
+              data-testid="preview-clear-answer-key-btn"
+            >
+              <app-icon name="x" [size]="12" />
+            </button>
+          </span>
+        } @else {
+          <span class="text-[11px] text-text-muted">
+            {{ langService.isArabic() ? 'غير مرفق (يمكنك الإرفاق الآن)' : 'Not attached' }}
+          </span>
+        }
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 shrink-0">
+        @if (extractionApi.answerKeyMimeType() === 'application/pdf' && extractionApi.answerKeyTotalPages() > 1) {
+          <div class="flex items-center gap-1.5">
+            <label class="text-[11px] font-bold text-text-muted shrink-0">
+              {{ langService.isArabic() ? 'صفحة النموذج:' : 'Key Page:' }}
+            </label>
+            <select
+              [value]="selectedPageSelectValue()"
+              (change)="onAnswerKeyPageSelectChanged($any($event.target).value)"
+              [disabled]="extractionApi.isRenderingAnswerKeyPage()"
+              class="px-2 py-1 rounded-lg border border-surface-border bg-surface-bg text-text-primary text-[11px] font-bold focus:outline-none focus:border-brand-primary cursor-pointer disabled:opacity-50"
+              data-testid="answer-key-page-select"
+            >
+              <option value="ALL">
+                {{
+                  langService.isArabic()
+                    ? ('كل الصفحات (' + extractionApi.answerKeyTotalPages() + ')')
+                    : ('All pages (' + extractionApi.answerKeyTotalPages() + ')')
+                }}
+              </option>
+              @for (p of pageNumbers(); track p) {
+                <option [value]="p">
+                  {{ langService.isArabic() ? ('صفحة ' + p + ' (صورة)') : ('Page ' + p + ' (image)') }}
+                </option>
+              }
+            </select>
+          </div>
+        }
+
+        <input
+          #compactAnswerKeyInput
+          type="file"
+          accept="application/pdf,.pdf,image/png,image/jpeg,image/webp,image/jpg,image/*"
+          class="hidden"
+          data-testid="preview-answer-key-file-input"
+          (change)="onAnswerKeyFileSelected($event)"
+        />
+        <button
+          type="button"
+          (click)="compactAnswerKeyInput.click()"
+          [disabled]="extractionApi.isReadingAnswerKey()"
+          class="px-2.5 py-1 rounded-xl border border-brand-primary/35 bg-brand-primary/10 text-brand-primary text-[11px] font-bold hover:bg-brand-primary/20 transition-all inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 whitespace-nowrap"
+          data-testid="preview-upload-answer-key-btn"
+        >
+          <app-icon name="upload-cloud" [size]="12" />
+          <span>
+            {{
+              extractionApi.isReadingAnswerKey()
+                ? (langService.isArabic() ? 'جاري القراءة...' : 'Reading...')
+                : extractionApi.answerKeyFileName()
+                  ? (langService.isArabic() ? 'تغيير' : 'Replace')
+                  : (langService.isArabic() ? 'إرفاق نموذج إجابة' : 'Attach Key')
+            }}
+          </span>
+        </button>
+      </div>
+    </div>
+
+    @if (extractionApi.isRenderingAnswerKeyPage()) {
+      <div class="text-[11px] font-bold text-amber-600 dark:text-amber-400 flex items-center gap-1.5" data-testid="answer-key-page-rendering">
+        <app-icon name="loader" [size]="12" className="animate-spin" />
+        <span>{{ langService.isArabic() ? 'جاري تحويل صفحة نموذج الإجابة إلى صورة...' : 'Rendering answer key page as image...' }}</span>
+      </div>
+    } @else if (extractionApi.answerKeySelectedPage() !== 'ALL' && extractionApi.answerKeyRenderedPageBase64()) {
+      <div class="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5" data-testid="answer-key-page-ready-badge">
+        <app-icon name="check" [size]="12" />
+        <span>
+          {{
+            langService.isArabic()
+              ? ('سيتم استخدام صورة صفحة ' + extractionApi.answerKeySelectedPage() + ' فقط من نموذج الإجابة.')
+              : ('Only page ' + extractionApi.answerKeySelectedPage() + ' image from the answer key will be used.')
+          }}
+        </span>
+      </div>
+    }
+
+    @if (extractionApi.answerKeyError(); as keyErr) {
+      <div
+        class="px-3 py-1.5 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-600 dark:text-rose-400 text-[11px] font-bold flex items-center justify-between gap-2"
+        data-testid="answer-key-error-banner"
+      >
+        <div class="flex items-center gap-1.5 min-w-0">
+          <app-icon name="alert-circle" [size]="13" className="shrink-0" />
+          <span>{{ keyErr }}</span>
+        </div>
+        <button
+          type="button"
+          (click)="extractionApi.answerKeyError.set(null)"
+          class="text-rose-500 hover:text-rose-700 cursor-pointer shrink-0"
+        >
+          <app-icon name="x" [size]="12" />
+        </button>
+      </div>
+    }
+  </div>
+} @else if (resolvedVariant() === 'dropzone') {
+  <div
+    (dragover)="onDragOver($event)"
+    (dragleave)="onDragLeave($event)"
+    (drop)="onFileDropped($event)"
+    (click)="answerKeyDropzoneInput.click()"
+    data-testid="answer-key-dropzone"
+    class="h-full border-2 border-dashed rounded-2xl p-5 sm:p-6 text-center cursor-pointer transition-all duration-200 bg-surface-bg/50 hover:bg-surface-bg flex flex-col items-center justify-center gap-2.5"
+    [class.border-emerald-500]="isDragging() || !!extractionApi.answerKeyFileName()"
+    [class.bg-emerald-500/5]="!!extractionApi.answerKeyFileName()"
+    [class.border-surface-border]="!isDragging() && !extractionApi.answerKeyFileName()"
+  >
+    <input
+      #answerKeyDropzoneInput
+      type="file"
+      accept="application/pdf,.pdf,image/png,image/jpeg,image/webp,image/jpg,image/*"
+      class="hidden"
+      data-testid="answer-key-file-input"
+      (change)="onAnswerKeyFileSelected($event)"
+    />
+
+    <div
+      class="w-12 h-12 rounded-2xl border flex items-center justify-center shadow-inner transition-colors"
+      [ngClass]="
+        extractionApi.answerKeyFileName()
+          ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-500'
+          : 'bg-brand-primary/10 border-brand-primary/20 text-brand-primary'
+      "
+    >
+      <app-icon
+        [name]="
+          extractionApi.isReadingAnswerKey()
+            ? 'loader'
+            : extractionApi.answerKeyFileName()
+              ? 'check-circle'
+              : 'file-text'
+        "
+        [size]="24"
+        [className]="extractionApi.isReadingAnswerKey() ? 'animate-spin' : ''"
+      />
+    </div>
+
+    <div class="space-y-1">
+      <div class="flex items-center justify-center gap-1.5 flex-wrap">
+        <h4 class="font-bold text-text-primary text-xs sm:text-sm">
+          {{ langService.isArabic() ? 'نموذج الإجابة' : 'Answer Key' }}
+        </h4>
+        <span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-surface-border/70 text-text-secondary">
+          {{ langService.isArabic() ? 'اختياري' : 'Optional' }}
+        </span>
+      </div>
+      <p class="text-text-muted text-[11px] leading-snug">
+        {{
+          extractionApi.isReadingAnswerKey()
+            ? (langService.isArabic() ? 'جاري قراءة الملف...' : 'Reading file...')
+            : (langService.isArabic() ? 'اسحب ملف PDF (حتى 2.5 ميجا) أو صورة' : 'Drop PDF (up to 2.5 MB) or image')
+        }}
+      </p>
+    </div>
+
+    @if (extractionApi.answerKeyFileName(); as keyFile) {
+      <div
+        (click)="$event.stopPropagation()"
+        class="mt-1 px-3 py-1 rounded-xl bg-surface-card border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 font-mono text-[11px] flex items-center gap-2 max-w-full"
+        data-testid="answer-key-attached-badge"
+      >
+        <app-icon [name]="extractionApi.answerKeyMimeType() === 'application/pdf' ? 'file-text' : 'image'" [size]="13" className="shrink-0" />
+        <span class="truncate max-w-[160px]">{{ keyFile }}</span>
+        <button
+          type="button"
+          (click)="clearAnswerKeySelection()"
+          class="text-rose-500 hover:text-rose-600 cursor-pointer shrink-0"
+          [title]="langService.isArabic() ? 'إزالة نموذج الإجابة' : 'Remove answer key'"
+          data-testid="clear-answer-key-btn"
+        >
+          <app-icon name="x" [size]="12" />
+        </button>
+      </div>
+    }
+
+    @if (extractionApi.answerKeyError(); as keyErr) {
+      <div
+        (click)="$event.stopPropagation()"
+        class="w-full px-2.5 py-1.5 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-600 dark:text-rose-400 text-[10px] font-bold flex items-center justify-between gap-1.5 text-start"
+        data-testid="answer-key-error-banner"
+      >
+        <div class="flex items-center gap-1.5 min-w-0">
+          <app-icon name="alert-circle" [size]="12" className="shrink-0" />
+          <span>{{ keyErr }}</span>
+        </div>
+        <button
+          type="button"
+          (click)="extractionApi.answerKeyError.set(null)"
+          class="text-rose-500 hover:text-rose-700 cursor-pointer shrink-0"
+        >
+          <app-icon name="x" [size]="11" />
+        </button>
+      </div>
+    }
+  </div>
+} @else {
+  <div class="p-3.5 bg-surface-card border border-surface-border rounded-2xl space-y-2.5">
+    @if (extractionApi.answerKeyFileName()) {
+      <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+        <div class="flex items-center gap-2 font-bold text-emerald-600 dark:text-emerald-400 min-w-0">
+          <app-icon name="check-circle" [size]="14" className="shrink-0" />
+          <span>
+            {{
+              langService.isArabic()
+                ? 'سيتم مطابقة أرقام الأسئلة واستخراج الحلول تلقائياً من نموذج الإجابة المرفق دون إضافة أسئلة زائدة.'
+                : 'Questions will be matched by number and solutions aligned from the attached answer key without adding extra questions.'
+            }}
+          </span>
+        </div>
+
+        @if (extractionApi.answerKeyMimeType() === 'application/pdf' && extractionApi.answerKeyTotalPages() > 1) {
+          <div class="flex items-center gap-1.5 shrink-0">
+            <label class="font-bold text-text-secondary">
+              {{ langService.isArabic() ? 'صفحة النموذج:' : 'Key Page:' }}
+            </label>
+            <select
+              [value]="selectedPageSelectValue()"
+              (change)="onAnswerKeyPageSelectChanged($any($event.target).value)"
+              [disabled]="extractionApi.isRenderingAnswerKeyPage()"
+              class="px-2.5 py-1 rounded-lg border border-surface-border bg-surface-bg text-text-primary text-[11px] font-bold focus:outline-none focus:border-brand-primary cursor-pointer disabled:opacity-50"
+              data-testid="answer-key-page-select"
+            >
+              <option value="ALL">
+                {{
+                  langService.isArabic()
+                    ? ('كل الصفحات (' + extractionApi.answerKeyTotalPages() + ')')
+                    : ('All pages (' + extractionApi.answerKeyTotalPages() + ')')
+                }}
+              </option>
+              @for (p of pageNumbers(); track p) {
+                <option [value]="p">
+                  {{ langService.isArabic() ? ('صفحة ' + p + ' فقط (صورة)') : ('Page ' + p + ' only (image)') }}
+                </option>
+              }
+            </select>
+          </div>
+        }
+      </div>
+
+      @if (extractionApi.isRenderingAnswerKeyPage()) {
+        <div class="text-[11px] font-bold text-amber-600 dark:text-amber-400 flex items-center gap-1.5" data-testid="answer-key-page-rendering">
+          <app-icon name="loader" [size]="12" className="animate-spin" />
+          <span>{{ langService.isArabic() ? 'جاري تجهيز صفحة نموذج الإجابة...' : 'Rendering answer key page...' }}</span>
+        </div>
+      } @else if (extractionApi.answerKeySelectedPage() !== 'ALL' && extractionApi.answerKeyRenderedPageBase64()) {
+        <div class="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5" data-testid="answer-key-page-ready-badge">
+          <app-icon name="check" [size]="12" />
+          <span>{{ langService.isArabic() ? ('جاهزة: ص ' + extractionApi.answerKeySelectedPage()) : ('Ready: p. ' + extractionApi.answerKeySelectedPage()) }}</span>
+        </div>
+      }
+    } @else {
+      <span class="text-xs font-black text-text-primary block">
+        {{ langService.isArabic() ? 'خيارات الحلول بدون نموذج إجابة:' : 'Solutions without an Answer Key:' }}
+      </span>
+      <div
+        class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"
+        role="radiogroup"
+        [attr.aria-label]="langService.isArabic() ? 'خيار الحل بالخطوات بدون نموذج إجابة' : 'Step-by-step solving option without answer key'"
+      >
+        <label
+          class="flex items-start gap-2.5 p-2.5 rounded-xl border transition-all cursor-pointer"
+          [ngClass]="
+            !extractionApi.includeStepByStepSolutions()
+              ? 'border-brand-primary bg-brand-primary/10 ring-1 ring-brand-primary/20'
+              : 'border-surface-border bg-surface-bg/50 hover:bg-surface-bg'
+          "
+        >
+          <input
+            type="radio"
+            name="aiStepByStepWithoutKey"
+            [checked]="!extractionApi.includeStepByStepSolutions()"
+            (change)="extractionApi.includeStepByStepSolutions.set(false)"
+            class="mt-0.5 accent-brand-primary w-4 h-4 cursor-pointer shrink-0"
+            data-testid="radio-extract-only"
+          />
+          <div class="space-y-0.5 min-w-0">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="text-xs font-bold text-text-primary">
+                {{ langService.isArabic() ? 'استخراج الأسئلة فقط' : 'Extract questions only' }}
+              </span>
+              <span class="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-surface-border/70 text-text-secondary">
+                {{ langService.isArabic() ? 'افتراضي' : 'Default' }}
+              </span>
+            </div>
+            <p class="text-[10px] text-text-muted leading-relaxed">
+              {{
+                langService.isArabic()
+                  ? 'الأسرع عند عدم وجود نموذج إجابة (بدون كتابة خطوات الحل).'
+                  : 'Faster when no answer key is uploaded (no worked steps generated).'
+              }}
+            </p>
+          </div>
+        </label>
+
+        <label
+          class="flex items-start gap-2.5 p-2.5 rounded-xl border transition-all cursor-pointer"
+          [ngClass]="
+            extractionApi.includeStepByStepSolutions()
+              ? 'border-amber-500 bg-amber-500/10 ring-1 ring-amber-500/20'
+              : 'border-surface-border bg-surface-bg/50 hover:bg-surface-bg'
+          "
+        >
+          <input
+            type="radio"
+            name="aiStepByStepWithoutKey"
+            [checked]="extractionApi.includeStepByStepSolutions()"
+            (change)="extractionApi.includeStepByStepSolutions.set(true)"
+            class="mt-0.5 accent-amber-500 w-4 h-4 cursor-pointer shrink-0"
+            data-testid="radio-solve-without-key"
+          />
+          <div class="space-y-0.5 min-w-0">
+            <span class="text-xs font-bold text-text-primary block">
+              {{ langService.isArabic() ? 'حل الأسئلة بالخطوات تلقائياً بدون نموذج إجابة' : 'Solve step-by-step automatically without answer key' }}
+            </span>
+            <p class="text-[10px] text-text-muted leading-relaxed">
+              {{
+                langService.isArabic()
+                  ? 'يقوم الذكاء الاصطناعي بحل كل سؤال وكتابة خطوات الحل بنفسه.'
+                  : 'AI solves each question and writes full step-by-step solutions on its own.'
+              }}
+            </p>
+          </div>
+        </label>
+      </div>
+    }
+  </div>
+}

@@ -11,11 +11,24 @@ import {
 import { MathTopicsService } from '../../../../../core/services/math-topics.service';
 import {
   applyBoundingBoxPadding,
-  cropBoundingBoxToBlob,
-  uploadBlobToCloudinary
+  cropBoundingBoxToBlob
 } from '../../../../../shared/utils/box2d-cropper.util';
-import { sanitizeMcqOptionsForSave } from '../../../shared/admin-math-answer.util';
 import { IAiExtractionBackendResponse } from '../ai-question-extraction-modal.models';
+import {
+  MAX_ANSWER_KEY_PDF_BYTES,
+  buildAnswerKeyPdfTooLargeError,
+  detectAnswerKeyPdfPageCount,
+  detectImageMimeFromDataUrl,
+  readAndValidateAnswerKeyFile,
+  renderAnswerKeyPdfPageToDataUrl
+} from './ai-extraction-answer-key.helper';
+import {
+  buildFinalQuestionsFromStaged,
+  formatAiExtractionError,
+  optimizeCanvasForAiPayload,
+  uploadAndPrepareStagedQuestions
+} from './ai-extraction-insertion.helper';
+import type { AiExtractionFileCloudService } from './ai-extraction-file-cloud.service';
 
 export interface ExtractPageRequestContext {
   pageNumber: number;
@@ -27,6 +40,7 @@ export interface ExtractPageRequestContext {
   customApiKey: string;
   isMultiModule: boolean;
   targetModuleIndex: 1 | 2;
+  isArabic?: boolean;
 }
 
 export type AnswerKeyMimeType = 'image/webp' | 'image/jpeg' | 'image/png' | 'application/pdf';
@@ -41,13 +55,235 @@ export class AiExtractionApiService {
   readonly answerKeyImageBase64 = signal<string | null>(null);
   readonly answerKeyFileName = signal<string | null>(null);
   readonly answerKeyMimeType = signal<AnswerKeyMimeType>('image/webp');
+  readonly answerKeyPdfFile = signal<File | null>(null);
+  readonly answerKeyTotalPages = signal<number>(0);
+  readonly answerKeySelectedPage = signal<'ALL' | number>('ALL');
+  readonly answerKeyRenderedPageBase64 = signal<string | null>(null);
+  readonly answerKeyOwnerAssessmentId = signal<string | null>(null);
+  readonly answerKeyOwnerSourceFileName = signal<string | null>(null);
+  private answerKeyOwnerSourceFingerprint: string | null = null;
+  readonly isReadingAnswerKey = signal<boolean>(false);
+  readonly isRenderingAnswerKeyPage = signal<boolean>(false);
+  readonly answerKeyError = signal<string | null>(null);
   readonly includeStepByStepSolutions = signal<boolean>(false);
 
+  private answerKeyUploadToken = 0;
+  private answerKeyRenderToken = 0;
+  private inFlightReadPromise: Promise<void> | null = null;
+  private inFlightRenderPromise: Promise<void> | null = null;
+  private inFlightRenderPage: number | null = null;
+
   clearAnswerKey(): void {
+    this.answerKeyUploadToken++;
+    this.answerKeyRenderToken++;
+    this.inFlightReadPromise = null;
+    this.inFlightRenderPromise = null;
+    this.inFlightRenderPage = null;
+    this.answerKeyOwnerSourceFingerprint = null;
     this.answerKeyImageBase64.set(null);
     this.answerKeyFileName.set(null);
     this.answerKeyMimeType.set('image/webp');
+    this.answerKeyPdfFile.set(null);
+    this.answerKeyTotalPages.set(0);
+    this.answerKeySelectedPage.set('ALL');
+    this.answerKeyRenderedPageBase64.set(null);
+    this.answerKeyOwnerAssessmentId.set(null);
+    this.answerKeyOwnerSourceFileName.set(null);
+    this.isReadingAnswerKey.set(false);
+    this.isRenderingAnswerKeyPage.set(false);
+    this.answerKeyError.set(null);
     this.includeStepByStepSolutions.set(false);
+  }
+
+  syncAnswerKeyForAssessment(assessmentId: string): void {
+    if (!this.answerKeyFileName() && !this.answerKeyImageBase64()) return;
+    const owner = (this.answerKeyOwnerAssessmentId() || '').trim();
+    const cleanId = (assessmentId || '').trim();
+    if (owner !== cleanId) this.clearAnswerKey();
+  }
+
+  syncAnswerKeyForSourceFile(
+    assessmentId: string,
+    newSourceFileName: string,
+    prevSourceFileName?: string,
+    newSourceFingerprint?: string | null
+  ): void {
+    const cleanId = (assessmentId || '').trim();
+    const cleanNew = (newSourceFileName || '').trim();
+    const cleanFp = (newSourceFingerprint || '').trim() || null;
+    const ownerId = (this.answerKeyOwnerAssessmentId() || '').trim();
+    const ownerFile = (this.answerKeyOwnerSourceFileName() || prevSourceFileName || '').trim();
+
+    if (ownerId && cleanId && ownerId !== cleanId) {
+      this.clearAnswerKey();
+      return;
+    }
+    if (this.answerKeyFileName() || this.answerKeyImageBase64()) {
+      const nameChanged = Boolean(ownerFile && cleanNew && ownerFile !== cleanNew);
+      const sameNameDifferentFile = Boolean(
+        ownerFile && cleanNew && ownerFile === cleanNew &&
+          this.answerKeyOwnerSourceFingerprint && cleanFp && this.answerKeyOwnerSourceFingerprint !== cleanFp
+      );
+      if (nameChanged || sameNameDifferentFile) {
+        this.clearAnswerKey();
+        return;
+      }
+      if (cleanId) this.answerKeyOwnerAssessmentId.set(cleanId);
+      if (cleanNew) this.answerKeyOwnerSourceFileName.set(cleanNew);
+      if (cleanFp) this.answerKeyOwnerSourceFingerprint = cleanFp;
+    }
+  }
+
+  attachAnswerKeyFile(
+    rawFile: File,
+    isArabic: boolean,
+    fileCloud: AiExtractionFileCloudService,
+    assessmentId: string,
+    sourceFileName: string,
+    cloudReadErrorMessage: string,
+    sourceFileFingerprint?: string | null
+  ): Promise<void> {
+    this.answerKeyError.set(null);
+    if (
+      rawFile.size > MAX_ANSWER_KEY_PDF_BYTES &&
+      ((rawFile.type || '').toLowerCase() === 'application/pdf' ||
+        (rawFile.name || '').toLowerCase().endsWith('.pdf'))
+    ) {
+      this.answerKeyError.set(buildAnswerKeyPdfTooLargeError(isArabic));
+      return Promise.resolve();
+    }
+    const token = ++this.answerKeyUploadToken;
+    this.answerKeyRenderToken++;
+    this.inFlightRenderPromise = null;
+    this.inFlightRenderPage = null;
+    this.isRenderingAnswerKeyPage.set(false);
+    this.isReadingAnswerKey.set(true);
+    const task = (async () => {
+      try {
+        const result = await readAndValidateAnswerKeyFile({
+          rawFile,
+          isArabic,
+          fileCloud,
+          optimizeFn: (c, fb, maxDim, quality) => this.getOptimizedAiBase64(c, fb, maxDim, quality)
+        });
+        if (token !== this.answerKeyUploadToken) return;
+        if (result.kind === 'error') {
+          this.answerKeyError.set(result.message);
+          return;
+        }
+        this.answerKeyOwnerAssessmentId.set((assessmentId || '').trim() || null);
+        this.answerKeyOwnerSourceFileName.set((sourceFileName || '').trim() || null);
+        this.answerKeyOwnerSourceFingerprint = (sourceFileFingerprint || '').trim() || null;
+        this.answerKeySelectedPage.set('ALL');
+        this.answerKeyRenderedPageBase64.set(null);
+        this.answerKeyTotalPages.set(0);
+        this.answerKeyImageBase64.set(result.dataUrl);
+        this.answerKeyFileName.set(result.fileName);
+        this.includeStepByStepSolutions.set(true);
+
+        if (result.kind === 'pdf') {
+          this.answerKeyMimeType.set('application/pdf');
+          this.answerKeyPdfFile.set(result.file);
+          const pageCount = await detectAnswerKeyPdfPageCount(result.file);
+          if (token === this.answerKeyUploadToken && pageCount > 0) this.answerKeyTotalPages.set(pageCount);
+        } else {
+          this.answerKeyMimeType.set(detectImageMimeFromDataUrl(result.dataUrl));
+          this.answerKeyPdfFile.set(null);
+        }
+      } catch {
+        if (token === this.answerKeyUploadToken) this.answerKeyError.set(cloudReadErrorMessage);
+      } finally {
+        if (token === this.answerKeyUploadToken) {
+          this.isReadingAnswerKey.set(false);
+          this.inFlightReadPromise = null;
+        }
+      }
+    })();
+    this.inFlightReadPromise = task;
+    return task;
+  }
+
+  selectAnswerKeyPage(selection: 'ALL' | number, isArabic: boolean): Promise<void> {
+    const token = ++this.answerKeyRenderToken;
+    this.answerKeyError.set(null);
+    if (selection === 'ALL') {
+      this.inFlightRenderPromise = null;
+      this.inFlightRenderPage = null;
+      this.answerKeySelectedPage.set('ALL');
+      this.answerKeyRenderedPageBase64.set(null);
+      this.isRenderingAnswerKeyPage.set(false);
+      return Promise.resolve();
+    }
+    const pdfFile = this.answerKeyPdfFile();
+    if (!pdfFile || this.answerKeyMimeType() !== 'application/pdf') return Promise.resolve();
+    const total = Math.max(1, this.answerKeyTotalPages() || 1);
+    const safePage = Math.max(1, Math.min(total, Math.round(selection)));
+    this.answerKeySelectedPage.set(safePage);
+    this.answerKeyRenderedPageBase64.set(null);
+    this.isRenderingAnswerKeyPage.set(true);
+    this.inFlightRenderPage = safePage;
+    const task = (async () => {
+      try {
+        const dataUrl = await renderAnswerKeyPdfPageToDataUrl(pdfFile, safePage, (c, fb, maxDim, quality) =>
+          this.getOptimizedAiBase64(c, fb, maxDim, quality)
+        );
+        if (token === this.answerKeyRenderToken) this.answerKeyRenderedPageBase64.set(dataUrl);
+      } catch {
+        if (token === this.answerKeyRenderToken) {
+          this.answerKeyError.set(
+            isArabic
+              ? `تعذر تحويل صفحة ${safePage} من نموذج الإجابة إلى صورة.`
+              : `Failed to render answer key page ${safePage} as an image.`
+          );
+        }
+      } finally {
+        if (token === this.answerKeyRenderToken) {
+          this.isRenderingAnswerKeyPage.set(false);
+          this.inFlightRenderPromise = null;
+          this.inFlightRenderPage = null;
+        }
+      }
+    })();
+    this.inFlightRenderPromise = task;
+    return task;
+  }
+
+  private getReadyAnswerKeyPayload():
+    | { base64: string; mimeType: AnswerKeyMimeType }
+    | null
+    | 'NEEDS_RENDER' {
+    const rawBase64 = this.answerKeyImageBase64();
+    if (!rawBase64) return null;
+    const selected = this.answerKeySelectedPage();
+    if (this.answerKeyMimeType() === 'application/pdf' && typeof selected === 'number') {
+      const rendered = this.answerKeyRenderedPageBase64();
+      return rendered ? { base64: rendered, mimeType: detectImageMimeFromDataUrl(rendered) } : 'NEEDS_RENDER';
+    }
+    return { base64: rawBase64, mimeType: this.answerKeyMimeType() };
+  }
+
+  private async ensureRenderedAnswerKeyPayload(
+    isArabic: boolean
+  ): Promise<{ base64: string; mimeType: AnswerKeyMimeType }> {
+    const selected = this.answerKeySelectedPage();
+    const pageNum = typeof selected === 'number' ? selected : 1;
+    let rendered = this.answerKeyRenderedPageBase64();
+    if (!rendered) {
+      if (this.inFlightRenderPromise && this.inFlightRenderPage === pageNum) {
+        await this.inFlightRenderPromise;
+      } else {
+        await this.selectAnswerKeyPage(pageNum, isArabic);
+      }
+      rendered = this.answerKeyRenderedPageBase64();
+    }
+    if (!rendered) {
+      throw new Error(
+        isArabic
+          ? `تعذر تجهيز صفحة ${pageNum} من نموذج الإجابة. يرجى اختيار "جميع الصفحات" أو المحاولة مرة أخرى.`
+          : `Could not prepare answer key page ${pageNum}. Please choose "All pages" or try again.`
+      );
+    }
+    return { base64: rendered, mimeType: detectImageMimeFromDataUrl(rendered) };
   }
 
   /**
@@ -60,51 +296,36 @@ export class AiExtractionApiService {
     maxDim = 1800,
     quality = 0.9
   ): string {
-    if (
-      !canvas ||
-      !isPlatformBrowser(this.platformId) ||
-      canvas.width === 0 ||
-      canvas.height === 0 ||
-      (canvas.width <= maxDim && canvas.height <= maxDim)
-    ) {
-      return fallbackDataUrl || '';
-    }
-
-    try {
-      const scale = Math.min(maxDim / canvas.width, maxDim / canvas.height);
-      const scaled = document.createElement('canvas');
-      scaled.width = Math.max(1, Math.round(canvas.width * scale));
-      scaled.height = Math.max(1, Math.round(canvas.height * scale));
-      const ctx = scaled.getContext('2d');
-      if (!ctx) return fallbackDataUrl || '';
-      ctx.drawImage(canvas, 0, 0, scaled.width, scaled.height);
-      const compressed = scaled.toDataURL('image/webp', quality);
-      return compressed && compressed.length > 30 ? compressed : fallbackDataUrl || '';
-    } catch {
-      return fallbackDataUrl || '';
-    }
+    return optimizeCanvasForAiPayload(
+      canvas,
+      fallbackDataUrl,
+      isPlatformBrowser(this.platformId),
+      maxDim,
+      quality
+    );
   }
 
   formatExtractionError(err: any, isArabic: boolean): string {
-    const status = err?.status;
-    let raw = 'Server error';
-    if (typeof err?.error === 'object' && err?.error !== null) {
-      raw = err.error?.error?.message || err.error?.message || err?.message || raw;
-    } else if (typeof err?.error === 'string' && err.error.trim().length > 0) {
-      raw = err.error.trim();
-    } else if (err?.message) {
-      raw = err.message;
-    }
-
-    if (status === 504 || /504|timeout|error occurred with your deployment/i.test(raw)) {
-      return isArabic
-        ? 'انتهت مهلة الاستجابة من الخادم (504). يرجى المحاولة مرة أخرى أو تقليل عدد الصفحات المحددة.'
-        : 'Server gateway timeout (504). Please try again or reduce the number of selected pages.';
-    }
-    return raw;
+    return formatAiExtractionError(err, isArabic);
   }
 
-  async extractQuestionsFromPage(ctx: ExtractPageRequestContext): Promise<IStagedQuestion[]> {
+  extractQuestionsFromPage(ctx: ExtractPageRequestContext): Promise<IStagedQuestion[]> {
+    if (this.inFlightReadPromise) {
+      return this.inFlightReadPromise.then(() => this.extractQuestionsFromPage(ctx));
+    }
+    const readyAnswerKey = this.getReadyAnswerKeyPayload();
+    if (readyAnswerKey === 'NEEDS_RENDER') {
+      return this.ensureRenderedAnswerKeyPayload(ctx.isArabic ?? true).then((resolvedKey) =>
+        this.executeExtractPageRequest(ctx, resolvedKey)
+      );
+    }
+    return this.executeExtractPageRequest(ctx, readyAnswerKey);
+  }
+
+  private async executeExtractPageRequest(
+    ctx: ExtractPageRequestContext,
+    effectiveAnswerKey: { base64: string; mimeType: AnswerKeyMimeType } | null
+  ): Promise<IStagedQuestion[]> {
     const isTextOnlyMode = ctx.extractionMode === 'TEXT_LATEX_ONLY';
     const customKey = ctx.customApiKey.trim();
     const headers: Record<string, string> = {};
@@ -123,12 +344,11 @@ export class AiExtractionApiService {
       curriculum: ctx.curriculum,
       gradeLevel: ctx.gradeLevel,
       includeStepByStepSolutions:
-        this.includeStepByStepSolutions() || Boolean(this.answerKeyImageBase64())
+        this.includeStepByStepSolutions() || Boolean(effectiveAnswerKey)
     };
-    const answerKeyBase64 = this.answerKeyImageBase64();
-    if (answerKeyBase64) {
-      payload['answerKeyImageBase64'] = answerKeyBase64;
-      payload['answerKeyMimeType'] = this.answerKeyMimeType();
+    if (effectiveAnswerKey) {
+      payload['answerKeyImageBase64'] = effectiveAnswerKey.base64;
+      payload['answerKeyMimeType'] = effectiveAnswerKey.mimeType;
     }
     const topics = this.topicsService.topics();
     if (topics.length > 0) {
@@ -227,7 +447,16 @@ export class AiExtractionApiService {
       const resolvedOptions = isActuallyMcq
         ? Array.from({ length: optSlotCount }, (_, idx) => rawQ.options?.[idx] || '')
         : ['', '', '', ''];
-      const resolvedCorrectIndex = rawQ.correct_option_index ?? 0;
+      const isAnswerKeyUnmatched = rawQ.answer_key_matched === false;
+      const resolvedCorrectIndex =
+        isActuallyMcq && isAnswerKeyUnmatched ? -1 : (rawQ.correct_option_index ?? 0);
+      const resolvedSourceQuestionNumber = (rawQ.source_question_number || '').trim() || undefined;
+      const resolvedAnswerKeyValue =
+        typeof rawQ.answer_key_value === 'string' && rawQ.answer_key_value.trim()
+          ? rawQ.answer_key_value.trim()
+          : undefined;
+      const resolvedAnswerKeyMatched =
+        typeof rawQ.answer_key_matched === 'boolean' ? rawQ.answer_key_matched : undefined;
       const resolvedPoints = rawQ.points > 0 ? rawQ.points : 1;
       const resolvedModuleIndex: 1 | 2 =
         ctx.isMultiModule && ctx.targetModuleIndex === 2 ? 2 : 1;
@@ -243,7 +472,7 @@ export class AiExtractionApiService {
           : undefined;
       const resolvedCropBlob = isTextOnlyMode ? null : localCropBlob;
       const resolvedCropPreviewUrl = isTextOnlyMode ? null : localCropPreviewUrl;
-      const resolvedModelAnswer = (rawQ.model_answer_text || '').trim();
+      const resolvedModelAnswer = isAnswerKeyUnmatched ? '' : (rawQ.model_answer_text || '').trim();
       const resolvedTopicKey = (rawQ.topic_key || '').trim().toLowerCase() || null;
       const matchedTopic = resolvedTopicKey
         ? this.topicsService.topics().find((t) => t.key === resolvedTopicKey)
@@ -271,6 +500,9 @@ export class AiExtractionApiService {
         model_answer_text: resolvedModelAnswer,
         topicId: resolvedTopicId,
         topicKey: resolvedTopicKey,
+        ...(resolvedSourceQuestionNumber ? { source_question_number: resolvedSourceQuestionNumber } : {}),
+        ...(resolvedAnswerKeyValue ? { answer_key_value: resolvedAnswerKeyValue } : {}),
+        ...(typeof resolvedAnswerKeyMatched === 'boolean' ? { answer_key_matched: resolvedAnswerKeyMatched } : {}),
         has_geometry_diagram: resolvedHasDiagram,
         box_2d: resolvedBox2d
           ? ([...resolvedBox2d] as [number, number, number, number])
@@ -299,6 +531,9 @@ export class AiExtractionApiService {
         model_answer_text: resolvedModelAnswer,
         topicId: resolvedTopicId,
         topicKey: resolvedTopicKey,
+        ...(resolvedSourceQuestionNumber ? { source_question_number: resolvedSourceQuestionNumber } : {}),
+        ...(resolvedAnswerKeyValue ? { answer_key_value: resolvedAnswerKeyValue } : {}),
+        ...(typeof resolvedAnswerKeyMatched === 'boolean' ? { answer_key_matched: resolvedAnswerKeyMatched } : {}),
         has_geometry_diagram: resolvedHasDiagram,
         box_2d: resolvedBox2d,
         localCropBlob: resolvedCropBlob,
@@ -319,145 +554,21 @@ export class AiExtractionApiService {
     targetModuleIndex: 1 | 2,
     isArabic: boolean
   ): IAdminAssessmentQuestion[] {
-    return checked.map((q) => {
-      const finalImageUrl = q.question_image_url || null;
-      const isMcq = q.type === 'MCQ';
-      const isInputText = q.type === 'INPUT_TEXT';
-      const sanitizedMcq = isMcq
-        ? sanitizeMcqOptionsForSave(q.options, q.correct_option_index, isArabic, q.option_image_urls)
-        : { options: [] as string[], optionImageUrls: undefined, correctIndex: 0 };
-
-      const validAccepted = isInputText
-        ? (q.acceptedAnswers || q.accepted_answers || [])
-            .map((a) => (a || '').trim())
-            .filter(Boolean)
-        : undefined;
-
-      return {
-        id: `q_ai_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
-        order: 0,
-        type: q.type,
-        textAr:
-          q.question_text.trim() ||
-          (finalImageUrl
-            ? isArabic
-              ? 'حل المسألة الآتية'
-              : 'Solve the following problem'
-            : ''),
-        questionImageUrl: finalImageUrl,
-        options: sanitizedMcq.options,
-        ...(sanitizedMcq.optionImageUrls ? { optionImageUrls: sanitizedMcq.optionImageUrls } : {}),
-        correctOptionIndex: sanitizedMcq.correctIndex,
-        acceptedAnswers: isInputText
-          ? validAccepted && validAccepted.length > 0
-            ? validAccepted
-            : []
-          : undefined,
-        points: q.points > 0 ? q.points : 1,
-        topicId: q.topicId || null,
-        topicKey: q.topicKey || null,
-        explanationAr: (q.model_answer_text || '').trim(),
-        moduleIndex: isMultiModule
-          ? q.moduleIndex === 2
-            ? 2
-            : q.moduleIndex === 1
-              ? 1
-              : targetModuleIndex === 2
-                ? 2
-                : 1
-          : 1
-      };
-    });
+    return buildFinalQuestionsFromStaged(checked, isMultiModule, targetModuleIndex, isArabic);
   }
 
-  private async dataUrlToBlob(dataUrl: string | null | undefined): Promise<Blob | null> {
-    if (!dataUrl || !dataUrl.startsWith('data:image/')) return null;
-    try {
-      const commaIdx = dataUrl.indexOf(',');
-      if (commaIdx === -1) return null;
-      const header = dataUrl.slice(0, commaIdx);
-      const body = dataUrl.slice(commaIdx + 1);
-      const mimeMatch = header.match(/^data:([^;]+)/i);
-      const mime = mimeMatch ? mimeMatch[1] : 'image/webp';
-      if (/;base64/i.test(header)) {
-        const binary = atob(body);
-        const bytes = new Uint8Array(binary.length);
-        for (let i = 0; i < binary.length; i++) {
-          bytes[i] = binary.charCodeAt(i);
-        }
-        return new Blob([bytes], { type: mime });
-      }
-      return new Blob([decodeURIComponent(body)], { type: mime });
-    } catch {
-      try {
-        return await fetch(dataUrl).then((r) => r.blob());
-      } catch {
-        return null;
-      }
-    }
-  }
-
-  async prepareQuestionsForInsertion(
+  prepareQuestionsForInsertion(
     checked: IStagedQuestion[],
     isMultiModule: boolean,
     targetModuleIndex: 1 | 2,
     isArabic: boolean
   ): Promise<IAdminAssessmentQuestion[]> {
-    for (const q of checked) {
-      if (
-        !q.question_image_url &&
-        (q.localCropBlob || q.localCropPreviewUrl?.startsWith('data:image/'))
-      ) {
-        const blobToUpload =
-          q.localCropBlob || (await this.dataUrlToBlob(q.localCropPreviewUrl));
-        if (!blobToUpload) {
-          q.question_image_url = q.localCropPreviewUrl || null;
-          continue;
-        }
-        try {
-          q.question_image_url = await uploadBlobToCloudinary(
-            blobToUpload,
-            'question',
-            this.http,
-            q.isManualCrop ? { maxWidth: 1600 } : undefined
-          );
-        } catch {
-          q.question_image_url = q.localCropPreviewUrl || null;
-        }
-      }
-
-      if (
-        q.type === 'MCQ' &&
-        (q.localOptionCropBlobs?.some(Boolean) || q.localOptionCropPreviewUrls?.some(Boolean))
-      ) {
-        const optLen = Math.max(
-          q.options?.length || 0,
-          q.localOptionCropBlobs?.length || 0,
-          q.localOptionCropPreviewUrls?.length || 0,
-          q.option_image_urls?.length || 0
-        );
-        const nextOptUrls: Array<string | null> = Array.from(
-          { length: optLen },
-          (_, idx) => q.option_image_urls?.[idx] || null
-        );
-        for (let optIdx = 0; optIdx < optLen; optIdx++) {
-          if (nextOptUrls[optIdx]) continue;
-          const localBlob = q.localOptionCropBlobs?.[optIdx] || null;
-          const localPreview = q.localOptionCropPreviewUrls?.[optIdx] || null;
-          if (!localBlob && !localPreview?.startsWith('data:image/')) continue;
-          const blobToUpload = localBlob || (await this.dataUrlToBlob(localPreview));
-          if (!blobToUpload) continue;
-          nextOptUrls[optIdx] = await uploadBlobToCloudinary(
-            blobToUpload,
-            'question',
-            this.http,
-            { maxWidth: 900 }
-          );
-        }
-        q.option_image_urls = nextOptUrls.some(Boolean) ? nextOptUrls : undefined;
-      }
-    }
-
-    return this.buildFinalQuestionsSync(checked, isMultiModule, targetModuleIndex, isArabic);
+    return uploadAndPrepareStagedQuestions(
+      checked,
+      isMultiModule,
+      targetModuleIndex,
+      isArabic,
+      this.http
+    );
   }
 }

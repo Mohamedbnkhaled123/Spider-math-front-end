@@ -183,7 +183,7 @@ export class AiQuestionExtractionModalComponent implements OnDestroy {
   closeConfirmation = () => this.confirmationDialog.set(null);
   removeCroppedImage(q: IStagedQuestion): void { this.stagedQuestions.update((l) => clearDiagramFromStaged(l, q.id)); this.persistCurrentExtractionState(); }
   setTargetModuleIndex(mod: 1 | 2): void { this.targetModuleIndex.set(this.isMultiModule() && mod === 2 ? 2 : 1); this.persistCurrentExtractionState(); }
-  setCorrectOption(q: IStagedQuestion, index: number): void { q.correct_option_index = index; this.stagedQuestions.update((l) => [...l]); this.persistCurrentExtractionState(); }
+  setCorrectOption(q: IStagedQuestion, index: number): void { q.correct_option_index = index; if (q.answer_key_matched === false) q.answer_key_matched = undefined; this.stagedQuestions.update((l) => [...l]); this.persistCurrentExtractionState(); }
   insertSelectedQuestions = (): Promise<void> => runInsertSelectedQuestionsFlow(this.controllerHost);
   startAiExtraction = (): Promise<void> => runStartAiExtractionFlow(this.controllerHost);
   onMathKeyboardValueChange(val: string): void { applyMathKeyboardInputToTarget(this.activeMathKeyboardInput(), val); this.cdr.markForCheck(); }
@@ -210,6 +210,7 @@ export class AiQuestionExtractionModalComponent implements OnDestroy {
   private readonly pageCanvasCache = this.canvasCacheHelper.cache;
   private readonly lifecycleHost: ExtractionLifecycleHost = {
     store: this.store,
+    extractionApi: this.extractionApi,
     lastAssessmentId: null,
     wasOpen: false,
     activeHydrationToken: 0,
@@ -382,6 +383,7 @@ export class AiQuestionExtractionModalComponent implements OnDestroy {
 
   private readonly ingestionHost: IngestionHost = {
     store: this.store,
+    extractionApi: this.extractionApi,
     isArabic: () => this.langService.isArabic(),
     assessmentId: () => this.assessmentId(),
     setPendingPdfPageNav: (p) => (this.lifecycleHost.pendingPdfPageNavigation = p),
@@ -402,6 +404,7 @@ export class AiQuestionExtractionModalComponent implements OnDestroy {
     return processMultipleImageUploads({
       files,
       store: this.store,
+      extractionApi: this.extractionApi,
       isArabic: this.langService.isArabic(),
       assessmentId: this.assessmentId(),
       loadImageFileToCanvas: (f) => this.loadImageFileToCanvas(f),

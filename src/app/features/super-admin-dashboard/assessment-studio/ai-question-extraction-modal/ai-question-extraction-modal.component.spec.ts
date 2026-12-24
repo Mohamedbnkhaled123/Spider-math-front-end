@@ -6,6 +6,10 @@ import { By } from '@angular/platform-browser';
 import { AiQuestionExtractionModalComponent } from './ai-question-extraction-modal.component';
 import { AiExtractionUploadStepComponent } from './ai-extraction-upload-step/ai-extraction-upload-step.component';
 import { AiExtractionApiService } from './services/ai-extraction-api.service';
+import {
+  detectAnswerKeyPdfPageCount,
+  renderAnswerKeyPdfPageToDataUrl
+} from './services/ai-extraction-answer-key.helper';
 import { IAdminAssessmentQuestion, ICachedFileSession, IStagedQuestion } from '@core/models';
 import { AiExtractionSessionService } from '../../../../core/offline-db/ai-extraction-session.service';
 import { ModalNavigationService } from '../../../../core/services/modal-navigation.service';
@@ -78,8 +82,34 @@ describe('AiQuestionExtractionModalComponent', () => {
     expect(component.uploadedFile()).toBe(mockPdfFile);
     expect(component.fileName()).toBe('exam_prep.pdf');
     expect(component.fileType()).toBe('pdf');
-    expect(component.currentStep()).toBe('PREVIEW_AND_PAGE');
+    expect(component.currentStep()).toBe('UPLOAD_AND_SELECT');
     expect(component.errorMessage()).toBeNull();
+  });
+
+  it('should render side-by-side questions and optional answer-key dropzones and advance only when clicking Continue', () => {
+    fixture.componentRef.setInput('isOpen', true);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[data-testid="questions-dropzone"]')).toBeTruthy();
+    expect(el.querySelector('[data-testid="answer-key-dropzone"]')).toBeTruthy();
+
+    const continueBtnBefore = el.querySelector('[data-testid="upload-continue-btn"]') as HTMLButtonElement;
+    expect(continueBtnBefore).toBeTruthy();
+    expect(continueBtnBefore.disabled).toBeTrue();
+
+    const mockPdfFile = new File(['%PDF-1.4 exam'], 'exam_only.pdf', { type: 'application/pdf' });
+    component.handleSelectedFile(mockPdfFile);
+    fixture.detectChanges();
+
+    // Still on Step 1 — never auto-advances without explicit button click
+    expect(component.currentStep()).toBe('UPLOAD_AND_SELECT');
+    const continueBtnAfter = el.querySelector('[data-testid="upload-continue-btn"]') as HTMLButtonElement;
+    expect(continueBtnAfter.disabled).toBeFalse();
+
+    // Clicking Continue proceeds to Preview even when no answer key is attached (optional)
+    continueBtnAfter.click();
+    fixture.detectChanges();
+    expect(component.currentStep()).toBe('PREVIEW_AND_PAGE');
   });
 
   it('should reject unsupported file types with Arabic error message', () => {
@@ -1306,7 +1336,7 @@ describe('AiQuestionExtractionModalComponent', () => {
       expect(component.fileType()).toBe('pdf');
       expect(component.fileName()).toBe('1000048291.pdf');
       expect(component.uploadedFile()?.type).toBe('application/pdf');
-      expect(component.currentStep()).toBe('PREVIEW_AND_PAGE');
+      expect(component.currentStep()).toBe('UPLOAD_AND_SELECT');
     });
 
     it('should detect a Google Drive PNG image with empty MIME and missing extension via magic bytes', async () => {
@@ -1486,7 +1516,7 @@ describe('AiQuestionExtractionModalComponent', () => {
       await new Promise((r) => setTimeout(r, 20));
       fixture.detectChanges();
 
-      expect(component.currentStep()).toBe('PREVIEW_AND_PAGE');
+      expect(component.currentStep()).toBe('UPLOAD_AND_SELECT');
       expect(component.uploadedFile()).toBe(bigPdf);
       expect(component.remoteSyncWarning()).toBeTruthy();
       expect(component.isUploadingRemoteFile()).toBeFalse();
@@ -2440,6 +2470,589 @@ describe('AiQuestionExtractionModalComponent', () => {
       expect(step.answerKeyError()).toBeTruthy();
       step.clearAnswerKeySelection();
       expect(step.answerKeyError()).toBeNull();
+    });
+  });
+
+  describe('Answer Key Lifecycle, Page Selection, Unmatched Warning & Strict Cloudinary Upload', () => {
+    afterEach(() => {
+      TestBed.inject(AiExtractionApiService).clearAnswerKey();
+    });
+
+    it('should keep answer key alive across pages and reopen of the same assessment, clear on assessment switch, and clear on source file change', () => {
+      const api = TestBed.inject(AiExtractionApiService);
+      fixture.componentRef.setInput('isOpen', true);
+      fixture.componentRef.setInput('assessmentId', 'asm_ak_1');
+      fixture.detectChanges();
+
+      // Attach answer key BEFORE uploading the first source questions file
+      api.answerKeyImageBase64.set('data:application/pdf;base64,JVBERi0xLjQK');
+      api.answerKeyFileName.set('key_main.pdf');
+      api.answerKeyMimeType.set('application/pdf');
+      api.answerKeyOwnerAssessmentId.set('asm_ak_1');
+      api.answerKeyOwnerSourceFileName.set(null);
+
+      // Uploading first exam file binds ownerSourceFileName without clearing
+      const exam1 = new File(['%PDF-1.4 exam1'], 'exam_1.pdf', { type: 'application/pdf' });
+      component.handleSelectedFile(exam1);
+      expect(api.answerKeyFileName()).toBe('key_main.pdf');
+      expect(api.answerKeyOwnerSourceFileName()).toBe('exam_1.pdf');
+
+      // Moving to page 2 & closing/reopening same assessment keeps answer key alive
+      component.onPdfPageChanged(2);
+      fixture.componentRef.setInput('isOpen', false);
+      fixture.detectChanges();
+      fixture.componentRef.setInput('isOpen', true);
+      fixture.detectChanges();
+      expect(api.answerKeyFileName()).toBe('key_main.pdf');
+
+      // Dropping an unsupported file must NOT clear the attached answer key
+      const badTxt = new File(['bad'], 'notes.txt', { type: 'text/plain' });
+      component.handleSelectedFile(badTxt);
+      expect(api.answerKeyFileName()).toBe('key_main.pdf');
+
+      // Switching source questions file clears answer key automatically
+      const exam2 = new File(['%PDF-1.4 exam2'], 'exam_2.pdf', { type: 'application/pdf' });
+      component.handleSelectedFile(exam2);
+      expect(api.answerKeyFileName()).toBeNull();
+      expect(api.answerKeyImageBase64()).toBeNull();
+
+      // Switching assessment clears answer key automatically
+      api.answerKeyImageBase64.set('data:application/pdf;base64,JVBERi0xLjQK');
+      api.answerKeyFileName.set('key_asm1.pdf');
+      api.answerKeyOwnerAssessmentId.set('asm_ak_1');
+      fixture.componentRef.setInput('assessmentId', 'asm_ak_2');
+      fixture.detectChanges();
+      expect(api.answerKeyFileName()).toBeNull();
+      expect(api.answerKeyImageBase64()).toBeNull();
+    });
+
+    it('should clear stale answer key when reopening a new assessment on a fresh component instance', () => {
+      const api = TestBed.inject(AiExtractionApiService);
+      api.answerKeyImageBase64.set('data:image/webp;base64,stale');
+      api.answerKeyFileName.set('stale_key.webp');
+      api.answerKeyOwnerAssessmentId.set('asm_previous');
+
+      fixture.componentRef.setInput('assessmentId', 'asm_different');
+      fixture.componentRef.setInput('isOpen', true);
+      fixture.detectChanges();
+
+      expect(api.answerKeyFileName()).toBeNull();
+      expect(api.answerKeyImageBase64()).toBeNull();
+    });
+
+    it('should show compact answer key bar in Step 2 and send rendered page image when a specific PDF page is selected', async () => {
+      const api = TestBed.inject(AiExtractionApiService);
+      fixture.componentRef.setInput('isOpen', true);
+      fixture.componentRef.setInput('assessmentId', 'asm_ak_preview');
+      fixture.detectChanges();
+
+      component.fileType.set('pdf');
+      component.currentDataUrl.set('data:image/webp;base64,examPage1');
+      component.currentStep.set('PREVIEW_AND_PAGE');
+
+      api.answerKeyFileName.set('key_5p.pdf');
+      api.answerKeyMimeType.set('application/pdf');
+      api.answerKeyImageBase64.set('data:application/pdf;base64,FULLPDF');
+      api.answerKeyPdfFile.set(new File(['%PDF-1.4'], 'key_5p.pdf', { type: 'application/pdf' }));
+      api.answerKeyOwnerAssessmentId.set('asm_ak_preview');
+      api.answerKeyTotalPages.set(5);
+      api.answerKeySelectedPage.set(3);
+      api.answerKeyRenderedPageBase64.set('data:image/webp;base64,RENDERED_KEY_PAGE_3');
+      fixture.detectChanges();
+
+      const hostEl = fixture.nativeElement as HTMLElement;
+      expect(hostEl.querySelector('[data-testid="preview-answer-key-bar"]')).toBeTruthy();
+      expect(hostEl.querySelector('[data-testid="answer-key-page-select"]')).toBeTruthy();
+      expect(hostEl.querySelector('[data-testid="answer-key-page-ready-badge"]')).toBeTruthy();
+
+      const extractPromise = component.startAiExtraction();
+      await new Promise((r) => setTimeout(r, 10));
+      const req = httpTestingController.expectOne('/api/v1/assessments/ai-extract-questions');
+      expect(req.request.body.answerKeyImageBase64).toBe('data:image/webp;base64,RENDERED_KEY_PAGE_3');
+      expect(req.request.body.answerKeyMimeType).toBe('image/webp');
+      req.flush({
+        success: true,
+        data: {
+          questions: [
+            {
+              question_text: 'سؤال مع رقم',
+              options: ['$1$', '$2$', '$3$', '$4$'],
+              correct_option_index: 2,
+              has_geometry_diagram: false,
+              points: 1,
+              source_question_number: '7',
+              answer_key_value: 'ج) $3$',
+              answer_key_matched: true
+            }
+          ],
+          count: 1
+        }
+      });
+      await extractPromise;
+
+      expect(component.stagedQuestions()[0].source_question_number).toBe('7');
+      expect(component.stagedQuestions()[0].answer_key_matched).toBeTrue();
+      expect(component.stagedQuestions()[0].correct_option_index).toBe(2);
+    });
+
+    it('should not silently send full PDF when selected answer key page failed to render', async () => {
+      const api = TestBed.inject(AiExtractionApiService);
+      api.answerKeyFileName.set('key_5p.pdf');
+      api.answerKeyMimeType.set('application/pdf');
+      api.answerKeyImageBase64.set('data:application/pdf;base64,FULLPDF');
+      api.answerKeyPdfFile.set(new File(['%PDF-1.4'], 'key_5p.pdf', { type: 'application/pdf' }));
+      api.answerKeyTotalPages.set(5);
+      api.answerKeySelectedPage.set(4);
+      api.answerKeyRenderedPageBase64.set(null);
+      spyOn(api, 'selectAnswerKeyPage').and.resolveTo();
+
+      component.currentDataUrl.set('data:image/webp;base64,examPage1');
+      await component.startAiExtraction();
+
+      httpTestingController.expectNone('/api/v1/assessments/ai-extract-questions');
+      expect(component.errorMessage()).toBeTruthy();
+    });
+
+    it('should flag unmatched MCQ with correct_option_index=-1, show warning badge, block insertion until selected, and restore on Undo', async () => {
+      fixture.componentRef.setInput('isOpen', true);
+      fixture.detectChanges();
+      component.currentDataUrl.set('data:image/webp;base64,examPage1');
+
+      const extractPromise = component.startAiExtraction();
+      const req = httpTestingController.expectOne('/api/v1/assessments/ai-extract-questions');
+      req.flush({
+        success: true,
+        data: {
+          questions: [
+            {
+              question_text: 'سؤال غير مطابق للنموذج',
+              options: ['$2$', '$4$', '$6$', '$8$'],
+              correct_option_index: 0,
+              has_geometry_diagram: false,
+              points: 1,
+              source_question_number: '12',
+              answer_key_value: 'أ) $99$',
+              answer_key_matched: false
+            }
+          ],
+          count: 1
+        }
+      });
+      await extractPromise;
+      fixture.detectChanges();
+
+      const staged = component.stagedQuestions()[0];
+      expect(staged.correct_option_index).toBe(-1);
+      expect(staged.answer_key_matched).toBeFalse();
+      expect(staged.source_question_number).toBe('12');
+
+      const hostEl = fixture.nativeElement as HTMLElement;
+      expect(hostEl.querySelector('[data-testid="answer-key-unmatched-badge"]')).toBeTruthy();
+      expect(hostEl.querySelector('[data-testid="source-question-number-badge"]')?.textContent).toContain('12');
+      const checkedRadios = hostEl.querySelectorAll('input[type="radio"]:checked');
+      expect(checkedRadios.length).toBe(0);
+
+      // Insertion must be blocked until teacher picks an option
+      let emittedCount = 0;
+      component.questionsExtracted.subscribe(() => emittedCount++);
+      await component.insertSelectedQuestions();
+      expect(emittedCount).toBe(0);
+      expect(component.isOpen()).toBeTrue();
+      expect(component.errorMessage()).toBeTruthy();
+
+      // Selecting option 2 clears unmatched warning without falsely showing "Key Matched"; Undo restores unmatched state
+      component.setCorrectOption(staged, 2);
+      fixture.detectChanges();
+      expect(component.stagedQuestions()[0].correct_option_index).toBe(2);
+      expect(component.stagedQuestions()[0].answer_key_matched).toBeUndefined();
+      expect(hostEl.querySelector('[data-testid="answer-key-unmatched-badge"]')).toBeNull();
+      expect(hostEl.querySelector('[data-testid="answer-key-matched-badge"]')).toBeNull();
+
+      component.undoStagedQuestionToOriginal(staged.id);
+      fixture.detectChanges();
+      expect(component.stagedQuestions()[0].correct_option_index).toBe(-1);
+      expect(component.stagedQuestions()[0].answer_key_matched).toBeFalse();
+      expect(hostEl.querySelector('[data-testid="answer-key-unmatched-badge"]')).toBeTruthy();
+    });
+
+    it('should render raw LaTeX in answer_key_value clue via MathFormulaComponent instead of raw dollar delimiters', () => {
+      fixture.componentRef.setInput('isOpen', true);
+      fixture.componentRef.setInput('assessmentId', 'asm_latex_clue');
+      fixture.detectChanges();
+      component.currentStep.set('STAGING_REVIEW');
+      component.stagedQuestions.set([
+        {
+          id: 'q_latex_clue',
+          checked: true,
+          question_text: 'سؤال مع كسر',
+          type: 'MCQ',
+          options: ['$1$', '$2$', '$3$', '$4$'],
+          correct_option_index: -1,
+          points: 1,
+          has_geometry_diagram: false,
+          answer_key_value: 'أ) $\\frac{1}{2}$',
+          answer_key_matched: false
+        }
+      ]);
+      fixture.detectChanges();
+
+      const clueEl = fixture.nativeElement.querySelector('[data-testid="answer-key-value-clue"]') as HTMLElement;
+      expect(clueEl).toBeTruthy();
+      expect(clueEl.querySelector('app-math-formula')).toBeTruthy();
+      const katexHtml = clueEl.querySelector('.katex-html') as HTMLElement | null;
+      expect(katexHtml).toBeTruthy();
+      expect(katexHtml?.textContent || '').not.toContain('\\frac');
+      expect(katexHtml?.textContent || '').not.toContain('$');
+    });
+
+    it('should force correct_option_index=-1 when converting an unmatched ESSAY question to MCQ', async () => {
+      fixture.componentRef.setInput('isOpen', true);
+      fixture.detectChanges();
+      const essayUnmatched: IStagedQuestion = {
+        id: 'q_essay_unmatched',
+        checked: true,
+        question_text: 'سؤال مقالي غير مطابق',
+        type: 'ESSAY',
+        options: ['', '', '', ''],
+        correct_option_index: 0,
+        points: 2,
+        has_geometry_diagram: false,
+        answer_key_matched: false
+      };
+      component.stagedQuestions.set([essayUnmatched]);
+      component.setQuestionType(essayUnmatched, 'MCQ');
+      expect(component.stagedQuestions()[0].correct_option_index).toBe(-1);
+
+      let emitted = 0;
+      component.questionsExtracted.subscribe(() => emitted++);
+      await component.insertSelectedQuestions();
+      expect(emitted).toBe(0);
+      expect(component.errorMessage()).toBeTruthy();
+    });
+
+    it('should clear unowned answer keys on assessment switch and clear when same filename has different size/lastModified', () => {
+      const api = TestBed.inject(AiExtractionApiService);
+      fixture.componentRef.setInput('isOpen', true);
+      fixture.componentRef.setInput('assessmentId', 'asm_fp_1');
+      fixture.detectChanges();
+
+      // Unowned answer key (ownerAssessmentId is null) must clear when switching assessment
+      api.answerKeyImageBase64.set('data:image/webp;base64,unowned');
+      api.answerKeyFileName.set('orphan_key.webp');
+      api.answerKeyOwnerAssessmentId.set(null);
+      fixture.componentRef.setInput('assessmentId', 'asm_fp_2');
+      fixture.detectChanges();
+      expect(api.answerKeyFileName()).toBeNull();
+
+      // Same filename but different size/lastModified must clear stale answer key
+      const examA = new File(['%PDF-1.4 exam A'], 'document.pdf', { type: 'application/pdf', lastModified: 1000 });
+      component.handleSelectedFile(examA);
+      api.answerKeyImageBase64.set('data:application/pdf;base64,KEY_FOR_A');
+      api.answerKeyFileName.set('key_a.pdf');
+      api.answerKeyOwnerAssessmentId.set('asm_fp_2');
+      api.syncAnswerKeyForSourceFile('asm_fp_2', 'document.pdf', 'document.pdf', `${examA.size}:${examA.lastModified}`);
+      expect(api.answerKeyFileName()).toBe('key_a.pdf');
+
+      const examB = new File(['%PDF-1.4 much longer exam B content'], 'document.pdf', { type: 'application/pdf', lastModified: 2000 });
+      component.handleSelectedFile(examB);
+      expect(api.answerKeyFileName()).toBeNull();
+    });
+
+    it('should disable Extract button while reading or rendering answer key and clear stuck rendering state on replace', async () => {
+      const api = TestBed.inject(AiExtractionApiService);
+      fixture.componentRef.setInput('isOpen', true);
+      fixture.componentRef.setInput('assessmentId', 'asm_busy_ak');
+      fixture.detectChanges();
+      component.fileType.set('pdf');
+      component.currentDataUrl.set('data:image/webp;base64,examPage1');
+      component.currentStep.set('PREVIEW_AND_PAGE');
+      fixture.detectChanges();
+
+      const extractBtn = fixture.nativeElement.querySelector('[data-testid="start-ai-extraction-btn"]') as HTMLButtonElement;
+      expect(extractBtn.disabled).toBeFalse();
+
+      api.isReadingAnswerKey.set(true);
+      fixture.detectChanges();
+      expect(extractBtn.disabled).toBeTrue();
+
+      api.isReadingAnswerKey.set(false);
+      api.isRenderingAnswerKeyPage.set(true);
+      fixture.detectChanges();
+      expect(extractBtn.disabled).toBeTrue();
+
+      // Replacing the answer key file mid-render must clear the stuck isRenderingAnswerKeyPage flag
+      const badBigPdf = new File(['x'], 'replacement.txt', { type: 'text/plain' });
+      await api.attachAnswerKeyFile(badBigPdf, true, component.store.fileCloud, 'asm_busy_ak', 'exam.pdf', 'err');
+      expect(api.isRenderingAnswerKeyPage()).toBeFalse();
+      fixture.detectChanges();
+      expect(extractBtn.disabled).toBeFalse();
+    });
+
+    it('should deduplicate in-flight PDF page render and await in-flight read when extracting', async () => {
+      const api = TestBed.inject(AiExtractionApiService);
+      api.answerKeyFileName.set('key_5p.pdf');
+      api.answerKeyMimeType.set('application/pdf');
+      api.answerKeyImageBase64.set('data:application/pdf;base64,FULLPDF');
+      api.answerKeyPdfFile.set(new File(['%PDF-1.4'], 'key_5p.pdf', { type: 'application/pdf' }));
+      api.answerKeyTotalPages.set(5);
+      api.answerKeySelectedPage.set(2);
+      api.answerKeyRenderedPageBase64.set(null);
+
+      let resolveRead!: () => void;
+      const pendingRead = new Promise<void>((resolve) => {
+        resolveRead = () => {
+          api.answerKeyFileName.set('key_5p.pdf');
+          api.answerKeyMimeType.set('application/pdf');
+          api.answerKeyImageBase64.set('data:application/pdf;base64,FULLPDF');
+          api.answerKeyPdfFile.set(new File(['%PDF-1.4'], 'key_5p.pdf', { type: 'application/pdf' }));
+          api.answerKeyTotalPages.set(5);
+          api.answerKeySelectedPage.set(2);
+          api.answerKeyRenderedPageBase64.set(null);
+          resolve();
+        };
+      });
+
+      let resolveRender!: () => void;
+      const pendingRender = new Promise<void>((resolve) => {
+        resolveRender = () => {
+          api.answerKeyRenderedPageBase64.set('data:image/png;base64,PNG_FALLBACK_PAGE_2');
+          resolve();
+        };
+      });
+      const internal = api as unknown as {
+        inFlightReadPromise: Promise<void> | null;
+        inFlightRenderPromise: Promise<void> | null;
+        inFlightRenderPage: number | null;
+      };
+      internal.inFlightReadPromise = pendingRead;
+      internal.inFlightRenderPromise = pendingRender;
+      internal.inFlightRenderPage = 2;
+      const selectSpy = spyOn(api, 'selectAnswerKeyPage').and.resolveTo();
+
+      const extractPromise = api.extractQuestionsFromPage({
+        pageNumber: 1,
+        pageCanvas: null,
+        pageDataUrl: 'data:image/webp;base64,exam1',
+        extractionMode: 'SMART_HYBRID',
+        curriculum: 'EGYPTIAN',
+        gradeLevel: 'PREP_2',
+        customApiKey: '',
+        isMultiModule: false,
+        targetModuleIndex: 1,
+        isArabic: true
+      });
+
+      httpTestingController.expectNone('/api/v1/assessments/ai-extract-questions');
+      internal.inFlightReadPromise = null;
+      resolveRead();
+      await new Promise((r) => setTimeout(r, 10));
+      httpTestingController.expectNone('/api/v1/assessments/ai-extract-questions');
+      resolveRender();
+      await new Promise((r) => setTimeout(r, 10));
+      expect(selectSpy).not.toHaveBeenCalled();
+
+      const req = httpTestingController.expectOne('/api/v1/assessments/ai-extract-questions');
+      expect(req.request.body.answerKeyImageBase64).toBe('data:image/png;base64,PNG_FALLBACK_PAGE_2');
+      expect(req.request.body.answerKeyMimeType).toBe('image/png');
+      req.flush({ success: true, data: { questions: [], count: 0 } });
+      await extractPromise;
+    });
+
+    it('should strip unrelated model_answer_text on unmatched questions during extraction', async () => {
+      component.currentDataUrl.set('data:image/webp;base64,examPage1');
+      const extractPromise = component.startAiExtraction();
+      const req = httpTestingController.expectOne('/api/v1/assessments/ai-extract-questions');
+      req.flush({
+        success: true,
+        data: {
+          questions: [
+            {
+              question_text: 'سؤال غير مطابق',
+              options: ['$1$', '$2$', '$3$', '$4$'],
+              correct_option_index: 0,
+              has_geometry_diagram: false,
+              points: 1,
+              answer_key_value: 'أ) $99$',
+              answer_key_matched: false,
+              model_answer_text: 'حل غير مرتبط'
+            }
+          ],
+          count: 1
+        }
+      });
+      await extractPromise;
+      expect(component.stagedQuestions()[0].model_answer_text).toBe('');
+    });
+
+    it('should propagate Cloudinary upload failure and invalid dataUrl conversion failure for option crops', async () => {
+      const fetchSpy = spyOn(window, 'fetch').and.resolveTo(
+        new Response('Cloudinary unavailable', { status: 500 })
+      );
+
+      fixture.componentRef.setInput('isOpen', true);
+      fixture.detectChanges();
+
+      const validOptDataUrl = 'data:image/webp;base64,UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoBAAEAAQAcJaQAA3AA/v39gAA=';
+      component.stagedQuestions.set([
+        {
+          id: 'q_opt_fail_upload',
+          checked: true,
+          question_text: 'سؤال باختيارات مرسومة',
+          type: 'MCQ',
+          options: ['', '', '', ''],
+          correct_option_index: 0,
+          points: 2,
+          has_geometry_diagram: false,
+          localOptionCropBlobs: [new Blob(['opt'], { type: 'image/webp' }), null, null, null],
+          localOptionCropPreviewUrls: [validOptDataUrl, null, null, null],
+          option_image_urls: undefined
+        }
+      ]);
+
+      let emitted = false;
+      component.questionsExtracted.subscribe(() => (emitted = true));
+
+      const insertPromise = component.insertSelectedQuestions();
+      let sigReqs = httpTestingController.match('/api/v1/assessments/upload-signature?target=question');
+      for (let i = 0; i < 20 && sigReqs.length === 0; i++) {
+        await new Promise((r) => setTimeout(r, 10));
+        sigReqs = httpTestingController.match('/api/v1/assessments/upload-signature?target=question');
+      }
+      expect(sigReqs.length).toBe(1);
+      sigReqs[0].flush({
+        success: true,
+        data: {
+          signature: 'sig_opt_fail',
+          timestamp: 1700000003,
+          folder: 'spider-math-questions',
+          apiKey: 'demo_key',
+          cloudName: 'demo',
+          uploadUrl: 'https://api.cloudinary.com/v1_1/demo/image/upload'
+        }
+      });
+
+      await insertPromise;
+      expect(emitted).toBeFalse();
+      expect(component.isOpen()).toBeTrue();
+      expect(component.errorMessage()).toBeTruthy();
+      expect(component.stagedQuestions()[0].option_image_urls).toBeUndefined();
+
+      // Invalid option dataUrl with missing Blob must also fail cleanly without storing base64
+      fetchSpy.and.rejectWith(new TypeError('Failed to fetch'));
+      component.errorMessage.set(null);
+      component.stagedQuestions.set([
+        {
+          id: 'q_opt_bad_dataurl',
+          checked: true,
+          question_text: 'سؤال ببيانات اختيار تالفة',
+          type: 'MCQ',
+          options: ['', '', '', ''],
+          correct_option_index: 0,
+          points: 1,
+          has_geometry_diagram: false,
+          localOptionCropPreviewUrls: ['data:image/webp;base64,!!!INVALID!!!', null, null, null],
+          option_image_urls: undefined
+        }
+      ]);
+
+      await component.insertSelectedQuestions();
+      expect(emitted).toBeFalse();
+      expect(component.isOpen()).toBeTrue();
+      expect(component.errorMessage()).toBeTruthy();
+      expect(component.stagedQuestions()[0].option_image_urls).toBeUndefined();
+    });
+
+    it('should detect page count and render page 2 of a real 2-page PDF with PDF.js in browser', async () => {
+      const buildMinimalTwoPagePdf = (): File => {
+        const objects = [
+          '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n',
+          '2 0 obj\n<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>\nendobj\n',
+          '3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Resources << >> /Contents 5 0 R >>\nendobj\n',
+          '4 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Resources << >> /Contents 6 0 R >>\nendobj\n',
+          '5 0 obj\n<< /Length 26 >>\nstream\n0 0 1 rg 20 20 80 80 re f\nendstream\nendobj\n',
+          '6 0 obj\n<< /Length 26 >>\nstream\n0 1 0 rg 40 40 80 80 re f\nendstream\nendobj\n'
+        ];
+        let pdf = '%PDF-1.4\n';
+        const offsets: number[] = [0];
+        for (const obj of objects) {
+          offsets.push(pdf.length);
+          pdf += obj;
+        }
+        const xrefStart = pdf.length;
+        pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+        for (let i = 1; i <= objects.length; i++) {
+          pdf += `${String(offsets[i]).padStart(10, '0')} 00000 n \n`;
+        }
+        pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefStart}\n%%EOF`;
+        return new File([pdf], 'real_2p_key.pdf', { type: 'application/pdf' });
+      };
+
+      const pdfFile = buildMinimalTwoPagePdf();
+      const pageCount = await detectAnswerKeyPdfPageCount(pdfFile);
+      expect(pageCount).toBe(2);
+
+      const api = TestBed.inject(AiExtractionApiService);
+      const renderedUrl = await renderAnswerKeyPdfPageToDataUrl(
+        pdfFile,
+        2,
+        (c, fb, maxDim, q) => api.getOptimizedAiBase64(c, fb, maxDim, q)
+      );
+      expect(renderedUrl.startsWith('data:image/')).toBeTrue();
+      expect(renderedUrl.length).toBeGreaterThan(100);
+    });
+
+    it('should propagate Cloudinary upload failure for question crops instead of silently storing base64 data URLs', async () => {
+      spyOn(window, 'fetch').and.resolveTo(
+        new Response('Cloudinary unavailable', { status: 500 })
+      );
+
+      fixture.componentRef.setInput('isOpen', true);
+      fixture.detectChanges();
+
+      const dataUrl = 'data:image/webp;base64,UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoBAAEAAQAcJaQAA3AA/v39gAA=';
+      const stagedQ: IStagedQuestion = {
+        id: 'q_fail_upload',
+        checked: true,
+        question_text: 'سؤال برسم',
+        type: 'ESSAY',
+        options: [],
+        correct_option_index: 0,
+        points: 2,
+        has_geometry_diagram: true,
+        localCropBlob: new Blob(['img'], { type: 'image/webp' }),
+        localCropPreviewUrl: dataUrl,
+        question_image_url: null
+      };
+      component.stagedQuestions.set([stagedQ]);
+
+      let emitted = false;
+      component.questionsExtracted.subscribe(() => (emitted = true));
+
+      const insertPromise = component.insertSelectedQuestions();
+      let sigReqs = httpTestingController.match('/api/v1/assessments/upload-signature?target=question');
+      for (let i = 0; i < 20 && sigReqs.length === 0; i++) {
+        await new Promise((r) => setTimeout(r, 10));
+        sigReqs = httpTestingController.match('/api/v1/assessments/upload-signature?target=question');
+      }
+      expect(sigReqs.length).toBe(1);
+      sigReqs[0].flush({
+        success: true,
+        data: {
+          signature: 'sig_fail',
+          timestamp: 1700000001,
+          folder: 'spider-math-questions',
+          apiKey: 'demo_key',
+          cloudName: 'demo',
+          uploadUrl: 'https://api.cloudinary.com/v1_1/demo/image/upload'
+        }
+      });
+
+      await insertPromise;
+
+      expect(emitted).toBeFalse();
+      expect(component.isOpen()).toBeTrue();
+      expect(component.errorMessage()).toBeTruthy();
+      expect(component.stagedQuestions()[0].question_image_url).toBeNull();
     });
   });
 });
