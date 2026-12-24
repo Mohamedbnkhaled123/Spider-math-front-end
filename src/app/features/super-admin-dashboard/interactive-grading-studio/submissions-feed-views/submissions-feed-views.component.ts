@@ -8,7 +8,8 @@ import {
   AllQuizSubmissionItem,
   PendingEssayGrading,
   StudentQuizGroup,
-  getAssessmentTypeBadge
+  getAssessmentTypeBadge,
+  isEssayQuestionType
 } from '../interactive-grading-studio.models';
 
 import type { StudentQuizSummaryEntry } from './submissions-feed-views.models';
@@ -84,6 +85,30 @@ export class SubmissionsFeedViewsComponent {
 
   getTypeBadge(type?: 'QUIZ' | 'EXAM' | 'HOMEWORK') {
     return getAssessmentTypeBadge(type, this.langService.isArabic());
+  }
+
+  getEssayBadge(sub: AllQuizSubmissionItem): { label: string; isPending: boolean } | null {
+    const essays = (sub.answers || []).filter((a) => isEssayQuestionType(a.questionType));
+    if (essays.length === 0 && !sub.hasEssayQuestions) return null;
+    const pendingCount = essays.filter((a) => Boolean(a.isPendingManualGrading)).length;
+    const isArabic = this.langService.isArabic();
+    if (sub.status !== 'IN_PROGRESS' && pendingCount > 0) {
+      return {
+        label: isArabic ? `${pendingCount} مقالي للتصحيح` : `${pendingCount} essay to grade`,
+        isPending: true
+      };
+    }
+    return {
+      label:
+        essays.length > 0
+          ? isArabic
+            ? `مقالي (${essays.length})`
+            : `Essay (${essays.length})`
+          : isArabic
+            ? 'يحتوي مقالي'
+            : 'Has Essay',
+      isPending: false
+    };
   }
 
   formatDateTime(iso?: string, fallback?: string): string {

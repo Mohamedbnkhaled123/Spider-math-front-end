@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
 import {
@@ -9,7 +9,8 @@ import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
 import {
   AllQuizSubmissionItem,
   QuestionAnswerDetail,
-  getAssessmentTypeBadge
+  getAssessmentTypeBadge,
+  isEssayQuestionType
 } from '../interactive-grading-studio.models';
 
 import type {
@@ -22,6 +23,20 @@ export type {
   QuestionNoteChangeRequest,
   QuestionNoteSaveRequest
 } from './submission-answers-inspector-modal.models';
+
+export type InspectorAnswerFilter = 'ALL' | 'ESSAY' | 'PENDING_ESSAY' | 'AUTO';
+
+export interface IIndexedQuestionAnswer {
+  question: QuestionAnswerDetail;
+  questionOrder: number;
+}
+
+export interface IInspectorAnswerSection {
+  key: 'ESSAY' | 'AUTO' | 'ALL_FLAT';
+  entries: IIndexedQuestionAnswer[];
+  earnedPoints: number;
+  totalPoints: number;
+}
 
 @Component({
   selector: 'app-submission-answers-inspector-modal',
@@ -60,7 +75,88 @@ export class SubmissionAnswersInspectorModalComponent {
   readonly previewZoomOutRequested = output<void>();
   readonly previewRotateRequested = output<void>();
 
+  readonly answerViewFilter = signal<InspectorAnswerFilter>('ALL');
   private readonly expandedNoteKeys = signal<Set<string>>(new Set());
+  private lastSubmissionId: string | null = null;
+
+  readonly indexedAnswers = computed<IIndexedQuestionAnswer[]>(() =>
+    (this.submission()?.answers || []).map((question, idx) => ({
+      question,
+      questionOrder: idx + 1
+    }))
+  );
+
+  readonly essayEntries = computed<IIndexedQuestionAnswer[]>(() =>
+    this.indexedAnswers().filter((e) => this.isEssayQuestion(e.question))
+  );
+
+  readonly pendingEssayEntries = computed<IIndexedQuestionAnswer[]>(() =>
+    this.essayEntries().filter((e) => Boolean(e.question.isPendingManualGrading))
+  );
+
+  readonly autoGradedEntries = computed<IIndexedQuestionAnswer[]>(() =>
+    this.indexedAnswers().filter((e) => !this.isEssayQuestion(e.question))
+  );
+
+  readonly hasEssayQuestions = computed<boolean>(() => this.essayEntries().length > 0);
+
+  readonly essayScoreSummary = computed(() => this.sumEntryPoints(this.essayEntries()));
+  readonly autoScoreSummary = computed(() => this.sumEntryPoints(this.autoGradedEntries()));
+
+  readonly visibleSections = computed<IInspectorAnswerSection[]>(() => {
+    const all = this.indexedAnswers();
+    const essays = this.essayEntries();
+    const autos = this.autoGradedEntries();
+    const filter = this.answerViewFilter();
+
+    if (essays.length === 0) {
+      const sum = this.sumEntryPoints(all);
+      return [{ key: 'ALL_FLAT', entries: all, earnedPoints: sum.earned, totalPoints: sum.total }];
+    }
+
+    const sections: IInspectorAnswerSection[] = [];
+    if (filter === 'ALL' || filter === 'ESSAY' || filter === 'PENDING_ESSAY') {
+      const essayList = filter === 'PENDING_ESSAY' ? this.pendingEssayEntries() : essays;
+      const sum = this.sumEntryPoints(essayList);
+      sections.push({ key: 'ESSAY', entries: essayList, earnedPoints: sum.earned, totalPoints: sum.total });
+    }
+    if (autos.length > 0 && (filter === 'ALL' || filter === 'AUTO')) {
+      const sum = this.sumEntryPoints(autos);
+      sections.push({ key: 'AUTO', entries: autos, earnedPoints: sum.earned, totalPoints: sum.total });
+    }
+    return sections;
+  });
+
+  constructor() {
+    effect(() => {
+      const currentId = this.submission()?.id ?? null;
+      if (currentId !== this.lastSubmissionId) {
+        this.lastSubmissionId = currentId;
+        this.answerViewFilter.set('ALL');
+      }
+    });
+  }
+
+  setAnswerViewFilter(filter: InspectorAnswerFilter): void {
+    this.answerViewFilter.set(filter);
+  }
+
+  isEssayQuestion(q: QuestionAnswerDetail): boolean {
+    return isEssayQuestionType(q.questionType);
+  }
+
+  private sumEntryPoints(entries: IIndexedQuestionAnswer[]): { earned: number; total: number } {
+    let earned = 0;
+    let total = 0;
+    for (const e of entries) {
+      earned += Number(e.question.pointsEarned) || 0;
+      total += Number(e.question.points) || 0;
+    }
+    return {
+      earned: Math.round(earned * 100) / 100,
+      total: Math.round(total * 100) / 100
+    };
+  }
 
   getTypeBadge(type?: 'QUIZ' | 'EXAM' | 'HOMEWORK') {
     return getAssessmentTypeBadge(type, this.langService.isArabic());
@@ -90,7 +186,7 @@ export class SubmissionAnswersInspectorModalComponent {
   }
 
   isQuestionWrongOrIncomplete(q: QuestionAnswerDetail): boolean {
-    if (q.questionType === 'ESSAY_PHOTO') {
+    if (this.isEssayQuestion(q)) {
       return Boolean(q.isPendingManualGrading) || (Number(q.pointsEarned) || 0) < (Number(q.points) || 1);
     }
     return !q.isCorrect;

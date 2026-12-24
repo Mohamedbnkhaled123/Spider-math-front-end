@@ -48,8 +48,91 @@
         </button>
       </div>
 
+      <!-- Pinned Section Filter Bar (Only when the submission contains essay questions) -->
+      @if (hasEssayQuestions()) {
+        <div
+          data-testid="inspector-answer-filter-bar"
+          class="px-4 py-2 bg-surface-card border-b border-surface-border flex flex-wrap items-center justify-between gap-2 shrink-0 text-xs"
+        >
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              data-testid="inspector-filter-all"
+              (click)="setAnswerViewFilter('ALL')"
+              class="px-2.5 py-1 rounded-xl font-bold border transition-all cursor-pointer inline-flex items-center gap-1.5"
+              [class.bg-brand-primary]="answerViewFilter() === 'ALL'"
+              [class.text-white]="answerViewFilter() === 'ALL'"
+              [class.border-brand-primary]="answerViewFilter() === 'ALL'"
+              [class.bg-surface-bg]="answerViewFilter() !== 'ALL'"
+              [class.text-text-secondary]="answerViewFilter() !== 'ALL'"
+              [class.border-surface-border]="answerViewFilter() !== 'ALL'"
+            >
+              <span>{{ langService.isArabic() ? 'الكل (مقسمة)' : 'All (Grouped)' }}</span>
+              <span class="font-mono text-[10px] opacity-85">{{ indexedAnswers().length }}</span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="inspector-filter-essay"
+              (click)="setAnswerViewFilter('ESSAY')"
+              class="px-2.5 py-1 rounded-xl font-bold border transition-all cursor-pointer inline-flex items-center gap-1.5"
+              [class.bg-amber-600]="answerViewFilter() === 'ESSAY'"
+              [class.text-white]="answerViewFilter() === 'ESSAY'"
+              [class.border-amber-600]="answerViewFilter() === 'ESSAY'"
+              [class.bg-amber-500/10]="answerViewFilter() !== 'ESSAY'"
+              [class.text-amber-700]="answerViewFilter() !== 'ESSAY'"
+              [class.dark:text-amber-300]="answerViewFilter() !== 'ESSAY'"
+              [class.border-amber-500/30]="answerViewFilter() !== 'ESSAY'"
+            >
+              <app-icon name="edit" [size]="12" />
+              <span>{{ langService.isArabic() ? 'الأسئلة المقالية' : 'Essay Questions' }}</span>
+              <span class="font-mono text-[10px]">({{ essayEntries().length }})</span>
+            </button>
+
+            @if (item.status !== 'IN_PROGRESS' && pendingEssayEntries().length > 0) {
+              <button
+                type="button"
+                data-testid="inspector-filter-pending-essay"
+                (click)="setAnswerViewFilter('PENDING_ESSAY')"
+                class="px-2.5 py-1 rounded-xl font-bold border transition-all cursor-pointer inline-flex items-center gap-1.5"
+                [class.bg-rose-600]="answerViewFilter() === 'PENDING_ESSAY'"
+                [class.text-white]="answerViewFilter() === 'PENDING_ESSAY'"
+                [class.border-rose-600]="answerViewFilter() === 'PENDING_ESSAY'"
+                [class.bg-rose-500/10]="answerViewFilter() !== 'PENDING_ESSAY'"
+                [class.text-rose-600]="answerViewFilter() !== 'PENDING_ESSAY'"
+                [class.dark:text-rose-400]="answerViewFilter() !== 'PENDING_ESSAY'"
+                [class.border-rose-500/30]="answerViewFilter() !== 'PENDING_ESSAY'"
+              >
+                <app-icon name="clock" [size]="12" />
+                <span>{{ langService.isArabic() ? 'بانتظار التصحيح اليدوي' : 'Needs Grading' }}</span>
+                <span class="font-mono text-[10px]">({{ pendingEssayEntries().length }})</span>
+              </button>
+            }
+
+            @if (autoGradedEntries().length > 0) {
+              <button
+                type="button"
+                data-testid="inspector-filter-auto"
+                (click)="setAnswerViewFilter('AUTO')"
+                class="px-2.5 py-1 rounded-xl font-bold border transition-all cursor-pointer inline-flex items-center gap-1.5"
+                [class.bg-emerald-600]="answerViewFilter() === 'AUTO'"
+                [class.text-white]="answerViewFilter() === 'AUTO'"
+                [class.border-emerald-600]="answerViewFilter() === 'AUTO'"
+                [class.bg-surface-bg]="answerViewFilter() !== 'AUTO'"
+                [class.text-text-secondary]="answerViewFilter() !== 'AUTO'"
+                [class.border-surface-border]="answerViewFilter() !== 'AUTO'"
+              >
+                <app-icon name="check-circle" [size]="12" />
+                <span>{{ langService.isArabic() ? 'التصحيح التلقائي' : 'Auto-Graded' }}</span>
+                <span class="font-mono text-[10px]">({{ autoGradedEntries().length }})</span>
+              </button>
+            }
+          </div>
+        </div>
+      }
+
       <!-- Questions & Answers Body -->
-      <div data-restore-scroll="grading-answers-inspector-body" class="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3.5 sm:p-4 space-y-3">
+      <div data-restore-scroll="grading-answers-inspector-body" class="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3.5 sm:p-4 space-y-4">
         @if (item.status === 'IN_PROGRESS') {
           <div class="p-3 rounded-2xl border border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-300 text-xs font-bold flex items-start gap-2.5">
             <app-icon name="clock" [size]="16" className="shrink-0 mt-0.5" />
@@ -60,16 +143,95 @@
             </span>
           </div>
         }
-        @for (q of item.answers; track $index; let qIdx = $index) {
-          <app-question-review-card
-            [item]="toReviewCardItem(q, qIdx + 1)"
-            mode="TEACHER"
-            [isInProgress]="item.status === 'IN_PROGRESS'"
-            imageTriggerTestId="inspector-question-image-trigger"
-            (imagePreviewRequested)="imagePreviewRequested.emit($event)"
+        @for (section of visibleSections(); track section.key) {
+          <div
+            class="space-y-3"
+            [attr.data-testid]="section.key === 'ESSAY' ? 'inspector-essay-section' : (section.key === 'AUTO' ? 'inspector-auto-section' : 'inspector-flat-section')"
+            [class.pt-4]="section.key === 'AUTO' && answerViewFilter() === 'ALL'"
+            [class.border-t]="section.key === 'AUTO' && answerViewFilter() === 'ALL'"
+            [class.border-surface-border]="section.key === 'AUTO' && answerViewFilter() === 'ALL'"
           >
-            <!-- Teacher Direct Grading Action Controls for Essay Questions -->
-            @if (q.questionType === 'ESSAY_PHOTO' && item.status !== 'IN_PROGRESS') {
+            @if (section.key === 'ESSAY') {
+              <div class="p-3 rounded-2xl border border-amber-500/35 bg-amber-500/10 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="w-7 h-7 rounded-xl bg-amber-500/20 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
+                    <app-icon name="edit" [size]="14" />
+                  </span>
+                  <div class="min-w-0">
+                    <h4 class="text-xs sm:text-sm font-black text-amber-800 dark:text-amber-200">
+                      {{
+                        pendingEssayEntries().length > 0 && item.status !== 'IN_PROGRESS'
+                          ? (langService.isArabic() ? 'أسئلة مقالية تحتاج تصحيحاً يدوياً' : 'Essay Questions Requiring Manual Grading')
+                          : (langService.isArabic() ? 'الأسئلة المقالية (تصحيح المعلمة)' : 'Essay Questions (Teacher Graded)')
+                      }}
+                    </h4>
+                  </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
+                  @if (item.status !== 'IN_PROGRESS') {
+                    @if (pendingEssayEntries().length > 0) {
+                      <span class="px-2.5 py-0.5 rounded-full bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30 font-numeric">
+                        {{ langService.isArabic() ? (pendingEssayEntries().length + ' بانتظار التصحيح') : (pendingEssayEntries().length + ' pending') }}
+                      </span>
+                    } @else {
+                      <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 inline-flex items-center gap-1">
+                        <app-icon name="check" [size]="11" />
+                        <span>{{ langService.isArabic() ? 'تم تصحيح جميع المقالي' : 'All essays graded' }}</span>
+                      </span>
+                    }
+                    <span class="px-2.5 py-0.5 rounded-full bg-surface-card border border-surface-border text-text-primary font-mono">
+                      {{ section.earnedPoints }} / {{ section.totalPoints }}
+                    </span>
+                  } @else {
+                    <span class="px-2.5 py-0.5 rounded-full bg-surface-card border border-surface-border text-text-primary font-numeric">
+                      {{ section.entries.length }} {{ langService.isArabic() ? 'سؤال' : 'Q' }}
+                    </span>
+                  }
+                </div>
+              </div>
+            } @else if (section.key === 'AUTO') {
+              <div class="p-3 rounded-2xl border border-emerald-500/25 bg-emerald-500/5 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="w-7 h-7 rounded-xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
+                    <app-icon name="check-circle" [size]="14" />
+                  </span>
+                  <div class="min-w-0">
+                    <h4 class="text-xs sm:text-sm font-black text-text-primary">
+                      {{ langService.isArabic() ? 'الأسئلة المصححة تلقائياً (اختر / نصي)' : 'Auto-Graded Questions (MCQ / Short Answer)' }}
+                    </h4>
+                  </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
+                  <span class="px-2.5 py-0.5 rounded-full bg-surface-card border border-surface-border text-text-secondary font-numeric">
+                    {{ section.entries.length }} {{ langService.isArabic() ? 'سؤال' : 'Q' }}
+                  </span>
+                  @if (item.status !== 'IN_PROGRESS') {
+                    <span class="px-2.5 py-0.5 rounded-full bg-surface-card border border-surface-border text-emerald-700 dark:text-emerald-300 font-mono">
+                      {{ section.earnedPoints }} / {{ section.totalPoints }}
+                    </span>
+                  }
+                </div>
+              </div>
+            }
+
+            @if (section.key === 'ESSAY' && section.entries.length === 0) {
+              <div class="p-5 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 text-center text-xs font-bold text-emerald-700 dark:text-emerald-300 flex items-center justify-center gap-2">
+                <app-icon name="check-circle" [size]="16" />
+                <span>{{ langService.isArabic() ? 'تم الانتهاء من تصحيح جميع الأسئلة المقالية في هذا التسليم.' : 'All essay questions in this submission have been graded.' }}</span>
+              </div>
+            }
+
+            @for (entry of section.entries; track entry.question.questionId || entry.questionOrder) {
+              @let q = entry.question;
+              <app-question-review-card
+                [item]="toReviewCardItem(q, entry.questionOrder)"
+                mode="TEACHER"
+                [isInProgress]="item.status === 'IN_PROGRESS'"
+                imageTriggerTestId="inspector-question-image-trigger"
+                (imagePreviewRequested)="imagePreviewRequested.emit($event)"
+              >
+                <!-- Teacher Direct Grading Action Controls for Essay Questions -->
+                @if (isEssayQuestion(q) && item.status !== 'IN_PROGRESS') {
               <div class="pt-3 border-t border-surface-border">
                 <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
                   <div class="space-y-0.5">
@@ -217,7 +379,9 @@
                 </div>
               }
             }
-          </app-question-review-card>
+            </app-question-review-card>
+            }
+          </div>
         }
 
         <!-- Teacher Feedback Note Section (Submitted / Published Submissions) -->

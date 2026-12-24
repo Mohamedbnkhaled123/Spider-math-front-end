@@ -112,6 +112,11 @@ export interface PendingEssayGrading {
   submittedAtIso?: string;
 }
 
+export function isEssayQuestionType(type?: QuestionType | string | null): boolean {
+  const normalized = (type || '').toUpperCase();
+  return normalized === 'ESSAY_PHOTO' || normalized === 'ESSAY';
+}
+
 export function getAssessmentTypeBadge(
   type: 'QUIZ' | 'EXAM' | 'HOMEWORK' | string | undefined,
   isArabic: boolean
