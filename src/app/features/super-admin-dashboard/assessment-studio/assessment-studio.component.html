@@ -72,7 +72,7 @@
 
     <app-assessment-studio-filter-bar
       [searchQuery]="filtersStore.searchQuery()"
-      [selectedUnit]="filtersStore.selectedUnitFilter()"
+      [selectedUnit]="filtersStore.effectiveUnitFilter()"
       [selectedCategory]="filtersStore.selectedCategoryFilter()"
       [groupMode]="filtersStore.groupMode()"
       [unitOptions]="filtersStore.unitFilterOptions()"

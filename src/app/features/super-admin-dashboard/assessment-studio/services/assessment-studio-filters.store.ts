@@ -30,10 +30,19 @@ export class AssessmentStudioFiltersStore {
     buildAssessmentCategoryOptions(this.catalogStore.scopedAssessments())
   );
 
+  readonly effectiveUnitFilter = computed<string>(() => {
+    const selected = this.selectedUnitFilter();
+    if (selected === 'ALL') return 'ALL';
+    const items = this.catalogStore.scopedAssessments();
+    if (items.length === 0) return selected;
+    const options = this.unitFilterOptions();
+    return options.some((opt) => opt.value === selected) ? selected : 'ALL';
+  });
+
   readonly activeFiltersCount = computed<number>(() =>
     countActiveAssessmentFilters(
       this.searchQuery(),
-      this.selectedUnitFilter(),
+      this.effectiveUnitFilter(),
       this.selectedCategoryFilter()
     )
   );
@@ -44,7 +53,7 @@ export class AssessmentStudioFiltersStore {
     filterAssessmentsBySearchAndFacets(
       this.catalogStore.scopedAssessments(),
       this.searchQuery(),
-      this.selectedUnitFilter(),
+      this.effectiveUnitFilter(),
       this.selectedCategoryFilter()
     )
   );

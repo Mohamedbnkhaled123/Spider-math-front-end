@@ -343,4 +343,24 @@ describe('VisualMathEditorComponent', () => {
       expect(serialized).toContain('$\\sqrt{50} + \\sqrt{18} - \\sqrt{8}$');
     }
   });
+
+  it('should unwrap English prose previously wrapped in $...$ and preserve LTR set notation braces on round-trip save', () => {
+    fixture.componentRef.setInput(
+      'value',
+      '$Central angle of a sector with area \\frac{1}{2} of the circle is ....$'
+    );
+    fixture.detectChanges();
+    const unwrapped = component.getRawValue();
+    expect(unwrapped).toBe('Central angle of a sector with area \\frac{1}{2} of the circle is ....');
+    expect(unwrapped.startsWith('$')).toBeFalse();
+
+    fixture.componentRef.setInput('value', 'أوجد ناتج $\\{1, 2, 3\\} \\cup \\{4, 5\\}$');
+    fixture.detectChanges();
+    const surface = fixture.nativeElement.querySelector('[data-testid="visual-math-editor"]') as HTMLElement;
+    const runs = surface.querySelectorAll('.vme-math-run');
+    expect(runs.length).toBe(1);
+    expect(runs[0].getAttribute('dir')).toBe('ltr');
+    const serializedSet = component.getRawValue();
+    expect(serializedSet).toBe('أوجد ناتج $\\{1, 2, 3\\} ∪ \\{4, 5\\}$');
+  });
 });

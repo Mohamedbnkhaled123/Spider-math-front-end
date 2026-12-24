@@ -3,7 +3,10 @@ import {
   renderAtomKatexHtml,
   VisualEditorNode
 } from './visual-math-editor.models';
-import { escapeUnescapedSetBracesInLatex } from '../math-formula/math-formula-braces.util';
+import {
+  containsEnglishProse,
+  escapeUnescapedSetBracesInLatex
+} from '../math-formula/math-formula-braces.util';
 
 /**
  * Browser-safe DOM construction, serialization, cursor Range tracking,
@@ -108,10 +111,13 @@ function serializeNode(node: Node, atomLatexMap: Map<string, string>): string {
     if (!combined) return '';
     const hasAtom = !!el.querySelector('.vme-math-atom');
     const atomCount = el.querySelectorAll('.vme-math-atom').length;
-    if (!hasAtom && !/[\\^_{}=+\-*/<>∠∡△°±×÷≤≥≠≈]|[a-zA-Z]/.test(combined)) {
+    if (!hasAtom && !/[\\^_{}=+\-*/<>∠∡△°±×÷≤≥≠≈∪∩∈∉⊂⊆⊄⊃⊇∅ℝℕℤℚℂ]|[a-zA-Z]/.test(combined)) {
       return combined;
     }
     if (atomCount === 1 && pieces.length === 1) {
+      return combined;
+    }
+    if (!combined.includes('\\begin{') && containsEnglishProse(combined)) {
       return combined;
     }
     return `$${escapeUnescapedSetBracesInLatex(combined)}$`;

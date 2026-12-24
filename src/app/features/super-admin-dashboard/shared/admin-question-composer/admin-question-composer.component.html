@@ -151,9 +151,9 @@
     </div>
   </div>
 
-  <!-- Question Image Uploader (keeps preview/crop/delete visible if image is already attached) -->
+  <!-- Question Image Uploader (keeps preview/crop/delete visible if image is attached or cached extraction file is loaded) -->
   <div
-    [style.display]="hideQuestionImageInput() && !draft().imageUrl ? 'none' : null"
+    [style.display]="hideQuestionImageInput() && !draft().imageUrl && cachedFilePageNumber() === null ? 'none' : null"
     data-testid="composer-image-section"
   >
     <div class="flex flex-wrap items-center justify-between gap-1.5 mb-1.5">

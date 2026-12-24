@@ -556,6 +556,35 @@ describe('God-file refactor regression guards', () => {
     expect(cropBtn).not.toBeNull();
   });
 
+  it('keeps manual file crop button visible even when hideQuestionImageInput is enabled and question has no image yet', () => {
+    TestBed.configureTestingModule({
+      imports: [AdminQuestionComposerComponent]
+    });
+    const fixture = TestBed.createComponent(AdminQuestionComposerComponent);
+    fixture.componentRef.setInput('hideQuestionImageInput', true);
+    fixture.componentRef.setInput('cachedFilePageNumber', 2);
+    fixture.componentRef.setInput('draft', {
+      type: 'MCQ',
+      textAr: 'سؤال بدون صورة بعد',
+      imageUrl: null,
+      options: ['1', '2', '3', '4'],
+      correctIndex: 0,
+      acceptedAnswers: [''],
+      points: 2,
+      moduleIndex: 1,
+      youtubeUrl: '',
+      solutionType: 'VIDEO'
+    });
+    fixture.detectChanges();
+
+    const section = fixture.nativeElement.querySelector('[data-testid="composer-image-section"]') as HTMLElement;
+    const uploaderWrap = fixture.nativeElement.querySelector('[data-testid="composer-image-uploader-wrap"]') as HTMLElement;
+    const manualSliceBtn = fixture.nativeElement.querySelector('[data-testid="composer-manual-slice-btn"]') as HTMLElement;
+    expect(section.style.display).not.toBe('none');
+    expect(uploaderWrap.style.display).toBe('none');
+    expect(manualSliceBtn).not.toBeNull();
+  });
+
   it('renders crop button for auto-cropped MCQ option images, applies option slice, and triggers upload on insert', async () => {
     TestBed.configureTestingModule({
       imports: [AiExtractionStagingReviewComponent],

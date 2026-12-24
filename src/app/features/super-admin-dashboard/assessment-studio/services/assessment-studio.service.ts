@@ -210,6 +210,8 @@ export class AssessmentStudioService {
       }
     } catch {}
 
+    const rawTerm = a.academic_term ?? a.term;
+
     return {
       id: a._id ? a._id.toString() : a.id || '',
       unitId: a.unit_package_id ? (a.unit_package_id._id || a.unit_package_id).toString() : null,
@@ -226,11 +228,8 @@ export class AssessmentStudioService {
       titleEn: a.title_en || a.titleEn || a.title_ar || a.titleAr || a.title || '',
       curriculum: a.curriculum,
       gradeLevel: a.grade_level || a.gradeLevel,
-      term: a.academic_term || a.term || 'TERM_1',
-      matchesAllTerms:
-        !a.academic_term ||
-        a.academic_term === 'ALL_TERMS' ||
-        a.term === 'ALL_TERMS',
+      term: rawTerm || 'TERM_1',
+      matchesAllTerms: !rawTerm || rawTerm === 'ALL_TERMS',
       calculatorType:
         a.graph_calculator === 'DESMOS' ||
         a.calculator_mode === 'DESMOS' ||

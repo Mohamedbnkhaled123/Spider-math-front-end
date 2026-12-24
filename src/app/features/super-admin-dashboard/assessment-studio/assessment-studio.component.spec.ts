@@ -1732,5 +1732,47 @@ describe('AssessmentStudioComponent', () => {
       component.selectGrade('US_GRADE_11');
       expect(component.filtersStore.selectedCategoryFilter()).toBe('ALL');
     });
+
+    it('should not falsely mark term-specific assessments as matchesAllTerms and should auto-recover from stale unit filters', () => {
+      const svc = TestBed.inject(AssessmentStudioService);
+      const mappedCamelTerm = svc.mapDocToAssessmentItem({
+        id: 'camel_term_2',
+        title_ar: 'كويز ترم 2',
+        curriculum: 'EGYPTIAN',
+        grade_level: 'SEC_3',
+        term: 'TERM_2',
+        questions: []
+      });
+      expect(mappedCamelTerm.term).toBe('TERM_2');
+      expect(mappedCamelTerm.matchesAllTerms).toBeFalse();
+
+      const mappedMissingTerm = svc.mapDocToAssessmentItem({
+        id: 'missing_term',
+        title_ar: 'كويز شامل',
+        curriculum: 'EGYPTIAN',
+        grade_level: 'SEC_3',
+        questions: []
+      });
+      expect(mappedMissingTerm.matchesAllTerms).toBeTrue();
+
+      component.selectedCurriculum.set('EGYPTIAN');
+      component.selectedGrade.set('SEC_3');
+      component.selectedTerm.set('TERM_1');
+      component.assessmentsList.set([
+        { ...sampleAssessment, id: 'u1_quiz', unitId: 'unit_1', unitTitle: 'الوحدة الأولى', term: 'TERM_1' },
+        { ...sampleAssessment, id: 'u2_quiz', unitId: 'unit_2', unitTitle: 'الوحدة الثانية', term: 'TERM_1' }
+      ]);
+
+      component.filtersStore.setUnitFilter('unit_1');
+      expect(component.filtersStore.effectiveUnitFilter()).toBe('unit_1');
+      expect(component.filtersStore.filteredAssessments().map((a) => a.id)).toEqual(['u1_quiz']);
+
+      // Simulate deleting or moving the only assessment out of unit_1 -> filter recovers to ALL instead of showing empty state
+      component.assessmentsList.set([
+        { ...sampleAssessment, id: 'u2_quiz', unitId: 'unit_2', unitTitle: 'الوحدة الثانية', term: 'TERM_1' }
+      ]);
+      expect(component.filtersStore.effectiveUnitFilter()).toBe('ALL');
+      expect(component.filtersStore.filteredAssessments().map((a) => a.id)).toEqual(['u2_quiz']);
+    });
   });
 });

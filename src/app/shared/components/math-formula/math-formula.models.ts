@@ -487,15 +487,25 @@ export function parseMathTokens(rawText: string | null | undefined): IMathToken[
         raw: matchedStr.slice(2, -2).trim()
       });
     } else if (matchedStr.startsWith('$') && matchedStr.endsWith('$')) {
-      tokens.push({
-        type: 'INLINE_MATH',
-        raw: matchedStr.slice(1, -1).trim()
-      });
+      const inner = matchedStr.slice(1, -1).trim();
+      if (!inner.includes('\\begin{') && containsEnglishProse(inner)) {
+        tokens.push(...tokenizeUnwrappedLatex(inner));
+      } else {
+        tokens.push({
+          type: 'INLINE_MATH',
+          raw: inner
+        });
+      }
     } else if (matchedStr.startsWith('\\(') && matchedStr.endsWith('\\)')) {
-      tokens.push({
-        type: 'INLINE_MATH',
-        raw: matchedStr.slice(2, -2).trim()
-      });
+      const inner = matchedStr.slice(2, -2).trim();
+      if (!inner.includes('\\begin{') && containsEnglishProse(inner)) {
+        tokens.push(...tokenizeUnwrappedLatex(inner));
+      } else {
+        tokens.push({
+          type: 'INLINE_MATH',
+          raw: inner
+        });
+      }
     }
 
     lastIndex = match.index + matchedStr.length;

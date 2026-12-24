@@ -441,8 +441,8 @@ export function parseVisualEditorNodes(rawValue: string | null | undefined): Vis
     }
 
     if (parts.length === 1 && parts[0].kind === 'TEXT') {
-      // Single plain math expression (e.g. "x + 5 = 10", "-5", "∠K", or "M"): keep LTR run isolated
-      if (/[=<>+\-*/∠∡△°±×÷≤≥≠≈]|[a-zA-Z]/.test(parts[0].text)) {
+      // Single plain math expression (e.g. "x + 5 = 10", "-5", "∠K", or "{1, 2} ∪ {3}"): keep LTR run isolated
+      if (/[=<>+\-*/∠∡△°±×÷≤≥≠≈{}∪∩∈∉⊂⊆⊄⊃⊇∅ℝℕℤℚℂ]|[a-zA-Z]/.test(parts[0].text)) {
         nodes.push({ kind: 'MATH_RUN', children: parts });
       } else {
         const last = nodes[nodes.length - 1];

@@ -453,5 +453,38 @@ describe('MathFormulaComponent', () => {
       expect(visibleText).toContain('}');
       expect(visibleText).toContain('1,2,3');
     });
+
+    it('should unwrap already-saved $...$ English prose sentences and short starter words while keeping structural LaTeX braces intact', () => {
+      // Previously saved DB question wrapped in $...$ must unwrap into normal spaced prose + inline KaTeX
+      const wrappedSentence = '$Central angle of a sector with area \\frac{1}{2} of the circle is ....$';
+      const tokens = parseMathTokens(wrappedSentence);
+      expect(tokens.length).toBe(3);
+      expect(tokens[0]).toEqual({ type: 'TEXT', raw: 'Central angle of a sector with area ' });
+      expect(tokens[1]).toEqual({ type: 'INLINE_MATH', raw: '\\frac{1}{2}' });
+      expect(tokens[2]).toEqual({ type: 'TEXT', raw: ' of the circle is ....' });
+
+      // Short English starter words must not be misclassified as pure KaTeX
+      expect(isPureLatex('If x = 2')).toBeFalse();
+      expect(isPureLatex('Let x = 5')).toBeFalse();
+      expect(isPureLatex('For x > 0')).toBeFalse();
+      expect(isPureLatex('In △ABC, m(∠A) = 90°')).toBeFalse();
+
+      // Genuine LaTeX environments and \text{...} inside $...$ remain math mode
+      expect(parseMathTokens('$\\text{Central angle} = 90^\\circ$')[0].type).toBe('INLINE_MATH');
+      expect(parseMathTokens('$\\begin{array}{lrcc} 1 & 2 & 3 & 4 \\end{array}$')[0].type).toBe('INLINE_MATH');
+
+      // Structural script bases and extended KaTeX commands must never get escaped as set braces
+      expect(normalizeForKaTeX('{x + 1}^{2}')).toBe('{x + 1}^{2}');
+      expect(normalizeForKaTeX('{\\frac{1}{2}}^{3}')).toBe('{\\frac{1}{2}}^{3}');
+      expect(normalizeForKaTeX('{2}^{n}')).toBe('{2}^{n}');
+      expect(normalizeForKaTeX('{1, 2}^{2}')).toBe('\\{1, 2\\}^{2}');
+      expect(normalizeForKaTeX('a \\equiv b \\pmod{5}')).toBe('a \\equiv b \\pmod{5}');
+      expect(normalizeForKaTeX('\\mbox{cm}')).toBe('\\mbox{cm}');
+      expect(normalizeForKaTeX('\\boldsymbol{x}')).toBe('\\boldsymbol{x}');
+      expect(normalizeForKaTeX('\\fbox{42}')).toBe('\\fbox{42}');
+      expect(normalizeForKaTeX('\\raisebox{2pt}{x}')).toBe('\\raisebox{2pt}{x}');
+      expect(normalizeForKaTeX('\\begin{array}[t]{|c|c|} 1 & 2 \\end{array}')).toBe('\\begin{array}[t]{|c|c|} 1 & 2 \\end{array}');
+      expect(normalizeForKaTeX('\\begin{alignedat}{2} x &= 1 \\end{alignedat}')).toBe('\\begin{alignedat}{2} x &= 1 \\end{alignedat}');
+    });
   });
 });
