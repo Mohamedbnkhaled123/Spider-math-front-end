@@ -379,6 +379,10 @@ export class InteractiveGradingStudioComponent implements OnInit {
   setStatusFilter(status: 'ALL' | 'PENDING' | 'PUBLISHED' | 'IN_PROGRESS'): void {
     this.submissionsStore.setStatusFilter(status);
   }
+  selectKpiStatusFilter(status: 'ALL' | 'PENDING' | 'PUBLISHED' | 'IN_PROGRESS'): void {
+    this.activeStudioTab.set('SUBMISSIONS');
+    this.submissionsStore.setStatusFilter(status);
+  }
   setSearchQuery(q: string): void {
     this.submissionsStore.setSearchQuery(q);
   }

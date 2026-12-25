@@ -1111,5 +1111,47 @@ describe('InteractiveGradingStudioComponent', () => {
       expect(qContext?.querySelector('img')?.getAttribute('src')).toBe('https://cdn.example.com/hw-diagram.png');
       expect(typeBadge?.textContent?.trim()).toBeTruthy();
     });
+
+    it('should filter submissions via the 4 clickable KPI cards including IN_PROGRESS', () => {
+      component.activeStudioTab.set('CANVAS');
+      fixture.detectChanges();
+
+      const hostEl = fixture.nativeElement as HTMLElement;
+      const inProgressBtn = hostEl.querySelector(
+        '[data-testid="grading-kpi-filter-inprogress"]'
+      ) as HTMLButtonElement;
+      const pendingBtn = hostEl.querySelector(
+        '[data-testid="grading-kpi-filter-pending"]'
+      ) as HTMLButtonElement;
+      const publishedBtn = hostEl.querySelector(
+        '[data-testid="grading-kpi-filter-published"]'
+      ) as HTMLButtonElement;
+      const allBtn = hostEl.querySelector(
+        '[data-testid="grading-kpi-filter-all"]'
+      ) as HTMLButtonElement;
+
+      expect(inProgressBtn).toBeTruthy();
+      expect(pendingBtn).toBeTruthy();
+      expect(publishedBtn).toBeTruthy();
+      expect(allBtn).toBeTruthy();
+
+      inProgressBtn.click();
+      fixture.detectChanges();
+      expect(component.activeStudioTab()).toBe('SUBMISSIONS');
+      expect(component.activeStatusFilter()).toBe('IN_PROGRESS');
+      expect(inProgressBtn.getAttribute('aria-pressed')).toBe('true');
+
+      publishedBtn.click();
+      fixture.detectChanges();
+      expect(component.activeStatusFilter()).toBe('PUBLISHED');
+
+      pendingBtn.click();
+      fixture.detectChanges();
+      expect(component.activeStatusFilter()).toBe('PENDING');
+
+      allBtn.click();
+      fixture.detectChanges();
+      expect(component.activeStatusFilter()).toBe('ALL');
+    });
   });
 });

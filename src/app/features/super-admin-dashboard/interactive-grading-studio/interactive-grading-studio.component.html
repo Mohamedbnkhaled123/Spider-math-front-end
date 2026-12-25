@@ -20,35 +20,87 @@
       </button>
     </div>
 
-    <!-- KPI Metric Cards -->
+    <!-- Clickable KPI Filter Cards -->
     <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
-      <div class="p-4 rounded-2xl border border-surface-border bg-surface-bg/50">
+      <button
+        type="button"
+        data-testid="grading-kpi-filter-all"
+        (click)="selectKpiStatusFilter('ALL')"
+        [attr.aria-pressed]="activeStudioTab() === 'SUBMISSIONS' && activeStatusFilter() === 'ALL'"
+        class="p-4 rounded-2xl border text-start transition-all cursor-pointer"
+        [class.border-brand-primary]="activeStudioTab() === 'SUBMISSIONS' && activeStatusFilter() === 'ALL'"
+        [class.bg-brand-primary/10]="activeStudioTab() === 'SUBMISSIONS' && activeStatusFilter() === 'ALL'"
+        [class.ring-2]="activeStudioTab() === 'SUBMISSIONS' && activeStatusFilter() === 'ALL'"
+        [class.ring-brand-primary/30]="activeStudioTab() === 'SUBMISSIONS' && activeStatusFilter() === 'ALL'"
+        [class.border-surface-border]="!(activeStudioTab() === 'SUBMISSIONS' && activeStatusFilter() === 'ALL')"
+        [class.bg-surface-bg/50]="!(activeStudioTab() === 'SUBMISSIONS' && activeStatusFilter() === 'ALL')"
+        [class.hover:border-brand-primary/60]="!(activeStudioTab() === 'SUBMISSIONS' && activeStatusFilter() === 'ALL')"
+      >
         <span class="text-[11px] font-bold text-text-muted block">{{ langService.isArabic() ? 'إجمالي التسليمات' : 'Total Submissions' }}</span>
         <span class="text-xl sm:text-2xl font-black text-brand-primary font-mono mt-0.5 block" data-testid="grading-stat-total">
           {{ displayedStats().totalSubmissions }}
         </span>
-      </div>
+      </button>
 
-      <div class="p-4 rounded-2xl border border-surface-border bg-surface-bg/50">
+      <button
+        type="button"
+        data-testid="grading-kpi-filter-published"
+        (click)="selectKpiStatusFilter('PUBLISHED')"
+        [attr.aria-pressed]="activeStudioTab() === 'SUBMISSIONS' && activeStatusFilter() === 'PUBLISHED'"
+        class="p-4 rounded-2xl border text-start transition-all cursor-pointer"
+        [class.border-emerald-500]="activeStudioTab() === 'SUBMISSIONS' && activeStatusFilter() === 'PUBLISHED'"
+        [class.bg-emerald-500/10]="activeStudioTab() === 'SUBMISSIONS' && activeStatusFilter() === 'PUBLISHED'"
+        [class.ring-2]="activeStudioTab() === 'SUBMISSIONS' && activeStatusFilter() === 'PUBLISHED'"
+        [class.ring-emerald-500/30]="activeStudioTab() === 'SUBMISSIONS' && activeStatusFilter() === 'PUBLISHED'"
+        [class.border-surface-border]="!(activeStudioTab() === 'SUBMISSIONS' && activeStatusFilter() === 'PUBLISHED')"
+        [class.bg-surface-bg/50]="!(activeStudioTab() === 'SUBMISSIONS' && activeStatusFilter() === 'PUBLISHED')"
+        [class.hover:border-emerald-500/60]="!(activeStudioTab() === 'SUBMISSIONS' && activeStatusFilter() === 'PUBLISHED')"
+      >
         <span class="text-[11px] font-bold text-emerald-600 block">{{ langService.isArabic() ? 'مصححة ومعتمدة' : 'Graded & Published' }}</span>
         <span class="text-xl sm:text-2xl font-black text-emerald-600 font-mono mt-0.5 block" data-testid="grading-stat-published">
           {{ displayedStats().publishedCount }}
         </span>
-      </div>
+      </button>
 
-      <div class="p-4 rounded-2xl border border-surface-border bg-surface-bg/50">
+      <button
+        type="button"
+        data-testid="grading-kpi-filter-pending"
+        (click)="selectKpiStatusFilter('PENDING')"
+        [attr.aria-pressed]="activeStudioTab() === 'SUBMISSIONS' && activeStatusFilter() === 'PENDING'"
+        class="p-4 rounded-2xl border text-start transition-all cursor-pointer"
+        [class.border-amber-500]="activeStudioTab() === 'SUBMISSIONS' && activeStatusFilter() === 'PENDING'"
+        [class.bg-amber-500/10]="activeStudioTab() === 'SUBMISSIONS' && activeStatusFilter() === 'PENDING'"
+        [class.ring-2]="activeStudioTab() === 'SUBMISSIONS' && activeStatusFilter() === 'PENDING'"
+        [class.ring-amber-500/30]="activeStudioTab() === 'SUBMISSIONS' && activeStatusFilter() === 'PENDING'"
+        [class.border-surface-border]="!(activeStudioTab() === 'SUBMISSIONS' && activeStatusFilter() === 'PENDING')"
+        [class.bg-surface-bg/50]="!(activeStudioTab() === 'SUBMISSIONS' && activeStatusFilter() === 'PENDING')"
+        [class.hover:border-amber-500/60]="!(activeStudioTab() === 'SUBMISSIONS' && activeStatusFilter() === 'PENDING')"
+      >
         <span class="text-[11px] font-bold text-amber-600 block">{{ langService.isArabic() ? 'بانتظار تصحيح المقالي' : 'Pending Essay Grading' }}</span>
         <span class="text-xl sm:text-2xl font-black text-amber-600 font-mono mt-0.5 block" data-testid="grading-stat-pending">
           {{ displayedStats().pendingReviewCount }}
         </span>
-      </div>
+      </button>
 
-      <div class="p-4 rounded-2xl border border-surface-border bg-surface-bg/50">
+      <button
+        type="button"
+        data-testid="grading-kpi-filter-inprogress"
+        (click)="selectKpiStatusFilter('IN_PROGRESS')"
+        [attr.aria-pressed]="activeStudioTab() === 'SUBMISSIONS' && activeStatusFilter() === 'IN_PROGRESS'"
+        class="p-4 rounded-2xl border text-start transition-all cursor-pointer"
+        [class.border-blue-500]="activeStudioTab() === 'SUBMISSIONS' && activeStatusFilter() === 'IN_PROGRESS'"
+        [class.bg-blue-500/10]="activeStudioTab() === 'SUBMISSIONS' && activeStatusFilter() === 'IN_PROGRESS'"
+        [class.ring-2]="activeStudioTab() === 'SUBMISSIONS' && activeStatusFilter() === 'IN_PROGRESS'"
+        [class.ring-blue-500/30]="activeStudioTab() === 'SUBMISSIONS' && activeStatusFilter() === 'IN_PROGRESS'"
+        [class.border-surface-border]="!(activeStudioTab() === 'SUBMISSIONS' && activeStatusFilter() === 'IN_PROGRESS')"
+        [class.bg-surface-bg/50]="!(activeStudioTab() === 'SUBMISSIONS' && activeStatusFilter() === 'IN_PROGRESS')"
+        [class.hover:border-blue-500/60]="!(activeStudioTab() === 'SUBMISSIONS' && activeStatusFilter() === 'IN_PROGRESS')"
+      >
         <span class="text-[11px] font-bold text-blue-500 block">{{ langService.isArabic() ? 'قيد الحل الآن' : 'In Progress' }}</span>
         <span class="text-xl sm:text-2xl font-black text-blue-500 font-mono mt-0.5 block" data-testid="grading-stat-inprogress">
           {{ displayedStats().inProgressCount }}
         </span>
-      </div>
+      </button>
     </div>
 
     <!-- 5-Level Shared Academic Categorization Bar -->
@@ -135,39 +187,6 @@
           </button>
         </div>
 
-        <div class="flex items-center gap-1 text-xs">
-          <button
-            type="button"
-            (click)="setStatusFilter('ALL')"
-            class="px-2.5 py-1 rounded-lg font-bold transition-all cursor-pointer"
-            [class.bg-brand-primary/10]="activeStatusFilter() === 'ALL'"
-            [class.text-brand-primary]="activeStatusFilter() === 'ALL'"
-            [class.text-text-muted]="activeStatusFilter() !== 'ALL'"
-          >
-            {{ langService.isArabic() ? 'الكل' : 'All' }}
-          </button>
-          <button
-            type="button"
-            (click)="setStatusFilter('PUBLISHED')"
-            class="px-2.5 py-1 rounded-lg font-bold transition-all cursor-pointer"
-            [class.bg-emerald-500/10]="activeStatusFilter() === 'PUBLISHED'"
-            [class.text-emerald-600]="activeStatusFilter() === 'PUBLISHED'"
-            [class.text-text-muted]="activeStatusFilter() !== 'PUBLISHED'"
-          >
-            {{ langService.isArabic() ? 'معتمد' : 'Published' }}
-          </button>
-          <button
-            type="button"
-            (click)="setStatusFilter('PENDING')"
-            class="px-2.5 py-1 rounded-lg font-bold transition-all cursor-pointer"
-            [class.bg-amber-500/10]="activeStatusFilter() === 'PENDING'"
-            [class.text-amber-600]="activeStatusFilter() === 'PENDING'"
-            [class.text-text-muted]="activeStatusFilter() !== 'PENDING'"
-          >
-            {{ langService.isArabic() ? 'بانتظار التصحيح' : 'Pending' }}
-          </button>
-        </div>
-
         <div class="relative w-full sm:w-auto sm:min-w-[200px]">
           <input
             type="text"
@@ -176,7 +195,7 @@
             [placeholder]="langService.isArabic() ? 'بحث باسم الطالب أو الكود...' : 'Search by name or HA Code...'"
             class="w-full px-3 py-1.5 pr-8 rounded-xl border border-surface-border bg-surface-bg text-xs text-text-primary focus:border-brand-primary focus:outline-none"
           />
-          <app-icon name="target" [size]="14" className="absolute right-2.5 top-2.5 text-text-muted" />
+          <app-icon name="search" [size]="14" className="absolute right-2.5 top-2.5 text-text-muted pointer-events-none" />
         </div>
       </div>
     }
