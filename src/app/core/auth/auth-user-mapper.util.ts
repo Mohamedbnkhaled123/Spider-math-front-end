@@ -26,7 +26,7 @@ export function mapRawAuthUserToDto(raw: any, options: IAuthUserMapOptions = {})
       u.student_ha_code || u.studentHaCode || u.studentCode || u.student_code || undefined,
     full_name: String(u.full_name || u.fullName || ''),
     email: String(u.email || ''),
-    phone: u.phone || undefined,
+    phone: u.phone || u.phone_number || undefined,
     parent_phone: u.parent_phone || u.parentPhone || undefined,
     country: u.country || options.defaultCountry || undefined,
     avatar_url: resolvedAvatar,

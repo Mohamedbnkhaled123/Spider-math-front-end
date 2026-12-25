@@ -1,14 +1,18 @@
 import {
   Component,
   ChangeDetectionStrategy,
+  DestroyRef,
   computed,
+  effect,
   inject,
   input,
   output,
-  signal
+  signal,
+  untracked
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { Subscription } from 'rxjs';
 import { AuthPortalApiService } from '../../../../core/auth/auth-portal-api.service';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
 import { PhoneDialInputComponent } from '../../../../shared/components/phone-dial-input/phone-dial-input.component';
@@ -35,6 +39,7 @@ import {
 export class StudentProfileEditorModalComponent {
   private readonly authPortalApi = inject(AuthPortalApiService);
   private readonly authService = inject(AuthService);
+  private readonly destroyRef = inject(DestroyRef);
   readonly langService = inject(LangService);
 
   readonly isOpen = input<boolean>(false);
@@ -56,12 +61,35 @@ export class StudentProfileEditorModalComponent {
   readonly profileErrorMessage = signal<string | null>(null);
   readonly profileSuccessMessage = signal<string | null>(null);
 
+  private profileRefreshSub: Subscription | null = null;
+
   readonly isEditEgypt = computed<boolean>(() => this.editStudentPhoneCountry() === 'EG');
+
+  constructor() {
+    this.destroyRef.onDestroy(() => {
+      this.profileRefreshSub?.unsubscribe();
+      this.profileRefreshSub = null;
+    });
+
+    effect(() => {
+      const open = this.isOpen();
+      if (!open) {
+        this.profileRefreshSub?.unsubscribe();
+        this.profileRefreshSub = null;
+        return;
+      }
+
+      untracked(() => {
+        this.initializeFromCurrentUser();
+        this.refreshStudentProfileFromServer();
+      });
+    });
+  }
 
   initializeFromCurrentUser(): void {
     const user = this.authService.currentUser();
-    const rawStudentPhone = user?.phone || (user as any)?.phone || '';
-    const rawParentPhone = user?.parent_phone || (user as any)?.parentPhone || '';
+    const rawStudentPhone = user?.phone || '';
+    const rawParentPhone = user?.parent_phone || '';
     const fallbackCountry = user?.country || 'EG';
     const stCountry = detectCountryFromPhone(rawStudentPhone, fallbackCountry);
     const prCountry = detectCountryFromPhone(rawParentPhone, fallbackCountry);
@@ -71,12 +99,61 @@ export class StudentProfileEditorModalComponent {
     this.editParentPhoneCountry.set(prCountry);
     this.editParentPhone.set(stripDialCodeForInput(rawParentPhone, prCountry));
     this.editGovernorate.set(user?.governorate || 'CAIRO');
-    const av = user?.avatar_url || (user as any)?.avatarUrl || this.presetAvatars[0].url;
+    const av = user?.avatar_url || user?.avatarUrl || this.presetAvatars[0].url;
     this.editAvatarUrl.set(av);
     this.isCustomUploadedAvatar.set(av.startsWith('data:image'));
     this.showParentPhoneLockNotice.set(false);
     this.profileErrorMessage.set(null);
     this.profileSuccessMessage.set(null);
+  }
+
+  private refreshStudentProfileFromServer(): void {
+    const user = this.authService.currentUser();
+    if (!user || user.role !== 'STUDENT') return;
+
+    const initialPhoneSnapshot = this.editPhone();
+    const initialNameSnapshot = this.editFullName();
+
+    this.profileRefreshSub?.unsubscribe();
+    this.profileRefreshSub = this.authPortalApi.getStudentProfile().subscribe({
+      next: (res) => {
+        const fresh = res.data?.user;
+        if (!fresh || !this.isOpen()) return;
+
+        const freshPhone = fresh.phone || '';
+        const freshParentPhone = fresh.parent_phone || fresh.parentPhone || '';
+        const freshCountry = fresh.country || user.country || 'EG';
+        const freshName = fresh.full_name || fresh.fullName || user.full_name;
+        const freshGovernorate = fresh.governorate || user.governorate || 'CAIRO';
+
+        this.authService.updateCurrentUser({
+          full_name: freshName,
+          phone: freshPhone || undefined,
+          parent_phone: freshParentPhone || undefined,
+          country: freshCountry,
+          governorate: freshGovernorate
+        });
+
+        if (this.editPhone() === initialPhoneSnapshot && freshPhone) {
+          const stCountry = detectCountryFromPhone(freshPhone, freshCountry);
+          this.editStudentPhoneCountry.set(stCountry);
+          this.editPhone.set(stripDialCodeForInput(freshPhone, stCountry));
+        }
+
+        if (freshParentPhone) {
+          const prCountry = detectCountryFromPhone(freshParentPhone, freshCountry);
+          this.editParentPhoneCountry.set(prCountry);
+          this.editParentPhone.set(stripDialCodeForInput(freshParentPhone, prCountry));
+        }
+
+        if (this.editFullName() === initialNameSnapshot && freshName) {
+          this.editFullName.set(freshName);
+        }
+      },
+      error: () => {
+        // Keep cached values silently if offline or request fails
+      }
+    });
   }
 
   closeModal(): void {
@@ -179,9 +256,9 @@ export class StudentProfileEditorModalComponent {
     }
 
     const phone = rawPhone ? combinePhoneWithDialCode(rawPhone, stCountry) : '';
-    const parentPhone = rawParentPhone ? combinePhoneWithDialCode(rawParentPhone, prCountry) : '';
+    const existingParentPhone = rawParentPhone ? combinePhoneWithDialCode(rawParentPhone, prCountry) : '';
 
-    if (phone && parentPhone && arePhoneNumbersIdentical(phone, parentPhone, stCountry, prCountry)) {
+    if (phone && existingParentPhone && arePhoneNumbersIdentical(phone, existingParentPhone, stCountry, prCountry)) {
       this.profileErrorMessage.set(
         this.langService.isArabic() ? 'يجب اختلاف رقم ولي الأمر عن الطالب.' : 'Parent phone must differ from student phone.'
       );
@@ -197,7 +274,6 @@ export class StudentProfileEditorModalComponent {
     this.authPortalApi.updateStudentProfile({
       fullName: name,
       phone: phone || undefined,
-      parentPhone: parentPhone || undefined,
       country,
       governorate: this.isEditEgypt() ? this.editGovernorate() : null,
       avatarUrl: this.editAvatarUrl() || undefined,
@@ -215,7 +291,7 @@ export class StudentProfileEditorModalComponent {
           const patch: Partial<IUserDto> = {
             full_name: updated.fullName || updated.full_name || name,
             phone: updated.phone || phone,
-            parent_phone: updated.parentPhone || updated.parent_phone || parentPhone,
+            parent_phone: updated.parentPhone || updated.parent_phone || existingParentPhone,
             country: updated.country || country,
             governorate: updated.governorate || this.editGovernorate(),
             avatar_url: resolvedAvatar,

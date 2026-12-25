@@ -117,6 +117,12 @@ export class AuthPortalApiService {
     );
   }
 
+  getStudentProfile(): Observable<IAuthApiEnvelope<{ user: IAuthUserResponseDto }>> {
+    return this.http.get<IAuthApiEnvelope<{ user: IAuthUserResponseDto }>>(
+      '/api/v1/auth/profile'
+    );
+  }
+
   updateStudentProfile(
     payload: Record<string, unknown>
   ): Observable<IAuthApiEnvelope<{ user: IAuthUserResponseDto }>> {
