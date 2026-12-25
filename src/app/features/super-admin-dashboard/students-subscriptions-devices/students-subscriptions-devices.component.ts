@@ -591,4 +591,9 @@ export class StudentsSubscriptionsDevicesComponent implements OnInit {
       }
     });
   }
+
+  onParentPhoneUpdated(e: { student: StudentAdminSummary; parentPhone: string }): void {
+    this.studentUpdated.emit({ ...e.student, parentPhone: e.parentPhone });
+    this.toastTriggered.emit({ text: 'تم تحديث رقم هاتف ولي الأمر بنجاح', type: 'success' });
+  }
 }

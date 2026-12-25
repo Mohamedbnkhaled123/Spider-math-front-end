@@ -301,4 +301,14 @@ export class StudentsAdminApiService {
       {}
     );
   }
+
+  updateStudentParentPhone(
+    studentId: string,
+    parentPhone: string
+  ): Observable<{ success: boolean; data: { studentId: string; parentPhone: string; parent_phone: string } }> {
+    return this.http.patch<{
+      success: boolean;
+      data: { studentId: string; parentPhone: string; parent_phone: string };
+    }>(`/api/v1/admin/users/students/${studentId}/parent-phone`, { parentPhone });
+  }
 }

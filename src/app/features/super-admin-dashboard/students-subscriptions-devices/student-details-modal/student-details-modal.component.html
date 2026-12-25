@@ -151,29 +151,88 @@
               }
             </div>
 
-            <!-- Parent Phone + WhatsApp -->
+            <!-- Parent Phone + WhatsApp + Teacher Edit -->
             @if (s.role !== 'PARENT') {
-              <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-surface-card border border-surface-border/80">
-                <div class="min-w-0">
-                  <span class="block text-[10px] font-bold text-text-muted">
-                    {{ langService.isArabic() ? 'رقم هاتف ولي الأمر' : 'Parent Phone' }}
-                  </span>
-                  <span class="font-mono font-bold text-brand-primary dark:text-brand-accent text-xs sm:text-sm" dir="ltr">
-                    {{ s.parentPhone || (langService.isArabic() ? 'غير مسجل' : 'Not provided') }}
-                  </span>
+              <div class="p-2.5 rounded-xl bg-surface-card border border-surface-border/80 space-y-2.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="min-w-0">
+                    <span class="block text-[10px] font-bold text-text-muted">
+                      {{ langService.isArabic() ? 'رقم هاتف ولي الأمر' : 'Parent Phone' }}
+                    </span>
+                    <span class="font-mono font-bold text-brand-primary dark:text-brand-accent text-xs sm:text-sm" dir="ltr">
+                      {{ s.parentPhone || (langService.isArabic() ? 'غير مسجل' : 'Not provided') }}
+                    </span>
+                  </div>
+
+                  <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                    @if (!isEditingParentPhone()) {
+                      <button
+                        type="button"
+                        data-testid="edit-parent-phone-btn"
+                        (click)="startEditParentPhone(s)"
+                        class="px-2.5 py-1.5 rounded-xl border border-surface-border bg-surface-bg hover:border-brand-primary/60 text-text-primary text-[11px] font-bold inline-flex items-center gap-1 transition-colors cursor-pointer shrink-0"
+                      >
+                        <app-icon name="edit" [size]="12" />
+                        <span>{{ langService.isArabic() ? 'تعديل' : 'Edit' }}</span>
+                      </button>
+                    }
+
+                    @if (parentWhatsAppUrl(); as prWa) {
+                      <a
+                        [href]="prWa"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        data-testid="parent-whatsapp-btn"
+                        class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold inline-flex items-center gap-1.5 shadow-sm transition-colors shrink-0"
+                      >
+                        <app-icon name="whatsapp" [size]="14" />
+                        <span>{{ langService.isArabic() ? 'واتساب ولي الأمر' : 'Parent WhatsApp' }}</span>
+                      </a>
+                    }
+                  </div>
                 </div>
 
-                @if (parentWhatsAppUrl(); as prWa) {
-                  <a
-                    [href]="prWa"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    data-testid="parent-whatsapp-btn"
-                    class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold inline-flex items-center gap-1.5 shadow-sm transition-colors shrink-0"
-                  >
-                    <app-icon name="whatsapp" [size]="14" />
-                    <span>{{ langService.isArabic() ? 'واتساب ولي الأمر' : 'Parent WhatsApp' }}</span>
-                  </a>
+                @if (isEditingParentPhone()) {
+                  <div class="pt-2 border-t border-surface-border/70 space-y-2 animate-fade-in">
+                    <app-phone-dial-input
+                      inputId="adminEditParentPhone"
+                      inputName="adminEditParentPhone"
+                      [(phone)]="editParentPhone"
+                      [(countryCode)]="editParentPhoneCountry"
+                      accentTone="secondary"
+                      [disabled]="isSavingParentPhone()"
+                    />
+
+                    @if (parentPhoneError(); as errMsg) {
+                      <p class="text-[11px] font-bold text-rose-500">{{ errMsg }}</p>
+                    }
+
+                    <div class="flex items-center justify-end gap-2">
+                      <button
+                        type="button"
+                        data-testid="cancel-parent-phone-btn"
+                        (click)="cancelEditParentPhone()"
+                        [disabled]="isSavingParentPhone()"
+                        class="px-3 py-1.5 rounded-xl border border-surface-border bg-surface-bg text-text-secondary text-[11px] font-bold hover:text-text-primary transition-colors cursor-pointer disabled:opacity-50"
+                      >
+                        {{ langService.isArabic() ? 'إلغاء' : 'Cancel' }}
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="save-parent-phone-btn"
+                        (click)="saveParentPhone(s)"
+                        [disabled]="isSavingParentPhone()"
+                        class="px-3.5 py-1.5 rounded-xl bg-brand-primary hover:bg-brand-primary-hover text-white text-[11px] font-bold inline-flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer disabled:opacity-50"
+                      >
+                        @if (isSavingParentPhone()) {
+                          <app-icon name="loader" [size]="12" className="animate-spin" />
+                        } @else {
+                          <app-icon name="check" [size]="12" />
+                        }
+                        <span>{{ langService.isArabic() ? 'حفظ الرقم' : 'Save Phone' }}</span>
+                      </button>
+                    </div>
+                  </div>
                 }
               </div>
             }

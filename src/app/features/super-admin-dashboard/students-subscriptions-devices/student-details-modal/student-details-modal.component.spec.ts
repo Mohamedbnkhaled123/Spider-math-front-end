@@ -145,4 +145,57 @@ describe('StudentDetailsModalComponent', () => {
     parentDeleteBtn!.click();
     expect(emitSpy).toHaveBeenCalledWith(parentUser);
   });
+
+  it('should allow teacher to edit and save a student parent phone number', () => {
+    const mockStudent: StudentAdminSummary = {
+      id: 'st-edit-parent',
+      name: 'Youssef Ali',
+      haCode: 'HA2040',
+      email: 'youssef@example.com',
+      role: 'STUDENT',
+      phone: '+201011223344',
+      parentPhone: '+201122334455',
+      country: 'EG',
+      curriculum: 'EGYPTIAN',
+      gradeLevel: 'PREP_2',
+      academicTerm: 'TERM_1',
+      hasActiveSubscription: true,
+      subscriptionStatus: 'ACTIVE',
+      totalXp: 25,
+      approvedDevices: 1,
+      isLocked: false,
+      isArchived: false,
+      isLeaderboardHidden: false
+    };
+    fixture.componentRef.setInput('student', mockStudent);
+    const updatedSpy = spyOn(component.parentPhoneUpdated, 'emit');
+    fixture.detectChanges();
+
+    const editBtn = fixture.nativeElement.querySelector('[data-testid="edit-parent-phone-btn"]') as HTMLButtonElement;
+    expect(editBtn).toBeTruthy();
+    editBtn.click();
+    fixture.detectChanges();
+
+    component.editParentPhone.set('01299887766');
+    const saveBtn = fixture.nativeElement.querySelector('[data-testid="save-parent-phone-btn"]') as HTMLButtonElement;
+    saveBtn.click();
+
+    const req = httpMock.expectOne('/api/v1/admin/users/students/st-edit-parent/parent-phone');
+    expect(req.request.method).toBe('PATCH');
+    expect(req.request.body).toEqual({ parentPhone: '+201299887766' });
+    req.flush({
+      success: true,
+      data: {
+        studentId: 'st-edit-parent',
+        parentPhone: '+201299887766',
+        parent_phone: '+201299887766'
+      }
+    });
+
+    expect(component.isEditingParentPhone()).toBeFalse();
+    expect(updatedSpy).toHaveBeenCalledWith({
+      student: mockStudent,
+      parentPhone: '+201299887766'
+    });
+  });
 });
