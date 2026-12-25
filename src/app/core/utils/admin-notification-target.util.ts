@@ -59,6 +59,16 @@ export function extractStudentCodeFromNotification(
   return null;
 }
 
+const VALID_NOTIFICATION_TABS: ReadonlySet<AdminNotificationTab> = new Set([
+  'analytics',
+  'curriculum',
+  'assessments',
+  'grading',
+  'students',
+  'live_groups',
+  'leads_cms'
+]);
+
 /**
  * Resolves the exact admin dashboard tab and optional student/device focus target
  * from both alertCategory and actionUrl so notifications without a full /admin/* URL still route.
@@ -89,6 +99,23 @@ export function resolveAdminNotificationNavigation(
   }
   if (cat === 'ADMIN_NEW_LEAD_INSTANT' || url.includes('lead')) {
     return { tab: 'leads_cms', studentCode: null, focusDevices: false };
+  }
+  if (url) {
+    try {
+      const parsed = new URL(url, 'https://spider-math.local');
+      const tabParam = (parsed.searchParams.get('tab') || '').trim() as AdminNotificationTab;
+      if (VALID_NOTIFICATION_TABS.has(tabParam)) {
+        return { tab: tabParam, studentCode, focusDevices: false };
+      }
+    } catch {
+      // Ignore malformed URLs
+    }
+    if (url.includes('assessment') || url.includes('quiz')) {
+      return { tab: 'assessments', studentCode, focusDevices: false };
+    }
+    if (url.includes('curriculum') || url.includes('unit')) {
+      return { tab: 'curriculum', studentCode, focusDevices: false };
+    }
   }
   return null;
 }

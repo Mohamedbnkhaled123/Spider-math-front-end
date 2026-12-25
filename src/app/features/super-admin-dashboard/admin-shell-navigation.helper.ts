@@ -135,6 +135,28 @@ export function resolveAdminNotificationTarget(
   return null;
 }
 
+const ADMIN_TAB_SCROLL_SELECTORS: Record<AdminTab, string> = {
+  grading: '[data-testid="grading-submissions-feed-anchor"], app-interactive-grading-studio',
+  students: 'app-students-subscriptions-devices',
+  live_groups: 'app-live-groups-studio',
+  leads_cms: 'app-leads-cms-studio',
+  assessments: 'app-assessment-studio',
+  curriculum: 'app-curriculum-studio',
+  analytics: 'app-admin-analytics-overview'
+};
+
+export function scrollToAdminTabTarget(tab: AdminTab): void {
+  if (typeof document === 'undefined') return;
+  const selector = ADMIN_TAB_SCROLL_SELECTORS[tab];
+  if (!selector) return;
+  setTimeout(() => {
+    const targetEl = document.querySelector(selector);
+    if (targetEl && typeof targetEl.scrollIntoView === 'function') {
+      targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, 90);
+}
+
 export function dispatchAdminQueryFocus(
   trigger: AdminUiTriggerService,
   tab: AdminTab,
@@ -143,9 +165,10 @@ export function dispatchAdminQueryFocus(
 ): void {
   if (tab === 'students' && (studentCode || focusDevices)) {
     trigger.requestStudentFocus(studentCode, focusDevices);
-  } else if (tab === 'grading' && studentCode) {
+  } else if (tab === 'grading') {
     trigger.requestGradingStudentFocus(studentCode);
   }
+  scrollToAdminTabTarget(tab);
 }
 
 export function downloadAdminBackupFile(data: unknown): void {

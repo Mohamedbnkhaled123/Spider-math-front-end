@@ -19,6 +19,7 @@ export class AdminUiTriggerService {
   readonly promoteRequestPending = signal<boolean>(false);
   readonly pendingStudentFocus = signal<PendingStudentFocusRequest | null>(null);
   readonly pendingGradingStudentCode = signal<string | null>(null);
+  readonly pendingGradingScrollNonce = signal<number>(0);
 
   requestStudentPromotion(): void {
     this.promoteRequestPending.set(true);
@@ -50,8 +51,10 @@ export class AdminUiTriggerService {
 
   requestGradingStudentFocus(studentCode: string | null): void {
     const normalized = studentCode ? studentCode.trim().toUpperCase() : null;
-    if (!normalized) return;
-    this.pendingGradingStudentCode.set(normalized);
+    if (normalized) {
+      this.pendingGradingStudentCode.set(normalized);
+    }
+    this.pendingGradingScrollNonce.update((n) => n + 1);
   }
 
   consumeGradingStudentFocus(): string | null {

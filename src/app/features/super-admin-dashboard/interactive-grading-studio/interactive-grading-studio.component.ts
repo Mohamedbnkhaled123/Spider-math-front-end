@@ -1,13 +1,15 @@
 import {
   Component,
   ChangeDetectionStrategy,
+  ElementRef,
   input,
   output,
   signal,
   computed,
   effect,
   inject,
-  OnInit
+  OnInit,
+  viewChild
 } from '@angular/core';
 import { registerEscapeKeyHandler } from '../../../shared/utils/escape-key.util';
 import { CommonModule } from '@angular/common';
@@ -97,6 +99,7 @@ export class InteractiveGradingStudioComponent implements OnInit {
   private pendingReloadAnswersId: string | null = null;
   private pendingReloadCanvasId: string | null = null;
   private hasAppliedReloadState = false;
+  private readonly submissionsFeedAnchor = viewChild<ElementRef<HTMLElement>>('submissionsFeedAnchor');
 
   // Inputs & Outputs
   readonly pendingSubmissions = input.required<PendingEssayGrading[]>();
@@ -264,12 +267,18 @@ export class InteractiveGradingStudioComponent implements OnInit {
 
     effect(() => {
       const code = this.adminUiTrigger.pendingGradingStudentCode();
-      if (!code) return;
-      this.adminUiTrigger.consumeGradingStudentFocus();
-      this.activeStudioTab.set('SUBMISSIONS');
-      this.submissionsStore.resetCategoryFilters();
-      this.submissionsStore.setStatusFilter('ALL');
-      this.submissionsStore.setSearchQuery(code);
+      const scrollNonce = this.adminUiTrigger.pendingGradingScrollNonce();
+      if (!code && scrollNonce === 0) return;
+      if (code) {
+        this.adminUiTrigger.consumeGradingStudentFocus();
+        this.activeStudioTab.set('SUBMISSIONS');
+        this.submissionsStore.resetCategoryFilters();
+        this.submissionsStore.setStatusFilter('ALL');
+        this.submissionsStore.setSearchQuery(code);
+      } else {
+        this.activeStudioTab.set('SUBMISSIONS');
+      }
+      this.scrollToSubmissionsFeed();
     });
   }
 
@@ -382,6 +391,16 @@ export class InteractiveGradingStudioComponent implements OnInit {
   selectKpiStatusFilter(status: 'ALL' | 'PENDING' | 'PUBLISHED' | 'IN_PROGRESS'): void {
     this.activeStudioTab.set('SUBMISSIONS');
     this.submissionsStore.setStatusFilter(status);
+    this.scrollToSubmissionsFeed();
+  }
+
+  private scrollToSubmissionsFeed(): void {
+    setTimeout(() => {
+      const el = this.submissionsFeedAnchor()?.nativeElement;
+      if (el && typeof el.scrollIntoView === 'function') {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }, 60);
   }
   setSearchQuery(q: string): void {
     this.submissionsStore.setSearchQuery(q);
