@@ -62,4 +62,42 @@ describe('AssessmentEditorModalComponent', () => {
     expect(text).toContain('المنهج المصري');
     expect(text).not.toContain('GRADE_CUSTOM');
   });
+
+  it('should forward questionImageUrl and optionImageUrls when generating an AI step-by-step solution (even with image-only geometry questions)', () => {
+    const diagramUrl = 'https://res.cloudinary.com/demo/image/upload/v1/spider-math-questions/geo.webp';
+    const optImgUrl = 'https://res.cloudinary.com/demo/image/upload/v1/spider-math-questions/opt0.webp';
+    component.store.activeAssessment.set({
+      ...MOCK_ASSESSMENT_ITEM,
+      curriculum: 'EGYPTIAN',
+      gradeLevel: 'PREP_2'
+    });
+    component.store.applyComposerDraft({
+      type: 'MCQ',
+      textAr: '',
+      imageUrl: diagramUrl,
+      options: ['', '60°', '90°', '120°'],
+      optionImageUrls: [optImgUrl, null, null, null],
+      correctIndex: 1,
+      acceptedAnswers: [],
+      youtubeUrl: '',
+      solutionType: 'VIDEO',
+      points: 1,
+      moduleIndex: 1
+    });
+
+    component.generateAiStepByStepSolution();
+
+    const req = httpMock.expectOne('/api/v1/admin/assessments/ai-generate-solution');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body.questionText).toBe('');
+    expect(req.request.body.questionImageUrl).toBe(diagramUrl);
+    expect(req.request.body.optionImageUrls).toEqual([optImgUrl, null, null, null]);
+
+    req.flush({
+      success: true,
+      data: { model_answer_text: '1. من الشكل المرفق: $\\angle A = 60^\\circ$.' }
+    });
+    expect(component.store.composerDraft().modelAnswerText).toContain('60^\\circ');
+    expect(component.isGeneratingAiSolution()).toBeFalse();
+  });
 });

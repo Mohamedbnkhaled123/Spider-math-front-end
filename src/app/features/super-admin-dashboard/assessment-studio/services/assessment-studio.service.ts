@@ -169,6 +169,10 @@ export class AssessmentStudioService {
     options?: string[];
     correctOptionIndex?: number;
     acceptedAnswers?: string[];
+    questionImageUrl?: string;
+    questionImageBase64?: string;
+    questionImageMimeType?: 'image/webp' | 'image/jpeg' | 'image/png';
+    optionImageUrls?: (string | null)[];
     curriculum?: string;
     gradeLevel?: string;
   }): Observable<{ success: boolean; data: { model_answer_text: string } }> {

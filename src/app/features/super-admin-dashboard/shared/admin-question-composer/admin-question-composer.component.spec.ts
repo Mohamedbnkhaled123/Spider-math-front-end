@@ -31,4 +31,19 @@ describe('AdminQuestionComposerComponent', () => {
     expect(() => fixture.detectChanges()).not.toThrow();
     expect(fixture.nativeElement).toBeTruthy();
   });
+
+  it('should enable the AI step-by-step solution button when a question image is attached even if text is empty', () => {
+    fixture.componentRef.setInput('draft', {
+      ...MOCK_QUESTION_COMPOSER_DRAFT,
+      textAr: '',
+      imageUrl: 'https://res.cloudinary.com/demo/image/upload/v1/spider-math-questions/geo.webp'
+    });
+    fixture.detectChanges();
+
+    const btn: HTMLButtonElement | null = fixture.nativeElement.querySelector(
+      '[data-testid="generate-ai-solution-btn"]'
+    );
+    expect(btn).toBeTruthy();
+    expect(btn!.disabled).toBeFalse();
+  });
 });

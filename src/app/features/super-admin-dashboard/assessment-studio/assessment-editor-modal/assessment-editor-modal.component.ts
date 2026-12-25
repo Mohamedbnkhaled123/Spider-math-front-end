@@ -291,16 +291,45 @@ export class AssessmentEditorModalComponent {
   generateAiStepByStepSolution(): void {
     const draft = this.store.composerDraft();
     const asm = this.store.activeAssessment();
-    if (!draft.textAr.trim() || this.isGeneratingAiSolution()) return;
+    const trimmedText = draft.textAr.trim();
+    const rawImageUrl = (draft.imageUrl || '').trim();
+    if ((!trimmedText && !rawImageUrl) || this.isGeneratingAiSolution()) return;
+
+    let questionImageUrl: string | undefined;
+    let questionImageBase64: string | undefined;
+    let questionImageMimeType: 'image/webp' | 'image/jpeg' | 'image/png' | undefined;
+    if (rawImageUrl.startsWith('data:image/')) {
+      questionImageBase64 = rawImageUrl;
+      const mimeMatch = /^data:(image\/(?:webp|jpeg|png));base64,/i.exec(rawImageUrl);
+      questionImageMimeType = mimeMatch
+        ? (mimeMatch[1].toLowerCase() as 'image/webp' | 'image/jpeg' | 'image/png')
+        : 'image/webp';
+    } else if (rawImageUrl.startsWith('https://')) {
+      questionImageUrl = rawImageUrl;
+    }
+
+    const sanitizedOptionImageUrls =
+      draft.type === 'MCQ' && Array.isArray(draft.optionImageUrls)
+        ? draft.optionImageUrls.map((u) => {
+            const clean = (u || '').trim();
+            return clean.startsWith('https://') ? clean : null;
+          })
+        : undefined;
+    const optionImageUrls = sanitizedOptionImageUrls?.some(Boolean)
+      ? sanitizedOptionImageUrls
+      : undefined;
 
     this.isGeneratingAiSolution.set(true);
     this.store.api
       .generateAiStepByStepSolution({
-        questionText: draft.textAr.trim(),
+        questionText: trimmedText,
         questionType: draft.type,
         options: draft.type === 'MCQ' ? draft.options : [],
         correctOptionIndex: draft.type === 'MCQ' ? draft.correctIndex : undefined,
         acceptedAnswers: draft.type === 'INPUT_TEXT' ? draft.acceptedAnswers : undefined,
+        ...(questionImageUrl ? { questionImageUrl } : {}),
+        ...(questionImageBase64 ? { questionImageBase64, questionImageMimeType } : {}),
+        ...(optionImageUrls ? { optionImageUrls } : {}),
         curriculum: asm?.curriculum,
         gradeLevel: asm?.gradeLevel
       })

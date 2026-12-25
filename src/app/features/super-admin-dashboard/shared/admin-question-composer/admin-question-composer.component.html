@@ -429,7 +429,7 @@
       </label>
       <button
         type="button"
-        [disabled]="isGeneratingSolution() || !draft().textAr.trim()"
+        [disabled]="isGeneratingSolution() || (!draft().textAr.trim() && !draft().imageUrl)"
         (click)="generateAiSolutionRequested.emit()"
         class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-brand-primary/10 text-brand-primary hover:bg-brand-primary/20 border border-brand-primary/25 disabled:opacity-45 disabled:cursor-not-allowed transition-all inline-flex items-center gap-1.5 cursor-pointer"
         data-testid="generate-ai-solution-btn"
