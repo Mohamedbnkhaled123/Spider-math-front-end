@@ -1,0 +1,325 @@
+@if (isOpen()) {
+  <div
+    class="fixed inset-0 z-layer-submodal flex items-center justify-center p-2.5 sm:p-4 bg-black/50 backdrop-blur-sm animate-fade-in"
+    (click)="close()"
+    role="dialog"
+    aria-modal="true"
+    data-testid="existing-answer-key-modal"
+  >
+    <div
+      class="w-full max-w-2xl max-h-[90dvh] flex flex-col rounded-2xl sm:rounded-3xl bg-surface-card border border-surface-border shadow-2xl overflow-hidden text-xs animate-scale-up"
+      (click)="$event.stopPropagation()"
+    >
+      <!-- Header -->
+      <div class="px-4 py-3 border-b border-surface-border bg-surface-bg/70 flex items-center justify-between gap-3 shrink-0">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-500 shrink-0">
+            <app-icon name="check-circle" [size]="18" />
+          </div>
+          <div class="min-w-0">
+            <h3 class="text-sm font-black text-text-primary truncate">
+              {{ langService.isArabic() ? 'رفع نموذج إجابة للأسئلة الحالية' : 'Upload Answer Key for Saved Questions' }}
+            </h3>
+            <p class="text-[11px] text-text-muted">
+              {{
+                langService.isArabic()
+                  ? ('سيتم مطابقة الإجابات والحلول تلقائياً على الأسئلة المحفوظة (' + questions().length + ' سؤال) دون تغيير نصوصها أو صورها.')
+                  : ('Answers and worked solutions will be matched onto the ' + questions().length + ' saved question(s) without altering text or images.')
+              }}
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          (click)="close()"
+          [disabled]="isMatching()"
+          class="p-1.5 rounded-xl text-text-muted hover:text-text-primary hover:bg-surface-border/40 transition-colors cursor-pointer disabled:opacity-40 shrink-0"
+          [title]="langService.isArabic() ? 'إغلاق' : 'Close'"
+        >
+          <app-icon name="x" [size]="18" />
+        </button>
+      </div>
+
+      <!-- Body -->
+      <div class="flex-1 min-h-0 overflow-y-auto p-4 space-y-4 custom-scrollbar overscroll-contain">
+        @if (errorMessage(); as errMsg) {
+          <div
+            data-testid="existing-answer-key-error"
+            class="p-3 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-600 dark:text-rose-400 text-xs font-bold flex items-center justify-between gap-2"
+          >
+            <div class="flex items-center gap-2 min-w-0">
+              <app-icon name="alert-circle" [size]="15" className="shrink-0" />
+              <span>{{ errMsg }}</span>
+            </div>
+            <button
+              type="button"
+              (click)="errorMessage.set(null)"
+              class="text-rose-500 hover:text-rose-700 cursor-pointer shrink-0"
+            >
+              <app-icon name="x" [size]="13" />
+            </button>
+          </div>
+        }
+
+        <!-- Upload Dropzone -->
+        <div
+          (dragover)="onDragOver($event)"
+          (dragleave)="onDragLeave($event)"
+          (drop)="onFileDropped($event)"
+          (click)="fileInput.click()"
+          data-testid="existing-answer-key-dropzone"
+          class="border-2 border-dashed rounded-2xl p-5 text-center cursor-pointer transition-all bg-surface-bg/50 hover:bg-surface-bg flex flex-col items-center justify-center gap-2"
+          [class.border-emerald-500]="isDragging() || !!fileName()"
+          [class.bg-emerald-500/5]="!!fileName()"
+          [class.border-surface-border]="!isDragging() && !fileName()"
+        >
+          <input
+            #fileInput
+            type="file"
+            accept="application/pdf,.pdf,image/png,image/jpeg,image/webp,image/jpg,image/*"
+            class="hidden"
+            data-testid="existing-answer-key-file-input"
+            (change)="onFileSelected($event)"
+          />
+
+          <div
+            class="w-11 h-11 rounded-2xl border flex items-center justify-center"
+            [ngClass]="
+              fileName()
+                ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-500'
+                : 'bg-brand-primary/10 border-brand-primary/20 text-brand-primary'
+            "
+          >
+            <app-icon
+              [name]="isReadingFile() ? 'loader' : fileName() ? 'check-circle' : 'upload-cloud'"
+              [size]="22"
+              [className]="isReadingFile() ? 'animate-spin' : ''"
+            />
+          </div>
+
+          <div class="space-y-0.5">
+            <h4 class="font-bold text-text-primary text-xs sm:text-sm">
+              {{ langService.isArabic() ? 'ملف أو صورة نموذج الإجابة' : 'Answer Key PDF or Image' }}
+            </h4>
+            <p class="text-[11px] text-text-muted">
+              {{
+                isReadingFile()
+                  ? (langService.isArabic() ? 'جاري قراءة الملف...' : 'Reading file...')
+                  : (langService.isArabic() ? 'اسحبي ملف PDF (حتى 2.5 ميجا) أو صورة نموذج الإجابة هنا' : 'Drop PDF (up to 2.5 MB) or answer key image here')
+              }}
+            </p>
+          </div>
+
+          @if (fileName(); as name) {
+            <div
+              (click)="$event.stopPropagation()"
+              class="mt-1 px-3 py-1 rounded-xl bg-surface-card border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 font-mono text-[11px] flex items-center gap-2 max-w-full"
+            >
+              <app-icon [name]="mimeType() === 'application/pdf' ? 'file-text' : 'image'" [size]="13" className="shrink-0" />
+              <span class="truncate max-w-[220px]">{{ name }}</span>
+              <button
+                type="button"
+                (click)="clearFile()"
+                class="text-rose-500 hover:text-rose-600 cursor-pointer shrink-0"
+                [title]="langService.isArabic() ? 'إزالة الملف' : 'Remove file'"
+              >
+                <app-icon name="x" [size]="12" />
+              </button>
+            </div>
+          }
+        </div>
+
+        <!-- Optional PDF Page Picker -->
+        @if (mimeType() === 'application/pdf' && pdfTotalPages() > 1) {
+          <div class="p-3 rounded-xl bg-surface-bg border border-surface-border flex flex-wrap items-center justify-between gap-2">
+            <label class="text-xs font-bold text-text-primary">
+              {{ langService.isArabic() ? 'تحديد صفحة نموذج الإجابة (اختياري):' : 'Select Answer Key Page (Optional):' }}
+            </label>
+            <select
+              [value]="selectedPageValue()"
+              (change)="onPdfPageChanged($any($event.target).value)"
+              [disabled]="isRenderingPage() || isMatching()"
+              data-testid="existing-answer-key-page-select"
+              class="px-3 py-1.5 rounded-xl border border-surface-border bg-surface-card text-text-primary text-xs font-bold focus:outline-none focus:border-brand-primary cursor-pointer disabled:opacity-50"
+            >
+              <option value="ALL">
+                {{
+                  langService.isArabic()
+                    ? ('كل الصفحات (' + pdfTotalPages() + ')')
+                    : ('All pages (' + pdfTotalPages() + ')')
+                }}
+              </option>
+              @for (p of pageNumbers(); track p) {
+                <option [value]="p">
+                  {{ langService.isArabic() ? ('صفحة ' + p + ' فقط') : ('Page ' + p + ' only') }}
+                </option>
+              }
+            </select>
+          </div>
+        }
+
+        <!-- Match Action Trigger -->
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="text-[11px] text-text-muted">
+            {{
+              langService.isArabic()
+                ? 'لن يتم تعديل أي سؤال إلا بعد مراجعة النتائج والضغط على «تطبيق الإجابات».'
+                : 'No questions are modified until you review and click Apply Answers.'
+            }}
+          </span>
+
+          <button
+            type="button"
+            data-testid="run-answer-key-match-btn"
+            [disabled]="!canRunMatch()"
+            (click)="runAnswerKeyMatch()"
+            class="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-brand-primary hover:opacity-95 disabled:opacity-45 disabled:cursor-not-allowed text-white font-bold transition-all cursor-pointer inline-flex items-center gap-1.5 shadow-sm text-xs ms-auto"
+          >
+            @if (isMatching()) {
+              <app-icon name="loader" [size]="14" className="animate-spin" />
+              <span>{{ langService.isArabic() ? 'جاري مطابقة الإجابات...' : 'Matching answers...' }}</span>
+            } @else {
+              <app-icon name="sparkles" [size]="14" />
+              <span>{{ langService.isArabic() ? 'مطابقة الإجابات بالـ AI' : 'Match Answers with AI' }}</span>
+            }
+          </button>
+        </div>
+
+        <!-- Review Results List -->
+        @if (reviewItems().length > 0) {
+          <div class="space-y-2.5 pt-2 border-t border-surface-border" data-testid="existing-answer-key-review-list">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs font-black text-text-primary">
+                {{
+                  langService.isArabic()
+                    ? ('نتائج المطابقة: ' + matchedCount() + ' من ' + reviewItems().length + ' سؤال')
+                    : ('Match Results: ' + matchedCount() + ' of ' + reviewItems().length + ' questions')
+                }}
+              </span>
+
+              @if (matchedCount() > 0) {
+                <div class="flex items-center gap-2 text-[11px]">
+                  <button
+                    type="button"
+                    (click)="toggleAllMatched(true)"
+                    class="text-brand-primary font-bold hover:underline cursor-pointer"
+                  >
+                    {{ langService.isArabic() ? 'تحديد الكل' : 'Select all' }}
+                  </button>
+                  <span class="text-surface-border">|</span>
+                  <button
+                    type="button"
+                    (click)="toggleAllMatched(false)"
+                    class="text-text-muted font-bold hover:underline cursor-pointer"
+                  >
+                    {{ langService.isArabic() ? 'إلغاء التحديد' : 'Unselect all' }}
+                  </button>
+                </div>
+              }
+            </div>
+
+            <div class="space-y-2 max-h-72 overflow-y-auto custom-scrollbar pe-1">
+              @for (item of reviewItems(); track item.questionId) {
+                <div
+                  class="p-3 rounded-xl border transition-colors space-y-1.5"
+                  [class.border-emerald-500/35]="item.matched && item.checked"
+                  [class.bg-emerald-500/5]="item.matched && item.checked"
+                  [class.border-surface-border]="!item.matched || !item.checked"
+                  [class.bg-surface-bg/50]="!item.matched || !item.checked"
+                  [class.opacity-65]="!item.matched"
+                >
+                  <div class="flex items-start justify-between gap-2">
+                    <label class="flex items-start gap-2 min-w-0 flex-1" [class.cursor-pointer]="item.matched">
+                      <input
+                        type="checkbox"
+                        [checked]="item.checked"
+                        [disabled]="!item.matched"
+                        (change)="toggleItemChecked(item.questionId)"
+                        class="mt-0.5 w-4 h-4 accent-emerald-600 rounded shrink-0 cursor-pointer disabled:opacity-40"
+                      />
+                      <div class="min-w-0 flex-1">
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                          <span class="px-1.5 py-0.5 rounded-md bg-surface-card border border-surface-border font-mono font-bold text-[10px] text-text-primary">
+                            #{{ item.order }}
+                          </span>
+                          @if (item.matched) {
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                              @if (item.questionType === 'MCQ' && item.correctOptionIndex !== undefined) {
+                                {{
+                                  langService.isArabic()
+                                    ? ('الإجابة الصحيحة: ' + getOptionLetter(item.correctOptionIndex))
+                                    : ('Correct: ' + getOptionLetter(item.correctOptionIndex))
+                                }}
+                              } @else if (item.questionType === 'INPUT_TEXT' && item.acceptedAnswers?.length) {
+                                {{
+                                  langService.isArabic()
+                                    ? ('الإجابة: ' + item.acceptedAnswers!.join(' / '))
+                                    : ('Answer: ' + item.acceptedAnswers!.join(' / '))
+                                }}
+                              } @else {
+                                {{ langService.isArabic() ? 'تم استخراج الحل النموذجي' : 'Worked solution extracted' }}
+                              }
+                            </span>
+                          } @else {
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400">
+                              {{ langService.isArabic() ? 'غير موجود بهذا الملف (لن يتغير)' : 'Not in this file (unchanged)' }}
+                            </span>
+                          }
+                        </div>
+
+                        <div class="text-[11px] text-text-secondary line-clamp-2 mt-1">
+                          <app-math-formula [text]="item.questionText" />
+                        </div>
+                      </div>
+                    </label>
+                  </div>
+
+                  @if (item.matched && item.modelAnswerText) {
+                    <div class="ms-6 p-2 rounded-lg bg-surface-card border border-surface-border/80 text-[11px] text-text-primary leading-relaxed">
+                      <span class="block text-[10px] font-bold text-emerald-600 dark:text-emerald-400 mb-0.5">
+                        {{ langService.isArabic() ? 'الحل النموذجي:' : 'Model Answer:' }}
+                      </span>
+                      <app-math-formula [text]="item.modelAnswerText" />
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          </div>
+        }
+      </div>
+
+      <!-- Footer -->
+      <div class="px-4 py-3 border-t border-surface-border bg-surface-bg/70 flex items-center justify-between gap-2 shrink-0">
+        <button
+          type="button"
+          (click)="close()"
+          [disabled]="isMatching()"
+          class="px-4 py-2 rounded-xl border border-surface-border bg-surface-card text-text-secondary hover:text-text-primary font-bold text-xs transition-colors cursor-pointer disabled:opacity-40"
+        >
+          {{ langService.isArabic() ? 'إلغاء' : 'Cancel' }}
+        </button>
+
+        @if (reviewItems().length > 0) {
+          <button
+            type="button"
+            data-testid="apply-matched-answers-btn"
+            [disabled]="checkedCount() === 0"
+            (click)="applySelectedAnswers()"
+            class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-45 disabled:cursor-not-allowed text-white font-bold text-xs inline-flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
+          >
+            <app-icon name="check" [size]="14" />
+            <span>
+              {{
+                langService.isArabic()
+                  ? ('تطبيق الإجابات المحددة (' + checkedCount() + ')')
+                  : ('Apply Selected Answers (' + checkedCount() + ')')
+              }}
+            </span>
+          </button>
+        }
+      </div>
+    </div>
+  </div>
+}

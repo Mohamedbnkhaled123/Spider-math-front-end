@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, timeout } from 'rxjs';
+import { Observable, map, timeout } from 'rxjs';
 import {
   AcademicTermCode,
   CurriculumCode,
@@ -15,6 +15,10 @@ import { cleanOptionText } from '../../../../shared/utils/option-formatter.util'
 import { sanitizeMcqOptionsForSave } from '../../shared/admin-math-answer.util';
 import { AdminQuestionComposerDraft } from '../../shared/admin-question-composer/admin-question-composer.component';
 import { AssessmentItem, AssessmentSettingsFormValue } from '../assessment-studio.models';
+import {
+  IAnswerKeyMatchQuestionInput,
+  IAnswerKeyMatchResponse
+} from '../assessment-editor-modal/assessment-answer-key-modal/assessment-answer-key-modal.models';
 import {
   extractAssessmentHttpErrorHelper,
   validateAssessmentBeforeSaveHelper,
@@ -546,5 +550,20 @@ export class AssessmentStudioService {
 
   extractHttpError(err: any, fallback: string, isArabic: boolean): string {
     return extractAssessmentHttpErrorHelper(err, fallback, isArabic);
+  }
+
+  matchAnswerKeyToExistingQuestions(payload: {
+    answerKeyImageBase64: string;
+    answerKeyMimeType: 'image/webp' | 'image/jpeg' | 'image/png' | 'application/pdf';
+    curriculum?: string;
+    gradeLevel?: string;
+    questions: IAnswerKeyMatchQuestionInput[];
+  }): Observable<IAnswerKeyMatchResponse> {
+    return this.http
+      .post<{ success: boolean; data: IAnswerKeyMatchResponse }>(
+        '/api/v1/admin/assessments/ai-match-answer-key',
+        payload
+      )
+      .pipe(map((res) => res.data));
   }
 }

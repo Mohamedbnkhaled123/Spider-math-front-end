@@ -44,6 +44,8 @@ import { AssessmentEditorStore } from '../services/assessment-editor.store';
 import { AssessmentSettingsFormComponent } from '../assessment-settings-form/assessment-settings-form.component';
 import { AiQuestionExtractionModalComponent } from '../ai-question-extraction-modal/ai-question-extraction-modal.component';
 import { AssessmentQuestionsListComponent } from './assessment-questions-list/assessment-questions-list.component';
+import { AssessmentAnswerKeyModalComponent } from './assessment-answer-key-modal/assessment-answer-key-modal.component';
+import { IAppliedAnswerKeyUpdate } from './assessment-answer-key-modal/assessment-answer-key-modal.models';
 
 @Component({
   selector: 'app-assessment-editor-modal',
@@ -59,7 +61,8 @@ import { AssessmentQuestionsListComponent } from './assessment-questions-list/as
     AdminQuestionComposerComponent,
     AssessmentSettingsFormComponent,
     AiQuestionExtractionModalComponent,
-    AssessmentQuestionsListComponent
+    AssessmentQuestionsListComponent,
+    AssessmentAnswerKeyModalComponent
   ],
   templateUrl: './assessment-editor-modal.component.html',
   styleUrl: './assessment-editor-modal.component.scss',
@@ -92,6 +95,7 @@ export class AssessmentEditorModalComponent {
   readonly copiedQuestionId = signal<string | null>(null);
   readonly isUndoOriginalConfirmOpen = signal<boolean>(false);
   readonly isGeneratingAiSolution = signal<boolean>(false);
+  readonly isAnswerKeyModalOpen = signal<boolean>(false);
   private copiedResetTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
@@ -343,6 +347,46 @@ export class AssessmentEditorModalComponent {
 
   closeImageLightbox(): void {
     this.lightboxImageUrl.set(null);
+  }
+
+  applyMatchedAnswerKey(updates: readonly IAppliedAnswerKeyUpdate[]): void {
+    if (!updates.length) return;
+    const byId = new Map(updates.map((u) => [u.questionId, u]));
+    this.store.activeAssessment.update((asm) => {
+      if (!asm) return asm;
+      return {
+        ...asm,
+        questions: asm.questions.map((q) => {
+          const patch = byId.get(q.id);
+          if (!patch) return q;
+          return {
+            ...q,
+            ...(patch.correctOptionIndex !== undefined
+              ? { correctOptionIndex: patch.correctOptionIndex }
+              : {}),
+            ...(patch.acceptedAnswers !== undefined
+              ? { acceptedAnswers: patch.acceptedAnswers }
+              : {}),
+            ...(patch.explanationAr !== undefined
+              ? { explanationAr: patch.explanationAr }
+              : {})
+          };
+        })
+      };
+    });
+    this.store.triggerDraftAutoSave(true);
+
+    const storeWithCallbacks = this.store as unknown as {
+      callbacks?: {
+        onToast?: (toast: { text: string; type: 'success' | 'warning' | 'error' }) => void;
+      } | null;
+    };
+    storeWithCallbacks.callbacks?.onToast?.({
+      text: this.langService.isArabic()
+        ? `تم تطبيق نموذج الإجابة على ${updates.length} سؤال — لا تنسي حفظ التعديلات`
+        : `Applied answer key to ${updates.length} question(s) — remember to save`,
+      type: 'success'
+    });
   }
 
   async copyQuestionAndOptions(q: IAdminAssessmentQuestion): Promise<void> {

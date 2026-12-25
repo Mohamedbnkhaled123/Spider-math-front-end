@@ -226,6 +226,19 @@
                   <span>{{ langService.isArabic() ? 'استخراج الأسئلة' : 'Extract Questions' }}</span>
                 </button>
 
+                @if (asm.questions.length > 0) {
+                  <button
+                    type="button"
+                    data-testid="upload-answer-key-existing-btn"
+                    (click)="isAnswerKeyModalOpen.set(true)"
+                    class="flex-1 sm:flex-initial justify-center px-2.5 sm:px-3 py-1.5 sm:py-1 rounded-lg border border-emerald-500/35 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 font-bold transition-all cursor-pointer flex items-center gap-1 shadow-sm text-[11px] whitespace-nowrap"
+                    [title]="langService.isArabic() ? 'رفع نموذج إجابة للأسئلة المحفوظة حالياً' : 'Upload answer key for saved questions'"
+                  >
+                    <app-icon name="check-circle" [size]="13" />
+                    <span>{{ langService.isArabic() ? 'رفع نموذج إجابة' : 'Upload Answer Key' }}</span>
+                  </button>
+                }
+
                 <button
                   type="button"
                   (click)="toggleMathKeyboard()"
@@ -456,6 +469,18 @@
     (serverUpdatedAtSynced)="store.syncServerUpdatedAt($event.assessmentId, $event.updatedAt)"
     (manualSlicingRequested)="store.onManualSlicingRequestedFromExtraction($event)"
     (cancelled)="store.isAiExtractionModalOpen.set(false)"
+  />
+}
+
+<!-- Existing Assessment Answer Key Upload & Matcher Modal -->
+@defer (when isAnswerKeyModalOpen(); prefetch on idle) {
+  <app-assessment-answer-key-modal
+    [isOpen]="isAnswerKeyModalOpen()"
+    (isOpenChange)="isAnswerKeyModalOpen.set($event)"
+    [questions]="store.activeAssessment()?.questions || []"
+    [curriculum]="store.activeAssessment()?.curriculum || 'EGYPTIAN'"
+    [gradeLevel]="store.activeAssessment()?.gradeLevel || 'SEC_3'"
+    (answersApplied)="applyMatchedAnswerKey($event)"
   />
 }
 
