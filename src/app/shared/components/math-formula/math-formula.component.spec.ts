@@ -486,5 +486,31 @@ describe('MathFormulaComponent', () => {
       expect(normalizeForKaTeX('\\begin{array}[t]{|c|c|} 1 & 2 \\end{array}')).toBe('\\begin{array}[t]{|c|c|} 1 & 2 \\end{array}');
       expect(normalizeForKaTeX('\\begin{alignedat}{2} x &= 1 \\end{alignedat}')).toBe('\\begin{alignedat}{2} x &= 1 \\end{alignedat}');
     });
+
+    it('should never leak raw $, \\text{...}, text{...}, or broken braces on malformed AI questions', () => {
+      const malformedSamples = [
+        'طول الضلع $5 \\text{ سم}$ والارتفاع $8 \\text{ م}$',
+        'أوجد قيمة $x + 5 = 10 إذا علمت أن $y = 3$',
+        'طول القوس = 5 text{ سم} والزاوية = \\$30^\\circ\\$',
+        'المجال $\\text{حيث $x > 0$}$ والمدى $\u0009ext{حقيقي}$',
+        '1. في المثلث $ABC القائم\n2. الوتر $AC = 10$ سم',
+        'قيمة $x + 5\\$ وامتداد \\text{سم'
+      ];
+
+      for (const sample of malformedSamples) {
+        fixture.componentRef.setInput('text', sample);
+        fixture.detectChanges();
+
+        const el: HTMLElement = fixture.nativeElement;
+        const visibleClone = el.cloneNode(true) as HTMLElement;
+        visibleClone.querySelectorAll('.katex-mathml').forEach((n) => n.remove());
+        const visibleText = visibleClone.textContent || '';
+
+        expect(visibleText).not.toContain('$');
+        expect(visibleText).not.toContain('\\text');
+        expect(visibleText).not.toContain('text{');
+        expect(visibleText).not.toContain('ext{');
+      }
+    });
   });
 });

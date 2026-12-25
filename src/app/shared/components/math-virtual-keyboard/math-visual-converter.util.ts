@@ -97,8 +97,19 @@ export function toVisualMath(text: string): string {
   if (!text) return '';
 
   let out = text
+    .replace(/\u000c(?=rac\b|orall\b|box\b|colorbox\b)/g, '\\f')
+    .replace(
+      /\u0009(?=ext(?:bf|rm|it|tt|sf|normal|up|md|sl|sc|color)?\b|imes\b|heta\b|an\b|anh\b|o\b|op\b|riangle[a-z]*\b|herefore\b|au\b|frac\b|binom\b|ilde\b)/g,
+      '\\t'
+    )
+    .replace(
+      /\u0008(?=eta\b|ar\b|egin\b|inom\b|ecause\b|ig[a-z]*\b|oxed\b|oldsymbol\b|m\b|cancel\b)/g,
+      '\\b'
+    )
     .replace(/\$\$/g, '')
-    .replace(/(?<!\\)\$/g, '')
+    .replace(/\\\$(?!\d)/g, '')
+    .replace(/\\\$(?=\d)/g, '$')
+    .replace(/\$/g, '')
     .replace(/\\\[/g, '')
     .replace(/\\\]/g, '')
     .replace(/\\\(/g, '')
@@ -149,8 +160,28 @@ export function toVisualMath(text: string): string {
     .replace(/\\mathbb\{N\}/g, 'ℕ')
     .replace(/\\mathbb\{Z\}/g, 'ℤ')
     .replace(/\\mathbb\{Q\}/g, 'ℚ')
-    .replace(/\\mathbb\{C\}/g, 'ℂ')
-    .replace(/\\(?:text|textrm|textbf|mathrm|mathbf|mathit|mathsf)\{([^{}]*)\}/g, '$1')
+    .replace(/\\mathbb\{C\}/g, 'ℂ');
+
+  for (let tPass = 0; tPass < 3; tPass++) {
+    const prevT = out;
+    out = out
+      .replace(
+        /\\(?:text|textrm|textbf|textit|texttt|textsf|textnormal|textup|textmd|textsl|textsc|mathrm|mathbf|mathit|mathsf|mbox|hbox|operatorname)\s*\{([^{}]*)\}/g,
+        '$1'
+      )
+      .replace(
+        /(?<![\\a-zA-Z])(?:text|textrm|textbf|textit|texttt|textsf|textnormal|textup|mathrm|mbox|hbox)\s*\{([^{}\n]*)\}/g,
+        '$1'
+      );
+    if (out === prevT) break;
+  }
+
+  out = out
+    .replace(
+      /\\?(?:text|textrm|textbf|textit|texttt|textsf|textnormal|textup|mbox|hbox)\s*\{(?![^{}\n]*\})/g,
+      ''
+    )
+    .replace(/\\(?:text|textrm|textbf|textit|texttt|textsf|textnormal|textup|mbox|hbox)(?![a-zA-Z])/g, '')
     .replace(/\\overline\{([^{}]*)\}/g, (_m, inner: string) => {
       const trimmed = inner.trim();
       if (/^[a-zA-Z0-9\u0600-\u06FF]{1,4}$/.test(trimmed)) {

@@ -363,4 +363,35 @@ describe('VisualMathEditorComponent', () => {
     const serializedSet = component.getRawValue();
     expect(serializedSet).toBe('أوجد ناتج $\\{1, 2, 3\\} ∪ \\{4, 5\\}$');
   });
+
+  it('should never expose $, text{...}, or \\text{...} in the visual editor or re-introduce stray $ on edit/save', () => {
+    const surface = fixture.nativeElement.querySelector('[data-testid="visual-math-editor"]') as HTMLElement;
+    const dirtyQuestions = [
+      'إذا كان طول الضلع $5 \\text{ سم}$ أوجد المساحة $x^2 + 3',
+      'أوجد قيمة \\$x^2 + 5\\$ عندما 5 text{ سم} و $\\text{حيث $x > 0$}$',
+      '1. في المثلث $ABC القائم\n2. الوتر $AC = 10$ سم'
+    ];
+
+    for (const q of dirtyQuestions) {
+      fixture.componentRef.setInput('value', q);
+      fixture.detectChanges();
+
+      const visibleText = surface.textContent || '';
+      expect(visibleText).not.toContain('$');
+      expect(visibleText).not.toContain('\\text');
+      expect(visibleText).not.toContain('text{');
+
+      // Round-trip save -> re-load into editor must also keep zero visible `$` or `text{`
+      const saved = component.getRawValue();
+      fixture.componentRef.setInput('value', '');
+      fixture.detectChanges();
+      fixture.componentRef.setInput('value', saved);
+      fixture.detectChanges();
+
+      const reloadedText = surface.textContent || '';
+      expect(reloadedText).not.toContain('$');
+      expect(reloadedText).not.toContain('\\text');
+      expect(reloadedText).not.toContain('text{');
+    }
+  });
 });

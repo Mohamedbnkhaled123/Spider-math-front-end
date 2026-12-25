@@ -390,8 +390,9 @@ export class VisualMathEditorComponent implements IVisualMathEditorTarget {
       `.vme-math-atom[data-atom-id="${atomId}"]`
     ) as HTMLElement | null;
     if (!atomEl) return;
-    this.atomLatexMap.set(atomId, latex);
-    atomEl.innerHTML = renderAtomKatexHtml(latex);
+    const cleanLatex = (latex || '').trim().replace(/^\$\$|\$\$$/g, '').replace(/^\$|\$$/g, '').replace(/\\?\$/g, '').trim();
+    this.atomLatexMap.set(atomId, cleanLatex);
+    atomEl.innerHTML = renderAtomKatexHtml(cleanLatex);
     this.emitFromDom();
   }
 

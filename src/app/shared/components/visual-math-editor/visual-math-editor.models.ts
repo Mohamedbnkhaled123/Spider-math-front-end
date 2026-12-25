@@ -351,8 +351,29 @@ export function decomposeMathExpression(
       const cmdMatch = /^\\([a-zA-Z]+)/.exec(src.slice(i));
       if (cmdMatch) {
         const cmdName = cmdMatch[1];
-        // Text-wrapping commands (\text{...}, \mathrm{...}) simplify to clean text
-        if (['text', 'textrm', 'textbf', 'mathrm', 'mathbf', 'mathit', 'mathsf'].includes(cmdName)) {
+        // Text-wrapping commands (\text{...}, \mathrm{...}, \mbox{...}) simplify to clean text
+        if (
+          [
+            'text',
+            'textrm',
+            'textbf',
+            'textit',
+            'texttt',
+            'textsf',
+            'textnormal',
+            'textup',
+            'textmd',
+            'textsl',
+            'textsc',
+            'mathrm',
+            'mathbf',
+            'mathit',
+            'mathsf',
+            'mbox',
+            'hbox',
+            'operatorname'
+          ].includes(cmdName)
+        ) {
           const grpStart = skipWs(src, i + cmdMatch[0].length);
           const grp = consumeBalancedBraces(src, grpStart);
           if (grp) {
@@ -418,9 +439,10 @@ export function parseVisualEditorNodes(rawValue: string | null | undefined): Vis
 
   for (const token of tokens) {
     if (token.type === 'TEXT') {
-      // parseMathTokens already stripped math $ delimiters and unescaped currency \$ -> $,
-      // so preserve literal $ currency symbols while still normalizing any stray math glyphs.
-      const cleanText = token.raw.includes('$') ? token.raw : toVisualMath(token.raw);
+      // Preserve explicit currency `$50` (already validated by parseMathTokens) while still running
+      // toVisualMath so stray `\text{...}` or LaTeX symbols never bypass cleanup when `$` is present.
+      const protectedCurrency = token.raw.replace(/\$(?=\d)/g, '\uFDD4');
+      const cleanText = toVisualMath(protectedCurrency).replace(/\uFDD4/g, '$');
       if (cleanText) {
         const last = nodes[nodes.length - 1];
         if (last && last.kind === 'TEXT') {

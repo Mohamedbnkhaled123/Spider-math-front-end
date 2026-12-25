@@ -3,6 +3,11 @@ import {
   containsEnglishProse,
   escapeUnescapedSetBracesInLatex
 } from './math-formula-braces.util';
+import {
+  containsArabicProse,
+  sanitizeRawMathInput
+} from './math-formula-sanitizer.util';
+import { toVisualMath } from '../math-virtual-keyboard/math-visual-converter.util';
 
 /**
  * Spider Math Educational Platform (v2.2)
@@ -60,12 +65,25 @@ export function sanitizeKatexRenderedHtml(rendered: string): string {
     .replace(
       /<span class="katex-error"[^>]*>([\s\S]*?)<\/span>/g,
       (_m, inner: string) => {
-        const cleaned = inner
+        const decoded = inner
+          .replace(/&lt;/g, '<')
+          .replace(/&gt;/g, '>')
+          .replace(/&quot;/g, '"')
+          .replace(/&#39;/g, "'")
+          .replace(/&amp;/g, '&');
+        const visual = toVisualMath(decoded)
           .replace(/\\n(?![a-zA-Z])/g, ' ')
           .replace(/\\(?:dots|ldots|cdots)/g, '…')
-          .replace(/\\([a-zA-Z]+)/g, '$1')
+          .replace(/\\([a-zA-Z]+)\s*\{([^{}]*)\}/g, '$2')
+          .replace(/\\([a-zA-Z]+)/g, '')
           .trim();
-        return `<span class="math-plain-fallback">${cleaned}</span>`;
+        const escaped = visual
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+        return `<span class="math-plain-fallback">${escaped}</span>`;
       }
     )
     .replace(/\uE020/g, '≠');
@@ -204,7 +222,7 @@ const UNWRAPPED_LATEX_PATTERN = new RegExp(
     `(?:\\\\left\\s*)?\\\\lfloor[^\\n]*?(?:\\\\right\\s*)?\\\\rfloor|` +
     `(?:\\\\left\\s*)?\\\\lceil[^\\n]*?(?:\\\\right\\s*)?\\\\rceil|` +
     `\\{\\}\\^(?:${NESTED_BRACE_BLOCK}|[0-9a-zA-Z])[PC]_(?:${NESTED_BRACE_BLOCK}|[0-9a-zA-Z])|` +
-    `\\\\[a-zA-Z]+(?:\\[[^\\]]*\\])?(?:${NESTED_BRACE_BLOCK})*(?:_${NESTED_BRACE_BLOCK}|_[0-9a-zA-Z]|\\^${NESTED_BRACE_BLOCK}|\\^[0-9a-zA-Z])*|` +
+    `\\\\[a-zA-Z]+(?:\\s*\\[[^\\]]*\\])?(?:\\s*${NESTED_BRACE_BLOCK})*(?:_${NESTED_BRACE_BLOCK}|_[0-9a-zA-Z]|\\^${NESTED_BRACE_BLOCK}|\\^[0-9a-zA-Z])*|` +
     `P\\((?:[^()|]|\\([^()]*\\))+?(?:\\\\mid|\\|)(?:[^()|]|\\([^()]*\\))+?\\)|` +
     `d²y\\/dx²|` +
     `(?:sin|cos|tan|cot|sec|csc)(?:⁻¹|\\^\\{-1\\}|\\^-1)\\((?:[^()]|\\([^()]*\\))*\\)|` +
@@ -246,10 +264,20 @@ function tokenizeUnwrappedLatex(text: string): IMathToken[] {
 
     const matchedCmd = match[0];
     if (matchedCmd) {
-      tokens.push({
-        type: 'INLINE_MATH',
-        raw: matchedCmd.trim()
-      });
+      const plainTextCmdMatch =
+        /^\\(?:text|textrm|textbf|textit|texttt|textsf|textnormal|textup|mbox|hbox)\s*\{([^{}]*)\}$/.exec(
+          matchedCmd.trim()
+        );
+      if (plainTextCmdMatch) {
+        if (plainTextCmdMatch[1]) {
+          tokens.push({ type: 'TEXT', raw: plainTextCmdMatch[1] });
+        }
+      } else {
+        tokens.push({
+          type: 'INLINE_MATH',
+          raw: matchedCmd.trim()
+        });
+      }
     }
 
     lastIndex = match.index + matchedCmd.length;
@@ -336,16 +364,15 @@ export function resolveMathTextDirection(
  * repeated `dots\dots...\$` fill-in-the-blank placeholders) before tokenizing so users
  * never see raw LaTeX syntax or red KaTeX parse errors.
  */
+function unescapeProtectedCurrencyDollars(segment: string): string {
+  return segment
+    .replace(/\\\$(?=\d)/g, '\uFDD4')
+    .replace(/\\?\$/g, '')
+    .replace(/\uFDD4/g, '$');
+}
+
 function preprocessRawMathText(input: string): string {
-  return input
-    // Collapse repeated fill-in-the-blank dot sequences like "$dots\dots\dots\$" or "\dots\dots\dots" into plain dots
-    .replace(
-      /\$?\s*(?:\\?dots|\\?ldots|\\?cdots)(?:\s*(?:\\?dots|\\?ldots|\\?cdots))+\s*\\?\$?/gi,
-      '......'
-    )
-    // Convert literal "\n" (not part of commands like \neq, \not, \nabla, \nu, \newline) into an actual newline
-    .replace(/\\n(?![a-zA-Z])/g, '\n')
-    .replace(/\\r(?![a-zA-Z])/g, '');
+  return sanitizeRawMathInput(input);
 }
 
 const MATH_CONNECTOR_TEXT_RE =
@@ -459,19 +486,23 @@ export function parseMathTokens(rawText: string | null | undefined): IMathToken[
     if (isPureLatex(normalizedText)) {
       return [{ type: 'INLINE_MATH', raw: normalizedText.trim() }];
     }
-    // Tokenize unwrapped LaTeX commands inside text and coalesce multi-term expressions
-    return coalesceAdjacentMathTokens(tokenizeUnwrappedLatex(normalizedText.replace(/\\\$/g, '$')));
+    return coalesceAdjacentMathTokens(
+      tokenizeUnwrappedLatex(unescapeProtectedCurrencyDollars(normalizedText))
+    );
   }
 
-  // Matches unescaped $$...$$ (block), \[...\] (block), $...$ (inline), or \(...\) (inline)
-  const pattern = /((?<!\\)\$\$[\s\S]+?(?<!\\)\$\$|\\\[[\s\S]+?\\\]|(?<!\\)\$(?!\$)[\s\S]+?(?<!\\)\$|\\\([\s\S]+?\\\))/g;
+  // Matches unescaped $$...$$ (block), \[...\] (block), single-line (or \begin...\end) $...$ (inline), or \(...\) (inline)
+  const pattern =
+    /((?<!\\)\$\$[\s\S]+?(?<!\\)\$\$|\\\[[\s\S]+?\\\]|(?<!\\)\$(?!\$)(?:\s*\\begin\{([a-zA-Z]+\*?)\}[\s\S]*?\\end\{\2\}\s*|[^$\n]+?)(?<!\\)\$|\\\([\s\S]+?\\\))/g;
   const tokens: IMathToken[] = [];
   let lastIndex = 0;
   let match: RegExpExecArray | null;
 
   while ((match = pattern.exec(normalizedText)) !== null) {
     if (match.index > lastIndex) {
-      const textPart = normalizedText.slice(lastIndex, match.index).replace(/\\\$/g, '$');
+      const textPart = unescapeProtectedCurrencyDollars(
+        normalizedText.slice(lastIndex, match.index)
+      );
       if (textPart) {
         tokens.push(...tokenizeUnwrappedLatex(textPart));
       }
@@ -488,9 +519,12 @@ export function parseMathTokens(rawText: string | null | undefined): IMathToken[
       });
     } else if (matchedStr.startsWith('$') && matchedStr.endsWith('$')) {
       const inner = matchedStr.slice(1, -1).trim();
-      if (!inner.includes('\\begin{') && containsEnglishProse(inner)) {
+      if (
+        !inner.includes('\\begin{') &&
+        (containsEnglishProse(inner) || containsArabicProse(inner))
+      ) {
         tokens.push(...tokenizeUnwrappedLatex(inner));
-      } else {
+      } else if (inner) {
         tokens.push({
           type: 'INLINE_MATH',
           raw: inner
@@ -498,9 +532,12 @@ export function parseMathTokens(rawText: string | null | undefined): IMathToken[
       }
     } else if (matchedStr.startsWith('\\(') && matchedStr.endsWith('\\)')) {
       const inner = matchedStr.slice(2, -2).trim();
-      if (!inner.includes('\\begin{') && containsEnglishProse(inner)) {
+      if (
+        !inner.includes('\\begin{') &&
+        (containsEnglishProse(inner) || containsArabicProse(inner))
+      ) {
         tokens.push(...tokenizeUnwrappedLatex(inner));
-      } else {
+      } else if (inner) {
         tokens.push({
           type: 'INLINE_MATH',
           raw: inner
@@ -512,7 +549,7 @@ export function parseMathTokens(rawText: string | null | undefined): IMathToken[
   }
 
   if (lastIndex < normalizedText.length) {
-    const trailingText = normalizedText.slice(lastIndex).replace(/\\\$/g, '$');
+    const trailingText = unescapeProtectedCurrencyDollars(normalizedText.slice(lastIndex));
     if (trailingText) {
       tokens.push(...tokenizeUnwrappedLatex(trailingText));
     }

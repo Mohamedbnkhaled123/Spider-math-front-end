@@ -7,6 +7,18 @@ import {
   containsEnglishProse,
   escapeUnescapedSetBracesInLatex
 } from '../math-formula/math-formula-braces.util';
+import { containsArabicProse } from '../math-formula/math-formula-sanitizer.util';
+
+function stripOuterMathDelimiters(rawLatex: string): string {
+  return (rawLatex || '')
+    .trim()
+    .replace(/^\$\$([\s\S]*)\$\$$/, '$1')
+    .replace(/^\\\[([\s\S]*)\\\]$/, '$1')
+    .replace(/^\\\(([\s\S]*)\\\)$/, '$1')
+    .replace(/^\$([\s\S]*)\$$/, '$1')
+    .replace(/\\?\$/g, '')
+    .trim();
+}
 
 /**
  * Browser-safe DOM construction, serialization, cursor Range tracking,
@@ -19,13 +31,14 @@ export function createVisualAtomElement(
   atomLatexMap: Map<string, string>,
   activeAtomId: string | null
 ): HTMLSpanElement {
-  atomLatexMap.set(atomId, latex);
+  const cleanLatex = stripOuterMathDelimiters(latex);
+  atomLatexMap.set(atomId, cleanLatex);
   const span = document.createElement('span');
   span.className = 'vme-math-atom';
   span.setAttribute('contenteditable', 'false');
   span.setAttribute('dir', 'ltr');
   span.setAttribute('data-atom-id', atomId);
-  span.innerHTML = renderAtomKatexHtml(latex);
+  span.innerHTML = renderAtomKatexHtml(cleanLatex);
   if (activeAtomId === atomId) {
     span.classList.add('is-active');
   }
@@ -107,20 +120,35 @@ function serializeNode(node: Node, atomLatexMap: Map<string, string>): string {
       const part = serializeNode(child, atomLatexMap);
       if (part) pieces.push(part);
     });
-    const combined = pieces.join('').trim();
-    if (!combined) return '';
+    const combinedRaw = pieces.join('').replace(/\\?\$/g, '');
     const hasAtom = !!el.querySelector('.vme-math-atom');
     const atomCount = el.querySelectorAll('.vme-math-atom').length;
-    if (!hasAtom && !/[\\^_{}=+\-*/<>∠∡△°±×÷≤≥≠≈∪∩∈∉⊂⊆⊄⊃⊇∅ℝℕℤℚℂ]|[a-zA-Z]/.test(combined)) {
-      return combined;
+
+    const wrapMathRunSegment = (segRaw: string): string => {
+      const seg = segRaw.replace(/(?<!\\)\\+$/, '').trim();
+      if (!seg) return '';
+      if (!hasAtom && !/[\\^_{}=+\-*/<>∠∡△°±×÷≤≥≠≈∪∩∈∉⊂⊆⊄⊃⊇∅ℝℕℤℚℂ]|[a-zA-Z]/.test(seg)) {
+        return seg;
+      }
+      if (atomCount === 1 && pieces.length === 1 && !combinedRaw.includes('\n')) {
+        return seg;
+      }
+      if (
+        !seg.includes('\\begin{') &&
+        (containsEnglishProse(seg) || containsArabicProse(seg))
+      ) {
+        return seg;
+      }
+      return `$${escapeUnescapedSetBracesInLatex(seg)}$`;
+    };
+
+    if (combinedRaw.includes('\n') && !combinedRaw.includes('\\begin{')) {
+      return combinedRaw
+        .split('\n')
+        .map((line) => wrapMathRunSegment(line))
+        .join('\n');
     }
-    if (atomCount === 1 && pieces.length === 1) {
-      return combined;
-    }
-    if (!combined.includes('\\begin{') && containsEnglishProse(combined)) {
-      return combined;
-    }
-    return `$${escapeUnescapedSetBracesInLatex(combined)}$`;
+    return wrapMathRunSegment(combinedRaw);
   }
 
   let inner = '';
