@@ -1,8 +1,49 @@
 <div class="space-y-6 animate-fade-in">
+  <!-- Toggle: Combined Questions + Answers in One File -->
+  @if (store.extractionMode() !== 'MANUAL_CROP') {
+    <div class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-2xl border border-surface-border bg-surface-card">
+      <div class="flex items-center gap-2 min-w-0">
+        <app-icon name="file-text" [size]="15" className="text-brand-primary shrink-0" />
+        <span class="text-xs font-bold text-text-primary">
+          {{ langService.isArabic() ? 'الملف يحتوي على الأسئلة والإجابات معاً' : 'File includes both questions & answers' }}
+        </span>
+      </div>
+
+      <button
+        type="button"
+        role="switch"
+        data-testid="toggle-combined-qa-btn"
+        [attr.aria-checked]="extractionApi.isCombinedQuestionsAndAnswers()"
+        (click)="extractionApi.toggleCombinedQuestionsAndAnswers(!extractionApi.isCombinedQuestionsAndAnswers())"
+        class="px-3 py-1.5 rounded-xl border text-[11px] font-bold transition-all cursor-pointer inline-flex items-center gap-1.5 shrink-0"
+        [class.bg-emerald-500/15]="extractionApi.isCombinedQuestionsAndAnswers()"
+        [class.border-emerald-500]="extractionApi.isCombinedQuestionsAndAnswers()"
+        [class.text-emerald-600]="extractionApi.isCombinedQuestionsAndAnswers()"
+        [class.dark:text-emerald-400]="extractionApi.isCombinedQuestionsAndAnswers()"
+        [class.bg-surface-bg]="!extractionApi.isCombinedQuestionsAndAnswers()"
+        [class.border-surface-border]="!extractionApi.isCombinedQuestionsAndAnswers()"
+        [class.text-text-secondary]="!extractionApi.isCombinedQuestionsAndAnswers()"
+      >
+        <app-icon [name]="extractionApi.isCombinedQuestionsAndAnswers() ? 'check-circle' : 'file-text'" [size]="13" />
+        <span>
+          {{
+            extractionApi.isCombinedQuestionsAndAnswers()
+              ? (langService.isArabic() ? 'مفعّل (ملف واحد)' : 'Enabled (Single File)')
+              : (langService.isArabic() ? 'تفعيل (ملف واحد معاً)' : 'Enable (Combined File)')
+          }}
+        </span>
+      </button>
+    </div>
+  }
+
   <!-- Side-by-Side Upload Dropzones: Exam Questions + Optional Answer Key -->
   <div
     class="grid gap-3 items-stretch"
-    [ngClass]="store.extractionMode() !== 'MANUAL_CROP' ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1'"
+    [ngClass]="
+      store.extractionMode() !== 'MANUAL_CROP' && !extractionApi.isCombinedQuestionsAndAnswers()
+        ? 'grid-cols-1 md:grid-cols-2'
+        : 'grid-cols-1'
+    "
     data-testid="upload-dropzones-grid"
   >
     <!-- Dropzone 1: Exam Questions File (Required) -->
@@ -33,7 +74,11 @@
 
       <div class="space-y-1">
         <h4 class="font-bold text-text-primary text-xs sm:text-sm">
-          {{ langService.isArabic() ? 'نموذج الأسئلة (ملف الامتحان)' : 'Exam Questions File' }}
+          {{
+            extractionApi.isCombinedQuestionsAndAnswers()
+              ? (langService.isArabic() ? 'ملف الأسئلة والإجابات معاً' : 'Combined Questions & Answers File')
+              : (langService.isArabic() ? 'نموذج الأسئلة (ملف الامتحان)' : 'Exam Questions File')
+          }}
         </h4>
         <p class="text-text-muted text-[11px] leading-snug">
           {{ langService.isArabic() ? 'اسحب ملف PDF متعدد الصفحات أو الصور هنا' : 'Drop multi-page PDF or images here' }}
@@ -48,8 +93,8 @@
       }
     </div>
 
-    <!-- Dropzone 2: Answer Key File (Optional) -->
-    @if (store.extractionMode() !== 'MANUAL_CROP') {
+    <!-- Dropzone 2: Answer Key File (Optional — hidden when combined Q&A toggle is enabled) -->
+    @if (store.extractionMode() !== 'MANUAL_CROP' && !extractionApi.isCombinedQuestionsAndAnswers()) {
       <app-ai-extraction-answer-key-panel variant="dropzone" />
     }
   </div>

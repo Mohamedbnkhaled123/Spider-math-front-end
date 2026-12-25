@@ -65,13 +65,21 @@ export class AiExtractionApiService {
   readonly isReadingAnswerKey = signal<boolean>(false);
   readonly isRenderingAnswerKeyPage = signal<boolean>(false);
   readonly answerKeyError = signal<string | null>(null);
-  readonly includeStepByStepSolutions = signal<boolean>(false);
+  readonly includeStepByStepSolutions = signal<boolean>(true);
+  readonly isCombinedQuestionsAndAnswers = signal<boolean>(false);
 
   private answerKeyUploadToken = 0;
   private answerKeyRenderToken = 0;
   private inFlightReadPromise: Promise<void> | null = null;
   private inFlightRenderPromise: Promise<void> | null = null;
   private inFlightRenderPage: number | null = null;
+
+  toggleCombinedQuestionsAndAnswers(enabled: boolean): void {
+    this.isCombinedQuestionsAndAnswers.set(enabled);
+    if (enabled) {
+      this.clearAnswerKey();
+    }
+  }
 
   clearAnswerKey(): void {
     this.answerKeyUploadToken++;
@@ -92,7 +100,7 @@ export class AiExtractionApiService {
     this.isReadingAnswerKey.set(false);
     this.isRenderingAnswerKeyPage.set(false);
     this.answerKeyError.set(null);
-    this.includeStepByStepSolutions.set(false);
+    this.includeStepByStepSolutions.set(true);
   }
 
   syncAnswerKeyForAssessment(assessmentId: string): void {
