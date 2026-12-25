@@ -14,10 +14,13 @@ html {
 html[dir="rtl"] {
   font-family: var(--font-arabic-body);
 
-  // Arabic Headings use Tajawal strictly (including nested spans inside headings)
+  // Arabic Headings use Tajawal strictly (excluding KaTeX math spans so formula metrics stay intact)
   h1, h2, h3, h4, h5, h6,
-  h1 span, h2 span, h3 span, h4 span, h5 span, h6 span,
-  .font-heading, .font-academic-serif, .font-academic-serif span {
+  .font-heading, .font-academic-serif {
+    font-family: var(--font-arabic-heading) !important;
+  }
+
+  :is(h1, h2, h3, h4, h5, h6, .font-academic-serif) span:not(.katex):not(.katex *):not(.math-katex-token):not(.math-katex-token *) {
     font-family: var(--font-arabic-heading) !important;
   }
 
@@ -26,8 +29,9 @@ html[dir="rtl"] {
     font-family: var(--font-arabic-body);
   }
 
-  // Mathematical vertical spacing guard for superscripts & fractions
-  p, span, h1, h2, h3, h4, h5, h6, label {
+  // Mathematical vertical spacing guard for superscripts & fractions (never override KaTeX internal spans)
+  p, h1, h2, h3, h4, h5, h6, label,
+  span:not(.katex):not(.katex *) {
     line-height: 1.7;
   }
 }
