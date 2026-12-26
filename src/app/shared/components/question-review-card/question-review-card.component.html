@@ -65,7 +65,7 @@
 
     <!-- Question Prompt Text -->
     <h4 class="text-xs sm:text-sm font-bold text-text-primary leading-relaxed min-w-0 max-w-full break-words">
-      <app-math-formula [text]="q.questionText" />
+      <app-math-formula [text]="q.questionText" [block]="true" />
     </h4>
 
     <!-- Question Image (if any) -->
@@ -259,7 +259,7 @@
               <span>{{ langService.isArabic() ? 'الحل النموذجي بالخطوات' : 'Step-by-Step Model Solution' }}</span>
             </span>
             <div class="text-xs text-text-primary leading-relaxed whitespace-pre-line">
-              <app-math-formula [text]="modelAns" />
+              <app-math-formula [text]="modelAns" [block]="true" />
             </div>
           </div>
         }
@@ -320,7 +320,7 @@
           </div>
           @if (isModelAnswerExpanded()) {
             <div class="text-xs text-text-primary leading-relaxed whitespace-pre-line pt-1">
-              <app-math-formula [text]="modelAns" />
+              <app-math-formula [text]="modelAns" [block]="true" />
             </div>
           }
         </div>

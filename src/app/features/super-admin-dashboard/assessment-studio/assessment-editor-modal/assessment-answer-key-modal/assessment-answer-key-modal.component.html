@@ -269,7 +269,7 @@
                         </div>
 
                         <div class="text-[11px] text-text-secondary line-clamp-2 mt-1">
-                          <app-math-formula [text]="item.questionText" />
+                          <app-math-formula [text]="item.questionText" [block]="true" />
                         </div>
                       </div>
                     </label>
@@ -280,7 +280,7 @@
                       <span class="block text-[10px] font-bold text-emerald-600 dark:text-emerald-400 mb-0.5">
                         {{ langService.isArabic() ? 'الحل النموذجي:' : 'Model Answer:' }}
                       </span>
-                      <app-math-formula [text]="item.modelAnswerText" />
+                      <app-math-formula [text]="item.modelAnswerText" [block]="true" />
                     </div>
                   }
                 </div>

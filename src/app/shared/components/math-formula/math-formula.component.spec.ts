@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MathFormulaComponent } from './math-formula.component';
 import { parseMathTokens, isPureLatex, getMathModeAtCursor, normalizeForKaTeX, resolveMathTextDirection } from './math-formula.models';
+import { sanitizeLatexTextWrappers } from './math-formula-sanitizer.util';
 import { extractSpiderMathPayloadFromHtml } from '../../utils/question-copy.util';
 
 describe('MathFormulaComponent', () => {
@@ -510,6 +511,327 @@ describe('MathFormulaComponent', () => {
         expect(visibleText).not.toContain('\\text');
         expect(visibleText).not.toContain('text{');
         expect(visibleText).not.toContain('ext{');
+      }
+    });
+
+    it('should strip Unicode bidi override chars (RLO U+202E) and isolate LTR multiline English steps inside a dir="rtl" ancestor', () => {
+      const rtlWrapper = document.createElement('div');
+      rtlWrapper.setAttribute('dir', 'rtl');
+      rtlWrapper.style.width = '360px';
+      rtlWrapper.style.fontFamily = 'sans-serif';
+      rtlWrapper.style.fontSize = '12px';
+      document.body.appendChild(rtlWrapper);
+
+      try {
+        rtlWrapper.appendChild(fixture.nativeElement);
+
+        // Exact Screenshot 1 Q1 solution with mid-word RLO (`a\u202End`) and RLO/PDF around `Therefore,`
+        const q1Solution =
+          'Step 1: Two real roots have opposite signs if and only if their product is strictly negative: $\\frac{c}{a} < 0$.\n' +
+          'Step 2: Substitute $a = 3$ a\u202End $c = a - 4$: $\\frac{a-4}{3} < 0 \\Rightarrow a - 4 < 0 \\Rightarrow a < 4$.\n' +
+          'Step 3: \u202ETherefore,\u202C $a \\in (-\\infty, 4)$.';
+
+        fixture.componentRef.setInput('text', q1Solution);
+        fixture.componentRef.setInput('block', true);
+        fixture.detectChanges();
+
+        const el: HTMLElement = fixture.nativeElement;
+        const lines = Array.from(el.querySelectorAll('.math-formula-line')) as HTMLElement[];
+        expect(lines.length).toBe(3);
+
+        for (const line of lines) {
+          expect(line.getAttribute('dir')).toBe('ltr');
+          const style = getComputedStyle(line);
+          expect(style.direction).toBe('ltr');
+          expect(style.textAlign).toBe('left');
+        }
+
+        const visibleClone = el.cloneNode(true) as HTMLElement;
+        visibleClone.querySelectorAll('.katex-mathml').forEach((n) => n.remove());
+        const visibleText = visibleClone.textContent || '';
+        expect(/[\u202A-\u202E\u2066-\u2069\u200E\u200F\u061C\uFEFF]/.test(visibleText)).toBeFalse();
+        expect(visibleText).toContain('Step 2: Substitute ');
+        expect(visibleText).toContain(' and ');
+        expect(visibleText).toContain('Step 3: Therefore, ');
+
+        // Pixel geometry proof on Step 3: "Step 3: Therefore, " sits strictly LEFT of the KaTeX formula
+        const step3Plain = lines[2].querySelector('.math-plain-text') as HTMLElement;
+        const step3Math = lines[2].querySelector('.math-katex-token') as HTMLElement;
+        expect(step3Plain).toBeTruthy();
+        expect(step3Math).toBeTruthy();
+        expect(step3Plain.getBoundingClientRect().left).toBeLessThan(
+          step3Math.getBoundingClientRect().left
+        );
+      } finally {
+        rtlWrapper.remove();
+      }
+    });
+
+    it('should heal Screenshot 2 RLO Step 2 and Screenshot 1 Q2 multiline inline $...$ formula with zero raw $', () => {
+      const q2Stem =
+        'Find the value of: $(1 + i)(1 + i^2)(1 + i^3)(1 + i^4)\n\\dots (1 + i^{99})(1 + i^{100})$ =......';
+      fixture.componentRef.setInput('text', q2Stem);
+      fixture.componentRef.setInput('block', true);
+      fixture.detectChanges();
+
+      const el: HTMLElement = fixture.nativeElement;
+      expect(el.querySelectorAll('.katex').length).toBe(1);
+      expect(el.querySelectorAll('.katex-error').length).toBe(0);
+      const stemClone = el.cloneNode(true) as HTMLElement;
+      stemClone.querySelectorAll('.katex-mathml').forEach((n) => n.remove());
+      expect(stemClone.textContent || '').not.toContain('$');
+
+      const q2Solution =
+        'Step 1: Evaluate the second factor: since $i^2 = -1$, we have $1 + i^2 = 1 - 1 = 0$.\n' +
+        '\u202EStep 2: Since one factor in the product equals 0, the entire product equals 0.';
+      fixture.componentRef.setInput('text', q2Solution);
+      fixture.detectChanges();
+
+      const solLines = Array.from(el.querySelectorAll('.math-formula-line')) as HTMLElement[];
+      expect(solLines.length).toBe(2);
+      expect(solLines[1].getAttribute('dir')).toBe('ltr');
+      expect(solLines[1].textContent || '').toBe(
+        'Step 2: Since one factor in the product equals 0, the entire product equals 0.'
+      );
+      expect(solLines[1].textContent || '').not.toContain('\u202E');
+    });
+
+    it('should assign per-line RTL/LTR direction on mixed Arabic and English multiline solutions', () => {
+      const mixedSolution =
+        'الحل النموذجي:\n' +
+        'Step 1: Substitute $a = 3$ and $c = a - 4$.\n' +
+        'وبالتالي قيمة $a < 4$.';
+
+      fixture.componentRef.setInput('text', mixedSolution);
+      fixture.detectChanges();
+
+      const el: HTMLElement = fixture.nativeElement;
+      const lines = Array.from(el.querySelectorAll('.math-formula-line')) as HTMLElement[];
+      expect(lines.length).toBe(3);
+      expect(lines[0].getAttribute('dir')).toBe('rtl');
+      expect(lines[1].getAttribute('dir')).toBe('ltr');
+      expect(lines[2].getAttribute('dir')).toBe('rtl');
+    });
+
+    it('should preserve surrounding $...$ when repeated \\dots precedes closing $, refuse to steal next-line opening $, and align pure-math lines with Arabic RTL paragraph', () => {
+      // 1. Repeated \dots before closing $ must NOT consume the surrounding formula's closing $
+      const q2DotsInsideMath =
+        'Find the value of: $(1 + i)(1 + i^2)(1 + i^3) \\dots (1 + i^{100}) = \\dots \\dots$';
+      const tokens1 = parseMathTokens(q2DotsInsideMath);
+      expect(tokens1.filter((t) => t.type === 'INLINE_MATH').length).toBe(1);
+      expect(tokens1.find((t) => t.type === 'INLINE_MATH')?.raw).toContain('(1 + i)(1 + i^2)');
+
+      // Adjacent formula after = \dots \dots$ must remain completely intact
+      const twoFormulas = parseMathTokens('Find $x + 1 = \\dots \\dots$ and $y = 2$');
+      expect(twoFormulas.filter((t) => t.type === 'INLINE_MATH').length).toBe(2);
+      expect(twoFormulas[twoFormulas.length - 1]).toEqual({ type: 'INLINE_MATH', raw: 'y = 2' });
+
+      // 2. Unclosed $ on line 1 must NOT steal opening $ from valid $b = 4$ on line 2
+      const unclosedBeforePair = parseMathTokens('$a = 3\n$b = 4$');
+      expect(unclosedBeforePair.some((t) => t.type === 'TEXT' && t.raw.includes('\n'))).toBeTrue();
+      expect(unclosedBeforePair.some((t) => t.type === 'INLINE_MATH' && t.raw === 'b = 4')).toBeTrue();
+
+      // 3. Pure-math line inside an Arabic multiline solution inherits RTL paragraph alignment while KaTeX stays LTR
+      const arabicWithPureMathLine = 'الخطوة الأولى:\n$x^2 - 4 = 0$\nإذن $x = 2$.';
+      fixture.componentRef.setInput('text', arabicWithPureMathLine);
+      fixture.componentRef.setInput('block', true);
+      fixture.detectChanges();
+
+      const el: HTMLElement = fixture.nativeElement;
+      expect(el.classList.contains('math-formula-block-host')).toBeTrue();
+      expect(getComputedStyle(el).display).toBe('block');
+
+      const lines = Array.from(el.querySelectorAll('.math-formula-line')) as HTMLElement[];
+      expect(lines.length).toBe(3);
+      expect(lines[0].getAttribute('dir')).toBe('rtl');
+      expect(lines[1].getAttribute('dir')).toBe('rtl');
+      expect(lines[2].getAttribute('dir')).toBe('rtl');
+      expect(lines[1].querySelector('.math-katex-wrap')?.getAttribute('dir')).toBe('ltr');
+    });
+
+    it('should keep pure-English single-line and multiline-with-pure-math rendering strictly LTR when invisible ALM (U+061C) or bidi controls are present', () => {
+      const singleLineEnglishWithAlm = 'Find \u061Cthe value of $2x - 5 = 9$\u061C';
+      const multilineEnglishWithAlmAndPureMath =
+        'Step 1: \u061CSolve the quadratic equation:\n' +
+        '$x^2 - 4 = 0$\n' +
+        'Step 2: \u202ETherefore,\u202C $x = \\pm 2$.\u061C';
+
+      // Unit-level checks on resolveMathTextDirection & isPureLatex
+      expect(resolveMathTextDirection(singleLineEnglishWithAlm, 'auto')).toBe('ltr');
+      expect(resolveMathTextDirection(multilineEnglishWithAlmAndPureMath, 'auto')).toBe('ltr');
+      expect(resolveMathTextDirection('\u061C', 'auto')).toBe('ltr');
+      expect(resolveMathTextDirection('\u061C\u202E\u200F\uFEFF', 'auto')).toBe('ltr');
+      expect(resolveMathTextDirection(null, 'auto')).toBe('ltr');
+      expect(resolveMathTextDirection(undefined, 'auto')).toBe('ltr');
+      expect(resolveMathTextDirection('\u061Cأوجد قيمة $x$', 'auto')).toBe('rtl');
+      expect(resolveMathTextDirection('$ABCD$ مستطيل\u061C', 'auto')).toBe('rtl');
+      expect(resolveMathTextDirection(singleLineEnglishWithAlm, 'rtl')).toBe('rtl');
+      expect(resolveMathTextDirection('\u061Cأوجد قيمة $x$', 'ltr')).toBe('ltr');
+      expect(isPureLatex('x^2 + 1\u061C')).toBeTrue();
+      expect(isPureLatex('\u061C\\frac{1}{2}')).toBeTrue();
+
+      const rtlWrapper = document.createElement('div');
+      rtlWrapper.setAttribute('dir', 'rtl');
+      rtlWrapper.style.width = '360px';
+      rtlWrapper.style.fontFamily = 'sans-serif';
+      rtlWrapper.style.fontSize = '12px';
+      document.body.appendChild(rtlWrapper);
+
+      try {
+        rtlWrapper.appendChild(fixture.nativeElement);
+        const el: HTMLElement = fixture.nativeElement;
+
+        // 1. Single-line inline English with U+061C inside a dir="rtl" ancestor
+        fixture.componentRef.setInput('block', false);
+        fixture.componentRef.setInput('text', singleLineEnglishWithAlm);
+        fixture.detectChanges();
+
+        expect(component.resolvedDir()).toBe('ltr');
+        const hostEl = el.querySelector('.math-formula-host') as HTMLElement;
+        expect(hostEl.getAttribute('dir')).toBe('ltr');
+        expect(getComputedStyle(hostEl).direction).toBe('ltr');
+        expect(el.querySelectorAll('.katex-error').length).toBe(0);
+
+        const singleClone = el.cloneNode(true) as HTMLElement;
+        singleClone.querySelectorAll('.katex-mathml').forEach((n) => n.remove());
+        expect(/[\u202A-\u202E\u2066-\u2069\u200E\u200F\u061C\uFEFF]/.test(singleClone.textContent || '')).toBeFalse();
+
+        const singlePlain = el.querySelector('.math-plain-text') as HTMLElement;
+        const singleMath = el.querySelector('.math-katex-token') as HTMLElement;
+        expect(singlePlain.getBoundingClientRect().left).toBeLessThan(
+          singleMath.getBoundingClientRect().left
+        );
+
+        // 2. Single-line block English with U+061C inside a dir="rtl" ancestor
+        fixture.componentRef.setInput('block', true);
+        fixture.detectChanges();
+
+        expect(component.resolvedDir()).toBe('ltr');
+        expect(hostEl.getAttribute('dir')).toBe('ltr');
+        const singleBlockLines = Array.from(el.querySelectorAll('.math-formula-line')) as HTMLElement[];
+        expect(singleBlockLines.length).toBe(1);
+        expect(singleBlockLines[0].getAttribute('dir')).toBe('ltr');
+        expect(getComputedStyle(singleBlockLines[0]).direction).toBe('ltr');
+        expect(getComputedStyle(singleBlockLines[0]).textAlign).toBe('left');
+
+        // 3. Multiline English with U+061C + pure-math line (fallbackDir regression)
+        fixture.componentRef.setInput('text', multilineEnglishWithAlmAndPureMath);
+        fixture.componentRef.setInput('block', true);
+        fixture.detectChanges();
+
+        expect(component.resolvedDir()).toBe('ltr');
+        expect(hostEl.getAttribute('dir')).toBe('ltr');
+        expect(el.querySelectorAll('.katex-error').length).toBe(0);
+
+        const multiLines = Array.from(el.querySelectorAll('.math-formula-line')) as HTMLElement[];
+        expect(multiLines.length).toBe(3);
+        for (const line of multiLines) {
+          expect(line.getAttribute('dir')).toBe('ltr');
+          const cs = getComputedStyle(line);
+          expect(cs.direction).toBe('ltr');
+          expect(cs.textAlign).toBe('left');
+        }
+
+        // Pure-math middle line must sit on the LEFT half of the 360px RTL container, not right-aligned
+        const pureMathLineRect = multiLines[1].getBoundingClientRect();
+        const pureMathToken = multiLines[1].querySelector('.math-katex-token') as HTMLElement;
+        expect(pureMathToken).toBeTruthy();
+        expect(pureMathToken.getBoundingClientRect().left).toBeLessThan(
+          pureMathLineRect.left + pureMathLineRect.width / 2
+        );
+
+        const multiClone = el.cloneNode(true) as HTMLElement;
+        multiClone.querySelectorAll('.katex-mathml').forEach((n) => n.remove());
+        expect(/[\u202A-\u202E\u2066-\u2069\u200E\u200F\u061C\uFEFF]/.test(multiClone.textContent || '')).toBeFalse();
+      } finally {
+        rtlWrapper.remove();
+      }
+    });
+
+    it('should exhaustively strip all 13 Unicode bidi controls across helpers and preserve LTR for plain English, display $$...$$, numbered, and blank lines with U+061C', () => {
+      const allBidiControls = [
+        '\u202A', '\u202B', '\u202C', '\u202D', '\u202E',
+        '\u2066', '\u2067', '\u2068', '\u2069',
+        '\u200E', '\u200F', '\u061C', '\uFEFF'
+      ];
+
+      for (const ch of allBidiControls) {
+        expect(resolveMathTextDirection(`Find ${ch}the value`, 'auto')).toBe('ltr');
+        expect(resolveMathTextDirection(ch, 'auto')).toBe('ltr');
+        expect(isPureLatex(`${ch}x^2 + 1${ch}`)).toBeTrue();
+        expect(normalizeForKaTeX(`${ch}x^2 + 1${ch}`)).toBe('x^2 + 1');
+        expect(sanitizeLatexTextWrappers(`$5 \\text{${ch}cm}$`)).toBe('$5 \\text{cm}$');
+      }
+
+      const rtlWrapper = document.createElement('div');
+      rtlWrapper.setAttribute('dir', 'rtl');
+      rtlWrapper.style.width = '360px';
+      rtlWrapper.style.fontFamily = 'sans-serif';
+      rtlWrapper.style.fontSize = '12px';
+      document.body.appendChild(rtlWrapper);
+
+      try {
+        rtlWrapper.appendChild(fixture.nativeElement);
+        const el: HTMLElement = fixture.nativeElement;
+
+        // 1. Single-line pure plain English (no math tokens) with U+061C
+        fixture.componentRef.setInput('block', false);
+        fixture.componentRef.setInput('text', 'Therefore, the answer is 0.\u061C');
+        fixture.detectChanges();
+
+        expect(component.resolvedDir()).toBe('ltr');
+        const hostEl = el.querySelector('.math-formula-host') as HTMLElement;
+        expect(hostEl.getAttribute('dir')).toBe('ltr');
+        expect(getComputedStyle(hostEl).direction).toBe('ltr');
+        expect(hostEl.textContent).toBe('Therefore, the answer is 0.');
+
+        // 2. Multiline English with U+061C + display $$...$$ + numbered punctuation line + empty blank line
+        const complexMultiline =
+          'Solve \u061Cthe equation:\n' +
+          '$$x^2 - 4 = 0$$\n' +
+          '\n' +
+          '1) $x = 2$\n' +
+          '2) $x = -2$';
+        fixture.componentRef.setInput('block', true);
+        fixture.componentRef.setInput('text', complexMultiline);
+        fixture.detectChanges();
+
+        expect(component.resolvedDir()).toBe('ltr');
+        expect(el.querySelectorAll('.katex-error').length).toBe(0);
+
+        const lines = Array.from(el.querySelectorAll('.math-formula-line')) as HTMLElement[];
+        expect(lines.length).toBe(5);
+        for (const line of lines) {
+          expect(line.getAttribute('dir')).toBe('ltr');
+          const cs = getComputedStyle(line);
+          expect(cs.direction).toBe('ltr');
+          expect(cs.textAlign).toBe('left');
+        }
+        expect(lines[1].querySelector('.math-katex-token--block')).toBeTruthy();
+        expect(lines[2].classList.contains('math-formula-line--empty')).toBeTrue();
+
+        // Numbered line "1) $x = 2$" must flow LTR on the left half (1) strictly left of $x = 2$)
+        const line3Plain = lines[3].querySelector('.math-plain-text') as HTMLElement;
+        const line3Math = lines[3].querySelector('.math-katex-token') as HTMLElement;
+        const line3Rect = lines[3].getBoundingClientRect();
+        expect(line3Plain.getBoundingClientRect().left).toBeLessThan(
+          line3Math.getBoundingClientRect().left
+        );
+        expect(line3Math.getBoundingClientRect().left).toBeLessThan(
+          line3Rect.left + line3Rect.width / 2
+        );
+
+        // 3. Genuine Arabic multiline with U+061C + pure-math line must STILL resolve RTL
+        fixture.componentRef.setInput('text', 'الخطوة الأولى:\u061C\n$x^2 - 4 = 0$\nإذن $x = 2$.');
+        fixture.detectChanges();
+
+        expect(component.resolvedDir()).toBe('rtl');
+        const arLines = Array.from(el.querySelectorAll('.math-formula-line')) as HTMLElement[];
+        expect(arLines.length).toBe(3);
+        expect(arLines.every((l) => l.getAttribute('dir') === 'rtl')).toBeTrue();
+        expect(arLines[1].querySelector('.math-katex-wrap')?.getAttribute('dir')).toBe('ltr');
+      } finally {
+        rtlWrapper.remove();
       }
     });
   });

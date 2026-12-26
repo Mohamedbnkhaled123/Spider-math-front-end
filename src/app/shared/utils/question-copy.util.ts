@@ -1,4 +1,5 @@
 import { parseMathTokens } from '../components/math-formula/math-formula.models';
+import { stripUnicodeBidiControls } from '../components/math-formula/math-formula-sanitizer.util';
 import { escapeHtml } from './escape-html.util';
 import { toVisualMath } from '../components/math-virtual-keyboard/math-virtual-keyboard.models';
 import { cleanOptionText, getMcqOptionLabel } from './option-formatter.util';
@@ -129,12 +130,12 @@ export function formatQuestionAndOptionsForExternalCopy(question: ICopyableQuest
  * strictly excluding correct answers, accepted answers, explanations, and solution links.
  */
 export function formatQuestionAndOptionsRawPayload(question: ICopyableQuestion): string {
-  const rawText = (question.textAr || '').trim();
+  const rawText = stripUnicodeBidiControls(question.textAr || '').trim();
 
   if (question.type === 'MCQ' && Array.isArray(question.options)) {
     const optionLines = question.options
       .map((opt, idx) => {
-        const cleaned = cleanOptionText(opt);
+        const cleaned = cleanOptionText(stripUnicodeBidiControls(opt || ''));
         if (!cleaned) return '';
         return `${getMcqOptionLabel(idx)} ${cleaned}`;
       })
@@ -236,7 +237,7 @@ export function serializeSelectionRangeWithMathTokens(
     if (node.nodeType === Node.TEXT_NODE) {
       let txt = (node.textContent || '')
         .replace(/\u00A0/g, ' ')
-        .replace(/[\u200B\uFEFF]/g, '');
+        .replace(/[\u200B\uFEFF\u202A-\u202E\u2066-\u2069\u200E\u200F\u061C]/g, '');
 
       if (!insidePlainMathText) {
         if (!txt.trim()) {
@@ -285,7 +286,7 @@ export function serializeSelectionRangeWithMathTokens(
     }
 
     const isPlainMath = insidePlainMathText || el.classList.contains('math-plain-text');
-    const isBlock = BLOCK_TAGS.has(tag);
+    const isBlock = BLOCK_TAGS.has(tag) || el.classList.contains('math-formula-line');
     const isFlexGapContainer =
       el.classList.contains('flex') ||
       el.classList.contains('inline-flex') ||

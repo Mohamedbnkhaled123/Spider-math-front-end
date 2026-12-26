@@ -207,7 +207,7 @@
         </div>
 
         <div class="text-xs text-text-primary leading-relaxed">
-          <app-math-formula [text]="q.textAr" />
+          <app-math-formula [text]="q.textAr" [block]="true" />
         </div>
 
         @if (q.questionImageUrl; as qImgUrl) {
@@ -282,7 +282,7 @@
               {{ langService.isArabic() ? 'الحل النموذجي بالخطوات:' : 'Step-by-Step Model Answer:' }}
             </span>
             <div class="text-text-secondary leading-relaxed whitespace-pre-line">
-              <app-math-formula [text]="q.explanationAr" />
+              <app-math-formula [text]="q.explanationAr" [block]="true" />
             </div>
           </div>
         }

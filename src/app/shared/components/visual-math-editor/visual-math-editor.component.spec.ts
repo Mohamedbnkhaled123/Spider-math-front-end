@@ -394,4 +394,71 @@ describe('VisualMathEditorComponent', () => {
       expect(reloadedText).not.toContain('text{');
     }
   });
+
+  it('should keep English inputs and plain-text pastes with U+061C/U+202E strictly LTR and strip bidi controls across DOM, atoms, and serialization', () => {
+    const bidiRe = /[\u202A-\u202E\u2066-\u2069\u200E\u200F\u061C\uFEFF]/;
+    const surface = fixture.nativeElement.querySelector('[data-testid="visual-math-editor"]') as HTMLElement;
+
+    // 1. Bidi-control-only input stays dir="auto" (empty editor)
+    fixture.componentRef.setInput('value', '\u061C\u202E');
+    fixture.detectChanges();
+    expect(component.resolvedDir()).toBe('auto');
+    expect(surface.getAttribute('dir')).toBe('auto');
+
+    // 2. English with U+061C + U+202E resolves strictly dir="ltr" with zero bidi chars
+    fixture.componentRef.setInput('value', 'Find \u061Cthe value of $\\frac{x}{2} = 4$\u202E');
+    fixture.detectChanges();
+    expect(component.resolvedDir()).toBe('ltr');
+    expect(surface.getAttribute('dir')).toBe('ltr');
+    expect(bidiRe.test(surface.textContent || '')).toBeFalse();
+    expect(bidiRe.test(component.getRawValue())).toBeFalse();
+
+    // 3. Plain-text paste (no math tokens/symbols) containing RLO U+202E and ALM U+061C must NOT leave live bidi controls in DOM
+    component.clear();
+    fixture.detectChanges();
+
+    let emitted = '';
+    component.valueChange.subscribe((v) => (emitted = v));
+
+    const pasteEvent = new Event('paste', { bubbles: true, cancelable: true }) as unknown as ClipboardEvent;
+    Object.defineProperty(pasteEvent, 'clipboardData', {
+      value: {
+        getData: (type: string) =>
+          type === 'text/plain'
+            ? 'Step 2: \u202ESince one factor equals 0, the entire product equals 0.\u061C'
+            : ''
+      }
+    });
+    surface.dispatchEvent(pasteEvent);
+    fixture.detectChanges();
+
+    expect(component.resolvedDir()).toBe('ltr');
+    expect(surface.getAttribute('dir')).toBe('ltr');
+    expect(bidiRe.test(surface.textContent || '')).toBeFalse();
+    expect(bidiRe.test(emitted)).toBeFalse();
+    expect(surface.textContent).toBe(
+      'Step 2: Since one factor equals 0, the entire product equals 0.'
+    );
+
+    // 4. insertTextOrSymbol, insertMathAtom, and updateAtomLatex must strip bidi controls too
+    component.clear();
+    fixture.detectChanges();
+    component.insertTextOrSymbol('Result: \u061C\u202E');
+    component.insertMathAtom('\u202Ex^2 + 1\u061C');
+    fixture.detectChanges();
+
+    const atomEl = surface.querySelector('.vme-math-atom') as HTMLElement;
+    expect(atomEl).toBeTruthy();
+    expect(bidiRe.test(surface.textContent || '')).toBeFalse();
+    expect(bidiRe.test(component.getRawValue())).toBeFalse();
+
+    const atomId = atomEl.getAttribute('data-atom-id')!;
+    component.updateAtomLatex(atomId, '\u061C\\frac{3}{5}\u202E');
+    fixture.detectChanges();
+
+    expect(bidiRe.test(surface.textContent || '')).toBeFalse();
+    expect(bidiRe.test(component.getRawValue())).toBeFalse();
+    expect(component.getRawValue()).toContain('\\frac{3}{5}');
+    expect(component.resolvedDir()).toBe('ltr');
+  });
 });

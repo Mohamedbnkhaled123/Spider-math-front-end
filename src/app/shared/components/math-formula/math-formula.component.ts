@@ -23,6 +23,11 @@ import {
 } from '../../utils/question-copy.util';
 import { escapeHtml } from '../../utils/escape-html.util';
 
+export interface ISafeMathLine {
+  dir: 'rtl' | 'ltr';
+  tokens: ISafeMathToken[];
+}
+
 /**
  * Spider Math Educational Platform (v2.2)
  * Phase 1: Universal Mathematical Rendering Engine (KaTeX)
@@ -37,7 +42,10 @@ import { escapeHtml } from '../../utils/escape-html.util';
   imports: [CommonModule],
   templateUrl: './math-formula.component.html',
   styleUrl: './math-formula.component.scss',
-  changeDetection: ChangeDetectionStrategy.OnPush
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    '[class.math-formula-block-host]': 'isBlockLayout()'
+  }
 })
 export class MathFormulaComponent {
   private readonly sanitizer = inject(DomSanitizer);
@@ -45,8 +53,59 @@ export class MathFormulaComponent {
   // Inputs
   readonly text = input<string>('');
   readonly inline = input<boolean>(true);
+  readonly block = input<boolean>(false);
   readonly dir = input<'auto' | 'ltr' | 'rtl'>('auto');
   readonly resolvedDir = computed(() => resolveMathTextDirection(this.text(), this.dir()));
+
+  readonly hasMultilineContent = computed(() =>
+    this.safeTokens().some((token) => token.type === 'TEXT' && token.raw.includes('\n'))
+  );
+
+  readonly isBlockLayout = computed(() => this.block() || this.hasMultilineContent());
+
+  readonly safeLines = computed<ISafeMathLine[]>(() => {
+    const tokens = this.safeTokens();
+    if (!tokens.length) return [];
+
+    const rawLines: ISafeMathToken[][] = [[]];
+    for (const token of tokens) {
+      if (token.type !== 'TEXT' || !token.raw.includes('\n')) {
+        rawLines[rawLines.length - 1].push(token);
+        continue;
+      }
+      const parts = token.raw.split('\n');
+      for (let i = 0; i < parts.length; i++) {
+        if (i > 0) {
+          rawLines.push([]);
+        }
+        if (parts[i]) {
+          rawLines[rawLines.length - 1].push({ type: 'TEXT', raw: parts[i] });
+        }
+      }
+    }
+
+    const requestedDir = this.dir();
+    const fallbackDir = this.resolvedDir();
+    return rawLines.map((lineTokens) => {
+      if (requestedDir === 'rtl' || requestedDir === 'ltr') {
+        return { dir: requestedDir, tokens: lineTokens };
+      }
+      const plainLineText = lineTokens
+        .filter((t) => t.type === 'TEXT')
+        .map((t) => t.raw)
+        .join('');
+      let lineDir: 'rtl' | 'ltr' = fallbackDir;
+      if (/[\u0600-\u06FF]/.test(plainLineText)) {
+        lineDir = 'rtl';
+      } else if (/[a-zA-Z]/.test(plainLineText)) {
+        lineDir = 'ltr';
+      }
+      return {
+        dir: lineDir,
+        tokens: lineTokens
+      };
+    });
+  });
 
   constructor() {
     effect(() => {

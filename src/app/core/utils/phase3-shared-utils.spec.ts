@@ -38,6 +38,7 @@ import {
   playGentleCelebrationChimeSfx,
   playNotificationChimeSfx
 } from './web-audio-sfx.util';
+import { hasArabicChars, sanitizeEnglishText } from './bilingual-display.util';
 
 describe('Phase 3 Core Shared Utilities (Requirement & Contract Verification)', () => {
   describe('unit-pricing.util', () => {
@@ -499,6 +500,24 @@ describe('Phase 3 Core Shared Utilities (Requirement & Contract Verification)', 
       } finally {
         (window as any).AudioContext = originalAudioCtx;
       }
+    });
+  });
+
+  describe('bilingual-display.util', () => {
+    it('should not misclassify pure-English text containing invisible ALM (U+061C) or bidi controls as Arabic', () => {
+      expect(hasArabicChars('Quadratic Equations\u061C')).toBeFalse();
+      expect(hasArabicChars('\u061C\u202E\u200F\uFEFF')).toBeFalse();
+      expect(hasArabicChars('المعادلات التربيعية')).toBeTrue();
+      expect(hasArabicChars('\u061Cالمعادلات')).toBeTrue();
+      expect(
+        sanitizeEnglishText('Quadratic Equations\u061C\u202E', 'المعادلات التربيعية', 'Lesson')
+      ).toBe('Quadratic Equations');
+      expect(
+        sanitizeEnglishText('المعادلات التربيعية', 'Pure English\u061C', 'Lesson')
+      ).toBe('Pure English');
+      expect(
+        sanitizeEnglishText('\u061Cالمعادلات التربيعية', 'المعادلات', 'Lesson')
+      ).toBe('Lesson');
     });
   });
 });

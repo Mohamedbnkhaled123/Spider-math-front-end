@@ -5,7 +5,8 @@ import {
 } from './math-formula-braces.util';
 import {
   containsArabicProse,
-  sanitizeRawMathInput
+  sanitizeRawMathInput,
+  stripUnicodeBidiControls
 } from './math-formula-sanitizer.util';
 import { toVisualMath } from '../math-virtual-keyboard/math-visual-converter.util';
 
@@ -94,7 +95,7 @@ export function sanitizeKatexRenderedHtml(rendered: string): string {
  * such as \frac{1}{2}, \sqrt{x}, single math variables (x, y, z), or pure algebraic notations.
  */
 export function isPureLatex(text: string): boolean {
-  const trimmed = text.trim();
+  const trimmed = stripUnicodeBidiControls(text || '').trim();
   if (!trimmed) return false;
   // Never treat natural English prose sentences containing an embedded formula (e.g.
   // "Central angle of a sector with area \frac{1}{2} of the circle is ....") as pure math mode.
@@ -157,7 +158,9 @@ const UNICODE_TO_ASCII_SUB: Record<string, string> = {
  */
 export function normalizeForKaTeX(mathStr: string): string {
   if (!mathStr) return '';
-  const normalized = mathStr
+  const cleaned = stripUnicodeBidiControls(mathStr);
+  if (!cleaned) return '';
+  const normalized = cleaned
     .replace(/\\n(?![a-zA-Z])/g, ' ')
     .replace(/\\r(?![a-zA-Z])/g, ' ')
     .replace(/\\newline\b/g, ' ')
@@ -342,6 +345,8 @@ export function getMathModeAtCursor(text: string, cursorPos: number): MathMode {
  * Resolves the base text direction deterministically so Arabic questions starting
  * with Latin variables or LaTeX expressions (e.g. "$ABCD$ مستطيل...") remain RTL
  * instead of being flipped to LTR by browser dir="auto" first-strong-character rules.
+ * Strips invisible Unicode bidi control characters first (especially ALM U+061C, which
+ * falls inside [\u0600-\u06FF]) so pure-English text containing U+061C stays LTR.
  */
 export function resolveMathTextDirection(
   text: string | null | undefined,
@@ -350,7 +355,8 @@ export function resolveMathTextDirection(
   if (requestedDir === 'rtl' || requestedDir === 'ltr') {
     return requestedDir;
   }
-  return /[\u0600-\u06FF]/.test(text || '') ? 'rtl' : 'ltr';
+  const cleaned = stripUnicodeBidiControls(text || '');
+  return /[\u0600-\u06FF]/.test(cleaned) ? 'rtl' : 'ltr';
 }
 
 /**

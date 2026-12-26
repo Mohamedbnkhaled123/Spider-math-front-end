@@ -21,6 +21,7 @@ import {
   parseMathTokens,
   resolveMathTextDirection
 } from '../math-formula/math-formula.models';
+import { stripUnicodeBidiControls } from '../math-formula/math-formula-sanitizer.util';
 import { extractSpiderMathPayloadFromHtml } from '../../utils/question-copy.util';
 import {
   decomposeMathExpression,
@@ -80,7 +81,7 @@ export class VisualMathEditorComponent implements IVisualMathEditorTarget {
 
   readonly resolvedDir = computed<'auto' | 'rtl' | 'ltr'>(() => {
     const raw = this.liveRawText() || this.value() || '';
-    return raw.trim() ? resolveMathTextDirection(raw, 'auto') : 'auto';
+    return stripUnicodeBidiControls(raw).trim() ? resolveMathTextDirection(raw, 'auto') : 'auto';
   });
 
   get isConnected(): boolean {
@@ -238,7 +239,7 @@ export class VisualMathEditorComponent implements IVisualMathEditorTarget {
     const rawPaste = event.clipboardData?.getData('text/plain') || '';
     const htmlPaste = event.clipboardData?.getData('text/html') || '';
     const spiderPayload = extractSpiderMathPayloadFromHtml(htmlPaste);
-    const rawEffective = spiderPayload ?? rawPaste;
+    const rawEffective = stripUnicodeBidiControls(spiderPayload ?? rawPaste);
     if (!rawEffective) return;
     const surface = this.surfaceEl()?.nativeElement;
     if (!surface) return;
@@ -355,8 +356,9 @@ export class VisualMathEditorComponent implements IVisualMathEditorTarget {
   }
 
   insertTextOrSymbol(content: string, cursorOffset = 0): void {
-    if (!content) return;
-    const cleanVisual = toVisualMath(content);
+    const sanitizedContent = stripUnicodeBidiControls(content);
+    if (!sanitizedContent) return;
+    const cleanVisual = toVisualMath(sanitizedContent);
     const textNode = document.createTextNode(cleanVisual);
     this.insertDomNodeAtCursor(textNode);
     if (cursorOffset < 0 && cleanVisual.length > 0) {
@@ -390,7 +392,12 @@ export class VisualMathEditorComponent implements IVisualMathEditorTarget {
       `.vme-math-atom[data-atom-id="${atomId}"]`
     ) as HTMLElement | null;
     if (!atomEl) return;
-    const cleanLatex = (latex || '').trim().replace(/^\$\$|\$\$$/g, '').replace(/^\$|\$$/g, '').replace(/\\?\$/g, '').trim();
+    const cleanLatex = stripUnicodeBidiControls(latex || '')
+      .trim()
+      .replace(/^\$\$|\$\$$/g, '')
+      .replace(/^\$|\$$/g, '')
+      .replace(/\\?\$/g, '')
+      .trim();
     this.atomLatexMap.set(atomId, cleanLatex);
     atomEl.innerHTML = renderAtomKatexHtml(cleanLatex);
     this.emitFromDom();

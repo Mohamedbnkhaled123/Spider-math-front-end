@@ -4,6 +4,11 @@
   min-width: 0;
 }
 
+:host.math-formula-block-host {
+  display: block;
+  width: 100%;
+}
+
 :host ::ng-deep .katex {
   line-height: 1.2 !important;
   box-sizing: content-box;
@@ -32,6 +37,42 @@
   vertical-align: baseline;
   line-height: inherit;
   overflow-wrap: break-word;
+  unicode-bidi: isolate;
+
+  &[dir='ltr'] {
+    direction: ltr;
+    text-align: left;
+  }
+
+  &[dir='rtl'] {
+    direction: rtl;
+    text-align: right;
+  }
+
+  &--block {
+    display: block;
+    width: 100%;
+  }
+}
+
+.math-formula-line {
+  display: block;
+  width: 100%;
+  unicode-bidi: isolate;
+
+  &[dir='ltr'] {
+    direction: ltr;
+    text-align: left;
+  }
+
+  &[dir='rtl'] {
+    direction: rtl;
+    text-align: right;
+  }
+
+  &--empty {
+    min-height: 0.75em;
+  }
 }
 
 .math-plain-text {

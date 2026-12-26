@@ -1,9 +1,24 @@
+import { containsEnglishProse } from './math-formula-braces.util';
+
 /**
  * Pre-tokenization healer that eliminates raw LaTeX artifacts (`$`, `\text{...}`,
- * `text{...}`, unclosed braces, JSON control-char escapes, and orphan/multiline `$`)
- * before `parseMathTokens` runs, so neither `<app-math-formula>` nor
- * `<app-visual-math-editor>` ever exposes raw LaTeX syntax to teachers or students.
+ * `text{...}`, unclosed braces, JSON control-char escapes, Unicode bidi overrides,
+ * and orphan/multiline `$`) before `parseMathTokens` runs, so neither `<app-math-formula>`
+ * nor `<app-visual-math-editor>` ever exposes raw LaTeX syntax or reversed text.
  */
+
+const UNICODE_BIDI_CONTROL_RE = /[\u202A-\u202E\u2066-\u2069\u200E\u200F\u061C\uFEFF]/g;
+
+/**
+ * Strips Unicode directional override/embedding/isolate/mark characters
+ * (RLO U+202E, LRO U+202D, RLE U+202B, LRE U+202A, PDF U+202C, LRI..PDI U+2066..U+2069,
+ * LRM U+200E, RLM U+200F, ALM U+061C, BOM U+FEFF) so hidden RLO characters saved in DB
+ * or emitted by AI models can never render English step-by-step solutions backwards.
+ */
+export function stripUnicodeBidiControls(input: string): string {
+  if (!input) return '';
+  return input.replace(UNICODE_BIDI_CONTROL_RE, '');
+}
 
 const TEXT_WRAPPER_CMD_NAMES =
   'text|textrm|textbf|textit|texttt|textsf|textnormal|textup|textmd|textsl|textsc|mbox|hbox';
@@ -94,9 +109,11 @@ export function recoverCorruptedLatexControlChars(input: string): string {
  */
 export function sanitizeLatexTextWrappers(input: string): string {
   if (!input) return '';
+  const cleanedInput = stripUnicodeBidiControls(input);
+  if (!cleanedInput) return '';
 
   const envPlaceholders: string[] = [];
-  let working = input.replace(
+  let working = cleanedInput.replace(
     /\\begin\{([a-zA-Z]+\*?)\}[\s\S]*?\\end\{\1\}/g,
     (envBlock) => {
       const cleanedEnv = envBlock.replace(
@@ -224,10 +241,7 @@ function healInlineDollarsOnLine(line: string): string {
     (_m, inner: string) => `$${inner}$`
   );
 
-  // 2. Fix unescaped opening `$` paired with accidentally-escaped closing `\$` (e.g. `$x + 5\$` -> `$x + 5$`)
-  s = s.replace(/(?<!\\)\$(?!\$)([^$\n]+?)\\\$/g, (_m, inner: string) => `$${inner.trim()}$`);
-
-  // 3. Protect valid currency `\$50` (`\$` followed by digits) and `$$...$$` display blocks on this line
+  // 2. Protect valid currency `\$50` (`\$` followed by digits) and `$$...$$` display blocks BEFORE fixing `$...\$`
   const protectedChunks: string[] = [];
   const protect = (chunk: string): string => {
     const key = `\uFDD2D_${protectedChunks.length}\uFDD2`;
@@ -237,9 +251,12 @@ function healInlineDollarsOnLine(line: string): string {
 
   s = s.replace(/\\\$(?=\d)/g, () => protect('\\$'));
   s = s.replace(/(?<!\\)\$\$([\s\S]+?)(?<!\\)\$\$/g, (m) => protect(m));
-  // Drop empty `$$`
+
+  // 3. Fix unescaped opening `$` paired with accidentally-escaped closing `\$` (e.g. `$x + 5\$` -> `$x + 5$`)
+  s = s.replace(/(?<!\\)\$(?!\$)([^$\n]+?)\\\$/g, (_m, inner: string) => `$${inner.trim()}$`);
+
+  // Drop empty `$$` and stray non-currency `\$`
   s = s.replace(/(?<!\\)\$\$/g, '');
-  // Drop stray non-currency `\$`
   s = s.replace(/\\\$/g, '');
 
   // 4. Count remaining unescaped single `$` positions on this line
@@ -279,15 +296,60 @@ function healInlineDollarsOnLine(line: string): string {
   return s;
 }
 
+function countUnescapedSingleDollars(segment: string): number {
+  const cleaned = segment
+    .replace(/\\\$(?=\d)/g, '')
+    .replace(/(?<!\\)\$\$/g, '')
+    .replace(/\\\$/g, '');
+  let count = 0;
+  for (let i = 0; i < cleaned.length; i++) {
+    if (cleaned[i] === '$') count += 1;
+  }
+  return count;
+}
+
+/**
+ * Collapses legitimate multiline inline `$...$` pure-math expressions (e.g. a wrapped
+ * long product `$(1+i)(1+i^2)...\n\dots (1+i^{100})$`) onto a single line before per-line
+ * orphan `$` healing, while refusing to merge prose lines or steal an opening `$` on the next line.
+ */
+function healMultilineInlineMathDollars(input: string): string {
+  if (!input.includes('$') || !input.includes('\n')) return input;
+  return input.replace(
+    /(?<!\\)\$(?!\$)([^$]+?)(?<!\\)\$/g,
+    (full: string, inner: string, offset: number, source: string) => {
+      if (!inner.includes('\n')) return full;
+      const lines = inner.split('\n');
+      if (lines.length - 1 > 3) return full;
+      if (!lines[0]?.trim() || !lines[lines.length - 1]?.trim()) return full;
+      if (containsArabicProse(inner) || containsEnglishProse(inner)) return full;
+
+      const afterEndIdx = offset + full.length;
+      const nextNewlineIdx = source.indexOf('\n', afterEndIdx);
+      const restOfClosingLine =
+        nextNewlineIdx === -1 ? source.slice(afterEndIdx) : source.slice(afterEndIdx, nextNewlineIdx);
+      if (countUnescapedSingleDollars(restOfClosingLine) % 2 === 1) return full;
+
+      const collapsed = inner.replace(/\s*\n\s*/g, ' ').trim();
+      if (!collapsed || !/[\\^_{}=+\-*/<>()0-9]/.test(collapsed)) return full;
+      return `$${collapsed}$`;
+    }
+  );
+}
+
 /**
  * Full pre-tokenization cleaner for `parseMathTokens`.
  */
 export function sanitizeRawMathInput(input: string): string {
   if (!input) return '';
 
-  let s = recoverCorruptedLatexControlChars(input)
+  let s = recoverCorruptedLatexControlChars(stripUnicodeBidiControls(input))
     .replace(
-      /\$?\s*(?:\\?dots|\\?ldots|\\?cdots)(?:\s*(?:\\?dots|\\?ldots|\\?cdots))+\s*\\?\$?/gi,
+      /(?<!\\)\$(?!\$)\s*(?:\\?dots|\\?ldots|\\?cdots)(?:\s*(?:\\?dots|\\?ldots|\\?cdots))+\s*\\?\$/gi,
+      '......'
+    )
+    .replace(
+      /(?:\\?dots|\\?ldots|\\?cdots)(?:\s*(?:\\?dots|\\?ldots|\\?cdots))+/gi,
       '......'
     )
     .replace(/\\n(?![a-zA-Z])/g, '\n')
@@ -304,6 +366,8 @@ export function sanitizeRawMathInput(input: string): string {
       return key;
     }
   );
+
+  s = healMultilineInlineMathDollars(s);
 
   s = s
     .split('\n')

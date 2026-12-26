@@ -208,7 +208,7 @@
 
         <!-- Question Text -->
         <div class="font-bold text-text-primary text-xs sm:text-sm min-w-0 break-words overflow-x-auto">
-          <app-math-formula [text]="q.textAr" />
+          <app-math-formula [text]="q.textAr" [block]="true" />
         </div>
 
         <!-- Optional Image -->
@@ -371,7 +371,7 @@
               <span>{{ langService.isArabic() ? 'التفسير والشرح النموذجي:' : 'Model Answer Explanation:' }}</span>
             </span>
             <div class="text-xs text-text-secondary leading-relaxed">
-              <app-math-formula [text]="q.explanationAr" />
+              <app-math-formula [text]="q.explanationAr" [block]="true" />
             </div>
           </div>
         }

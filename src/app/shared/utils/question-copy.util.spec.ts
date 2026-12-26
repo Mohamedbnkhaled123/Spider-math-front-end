@@ -176,5 +176,17 @@ describe('question-copy.util', () => {
       expect(res!.plainText).toBe('احسب x²\na: ½');
       expect(res!.rawText).toBe('احسب $x^2$\na: $\\frac{1}{2}$');
     });
+
+    it('should strip Unicode bidi control characters (RLO U+202E) in formatQuestionAndOptionsRawPayload', () => {
+      const rawPayload = formatQuestionAndOptionsRawPayload({
+        type: 'MCQ',
+        textAr: 'Step 1: \u202EFind $x$\u202C',
+        options: ['\u202E$1$', '\u200F$2$']
+      });
+      expect(/[\u202A-\u202E\u2066-\u2069\u200E\u200F\u061C\uFEFF]/.test(rawPayload)).toBeFalse();
+      expect(rawPayload).toContain('Step 1: Find $x$');
+      expect(rawPayload).toContain('$1$');
+      expect(rawPayload).toContain('$2$');
+    });
   });
 });

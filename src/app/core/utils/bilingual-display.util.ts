@@ -1,7 +1,9 @@
-const ARABIC_CHAR_REGEX = /[\u0600-\u06FF]/;
+const BIDI_CONTROL_REGEX = /[\u202A-\u202E\u2066-\u2069\u200E\u200F\u061C\uFEFF]/g;
+const ARABIC_CHAR_REGEX = /[\u0600-\u061B\u061D-\u06FF]/;
 
 /**
- * Returns true if the given string contains any Arabic letters or Arabic-Indic digits.
+ * Returns true if the given string contains any Arabic letters or Arabic-Indic digits
+ * (ignoring invisible Unicode bidi control characters such as ALM U+061C).
  */
 export function hasArabicChars(value?: string | null): boolean {
   return !!value && ARABIC_CHAR_REGEX.test(value);
@@ -15,11 +17,11 @@ export function sanitizeEnglishText(
   arVal?: string | null,
   fallback = ''
 ): string {
-  const trimmedEn = typeof enVal === 'string' ? enVal.trim() : '';
+  const trimmedEn = typeof enVal === 'string' ? enVal.replace(BIDI_CONTROL_REGEX, '').trim() : '';
   if (trimmedEn && !hasArabicChars(trimmedEn)) {
     return trimmedEn;
   }
-  const trimmedAr = typeof arVal === 'string' ? arVal.trim() : '';
+  const trimmedAr = typeof arVal === 'string' ? arVal.replace(BIDI_CONTROL_REGEX, '').trim() : '';
   if (trimmedAr && !hasArabicChars(trimmedAr)) {
     return trimmedAr;
   }

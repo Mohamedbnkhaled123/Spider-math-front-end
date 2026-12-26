@@ -63,4 +63,50 @@ describe('QuestionStemHighlighterComponent', () => {
     expect(mathEl.classList.contains('bidi-isolate')).toBeTrue();
     expect(mathEl.classList.contains('inline-block')).toBeTrue();
   });
+
+  it('should keep pure-English single-line and multiline stems with U+061C/U+202E strictly LTR in both inactive and active highlighter modes inside a dir="rtl" shell', () => {
+    const rtlWrapper = document.createElement('div');
+    rtlWrapper.setAttribute('dir', 'rtl');
+    rtlWrapper.style.width = '360px';
+    document.body.appendChild(rtlWrapper);
+
+    try {
+      rtlWrapper.appendChild(fixture.nativeElement);
+
+      const englishWithAlmAndRlo =
+        'Find \u061Cthe value of $2x - 5 = 9$\n\u202ETherefore,\u202C $x = 7$.\u061C';
+      fixture.componentRef.setInput('text', englishWithAlmAndRlo);
+      fixture.detectChanges();
+
+      const el = fixture.nativeElement as HTMLElement;
+      const heading = el.querySelector('[data-testid="exam-question-text"]') as HTMLElement;
+      expect(component.stemDir()).toBe('ltr');
+      expect(heading.getAttribute('dir')).toBe('ltr');
+      expect(getComputedStyle(heading).direction).toBe('ltr');
+
+      const inactiveClone = heading.cloneNode(true) as HTMLElement;
+      inactiveClone.querySelectorAll('.katex-mathml').forEach((n) => n.remove());
+      expect(/[\u202A-\u202E\u2066-\u2069\u200E\u200F\u061C\uFEFF]/.test(inactiveClone.textContent || '')).toBeFalse();
+
+      // Enable highlighter mode and verify tokenized words + math stay strictly LTR with zero bidi controls
+      const toggleBtn = el.querySelector('[data-testid="exam-highlighter-toggle-btn"]') as HTMLButtonElement;
+      toggleBtn.click();
+      fixture.detectChanges();
+
+      expect(component.stemDir()).toBe('ltr');
+      expect(heading.getAttribute('dir')).toBe('ltr');
+      const words = Array.from(el.querySelectorAll('[data-testid="exam-stem-word"]')) as HTMLElement[];
+      const maths = Array.from(el.querySelectorAll('[data-testid="exam-stem-math"]')) as HTMLElement[];
+      expect(words.length).toBeGreaterThanOrEqual(5);
+      expect(maths.length).toBe(2);
+      expect(words[0].textContent).toBe('Find');
+      expect(words[0].getBoundingClientRect().left).toBeLessThan(maths[0].getBoundingClientRect().left);
+
+      const activeClone = heading.cloneNode(true) as HTMLElement;
+      activeClone.querySelectorAll('.katex-mathml').forEach((n) => n.remove());
+      expect(/[\u202A-\u202E\u2066-\u2069\u200E\u200F\u061C\uFEFF]/.test(activeClone.textContent || '')).toBeFalse();
+    } finally {
+      rtlWrapper.remove();
+    }
+  });
 });

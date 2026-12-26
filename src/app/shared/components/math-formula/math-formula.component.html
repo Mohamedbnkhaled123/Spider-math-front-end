@@ -1,16 +1,46 @@
-<span class="math-formula-host" [attr.dir]="resolvedDir()" (copy)="onCopy($event)">
-  @for (token of safeTokens(); track $index) {
-    @if (token.type === 'TEXT') {
-      <span class="math-plain-text">{{ token.raw }}</span>
-    } @else {
+<span
+  class="math-formula-host"
+  [class.math-formula-host--block]="isBlockLayout()"
+  [attr.dir]="resolvedDir()"
+  (copy)="onCopy($event)"
+>
+  @if (isBlockLayout()) {
+    @for (line of safeLines(); track $index) {
       <span
-        class="math-katex-token"
-        [class.math-katex-token--block]="token.isBlock"
-        [class.math-katex-token--inline]="!token.isBlock"
-        [attr.data-raw-math]="token.raw"
-        [attr.data-math-type]="token.type"
-        [innerHTML]="token.safeHtml"
-      ></span>
+        class="math-formula-line"
+        [class.math-formula-line--empty]="line.tokens.length === 0"
+        [attr.dir]="line.dir"
+      >
+        @for (token of line.tokens; track $index) {
+          @if (token.type === 'TEXT') {
+            <span class="math-plain-text">{{ token.raw }}</span>
+          } @else {
+            <span
+              class="math-katex-token"
+              [class.math-katex-token--block]="token.isBlock"
+              [class.math-katex-token--inline]="!token.isBlock"
+              [attr.data-raw-math]="token.raw"
+              [attr.data-math-type]="token.type"
+              [innerHTML]="token.safeHtml"
+            ></span>
+          }
+        }
+      </span>
+    }
+  } @else {
+    @for (token of safeTokens(); track $index) {
+      @if (token.type === 'TEXT') {
+        <span class="math-plain-text">{{ token.raw }}</span>
+      } @else {
+        <span
+          class="math-katex-token"
+          [class.math-katex-token--block]="token.isBlock"
+          [class.math-katex-token--inline]="!token.isBlock"
+          [attr.data-raw-math]="token.raw"
+          [attr.data-math-type]="token.type"
+          [innerHTML]="token.safeHtml"
+        ></span>
+      }
     }
   }
 </span>

@@ -7,10 +7,13 @@ import {
   containsEnglishProse,
   escapeUnescapedSetBracesInLatex
 } from '../math-formula/math-formula-braces.util';
-import { containsArabicProse } from '../math-formula/math-formula-sanitizer.util';
+import {
+  containsArabicProse,
+  stripUnicodeBidiControls
+} from '../math-formula/math-formula-sanitizer.util';
 
 function stripOuterMathDelimiters(rawLatex: string): string {
-  return (rawLatex || '')
+  return stripUnicodeBidiControls(rawLatex || '')
     .trim()
     .replace(/^\$\$([\s\S]*)\$\$$/, '$1')
     .replace(/^\\\[([\s\S]*)\\\]$/, '$1')
@@ -101,7 +104,7 @@ function serializeNode(node: Node, atomLatexMap: Map<string, string>): string {
   if (node.nodeType === Node.TEXT_NODE) {
     return (node.textContent || '')
       .replace(/\u00A0/g, ' ')
-      .replace(/[\u200B\uFEFF]/g, '');
+      .replace(/[\u200B\uFEFF\u202A-\u202E\u2066-\u2069\u200E\u200F\u061C]/g, '');
   }
 
   if (node.nodeType !== Node.ELEMENT_NODE) return '';
@@ -111,7 +114,7 @@ function serializeNode(node: Node, atomLatexMap: Map<string, string>): string {
 
   if (el.classList.contains('vme-math-atom')) {
     const atomId = el.getAttribute('data-atom-id') || '';
-    return atomLatexMap.get(atomId) || '';
+    return stripUnicodeBidiControls(atomLatexMap.get(atomId) || '');
   }
 
   if (el.classList.contains('vme-math-run')) {
