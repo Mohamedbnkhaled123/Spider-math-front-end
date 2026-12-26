@@ -18,9 +18,10 @@ interface IScopedReloadEnvelope<T> {
 const VIEW_STORAGE_PREFIX = 'spider_ui_reload_view_v2:';
 const DRAFT_STORAGE_PREFIX = 'spider_ui_reload_draft_v2:';
 const RELOAD_HEARTBEAT_KEY = 'spider_ui_reload_heartbeat_v2';
-const RELOAD_STATE_MAX_AGE_MS = 10 * 60 * 1000;
-const RELOAD_FALLBACK_WINDOW_MS = 30_000;
+const RELOAD_STATE_MAX_AGE_MS = 30 * 60 * 1000;
+const RELOAD_FALLBACK_WINDOW_MS = 30 * 60 * 1000;
 const DEFAULT_DRAFT_DEBOUNCE_MS = 350;
+export const SPIDER_SPA_NAV_EVENT = 'spider:spa-nav';
 
 /**
  * Centralized, zero-jank reload state and debounced draft manager.
@@ -47,6 +48,17 @@ export class UiReloadStateService implements OnDestroy {
   private readonly handlePageUnload = (): void => {
     this.flushPendingDrafts();
     this.writeReloadHeartbeat();
+  };
+
+  private readonly handleVisibilityChange = (): void => {
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+      this.flushPendingDrafts();
+      this.writeReloadHeartbeat();
+    }
+  };
+
+  private readonly handleSpaNavEvent = (): void => {
+    this.markSpaNavigation();
   };
 
   constructor() {
@@ -230,6 +242,10 @@ export class UiReloadStateService implements OnDestroy {
     if (this.isUnloadBound && typeof window !== 'undefined') {
       window.removeEventListener('pagehide', this.handlePageUnload);
       window.removeEventListener('beforeunload', this.handlePageUnload);
+      window.removeEventListener(SPIDER_SPA_NAV_EVENT, this.handleSpaNavEvent);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', this.handleVisibilityChange);
+      }
       this.isUnloadBound = false;
     }
   }
@@ -240,6 +256,10 @@ export class UiReloadStateService implements OnDestroy {
     this.ngZone.runOutsideAngular(() => {
       window.addEventListener('pagehide', this.handlePageUnload);
       window.addEventListener('beforeunload', this.handlePageUnload);
+      window.addEventListener(SPIDER_SPA_NAV_EVENT, this.handleSpaNavEvent);
+      if (typeof document !== 'undefined') {
+        document.addEventListener('visibilitychange', this.handleVisibilityChange);
+      }
     });
   }
 

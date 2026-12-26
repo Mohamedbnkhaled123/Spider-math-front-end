@@ -204,15 +204,6 @@ export function bindStudentsNotificationFocus(
 
     if (req.focusDevices) {
       adminUiTrigger.consumeStudentFocus();
-      if (req.studentCode) {
-        host.activeCategory.set('ALL');
-        host.selectedCurriculumFilter.set('ALL');
-        host.selectedGulfCountryFilter.set('ALL');
-        host.selectedIntlDivisionFilter.set('ALL');
-        host.selectedGradeFilter.set('ALL');
-        host.currentPage.set(1);
-        host.searchQuery.set(req.studentCode);
-      }
       if (typeof document !== 'undefined') {
         setTimeout(() => {
           const queueEl = document.querySelector('[data-testid="device-approval-queue"]');
@@ -234,6 +225,13 @@ export function bindStudentsNotificationFocus(
 
     adminUiTrigger.consumeStudentFocus();
     const codeUpper = req.studentCode.toUpperCase();
+    const match = list.find((s) => (s.haCode || '').trim().toUpperCase() === codeUpper);
+    if (match) {
+      host.selectedStudentDetailsId.set(match.id);
+      return;
+    }
+
+    // Only populate directory search if the student could not be opened directly
     host.activeCategory.set('ALL');
     host.selectedCurriculumFilter.set('ALL');
     host.selectedGulfCountryFilter.set('ALL');
@@ -241,10 +239,5 @@ export function bindStudentsNotificationFocus(
     host.selectedGradeFilter.set('ALL');
     host.currentPage.set(1);
     host.searchQuery.set(req.studentCode);
-
-    const match = list.find((s) => (s.haCode || '').trim().toUpperCase() === codeUpper);
-    if (match) {
-      host.selectedStudentDetailsId.set(match.id);
-    }
   });
 }

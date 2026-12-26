@@ -832,5 +832,29 @@ describe('StudentsSubscriptionsDevicesComponent', () => {
       expect(deletedBatches).toEqual([['s_act_del'], ['p_del']]);
       expect(component.selectedStudentDetailsId()).toBeNull();
     });
+
+    it('opens a student details modal from notification deep-link without polluting searchQuery with their HA code', () => {
+      const rodina = buildStudent({ id: 's_rodina', name: 'رودينا محمد', haCode: 'HA1042' });
+      const other = buildStudent({ id: 's_other', name: 'سيف أحمد', haCode: 'HA1099' });
+      fixture.componentRef.setInput('studentsList', [rodina, other]);
+      fixture.detectChanges();
+
+      const trigger = TestBed.inject(AdminUiTriggerService);
+      trigger.requestStudentFocus('HA1042', false);
+      fixture.detectChanges();
+      httpTesting.match((r) => r.url.includes('/api/v1/admin/analytics/parent-notes/')).forEach((r) =>
+        r.flush({ success: true, data: { note: null } })
+      );
+
+      expect(component.selectedStudentDetailsId()).toBe('s_rodina');
+      expect(component.searchQuery()).toBe('');
+      expect(component.filteredStudents().length).toBe(2);
+
+      // Device queue focus should also leave students directory searchQuery untouched
+      component.selectedStudentDetailsId.set(null);
+      trigger.requestStudentFocus('HA1042', true);
+      fixture.detectChanges();
+      expect(component.searchQuery()).toBe('');
+    });
   });
 });

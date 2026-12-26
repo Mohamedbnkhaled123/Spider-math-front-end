@@ -6,6 +6,7 @@ import {
 import { ICurriculumTrack } from '@core/models';
 import { resolveAdminNotificationNavigation } from '../../core/utils/admin-notification-target.util';
 import { AdminUiTriggerService } from '../../core/services/admin-ui-trigger.service';
+import { SPIDER_SPA_NAV_EVENT } from '../../core/services/ui-reload-state.service';
 import {
   AdminTab,
   AssessmentAdminItem,
@@ -59,10 +60,36 @@ export function readPersistedAdminPrefs(): PersistedAdminShellPrefs {
   return prefs;
 }
 
+/**
+ * Removes one-time deep-link query params (`tab`, `student`) from the browser URL bar
+ * via `history.replaceState` so subsequent refreshes or mobile background tab reloads
+ * stay on the teacher's active tab instead of bouncing back to a previous student notification.
+ */
+export function clearAdminDeepLinkQueryParams(): void {
+  if (typeof window === 'undefined' || !window.location?.search) return;
+  try {
+    const params = new URLSearchParams(window.location.search);
+    if (!params.has('tab') && !params.has('student')) return;
+    params.delete('tab');
+    params.delete('student');
+    const remaining = params.toString();
+    const nextUrl = `${window.location.pathname}${remaining ? `?${remaining}` : ''}${window.location.hash || ''}`;
+    window.history?.replaceState?.(window.history.state, '', nextUrl);
+  } catch {}
+}
+
 export function persistAdminStorageKey(key: string, value: string): void {
   try {
     localStorage.setItem(key, value);
   } catch {}
+  if (key === 'spider_admin_active_tab') {
+    clearAdminDeepLinkQueryParams();
+    if (typeof window !== 'undefined') {
+      try {
+        window.dispatchEvent(new CustomEvent(SPIDER_SPA_NAV_EVENT));
+      } catch {}
+    }
+  }
 }
 
 export function mapAdminBatchedNotifications(
@@ -163,6 +190,11 @@ export function dispatchAdminQueryFocus(
   studentCode: string | null,
   focusDevices: boolean = false
 ): void {
+  try {
+    localStorage.setItem('spider_admin_active_tab', tab);
+  } catch {}
+  clearAdminDeepLinkQueryParams();
+
   if (tab === 'students' && (studentCode || focusDevices)) {
     trigger.requestStudentFocus(studentCode, focusDevices);
   } else if (tab === 'grading') {

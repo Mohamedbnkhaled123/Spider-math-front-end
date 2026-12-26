@@ -1,8 +1,14 @@
 import { TestBed } from '@angular/core/testing';
 import { PLATFORM_ID, signal } from '@angular/core';
 import { AuthService } from '../auth/auth.service';
-import { UiReloadStateService } from './ui-reload-state.service';
+import { SPIDER_SPA_NAV_EVENT, UiReloadStateService } from './ui-reload-state.service';
 import { ScrollRestorationService } from './scroll-restoration.service';
+import {
+  clearAdminDeepLinkQueryParams,
+  dispatchAdminQueryFocus,
+  persistAdminStorageKey
+} from '../../features/super-admin-dashboard/admin-shell-navigation.helper';
+import { AdminUiTriggerService } from './admin-ui-trigger.service';
 import {
   resetReloadNavigationCacheForTests,
   sanitizeDraftPayload
@@ -121,6 +127,54 @@ describe('Precision Reload State & Scroll Restoration Suite', () => {
       scrollSvc.cancelPendingRestore();
     } finally {
       document.body.removeChild(container);
+    }
+  });
+
+  it('restores reload session after multi-minute mobile background discard (WhatsApp return) and ends window on SPA tab switch', () => {
+    // Simulate heartbeat written 5 minutes ago when teacher switched to WhatsApp
+    sessionStorage.setItem(
+      'spider_ui_reload_heartbeat_v2',
+      JSON.stringify({ route: window.location.pathname || '/', ts: Date.now() - 5 * 60 * 1000 })
+    );
+
+    const svc = TestBed.inject(UiReloadStateService);
+    expect(svc.isReloadSession()).toBeTrue();
+
+    svc.saveViewState('admin_assessment_studio', {
+      editor: { assessmentId: 'exam_99', tab: 'QUESTIONS' }
+    });
+    expect(
+      svc.readReloadViewState<{ editor?: { assessmentId?: string; tab?: string } }>(
+        'admin_assessment_studio'
+      )?.editor?.assessmentId
+    ).toBe('exam_99');
+
+    // Switching admin tabs dispatches SPIDER_SPA_NAV_EVENT and stops stale reload replay
+    window.dispatchEvent(new CustomEvent(SPIDER_SPA_NAV_EVENT));
+    expect(svc.isReloadSession()).toBeFalse();
+    expect(svc.readReloadViewState('admin_assessment_studio')).toBeNull();
+  });
+
+  it('strips one-time ?tab and ?student query params when focusing a notification or switching admin tabs', () => {
+    const originalUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    const trigger = TestBed.inject(AdminUiTriggerService);
+    try {
+      window.history.replaceState(null, '', `${window.location.pathname}?tab=students&student=HA1042&keep=1`);
+      dispatchAdminQueryFocus(trigger, 'students', 'HA1042');
+      expect(window.location.search).toBe('?keep=1');
+      expect(trigger.pendingStudentFocus()?.studentCode).toBe('HA1042');
+      trigger.consumeStudentFocus();
+
+      window.history.replaceState(null, '', `${window.location.pathname}?tab=students&student=HA1042`);
+      persistAdminStorageKey('spider_admin_active_tab', 'assessments');
+      expect(window.location.search).toBe('');
+
+      window.history.replaceState(null, '', `${window.location.pathname}?student=HA1099`);
+      clearAdminDeepLinkQueryParams();
+      expect(window.location.search).toBe('');
+    } finally {
+      window.history.replaceState(null, '', originalUrl);
+      localStorage.removeItem('spider_admin_active_tab');
     }
   });
 });
