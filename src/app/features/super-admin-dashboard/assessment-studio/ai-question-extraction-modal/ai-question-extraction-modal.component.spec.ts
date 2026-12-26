@@ -2675,6 +2675,83 @@ describe('AiQuestionExtractionModalComponent', () => {
       expect(hostEl.querySelector('[data-testid="answer-key-unmatched-badge"]')).toBeTruthy();
     });
 
+    it('should list exact unmatched question numbers in error banner, show jump-bar pills, and auto-scroll to first missing question on insert', async () => {
+      fixture.componentRef.setInput('isOpen', true);
+      fixture.componentRef.setInput('assessmentId', 'asm_unmatched_jump');
+      fixture.detectChanges();
+      component.currentStep.set('STAGING_REVIEW');
+      component.stagedQuestions.set([
+        {
+          id: 'q_ok_1',
+          checked: true,
+          question_text: 'Question 1',
+          type: 'MCQ',
+          options: ['1', '2', '3', '4'],
+          correct_option_index: 0,
+          points: 1,
+          has_geometry_diagram: false,
+          answer_key_matched: true,
+          source_question_number: '1'
+        },
+        {
+          id: 'q_miss_2',
+          checked: true,
+          question_text: 'Question 2 missing answer',
+          type: 'MCQ',
+          options: ['1', '2', '3', '4'],
+          correct_option_index: -1,
+          points: 1,
+          has_geometry_diagram: false,
+          answer_key_matched: false,
+          source_question_number: '12'
+        },
+        {
+          id: 'q_miss_3',
+          checked: true,
+          question_text: 'Question 3 missing answer',
+          type: 'MCQ',
+          options: ['a', 'b', 'c', 'd'],
+          correct_option_index: -1,
+          points: 1,
+          has_geometry_diagram: false,
+          answer_key_matched: false,
+          source_question_number: '3'
+        }
+      ]);
+      fixture.detectChanges();
+
+      const hostEl = fixture.nativeElement as HTMLElement;
+      expect(hostEl.querySelector('[data-testid="unmatched-mcq-jump-bar"]')).toBeTruthy();
+      const jumpBtn2 = hostEl.querySelector('[data-testid="unmatched-jump-btn-2"]') as HTMLButtonElement | null;
+      const jumpBtn3 = hostEl.querySelector('[data-testid="unmatched-jump-btn-3"]') as HTMLButtonElement | null;
+      expect(jumpBtn2).toBeTruthy();
+      expect(jumpBtn3).toBeTruthy();
+      expect(jumpBtn2?.textContent).toContain('#2');
+      expect(jumpBtn2?.textContent).toContain('12');
+
+      const card2 = document.getElementById('staged-q-card-q_miss_2');
+      const card3 = document.getElementById('staged-q-card-q_miss_3');
+      expect(card2).toBeTruthy();
+      expect(card3).toBeTruthy();
+      const scrollSpy2 = spyOn(card2!, 'scrollIntoView');
+      const scrollSpy3 = spyOn(card3!, 'scrollIntoView');
+
+      await component.insertSelectedQuestions();
+      expect(component.errorMessage()).toContain('#2');
+      expect(component.errorMessage()).toContain('12');
+      expect(component.errorMessage()).toContain('#3');
+      expect(scrollSpy2).toHaveBeenCalled();
+
+      jumpBtn3?.click();
+      expect(scrollSpy3).toHaveBeenCalled();
+
+      // Selecting answers for both unmatched questions removes the jump bar completely
+      component.setCorrectOption(component.stagedQuestions()[1], 1);
+      component.setCorrectOption(component.stagedQuestions()[2], 2);
+      fixture.detectChanges();
+      expect(hostEl.querySelector('[data-testid="unmatched-mcq-jump-bar"]')).toBeNull();
+    });
+
     it('should render raw LaTeX in answer_key_value clue via MathFormulaComponent instead of raw dollar delimiters', () => {
       fixture.componentRef.setInput('isOpen', true);
       fixture.componentRef.setInput('assessmentId', 'asm_latex_clue');

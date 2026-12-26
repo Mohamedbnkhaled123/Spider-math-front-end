@@ -312,24 +312,66 @@ export async function runStartAiExtractionFlow(host: ExtractionControllerHost): 
   }
 }
 
+export function isCheckedUnmatchedMcq(q: IStagedQuestion): boolean {
+  return Boolean(
+    q.checked && q.type === 'MCQ' && q.answer_key_matched === false && q.correct_option_index < 0
+  );
+}
+
+export function formatStagedQuestionNumberLabel(
+  order1Based: number,
+  sourceNumber: string | undefined,
+  isArabic: boolean
+): string {
+  const cleanSrc = (sourceNumber || '').trim();
+  if (cleanSrc && cleanSrc !== String(order1Based)) {
+    return isArabic ? `#${order1Based} (س ${cleanSrc})` : `#${order1Based} (Q${cleanSrc})`;
+  }
+  return `#${order1Based}`;
+}
+
+export function scrollToStagedQuestionCard(questionId: string): void {
+  if (typeof document === 'undefined' || !questionId) return;
+  const el = document.getElementById(`staged-q-card-${questionId}`);
+  if (el && typeof el.scrollIntoView === 'function') {
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+}
+
 export async function runInsertSelectedQuestionsFlow(host: ExtractionControllerHost): Promise<void> {
   const store = host.store;
-  const checked = store.stagedQuestions().filter((q) => q.checked);
+  const allStaged = store.stagedQuestions();
+  const checked = allStaged.filter((q) => q.checked);
   if (!checked.length) {
     store.errorMessage.set(
       host.isArabic() ? 'حددي سؤالاً واحداً على الأقل.' : 'Select at least one question.'
     );
     return;
   }
-  const hasUnmatchedMcq = checked.some(
-    (q) => q.type === 'MCQ' && q.answer_key_matched === false && q.correct_option_index < 0
-  );
-  if (hasUnmatchedMcq) {
+  const unmatchedItems: Array<{ question: IStagedQuestion; order: number; label: string }> = [];
+  for (let i = 0; i < allStaged.length; i++) {
+    const q = allStaged[i];
+    if (isCheckedUnmatchedMcq(q)) {
+      const order = i + 1;
+      unmatchedItems.push({
+        question: q,
+        order,
+        label: formatStagedQuestionNumberLabel(order, q.source_question_number, host.isArabic())
+      });
+    }
+  }
+  if (unmatchedItems.length > 0) {
+    const previewLabels = unmatchedItems.slice(0, 8).map((item) => item.label);
+    const extraCount = unmatchedItems.length - previewLabels.length;
+    const joinedLabels = host.isArabic()
+      ? previewLabels.join('، ') + (extraCount > 0 ? ` (+${extraCount} أخرى)` : '')
+      : previewLabels.join(', ') + (extraCount > 0 ? ` (+${extraCount} more)` : '');
     store.errorMessage.set(
       host.isArabic()
-        ? 'يوجد سؤال أو أكثر غير مطابق مع نموذج الإجابة ولم يتم تحديد إجابته الصحيحة يدوياً. يرجى تحديد الإجابة الصحيحة أو إلغاء تحديد السؤال قبل الإدراج.'
-        : 'One or more checked MCQ questions were not matched with the answer key and have no answer selected. Please select the correct option or uncheck them before inserting.'
+        ? `الأسئلة التالية غير مطابقة مع نموذج الإجابة وتحتاج لتحديد إجابتها الصحيحة (${joinedLabels}). يرجى تحديد الإجابة الصحيحة أو إلغاء تحديدها قبل الإدراج.`
+        : `These checked MCQ question(s) were not matched with the answer key and have no answer selected (${joinedLabels}). Please select the correct option or uncheck them before inserting.`
     );
+    scrollToStagedQuestionCard(unmatchedItems[0].question.id);
     return;
   }
   store.isInserting.set(true);

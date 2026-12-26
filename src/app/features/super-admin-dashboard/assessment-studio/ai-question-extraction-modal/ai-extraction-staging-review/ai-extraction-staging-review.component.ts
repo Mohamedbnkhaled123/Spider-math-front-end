@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, input, output, signal, viewChildren } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal, viewChildren } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { IStagedQuestion } from '@core/models';
@@ -13,6 +13,11 @@ import { IVisualMathEditorTarget } from '../../../../../shared/components/math-v
 import { LangService } from '../../../../../core/seo-theme-i18n/lang.service';
 import { MathTopicsService } from '../../../../../core/services/math-topics.service';
 import { AiExtractionWizardStore } from '../services/ai-extraction-wizard.store';
+import {
+  formatStagedQuestionNumberLabel,
+  isCheckedUnmatchedMcq,
+  scrollToStagedQuestionCard
+} from '../services/ai-extraction-runner.helper';
 
 @Component({
   selector: 'app-ai-extraction-staging-review',
@@ -57,6 +62,31 @@ export class AiExtractionStagingReviewComponent {
 
   readonly optionPrefixes = ['a:', 'b:', 'c:', 'd:'];
   readonly openOptionUploaderKey = signal<string | null>(null);
+
+  readonly unmatchedCheckedMcqs = computed<Array<{ id: string; order: number; label: string }>>(() => {
+    const isAr = this.langService.isArabic();
+    const list = this.store.stagedQuestions();
+    const result: Array<{ id: string; order: number; label: string }> = [];
+    for (let i = 0; i < list.length; i++) {
+      const q = list[i];
+      if (isCheckedUnmatchedMcq(q)) {
+        result.push({
+          id: q.id,
+          order: i + 1,
+          label: formatStagedQuestionNumberLabel(i + 1, q.source_question_number, isAr)
+        });
+      }
+    }
+    return result;
+  });
+
+  isUnmatchedCheckedMcq(q: IStagedQuestion): boolean {
+    return isCheckedUnmatchedMcq(q);
+  }
+
+  scrollToStagedQuestion(questionId: string): void {
+    scrollToStagedQuestionCard(questionId);
+  }
 
   getStagedOptionImage(q: IStagedQuestion, index: number): string | null {
     return q.option_image_urls?.[index] || q.localOptionCropPreviewUrls?.[index] || null;

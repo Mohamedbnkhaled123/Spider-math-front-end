@@ -81,13 +81,50 @@
     </div>
   </div>
 
+  <!-- Unmatched MCQ Quick Jump Bar -->
+  @if (unmatchedCheckedMcqs().length > 0) {
+    <div
+      data-testid="unmatched-mcq-jump-bar"
+      class="p-2.5 sm:p-3 rounded-2xl border border-rose-500/40 bg-rose-500/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2 min-w-0"
+    >
+      <div class="flex items-center gap-2 text-rose-500 dark:text-rose-400 text-[11px] sm:text-xs font-bold min-w-0">
+        <app-icon name="alert-triangle" [size]="14" className="shrink-0" />
+        <span>
+          {{
+            langService.isArabic()
+              ? ('أسئلة تحتاج تحديد الإجابة الصحيحة (' + unmatchedCheckedMcqs().length + ') — اضغطي للانتقال مباشرة:')
+              : ('Questions missing a selected answer (' + unmatchedCheckedMcqs().length + ') — tap to jump:')
+          }}
+        </span>
+      </div>
+      <div class="flex flex-wrap items-center gap-1.5">
+        @for (item of unmatchedCheckedMcqs(); track item.id) {
+          <button
+            type="button"
+            (click)="scrollToStagedQuestion(item.id)"
+            [attr.data-testid]="'unmatched-jump-btn-' + item.order"
+            class="px-2.5 py-1 rounded-xl border border-rose-500/50 bg-rose-500/15 hover:bg-rose-500 hover:text-white text-rose-600 dark:text-rose-300 text-[11px] font-mono font-bold transition-all cursor-pointer whitespace-nowrap"
+          >
+            {{ item.label }}
+          </button>
+        }
+      </div>
+    </div>
+  }
+
   <!-- Staged Questions Cards List -->
   <div class="space-y-3 sm:space-y-4 min-w-0">
     @for (q of store.stagedQuestions(); track q.id) {
       <div
+        [id]="'staged-q-card-' + q.id"
+        [attr.data-unmatched-mcq]="isUnmatchedCheckedMcq(q) ? 'true' : null"
         class="p-3 sm:p-5 rounded-2xl border transition-all space-y-3.5 min-w-0 overflow-hidden"
-        [class.border-amber-500]="q.checked && q.answer_key_matched === false"
-        [class.bg-amber-500/5]="q.checked && q.answer_key_matched === false"
+        [class.border-rose-500]="isUnmatchedCheckedMcq(q)"
+        [class.ring-1]="isUnmatchedCheckedMcq(q)"
+        [class.ring-rose-500/40]="isUnmatchedCheckedMcq(q)"
+        [class.bg-rose-500/5]="isUnmatchedCheckedMcq(q)"
+        [class.border-amber-500]="q.checked && q.answer_key_matched === false && !isUnmatchedCheckedMcq(q)"
+        [class.bg-amber-500/5]="q.checked && q.answer_key_matched === false && !isUnmatchedCheckedMcq(q)"
         [class.border-brand-primary]="q.checked && q.answer_key_matched !== false"
         [class.bg-brand-primary/5]="q.checked && q.answer_key_matched !== false"
         [class.border-surface-border]="!q.checked"
@@ -129,6 +166,14 @@
                 >
                   <app-icon name="check-circle" [size]="11" />
                   <span>{{ langService.isArabic() ? 'مطابق للنموذج' : 'Key Matched' }}</span>
+                </span>
+              } @else if (isUnmatchedCheckedMcq(q)) {
+                <span
+                  class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/35 inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+                  data-testid="answer-key-required-header-badge"
+                >
+                  <app-icon name="alert-triangle" [size]="11" />
+                  <span>{{ langService.isArabic() ? 'بحاجة لتحديد الإجابة' : 'Answer Required' }}</span>
                 </span>
               }
 
