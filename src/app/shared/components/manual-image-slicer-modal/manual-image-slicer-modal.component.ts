@@ -23,6 +23,7 @@ import { CropAspectRatio, ISliceResult } from './manual-image-slicer-modal.model
 import { uploadBlobToCloudinary } from '../../utils/box2d-cropper.util';
 import {
   compressCroppedCanvasToBlob,
+  computeAutoZoomCanvasBoxForBox2d,
   computeBreathingRoomCanvasBox,
   computeClampedCropRect,
   computeInitialBox2dRect,
@@ -30,6 +31,7 @@ import {
   convertBlobToDataUrl,
   convertCanvasToObjectUrl,
   cropFromRawSourceCanvas,
+  enforceMinimumScreenCropRect,
   ensureCropperCssLoaded,
   resolveCropAspectRatioValue
 } from './manual-slicer-geometry.util';
@@ -55,10 +57,14 @@ export class ManualImageSlicerModalComponent implements OnDestroy {
   readonly initialBox2d = input<[number, number, number, number] | null>(null);
   readonly modalTitle = input<string>('قص وتحديد السؤال');
   readonly uploadToCloudinary = input<boolean>(true);
+  readonly currentPageNumber = input<number | null>(null);
+  readonly totalPages = input<number>(1);
+  readonly isLoadingSource = input<boolean>(false);
 
   // Outputs
   readonly sliceSaved = output<ISliceResult>();
   readonly cancelled = output<void>();
+  readonly pageChangeRequested = output<number>();
 
   // ViewChild for Image target
   readonly cropperImage = viewChild<ElementRef<HTMLImageElement>>('cropperImage');
@@ -81,10 +87,23 @@ export class ManualImageSlicerModalComponent implements OnDestroy {
     effect(() => {
       const open = this.isOpen();
       const source = this.imageSource();
+      const loading = this.isLoadingSource();
       if (!isPlatformBrowser(this.platformId)) return;
 
-      if (open && source) {
-        this.prepareAndInitCropper(source);
+      if (!open) {
+        this.destroyCropper();
+        return;
+      }
+
+      if (loading) {
+        this.destroyCropper();
+        this.errorMessage.set(null);
+        this.imageSrcUrl.set('');
+        return;
+      }
+
+      if (source) {
+        void this.prepareAndInitCropper(source);
       } else {
         this.destroyCropper();
       }
@@ -207,8 +226,8 @@ export class ManualImageSlicerModalComponent implements OnDestroy {
           zoomOnTouch: true,
           zoomOnWheel: true,
           autoCropArea: 0.78,
-          minCropBoxWidth: 32,
-          minCropBoxHeight: 24,
+          minCropBoxWidth: 10,
+          minCropBoxHeight: 10,
           initialAspectRatio: NaN,
           ready: () => {
             if (token !== this.initToken) return;
@@ -259,9 +278,49 @@ export class ManualImageSlicerModalComponent implements OnDestroy {
     const imgData = this.cropper.getImageData();
     if (!imgData || !imgData.naturalWidth || !imgData.naturalHeight) return;
 
-    this.cropper.setData(
-      computeInitialBox2dRect(box, imgData.naturalWidth, imgData.naturalHeight)
-    );
+    if (
+      typeof this.cropper.getContainerData === 'function' &&
+      typeof this.cropper.getCanvasData === 'function' &&
+      typeof this.cropper.setCanvasData === 'function'
+    ) {
+      const containerData = this.cropper.getContainerData();
+      const baseCanvasData = this.cropper.getCanvasData();
+      const zoomedBox = computeAutoZoomCanvasBoxForBox2d(containerData, baseCanvasData, box);
+      if (zoomedBox) {
+        this.cropper.setCanvasData(zoomedBox);
+      }
+    }
+
+    const rawRect = computeInitialBox2dRect(box, imgData.naturalWidth, imgData.naturalHeight);
+    const activeCanvas =
+      typeof this.cropper.getCanvasData === 'function' ? this.cropper.getCanvasData() : null;
+    const safeRect =
+      activeCanvas && activeCanvas.width > 0 && activeCanvas.height > 0
+        ? enforceMinimumScreenCropRect(
+            rawRect,
+            imgData.naturalWidth,
+            imgData.naturalHeight,
+            activeCanvas.width,
+            activeCanvas.height,
+            12,
+            12
+          )
+        : rawRect;
+
+    this.cropper.setData(safeRect);
+  }
+
+  requestPrevPage(): void {
+    const cur = this.currentPageNumber();
+    if (cur === null || cur <= 1 || this.isLoadingSource() || this.isSaving()) return;
+    this.pageChangeRequested.emit(cur - 1);
+  }
+
+  requestNextPage(): void {
+    const cur = this.currentPageNumber();
+    const total = this.totalPages();
+    if (cur === null || cur >= total || this.isLoadingSource() || this.isSaving()) return;
+    this.pageChangeRequested.emit(cur + 1);
   }
 
   private updateApproxSize(): void {

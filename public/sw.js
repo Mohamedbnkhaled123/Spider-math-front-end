@@ -49,7 +49,8 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const safePath = sanitizeInternalPath(event.notification.data?.url, '/');
+  const notifData = event.notification.data || {};
+  const safePath = sanitizeInternalPath(notifData.url, '/');
   const resolvedUrl = new URL(safePath, self.location.origin);
   if (resolvedUrl.origin !== self.location.origin) {
     return;
@@ -62,7 +63,11 @@ self.addEventListener('notificationclick', (event) => {
         if (isSameOriginClient(client.url) && 'focus' in client) {
           client.postMessage({
             type: 'NOTIFICATION_CLICK_NAVIGATE',
-            url: safePath
+            url: safePath,
+            category: notifData.category || null,
+            title: notifData.title || event.notification.title || null,
+            body: notifData.body || event.notification.body || null,
+            notificationId: notifData.notificationId || null
           });
           return client.focus();
         }
@@ -118,7 +123,9 @@ self.addEventListener('push', (event) => {
     data: {
       url: safeNotificationUrl,
       notificationId: sanitizedPayload.notificationId || null,
-      category: sanitizedPayload.category || 'GENERAL'
+      category: sanitizedPayload.category || 'GENERAL',
+      title: sanitizedPayload.title || '',
+      body: sanitizedPayload.body || ''
     }
   };
 

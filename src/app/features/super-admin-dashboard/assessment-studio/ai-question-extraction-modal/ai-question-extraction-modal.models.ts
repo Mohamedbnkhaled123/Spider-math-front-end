@@ -47,6 +47,7 @@ export interface IAiExtractionBackendResponse {
       source_question_number?: string;
       answer_key_value?: string;
       answer_key_matched?: boolean;
+      ai_fallback_solved?: boolean;
     }>;
     count: number;
   };

@@ -181,7 +181,9 @@ describe('HeaderNotificationsComponent', () => {
       created_at: new Date().toISOString()
     });
 
-    expect(navigateSpy).toHaveBeenCalledWith(['/admin'], { queryParams: { tab: 'grading' } });
+    expect(navigateSpy).toHaveBeenCalledWith(['/admin'], {
+      queryParams: jasmine.objectContaining({ tab: 'grading', n: jasmine.any(String) })
+    });
   });
 
   it('should extract HA code from student notification text and trigger student focus even without action_url query param', () => {
@@ -215,7 +217,7 @@ describe('HeaderNotificationsComponent', () => {
 
     expect(triggerSpy).toHaveBeenCalledWith('HA1025', false);
     expect(navigateSpy).toHaveBeenCalledWith(['/admin'], {
-      queryParams: { tab: 'students', student: 'HA1025' }
+      queryParams: jasmine.objectContaining({ tab: 'students', student: 'HA1025', n: jasmine.any(String) })
     });
 
     component.onNotificationClick({
@@ -232,11 +234,11 @@ describe('HeaderNotificationsComponent', () => {
 
     expect(triggerSpy).toHaveBeenCalledWith('HA1099', false);
     expect(navigateSpy).toHaveBeenCalledWith(['/admin'], {
-      queryParams: { tab: 'students', student: 'HA1099' }
+      queryParams: jasmine.objectContaining({ tab: 'students', student: 'HA1099', n: jasmine.any(String) })
     });
   });
 
-  it('should trigger device queue focus for ADMIN_DEVICE_APPROVAL_REQ notifications', () => {
+  it('should trigger device queue focus and preserve focus=devices queryParam for ADMIN_DEVICE_APPROVAL_REQ notifications', () => {
     const fixture = TestBed.createComponent(HeaderNotificationsComponent);
     const component = fixture.componentInstance;
     const router = TestBed.inject(Router);
@@ -267,7 +269,54 @@ describe('HeaderNotificationsComponent', () => {
 
     expect(triggerSpy).toHaveBeenCalledWith('HA1042', true);
     expect(navigateSpy).toHaveBeenCalledWith(['/admin'], {
-      queryParams: { tab: 'students', student: 'HA1042' }
+      queryParams: jasmine.objectContaining({
+        tab: 'students',
+        student: 'HA1042',
+        focus: 'devices',
+        n: jasmine.any(String)
+      })
     });
+  });
+
+  it('should trigger issue reports inbox and unique navigation nonces for ADMIN_QUESTION_ISSUE_REPORTED and repeated clicks', () => {
+    const fixture = TestBed.createComponent(HeaderNotificationsComponent);
+    const component = fixture.componentInstance;
+    const router = TestBed.inject(Router);
+    const navigateSpy = spyOn(router, 'navigate');
+    const issueTriggerSpy = spyOn(
+      (component as unknown as { adminUiTrigger: { requestIssueReportsInbox: () => void } }).adminUiTrigger,
+      'requestIssueReportsInbox'
+    ).and.callThrough();
+
+    component.authService.currentUser.set({
+      _id: 'adm_test',
+      role: 'SUPER_ADMIN',
+      full_name: 'Eng. Heba',
+      email: 'admin@spidermath.edu'
+    });
+
+    const issueNotif = {
+      _id: 'n_admin_issue_1',
+      alert_category: 'ADMIN_QUESTION_ISSUE_REPORTED',
+      title_ar: 'بلاغ عن خطأ في سؤال (السؤال رقم 3)',
+      title_en: 'Question Issue Reported (Question #3)',
+      body_ar: 'أبلغ الطالب سيف (HA1055) عن خطأ.',
+      body_en: 'Student Saif (HA1055) reported an issue.',
+      action_url: '/admin/assessments',
+      is_read: false,
+      created_at: new Date().toISOString()
+    };
+
+    component.onNotificationClick(issueNotif);
+    component.onNotificationClick(issueNotif);
+
+    expect(issueTriggerSpy).toHaveBeenCalledTimes(2);
+    expect(navigateSpy).toHaveBeenCalledTimes(2);
+    const firstParams = (navigateSpy.calls.argsFor(0)[1] as { queryParams: Record<string, string> }).queryParams;
+    const secondParams = (navigateSpy.calls.argsFor(1)[1] as { queryParams: Record<string, string> }).queryParams;
+    expect(firstParams['tab']).toBe('assessments');
+    expect(firstParams['focus']).toBe('issues');
+    expect(firstParams['n']).toBeTruthy();
+    expect(secondParams['n']).not.toBe(firstParams['n']);
   });
 });

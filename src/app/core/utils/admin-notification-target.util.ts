@@ -20,6 +20,7 @@ export interface ResolvedAdminNotificationTarget {
   readonly tab: AdminNotificationTab;
   readonly studentCode: string | null;
   readonly focusDevices: boolean;
+  readonly focusIssues?: boolean;
 }
 
 const HA_CODE_PATTERN = /\b(HA\d+)\b/i;
@@ -69,8 +70,18 @@ const VALID_NOTIFICATION_TABS: ReadonlySet<AdminNotificationTab> = new Set([
   'leads_cms'
 ]);
 
+function extractFocusParam(url: string): string {
+  if (!url) return '';
+  try {
+    const parsed = new URL(url, 'https://spider-math.local');
+    return (parsed.searchParams.get('focus') || '').trim().toLowerCase();
+  } catch {
+    return '';
+  }
+}
+
 /**
- * Resolves the exact admin dashboard tab and optional student/device focus target
+ * Resolves the exact admin dashboard tab and optional student/device/issue focus target
  * from both alertCategory and actionUrl so notifications without a full /admin/* URL still route.
  */
 export function resolveAdminNotificationNavigation(
@@ -79,15 +90,19 @@ export function resolveAdminNotificationNavigation(
   const cat = (input.alertCategory || '').trim();
   const url = (input.actionUrl || '').trim();
   const studentCode = extractStudentCodeFromNotification(input);
+  const focusParam = extractFocusParam(url);
 
   if (cat === 'ADMIN_BATCHED_SUBMISSIONS' || url.includes('grading')) {
-    return { tab: 'grading', studentCode, focusDevices: false };
+    return { tab: 'grading', studentCode, focusDevices: false, focusIssues: false };
   }
-  if (cat === 'ADMIN_DEVICE_APPROVAL_REQ' || url.includes('device')) {
-    return { tab: 'students', studentCode, focusDevices: true };
+  if (cat === 'ADMIN_DEVICE_APPROVAL_REQ' || url.includes('device') || focusParam === 'devices') {
+    return { tab: 'students', studentCode, focusDevices: true, focusIssues: false };
+  }
+  if (cat === 'ADMIN_QUESTION_ISSUE_REPORTED' || focusParam === 'issues') {
+    return { tab: 'assessments', studentCode, focusDevices: false, focusIssues: true };
   }
   if (cat === 'ADMIN_NEW_STUDENT_REGISTERED' || url.includes('student')) {
-    return { tab: 'students', studentCode, focusDevices: false };
+    return { tab: 'students', studentCode, focusDevices: false, focusIssues: false };
   }
   if (
     cat === 'LIVE_SUBSCRIPTION_RENEWAL_SOON' ||
@@ -95,27 +110,61 @@ export function resolveAdminNotificationNavigation(
     url.includes('live_groups') ||
     url.includes('live-groups')
   ) {
-    return { tab: 'live_groups', studentCode, focusDevices: false };
+    return { tab: 'live_groups', studentCode, focusDevices: false, focusIssues: false };
   }
   if (cat === 'ADMIN_NEW_LEAD_INSTANT' || url.includes('lead')) {
-    return { tab: 'leads_cms', studentCode: null, focusDevices: false };
+    return { tab: 'leads_cms', studentCode: null, focusDevices: false, focusIssues: false };
   }
   if (url) {
     try {
       const parsed = new URL(url, 'https://spider-math.local');
       const tabParam = (parsed.searchParams.get('tab') || '').trim() as AdminNotificationTab;
       if (VALID_NOTIFICATION_TABS.has(tabParam)) {
-        return { tab: tabParam, studentCode, focusDevices: false };
+        return {
+          tab: tabParam,
+          studentCode,
+          focusDevices: focusParam === 'devices',
+          focusIssues: focusParam === 'issues'
+        };
       }
     } catch {
       // Ignore malformed URLs
     }
     if (url.includes('assessment') || url.includes('quiz')) {
-      return { tab: 'assessments', studentCode, focusDevices: false };
+      return { tab: 'assessments', studentCode, focusDevices: false, focusIssues: false };
     }
     if (url.includes('curriculum') || url.includes('unit')) {
-      return { tab: 'curriculum', studentCode, focusDevices: false };
+      return { tab: 'curriculum', studentCode, focusDevices: false, focusIssues: false };
     }
   }
   return null;
+}
+
+let adminNavNonceCounter = 0;
+
+export function buildAdminNotificationQueryParams(
+  target: ResolvedAdminNotificationTarget,
+  includeNonce = false
+): Record<string, string> {
+  const params: Record<string, string> = { tab: target.tab };
+  if (target.studentCode) {
+    params['student'] = target.studentCode;
+  }
+  if (target.focusDevices) {
+    params['focus'] = 'devices';
+  } else if (target.focusIssues) {
+    params['focus'] = 'issues';
+  }
+  if (includeNonce) {
+    params['n'] = `${Date.now()}_${++adminNavNonceCounter}`;
+  }
+  return params;
+}
+
+export function buildAdminNotificationUrl(
+  target: ResolvedAdminNotificationTarget,
+  includeNonce = false
+): string {
+  const params = new URLSearchParams(buildAdminNotificationQueryParams(target, includeNonce));
+  return `/admin?${params.toString()}`;
 }

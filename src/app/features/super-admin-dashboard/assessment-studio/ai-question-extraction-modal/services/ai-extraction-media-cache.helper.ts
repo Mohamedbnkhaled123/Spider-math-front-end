@@ -1,7 +1,9 @@
 import { ICachedFileSession, IStagedQuestion } from '@core/models';
 import { ISliceResult } from '../../../../../shared/components/manual-image-slicer-modal/manual-image-slicer-modal.models';
+import { PdfPageViewerComponent } from '../../../../../shared/components/pdf-page-viewer/pdf-page-viewer.component';
 import { IConfirmationDialogState } from '../ai-question-extraction-modal.models';
 import { RenderedImageEntry } from './ai-extraction-file-cloud.service';
+import type { AiExtractionWizardStore } from './ai-extraction-wizard.store';
 
 export function cloneCanvasElement(source: HTMLCanvasElement): HTMLCanvasElement | null {
   if (!source || source.width <= 0 || source.height <= 0 || typeof document === 'undefined') {
@@ -86,6 +88,7 @@ export class AiPageCanvasCache {
 
   resolveSlicerSource(params: {
     activeQuestion: IStagedQuestion | null;
+    overridePageNumber?: number | null;
     currentCanvas: HTMLCanvasElement | null;
     currentCanvasPageNumber: number | null;
     currentDataUrl: string | null;
@@ -93,10 +96,7 @@ export class AiPageCanvasCache {
     uploadedImages: readonly RenderedImageEntry[];
   }): string | HTMLCanvasElement | Blob | null {
     const q = params.activeQuestion;
-    if (!q) {
-      return params.currentCanvas || params.currentDataUrl;
-    }
-    const p = q.pageNumber;
+    const p = params.overridePageNumber ?? q?.pageNumber;
     if (typeof p === 'number' && p >= 1) {
       const cachedCanvas = this.cache.get(p);
       if (cachedCanvas) return cachedCanvas;
@@ -104,18 +104,151 @@ export class AiPageCanvasCache {
         return params.currentCanvas;
       }
       if (params.fileType === 'image') {
-        const imgCanvas = params.uploadedImages[p - 1]?.canvas;
-        if (imgCanvas) return imgCanvas;
+        const imgEntry = params.uploadedImages[p - 1];
+        if (imgEntry?.canvas) return imgEntry.canvas;
+        if (imgEntry?.dataUrl) return imgEntry.dataUrl;
       }
-      return (
-        q.pageDataUrl ||
-        (params.currentCanvasPageNumber === p ? params.currentDataUrl : null) ||
-        params.currentDataUrl ||
-        params.currentCanvas
-      );
+      if (q && q.pageNumber === p && q.pageDataUrl) {
+        return q.pageDataUrl;
+      }
+      if (params.currentCanvasPageNumber === p && params.currentDataUrl) {
+        return params.currentDataUrl;
+      }
+      // Strictly avoid falling back to a DIFFERENT page's canvas/dataUrl!
+      return null;
     }
-    return params.currentCanvas || q.pageDataUrl || params.currentDataUrl;
+    return params.currentCanvas || q?.pageDataUrl || params.currentDataUrl;
   }
+}
+
+export interface StagingSlicerLoadHost {
+  readonly store: AiExtractionWizardStore;
+  readonly canvasCache: AiPageCanvasCache;
+  readonly isArabic: () => boolean;
+  readonly getPdfViewer: () => PdfPageViewerComponent | undefined;
+  readonly getCurrentCanvasPageNumber: () => number | null;
+  readonly isSlicerOpen: () => boolean;
+  readonly nextLoadToken: () => number;
+  readonly getLoadToken: () => number;
+  readonly setSlicerOpen: (open: boolean) => void;
+  readonly setSlicerLoading: (loading: boolean) => void;
+  readonly setSlicerImageSource: (src: string | HTMLCanvasElement | Blob | null) => void;
+  readonly setSlicerPageNumber: (page: number | null) => void;
+  readonly setSlicerInitialBox2d: (box: [number, number, number, number] | null) => void;
+  readonly setActiveSlicingUsesPageSource: (uses: boolean) => void;
+  readonly markForCheck: () => void;
+}
+
+export function openStagingSlicerForPageHelper(
+  host: StagingSlicerLoadHost,
+  q: IStagedQuestion,
+  optionIndex: number | null,
+  requestedPage: number | null | undefined,
+  initialBox: [number, number, number, number] | null
+): void {
+  const { store } = host;
+  const total = Math.max(1, store.totalPages());
+  const targetPage = Math.max(1, Math.min(total, Math.floor(requestedPage || q.pageNumber || 1)));
+  const token = host.nextLoadToken();
+  host.setSlicerPageNumber(targetPage);
+
+  const syncPageSrc = host.canvasCache.resolveSlicerSource({
+    activeQuestion: q,
+    overridePageNumber: targetPage,
+    currentCanvas: store.currentCanvas,
+    currentCanvasPageNumber: host.getCurrentCanvasPageNumber(),
+    currentDataUrl: store.currentDataUrl(),
+    fileType: store.fileType(),
+    uploadedImages: store.uploadedImages()
+  });
+
+  if (syncPageSrc) {
+    host.setActiveSlicingUsesPageSource(true);
+    host.setSlicerInitialBox2d(initialBox ? [...initialBox] : null);
+    host.setSlicerImageSource(syncPageSrc);
+    host.setSlicerLoading(false);
+    host.setSlicerOpen(true);
+    return;
+  }
+
+  const session = store.buildCachedFileSession();
+  const canRenderAsync = Boolean(
+    session.file ||
+      session.remoteFileUrl ||
+      session.remoteFileUrls?.length ||
+      session.uploadedImages?.length
+  );
+
+  if (!canRenderAsync) {
+    const optFallback =
+      optionIndex !== null
+        ? q.option_image_urls?.[optionIndex] || q.localOptionCropPreviewUrls?.[optionIndex] || null
+        : null;
+    host.setActiveSlicingUsesPageSource(false);
+    host.setSlicerInitialBox2d(null);
+    host.setSlicerImageSource(optFallback);
+    host.setSlicerLoading(false);
+    host.setSlicerOpen(true);
+    return;
+  }
+
+  host.setActiveSlicingUsesPageSource(true);
+  host.setSlicerInitialBox2d(initialBox ? [...initialBox] : null);
+  host.setSlicerImageSource(null);
+  host.setSlicerLoading(true);
+  host.setSlicerOpen(true);
+
+  const resolveAsync = async (): Promise<HTMLCanvasElement | string> => {
+    const viewer = store.fileType() === 'pdf' ? host.getPdfViewer() : undefined;
+    if (viewer) {
+      try {
+        const rendered = await viewer.renderPageToDataUrl(targetPage);
+        if (rendered.canvas && rendered.canvas.width > 0 && rendered.canvas.height > 0) {
+          host.canvasCache.put(targetPage, rendered.canvas, store.currentCanvas, store.stagedQuestions(), true);
+          return rendered.canvas;
+        }
+        return rendered.dataUrl;
+      } catch {
+        // Fall through to standalone offscreen renderer
+      }
+    }
+    const res = await store.fileCloud.resolveExtractionSessionPage(session, targetPage);
+    if (res.downloadedPdfFile) store.uploadedFile.set(res.downloadedPdfFile);
+    if (res.source instanceof HTMLCanvasElement) {
+      host.canvasCache.put(res.pageNumber, res.source, store.currentCanvas, store.stagedQuestions());
+    }
+    return res.source;
+  };
+
+  void resolveAsync()
+    .then((resolvedSrc) => {
+      if (token !== host.getLoadToken() || !host.isSlicerOpen()) return;
+      host.setSlicerImageSource(resolvedSrc);
+      host.setSlicerLoading(false);
+      host.markForCheck();
+    })
+    .catch(() => {
+      if (token !== host.getLoadToken()) return;
+      const optFallback =
+        optionIndex !== null
+          ? q.option_image_urls?.[optionIndex] || q.localOptionCropPreviewUrls?.[optionIndex] || null
+          : null;
+      if (optFallback) {
+        host.setActiveSlicingUsesPageSource(false);
+        host.setSlicerInitialBox2d(null);
+        host.setSlicerImageSource(optFallback);
+        host.setSlicerLoading(false);
+      } else {
+        host.setSlicerLoading(false);
+        host.setSlicerOpen(false);
+        store.errorMessage.set(
+          host.isArabic()
+            ? `تعذر تحميل صفحة ${targetPage} للقص. يرجى المحاولة مرة أخرى.`
+            : `Failed to load page ${targetPage} for cropping. Please try again.`
+        );
+      }
+      host.markForCheck();
+    });
 }
 
 export function isPdfUploadFile(file: File): boolean {
@@ -185,6 +318,9 @@ export function restoreStagedQuestionSnapshot(
       source_question_number: snap.source_question_number,
       answer_key_value: snap.answer_key_value,
       answer_key_matched: snap.answer_key_matched,
+      ai_fallback_solved: snap.ai_fallback_solved,
+      ai_fallback_warning_dismissed: undefined,
+      model_answer_text: snap.model_answer_text,
       has_geometry_diagram: Boolean(snap.has_geometry_diagram),
       box_2d: Array.isArray(snap.box_2d)
         ? ([...snap.box_2d] as [number, number, number, number])
@@ -239,12 +375,16 @@ export function buildUndoOriginalDialog(isAr: boolean, onConfirm: () => void): I
 export function applySliceResultToStaged(
   list: readonly IStagedQuestion[],
   targetId: string,
-  result: ISliceResult
+  result: ISliceResult,
+  croppedPageNumber?: number | null
 ): IStagedQuestion[] {
   return list.map((item) =>
     item.id === targetId
       ? {
           ...item,
+          ...(typeof croppedPageNumber === 'number' && croppedPageNumber >= 1
+            ? { pageNumber: Math.floor(croppedPageNumber) }
+            : {}),
           has_geometry_diagram: true,
           box_2d: result.box_2d || item.box_2d,
           localCropBlob: result.blob,

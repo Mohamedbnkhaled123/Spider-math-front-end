@@ -4,7 +4,10 @@ import {
   CurriculumCode
 } from '../../core/constants/curriculum-tree.constant';
 import { ICurriculumTrack } from '@core/models';
-import { resolveAdminNotificationNavigation } from '../../core/utils/admin-notification-target.util';
+import {
+  buildAdminNotificationUrl,
+  resolveAdminNotificationNavigation
+} from '../../core/utils/admin-notification-target.util';
 import { AdminUiTriggerService } from '../../core/services/admin-ui-trigger.service';
 import { SPIDER_SPA_NAV_EVENT } from '../../core/services/ui-reload-state.service';
 import {
@@ -61,7 +64,7 @@ export function readPersistedAdminPrefs(): PersistedAdminShellPrefs {
 }
 
 /**
- * Removes one-time deep-link query params (`tab`, `student`) from the browser URL bar
+ * Removes one-time deep-link query params (`tab`, `student`, `focus`, `n`) from the browser URL bar
  * via `history.replaceState` so subsequent refreshes or mobile background tab reloads
  * stay on the teacher's active tab instead of bouncing back to a previous student notification.
  */
@@ -69,9 +72,13 @@ export function clearAdminDeepLinkQueryParams(): void {
   if (typeof window === 'undefined' || !window.location?.search) return;
   try {
     const params = new URLSearchParams(window.location.search);
-    if (!params.has('tab') && !params.has('student')) return;
+    if (!params.has('tab') && !params.has('student') && !params.has('focus') && !params.has('n')) {
+      return;
+    }
     params.delete('tab');
     params.delete('student');
+    params.delete('focus');
+    params.delete('n');
     const remaining = params.toString();
     const nextUrl = `${window.location.pathname}${remaining ? `?${remaining}` : ''}${window.location.hash || ''}`;
     window.history?.replaceState?.(window.history.state, '', nextUrl);
@@ -106,6 +113,8 @@ export function mapAdminBatchedNotifications(
       curriculum = isAr ? 'تصحيح الواجبات' : 'Submissions';
     } else if (n.alert_category === 'ADMIN_NEW_LEAD_INSTANT') {
       curriculum = isAr ? 'عملاء جدد' : 'New Leads';
+    } else if (n.alert_category === 'ADMIN_QUESTION_ISSUE_REPORTED') {
+      curriculum = isAr ? 'بلاغ سؤال' : 'Question Issue';
     } else if (
       n.alert_category === 'LIVE_SUBSCRIPTION_RENEWAL_SOON' ||
       n.alert_category === 'LIVE_SUBSCRIPTION_RENEWAL_DUE'
@@ -148,6 +157,9 @@ export function resolveAdminNotificationTarget(
     bodyAr: item.body
   });
   if (nav) {
+    if (nav.focusIssues) {
+      return { type: 'url', url: buildAdminNotificationUrl(nav, true) };
+    }
     return {
       type: 'tab',
       tab: nav.tab,
@@ -188,17 +200,29 @@ export function dispatchAdminQueryFocus(
   trigger: AdminUiTriggerService,
   tab: AdminTab,
   studentCode: string | null,
-  focusDevices: boolean = false
+  focusDevices: boolean = false,
+  focusIssues: boolean = false
 ): void {
+  let urlFocus = '';
+  if (typeof window !== 'undefined' && window.location?.search) {
+    try {
+      urlFocus = (new URLSearchParams(window.location.search).get('focus') || '').trim().toLowerCase();
+    } catch {}
+  }
+  const effectiveFocusDevices = focusDevices || urlFocus === 'devices';
+  const effectiveFocusIssues = focusIssues || urlFocus === 'issues';
+
   try {
     localStorage.setItem('spider_admin_active_tab', tab);
   } catch {}
   clearAdminDeepLinkQueryParams();
 
-  if (tab === 'students' && (studentCode || focusDevices)) {
-    trigger.requestStudentFocus(studentCode, focusDevices);
+  if (tab === 'students' && (studentCode || effectiveFocusDevices)) {
+    trigger.requestStudentFocus(studentCode, effectiveFocusDevices);
   } else if (tab === 'grading') {
     trigger.requestGradingStudentFocus(studentCode);
+  } else if (tab === 'assessments' && effectiveFocusIssues) {
+    trigger.requestIssueReportsInbox();
   }
   scrollToAdminTabTarget(tab);
 }

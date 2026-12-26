@@ -494,4 +494,69 @@ describe('NotificationsService', () => {
     await testPromise;
     expect(service.pushFeedbackMessage()).toContain('تم إرسال إشعار تجريبي إلى جهازك بنجاح');
   });
+
+  it('should translate legacy and canonical external Web Push NOTIFICATION_CLICK_NAVIGATE messages to exact admin tabs and mark read', () => {
+    authService.currentUser.set({
+      _id: 'adm_push_1',
+      role: 'SUPER_ADMIN',
+      full_name: 'Eng. Heba',
+      email: 'admin@spidermath.edu'
+    });
+    const navSpy = spyOn(router, 'navigateByUrl').and.resolveTo(true);
+
+    const handler = (service as unknown as { handleServiceWorkerMessage: (e: MessageEvent) => void })
+      .handleServiceWorkerMessage;
+
+    // 1. Legacy submission push URL with student code in body
+    handler({
+      data: {
+        type: 'NOTIFICATION_CLICK_NAVIGATE',
+        url: '/admin/grading-studio/asm_55',
+        category: 'ADMIN_BATCHED_SUBMISSIONS',
+        title: 'تسليم جديد: اختبار الجبر',
+        body: 'قام الطالب إياد (HA1077) بتسليم إجاباته.',
+        notificationId: 'notif_ext_1'
+      }
+    } as MessageEvent);
+
+    const readReq = httpMock.expectOne('/api/v1/notifications/notif_ext_1/read');
+    expect(readReq.request.method).toBe('PATCH');
+    readReq.flush({ success: true });
+
+    const firstUrl = navSpy.calls.argsFor(0)[0] as string;
+    expect(firstUrl).toContain('/admin?');
+    expect(firstUrl).toContain('tab=grading');
+    expect(firstUrl).toContain('student=HA1077');
+    expect(firstUrl).toContain('n=');
+
+    // 2. Legacy device request push URL
+    handler({
+      data: {
+        type: 'NOTIFICATION_CLICK_NAVIGATE',
+        url: '/admin/device-requests',
+        category: 'ADMIN_DEVICE_APPROVAL_REQ',
+        title: 'طلب اعتماد جهاز جديد (HA1088)',
+        body: 'طلب الطالب محمود (HA1088) دخولاً من جهاز جديد.'
+      }
+    } as MessageEvent);
+
+    const secondUrl = navSpy.calls.argsFor(1)[0] as string;
+    expect(secondUrl).toContain('tab=students');
+    expect(secondUrl).toContain('student=HA1088');
+    expect(secondUrl).toContain('focus=devices');
+
+    // 3. Question issue report push URL
+    handler({
+      data: {
+        type: 'NOTIFICATION_CLICK_NAVIGATE',
+        url: '/admin/assessments',
+        category: 'ADMIN_QUESTION_ISSUE_REPORTED',
+        title: 'بلاغ عن خطأ في سؤال'
+      }
+    } as MessageEvent);
+
+    const thirdUrl = navSpy.calls.argsFor(2)[0] as string;
+    expect(thirdUrl).toContain('tab=assessments');
+    expect(thirdUrl).toContain('focus=issues');
+  });
 });

@@ -456,8 +456,9 @@ export class AiExtractionApiService {
         ? Array.from({ length: optSlotCount }, (_, idx) => rawQ.options?.[idx] || '')
         : ['', '', '', ''];
       const isAnswerKeyUnmatched = rawQ.answer_key_matched === false;
+      const isAiFallbackSolved = isAnswerKeyUnmatched && rawQ.ai_fallback_solved === true;
       const resolvedCorrectIndex =
-        isActuallyMcq && isAnswerKeyUnmatched ? -1 : (rawQ.correct_option_index ?? 0);
+        isActuallyMcq && isAnswerKeyUnmatched && !isAiFallbackSolved ? -1 : (rawQ.correct_option_index ?? 0);
       const resolvedSourceQuestionNumber = (rawQ.source_question_number || '').trim() || undefined;
       const resolvedAnswerKeyValue =
         typeof rawQ.answer_key_value === 'string' && rawQ.answer_key_value.trim()
@@ -465,6 +466,7 @@ export class AiExtractionApiService {
           : undefined;
       const resolvedAnswerKeyMatched =
         typeof rawQ.answer_key_matched === 'boolean' ? rawQ.answer_key_matched : undefined;
+      const resolvedAiFallbackSolved = isAiFallbackSolved ? true : undefined;
       const resolvedPoints = rawQ.points > 0 ? rawQ.points : 1;
       const resolvedModuleIndex: 1 | 2 =
         ctx.isMultiModule && ctx.targetModuleIndex === 2 ? 2 : 1;
@@ -480,7 +482,8 @@ export class AiExtractionApiService {
           : undefined;
       const resolvedCropBlob = isTextOnlyMode ? null : localCropBlob;
       const resolvedCropPreviewUrl = isTextOnlyMode ? null : localCropPreviewUrl;
-      const resolvedModelAnswer = isAnswerKeyUnmatched ? '' : (rawQ.model_answer_text || '').trim();
+      const resolvedModelAnswer =
+        isAnswerKeyUnmatched && !isAiFallbackSolved ? '' : (rawQ.model_answer_text || '').trim();
       const resolvedTopicKey = (rawQ.topic_key || '').trim().toLowerCase() || null;
       const matchedTopic = resolvedTopicKey
         ? this.topicsService.topics().find((t) => t.key === resolvedTopicKey)
@@ -511,6 +514,7 @@ export class AiExtractionApiService {
         ...(resolvedSourceQuestionNumber ? { source_question_number: resolvedSourceQuestionNumber } : {}),
         ...(resolvedAnswerKeyValue ? { answer_key_value: resolvedAnswerKeyValue } : {}),
         ...(typeof resolvedAnswerKeyMatched === 'boolean' ? { answer_key_matched: resolvedAnswerKeyMatched } : {}),
+        ...(resolvedAiFallbackSolved ? { ai_fallback_solved: true } : {}),
         has_geometry_diagram: resolvedHasDiagram,
         box_2d: resolvedBox2d
           ? ([...resolvedBox2d] as [number, number, number, number])
@@ -542,6 +546,7 @@ export class AiExtractionApiService {
         ...(resolvedSourceQuestionNumber ? { source_question_number: resolvedSourceQuestionNumber } : {}),
         ...(resolvedAnswerKeyValue ? { answer_key_value: resolvedAnswerKeyValue } : {}),
         ...(typeof resolvedAnswerKeyMatched === 'boolean' ? { answer_key_matched: resolvedAnswerKeyMatched } : {}),
+        ...(resolvedAiFallbackSolved ? { ai_fallback_solved: true } : {}),
         has_geometry_diagram: resolvedHasDiagram,
         box_2d: resolvedBox2d,
         localCropBlob: resolvedCropBlob,

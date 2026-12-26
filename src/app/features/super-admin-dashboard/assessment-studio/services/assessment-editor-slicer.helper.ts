@@ -1,7 +1,178 @@
+import { HttpClient } from '@angular/common/http';
 import { IAdminAssessmentQuestion, IAssessmentExtractionSource, ICachedFileSession } from '@core/models';
 import { AiExtractionSessionService } from '../../../../core/offline-db/ai-extraction-session.service';
 import { ISliceResult } from '../../../../shared/components/manual-image-slicer-modal/manual-image-slicer-modal.models';
+import {
+  resolveExtractionSessionPageImage,
+  resolveSessionPageSync,
+  resolveSessionTotalPages
+} from '../../../../shared/utils/extraction-page-renderer.util';
 import { AssessmentItem } from '../assessment-studio.models';
+import { AssessmentQuestionComposerStore } from './assessment-question-composer.store';
+
+export interface EditorSlicerControllerHost {
+  readonly composer: AssessmentQuestionComposerStore;
+  readonly isDestroyed: () => boolean;
+  readonly isArabic: () => boolean;
+  readonly nextLoadToken: () => number;
+  readonly getLoadToken: () => number;
+  readonly getSession: () => ICachedFileSession | null;
+  readonly getActiveAssessment: () => AssessmentItem | null;
+  readonly updateSessionForActiveAssessment: (updater: (sess: ICachedFileSession) => ICachedFileSession) => void;
+  readonly openAiExtractionFallback: () => void;
+  readonly onAssessmentUpdated: (asm: AssessmentItem) => void;
+  readonly onScrollComposerIntoView: () => void;
+  readonly onTriggerDraftAutoSave: () => void;
+  readonly onToast: (toast: { text: string; type: 'success' | 'warning' | 'error' }) => void;
+}
+
+export function openEditorSlicerForTargetPage(
+  host: EditorSlicerControllerHost,
+  http: HttpClient,
+  session: ICachedFileSession | null,
+  requestedPage: number | null | undefined,
+  initialBox: [number, number, number, number] | null
+): void {
+  if (!session) {
+    host.openAiExtractionFallback();
+    return;
+  }
+
+  const { composer } = host;
+  const totalPages = resolveSessionTotalPages(session);
+  const clampedPage = Math.max(
+    1,
+    Math.min(totalPages, Math.floor(requestedPage || session.pageNumber || 1))
+  );
+  const token = host.nextLoadToken();
+
+  composer.manualSlicerPageNumber.set(clampedPage);
+  composer.manualSlicerTotalPages.set(totalPages);
+  composer.manualSlicerInitialBox2d.set(initialBox ? [...initialBox] : null);
+
+  const syncSource = resolveSessionPageSync(session, clampedPage);
+  if (syncSource) {
+    composer.manualSlicerImageSource.set(syncSource);
+    composer.isManualSlicerLoading.set(false);
+    composer.isManualSlicerOpen.set(true);
+    return;
+  }
+
+  composer.manualSlicerImageSource.set(null);
+  composer.isManualSlicerLoading.set(true);
+  composer.isManualSlicerOpen.set(true);
+
+  void resolveExtractionSessionPageImage({
+    session,
+    pageNumber: clampedPage,
+    http
+  })
+    .then((resolved) => {
+      if (host.isDestroyed() || token !== host.getLoadToken() || !composer.isManualSlicerOpen()) return;
+      if (resolved.downloadedPdfFile || resolved.totalPages !== session.totalPages) {
+        host.updateSessionForActiveAssessment((prev) => ({
+          ...prev,
+          ...(resolved.downloadedPdfFile ? { file: resolved.downloadedPdfFile } : {}),
+          totalPages: Math.max(prev.totalPages || 1, resolved.totalPages)
+        }));
+      }
+      composer.manualSlicerTotalPages.set(resolved.totalPages);
+      composer.manualSlicerPageNumber.set(resolved.pageNumber);
+      composer.manualSlicerImageSource.set(resolved.source);
+      composer.isManualSlicerLoading.set(false);
+    })
+    .catch(() => {
+      if (host.isDestroyed() || token !== host.getLoadToken()) return;
+      composer.isManualSlicerLoading.set(false);
+      composer.isManualSlicerOpen.set(false);
+      composer.manualSlicerImageSource.set(null);
+      host.onToast({
+        text: host.isArabic()
+          ? 'تعذر تحميل صفحة المصدر للقص؛ يمكنك إعادة فتح الملف من نافذة الاستخراج.'
+          : 'Could not load source page for cropping; please reopen the file in Extraction.',
+        type: 'warning'
+      });
+      host.openAiExtractionFallback();
+    });
+}
+
+export function openSlicerForExistingQuestionHelper(
+  host: EditorSlicerControllerHost,
+  http: HttpClient,
+  q: IAdminAssessmentQuestion
+): void {
+  const sess = host.getSession();
+  const targetPage = q.sourcePageNumber ?? sess?.pageNumber ?? 1;
+  const total = resolveSessionTotalPages(sess);
+  const box = q.sourceBox2d && (q.sourcePageNumber === targetPage || total === 1) ? q.sourceBox2d : null;
+  host.composer.activeQuestionForSlicing.set(q);
+  openEditorSlicerForTargetPage(host, http, sess, targetPage, box);
+}
+
+export function openSlicerForComposerHelper(
+  host: EditorSlicerControllerHost,
+  http: HttpClient
+): void {
+  const sess = host.getSession();
+  const editingId = host.composer.editingQuestionId();
+  const editingQ = editingId
+    ? host.getActiveAssessment()?.questions.find((item) => item.id === editingId) || null
+    : null;
+  host.composer.activeQuestionForSlicing.set(editingQ);
+  const sourcePage = host.composer.newQuestionSourcePageNumber() ?? editingQ?.sourcePageNumber ?? null;
+  const targetPage = sourcePage ?? sess?.pageNumber ?? 1;
+  const rawBox = host.composer.newQuestionSourceBox2d() ?? editingQ?.sourceBox2d ?? null;
+  const total = resolveSessionTotalPages(sess);
+  const box = rawBox && (sourcePage === targetPage || total === 1) ? rawBox : null;
+  openEditorSlicerForTargetPage(host, http, sess, targetPage, box);
+}
+
+export function changeEditorSlicerPageHelper(
+  host: EditorSlicerControllerHost,
+  http: HttpClient,
+  page: number
+): void {
+  const q = host.composer.activeQuestionForSlicing();
+  const box = q?.sourceBox2d && q.sourcePageNumber === page ? q.sourceBox2d : null;
+  openEditorSlicerForTargetPage(host, http, host.getSession(), page, box);
+}
+
+export function cancelEditorSlicerHelper(host: EditorSlicerControllerHost): void {
+  host.nextLoadToken();
+  host.composer.isManualSlicerOpen.set(false);
+  host.composer.isManualSlicerLoading.set(false);
+  host.composer.manualSlicerImageSource.set(null);
+  host.composer.manualSlicerInitialBox2d.set(null);
+  host.composer.activeQuestionForSlicing.set(null);
+}
+
+export function saveEditorManualSliceHelper(
+  host: EditorSlicerControllerHost,
+  result: ISliceResult
+): void {
+  const { composer } = host;
+  const q = composer.activeQuestionForSlicing();
+  const croppedPage = composer.manualSlicerPageNumber() ?? host.getSession()?.pageNumber ?? null;
+  const nextBox = result.box_2d ? ([...result.box_2d] as [number, number, number, number]) : null;
+  if (q) {
+    if (composer.editingQuestionId() === q.id) {
+      composer.newQuestionImageUrl.set(result.imageUrl);
+      composer.newQuestionSourcePageNumber.set(croppedPage);
+      composer.newQuestionSourceBox2d.set(nextBox);
+    } else {
+      const updatedAsm = applyManualSliceToAssessment(host.getActiveAssessment(), q, result, croppedPage);
+      if (updatedAsm) host.onAssessmentUpdated(updatedAsm);
+    }
+  } else {
+    composer.newQuestionImageUrl.set(result.imageUrl);
+    composer.newQuestionSourcePageNumber.set(croppedPage);
+    composer.newQuestionSourceBox2d.set(nextBox);
+    host.onScrollComposerIntoView();
+  }
+  cancelEditorSlicerHelper(host);
+  host.onTriggerDraftAutoSave();
+  host.onToast({ text: host.isArabic() ? 'تم قص الصورة' : 'Image cropped', type: 'success' });
+}
 
 export interface ExtractionHydrationHost {
   readonly isDestroyed: () => boolean;
@@ -71,14 +242,29 @@ export function shouldRedirectSlicerToAiModal(sess: ICachedFileSession | null): 
 export function applyManualSliceToAssessment(
   asm: AssessmentItem | null,
   q: IAdminAssessmentQuestion,
-  result: ISliceResult
+  result: ISliceResult,
+  sourcePageNumber?: number | null
 ): AssessmentItem | null {
+  const nextPage =
+    typeof sourcePageNumber === 'number' && sourcePageNumber >= 1
+      ? Math.floor(sourcePageNumber)
+      : (q.sourcePageNumber ?? null);
+  const nextBox = result.box_2d ? ([...result.box_2d] as [number, number, number, number]) : (q.sourceBox2d ?? null);
   q.questionImageUrl = result.imageUrl;
+  q.sourcePageNumber = nextPage;
+  q.sourceBox2d = nextBox;
   if (!asm) return null;
   return {
     ...asm,
     questions: asm.questions.map((item) =>
-      item.id === q.id ? { ...item, questionImageUrl: result.imageUrl } : item
+      item.id === q.id
+        ? {
+            ...item,
+            questionImageUrl: result.imageUrl,
+            sourcePageNumber: nextPage,
+            sourceBox2d: nextBox
+          }
+        : item
     )
   };
 }

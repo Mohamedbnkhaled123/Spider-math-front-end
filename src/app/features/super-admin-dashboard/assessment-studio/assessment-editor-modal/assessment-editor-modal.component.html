@@ -497,10 +497,15 @@
       [isOpen]="store.isManualSlicerOpen()"
       (isOpenChange)="store.isManualSlicerOpen.set($event)"
       [imageSource]="store.getManualSlicerImageSource()"
+      [initialBox2d]="store.manualSlicerInitialBox2d()"
+      [currentPageNumber]="store.manualSlicerPageNumber()"
+      [totalPages]="store.manualSlicerTotalPages()"
+      [isLoadingSource]="store.isManualSlicerLoading()"
       [uploadToCloudinary]="true"
       [modalTitle]="langService.isArabic() ? 'قص يدوي للمسألة' : 'Manual Question Crop'"
+      (pageChangeRequested)="store.changeManualSlicerPage($event)"
       (sliceSaved)="store.onManualSliceSaved($event)"
-      (cancelled)="store.isManualSlicerOpen.set(false)"
+      (cancelled)="store.cancelManualSlicer()"
     />
   }
 }

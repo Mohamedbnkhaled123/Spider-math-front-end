@@ -55,6 +55,7 @@ export class AiExtractionStagingReviewComponent {
   readonly optionImageChanged = output<void>();
   readonly removeCroppedImageRequested = output<IStagedQuestion>();
   readonly undoToOriginalRequested = output<IStagedQuestion>();
+  readonly aiFallbackWarningDismissed = output<IStagedQuestion>();
   readonly imagePreviewRequested = output<string>();
   readonly editorFocused = output<IVisualMathEditorTarget>();
   readonly keyboardRequested = output<IVisualMathEditorTarget>();
@@ -82,6 +83,14 @@ export class AiExtractionStagingReviewComponent {
 
   isUnmatchedCheckedMcq(q: IStagedQuestion): boolean {
     return isCheckedUnmatchedMcq(q);
+  }
+
+  hasActiveAiFallbackWarning(q: IStagedQuestion): boolean {
+    return Boolean(q.ai_fallback_solved && !q.ai_fallback_warning_dismissed);
+  }
+
+  dismissAiFallbackWarning(q: IStagedQuestion): void {
+    this.aiFallbackWarningDismissed.emit(q);
   }
 
   scrollToStagedQuestion(questionId: string): void {

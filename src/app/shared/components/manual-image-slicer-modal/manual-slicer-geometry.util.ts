@@ -94,6 +94,138 @@ export function computeInitialBox2dRect(
   return { x, y, width, height };
 }
 
+/**
+ * Computes an auto-zoomed canvas box centered on `box` when the diagram's rendered
+ * screen dimensions at the default breathing-room scale would be too small to grab
+ * accurately on mobile or would trigger Cropper.js's minCropBox oldLeft/oldTop snap.
+ * Returns null when the diagram is already comfortably sized.
+ */
+export function computeAutoZoomCanvasBoxForBox2d(
+  containerData: { width: number; height: number } | null | undefined,
+  baseCanvasBox: SlicerCanvasBox | null | undefined,
+  box: [number, number, number, number],
+  options?: {
+    targetMinBoxWidth?: number;
+    targetMinBoxHeight?: number;
+    maxZoomMultiplier?: number;
+    maxViewportFraction?: number;
+  }
+): SlicerCanvasBox | null {
+  if (
+    !containerData ||
+    !baseCanvasBox ||
+    containerData.width <= 0 ||
+    containerData.height <= 0 ||
+    baseCanvasBox.width <= 0 ||
+    baseCanvasBox.height <= 0
+  ) {
+    return null;
+  }
+
+  const [ymin, xmin, ymax, xmax] = box;
+  const normYmin = Math.max(0, Math.min(1000, Math.min(ymin, ymax)));
+  const normYmax = Math.max(0, Math.min(1000, Math.max(ymin, ymax)));
+  const normXmin = Math.max(0, Math.min(1000, Math.min(xmin, xmax)));
+  const normXmax = Math.max(0, Math.min(1000, Math.max(xmin, xmax)));
+
+  const fracW = (normXmax - normXmin) / 1000;
+  const fracH = (normYmax - normYmin) / 1000;
+  if (fracW <= 0 || fracH <= 0) return null;
+
+  const boxWAtBase = fracW * baseCanvasBox.width;
+  const boxHAtBase = fracH * baseCanvasBox.height;
+
+  const targetMinW = Math.min(options?.targetMinBoxWidth ?? 96, containerData.width * 0.42);
+  const targetMinH = Math.min(options?.targetMinBoxHeight ?? 76, containerData.height * 0.38);
+  if (boxWAtBase >= targetMinW && boxHAtBase >= targetMinH) {
+    return null;
+  }
+
+  const maxViewportFraction = options?.maxViewportFraction ?? 0.74;
+  const maxZoomMultiplier = options?.maxZoomMultiplier ?? 3.5;
+
+  const desiredZoom = Math.max(
+    boxWAtBase < targetMinW ? targetMinW / Math.max(1, boxWAtBase) : 1,
+    boxHAtBase < targetMinH ? targetMinH / Math.max(1, boxHAtBase) : 1
+  );
+  const maxFitZoomX = (containerData.width * maxViewportFraction) / Math.max(1, boxWAtBase);
+  const maxFitZoomY = (containerData.height * maxViewportFraction) / Math.max(1, boxHAtBase);
+  const zoom = Math.min(desiredZoom, maxZoomMultiplier, maxFitZoomX, maxFitZoomY);
+
+  if (!Number.isFinite(zoom) || zoom <= 1.08) {
+    return null;
+  }
+
+  const width = baseCanvasBox.width * zoom;
+  const height = baseCanvasBox.height * zoom;
+  const centerXOnCanvas = ((normXmin + normXmax) / 2000) * width;
+  const centerYOnCanvas = ((normYmin + normYmax) / 2000) * height;
+
+  let left = containerData.width / 2 - centerXOnCanvas;
+  let top = containerData.height / 2 - centerYOnCanvas;
+
+  // Keep canvas framed cleanly without drifting off into empty margin when canvas > container
+  const margin = 18;
+  if (width > containerData.width - margin * 2) {
+    const minLeft = containerData.width - width - margin;
+    const maxLeft = margin;
+    left = Math.max(minLeft, Math.min(maxLeft, left));
+  } else {
+    left = (containerData.width - width) / 2;
+  }
+
+  if (height > containerData.height - margin * 2) {
+    const minTop = containerData.height - height - margin;
+    const maxTop = margin;
+    top = Math.max(minTop, Math.min(maxTop, top));
+  } else {
+    top = (containerData.height - height) / 2;
+  }
+
+  return { left, top, width, height };
+}
+
+/**
+ * Ensures the crop rect translated into screen pixels stays >= minScreenWidth x minScreenHeight
+ * by expanding symmetrically around its center (clamped to image bounds).
+ * Prevents Cropper.js renderCropBox() from snapping cropBoxData.left/top back to oldLeft/oldTop.
+ */
+export function enforceMinimumScreenCropRect(
+  rect: SlicerCropRect,
+  naturalWidth: number,
+  naturalHeight: number,
+  displayedCanvasWidth: number,
+  displayedCanvasHeight: number,
+  minScreenWidth = 12,
+  minScreenHeight = 12
+): SlicerCropRect {
+  if (
+    naturalWidth <= 0 ||
+    naturalHeight <= 0 ||
+    displayedCanvasWidth <= 0 ||
+    displayedCanvasHeight <= 0
+  ) {
+    return rect;
+  }
+
+  const scaleX = displayedCanvasWidth / naturalWidth;
+  const scaleY = displayedCanvasHeight / naturalHeight;
+  const minNatW = Math.min(naturalWidth, Math.ceil(minScreenWidth / Math.max(scaleX, 1e-4)));
+  const minNatH = Math.min(naturalHeight, Math.ceil(minScreenHeight / Math.max(scaleY, 1e-4)));
+
+  let width = Math.max(rect.width, minNatW);
+  let height = Math.max(rect.height, minNatH);
+  width = Math.min(naturalWidth, width);
+  height = Math.min(naturalHeight, height);
+
+  const centerX = rect.x + rect.width / 2;
+  const centerY = rect.y + rect.height / 2;
+  const x = Math.max(0, Math.min(naturalWidth - width, Math.round(centerX - width / 2)));
+  const y = Math.max(0, Math.min(naturalHeight - height, Math.round(centerY - height / 2)));
+
+  return { x, y, width: Math.round(width), height: Math.round(height) };
+}
+
 export function computeClampedCropRect(
   rawData: { x: number; y: number; width: number; height: number; rotate?: number },
   naturalWidth: number,

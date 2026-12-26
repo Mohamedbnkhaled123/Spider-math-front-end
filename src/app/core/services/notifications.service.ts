@@ -87,8 +87,15 @@ export class NotificationsService implements OnDestroy {
       });
     } else if (data.type === 'NOTIFICATION_CLICK_NAVIGATE' && typeof data.url === 'string') {
       this.ngZone.run(() => {
-        const resolved = this.alerts.resolveActionUrl(data.url);
-        this.router.navigateByUrl(resolved);
+        if (typeof data.notificationId === 'string' && data.notificationId.trim()) {
+          this.markAsRead(data.notificationId.trim()).subscribe();
+        }
+        const resolved = this.alerts.resolveActionUrl(data.url, {
+          category: typeof data.category === 'string' ? data.category : null,
+          title: typeof data.title === 'string' ? data.title : null,
+          body: typeof data.body === 'string' ? data.body : null
+        });
+        void this.router.navigateByUrl(resolved);
       });
     }
   };
@@ -294,6 +301,7 @@ export class NotificationsService implements OnDestroy {
                     title: notif.title_ar || notif.title_en || 'Spider Math',
                     body: notif.body_ar || notif.body_en || 'لديك تنبيه جديد في منصة سبايدر ماث',
                     url: notif.action_url || '/',
+                    category: notif.alert_category,
                     tag: `spider-${notif._id}`,
                     playChime: false
                   });

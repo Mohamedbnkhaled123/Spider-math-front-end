@@ -14,7 +14,7 @@ export function applyStagedQuestionTypeChange(
   q.type = type;
   if (type === 'MCQ') {
     if (!q.options?.length) q.options = ['', '', '', ''];
-    if (q.answer_key_matched === false) q.correct_option_index = -1;
+    if (q.answer_key_matched === false && !q.ai_fallback_solved) q.correct_option_index = -1;
   }
   if (type === 'INPUT_TEXT') {
     if (!q.acceptedAnswers?.length) {

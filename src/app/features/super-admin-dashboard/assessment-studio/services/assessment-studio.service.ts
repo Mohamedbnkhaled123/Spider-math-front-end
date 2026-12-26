@@ -6,6 +6,8 @@ import {
   CurriculumCode,
   IAdminAssessmentQuestion,
   mapBackendExtractionSource,
+  normalizeSourceBox2d,
+  normalizeSourcePageNumber,
   toBackendExtractionSourcePayload
 } from '@core/models';
 import { curriculumHasTerms } from '../../../../core/constants/curriculum-tree.constant';
@@ -298,7 +300,9 @@ export class AssessmentStudioService {
         topicId: q.topic_id ? q.topic_id.toString() : q.topicId || null,
         topicKey: q.topic_key || q.topicKey || null,
         explanationAr: q.model_answer_text || q.explanation_ar || '',
-        youtubeSolutionUrl: q.youtube_solution_url || q.youtubeSolutionUrl || null
+        youtubeSolutionUrl: q.youtube_solution_url || q.youtubeSolutionUrl || null,
+        sourcePageNumber: normalizeSourcePageNumber(q.source_page_number ?? q.sourcePageNumber),
+        sourceBox2d: normalizeSourceBox2d(q.source_box_2d ?? q.sourceBox2d)
       }))
     };
   }
@@ -537,7 +541,13 @@ export class AssessmentStudioService {
       topic_id: q.topicId && /^[0-9a-fA-F]{24}$/.test(q.topicId) ? q.topicId : null,
       topic_key: (q.topicKey || '').trim().toLowerCase() || null,
       model_answer_text: (q.explanationAr || '').trim(),
-      youtube_solution_url: (q.youtubeSolutionUrl || '').trim() || null
+      youtube_solution_url: (q.youtubeSolutionUrl || '').trim() || null,
+      ...(normalizeSourcePageNumber(q.sourcePageNumber) !== null
+        ? { source_page_number: normalizeSourcePageNumber(q.sourcePageNumber) }
+        : {}),
+      ...(normalizeSourceBox2d(q.sourceBox2d)
+        ? { source_box_2d: normalizeSourceBox2d(q.sourceBox2d) }
+        : {})
     };
   }
 

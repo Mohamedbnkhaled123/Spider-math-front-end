@@ -5,13 +5,24 @@ import { INotificationItem } from './notifications.models';
 import { AuthService } from '../auth/auth.service';
 import { playNotificationChimeSfx } from '../utils/web-audio-sfx.util';
 import { sanitizeInternalPath } from '../utils/safe-redirect.util';
+import {
+  buildAdminNotificationUrl,
+  resolveAdminNotificationNavigation
+} from '../utils/admin-notification-target.util';
 
 export interface IBrowserNotificationOptions {
   readonly title: string;
   readonly body: string;
   readonly url?: string;
   readonly tag?: string;
+  readonly category?: string;
   readonly playChime?: boolean;
+}
+
+export interface INotificationUrlMeta {
+  readonly category?: string | null;
+  readonly title?: string | null;
+  readonly body?: string | null;
 }
 
 /**
@@ -48,7 +59,7 @@ export class NotificationAlertService implements OnDestroy {
     this.dismissToast();
   }
 
-  resolveActionUrl(url?: string | null): string {
+  resolveActionUrl(url?: string | null, meta?: INotificationUrlMeta): string {
     const safeUrl = sanitizeInternalPath(url, '/');
     if (safeUrl === '/dashboard') {
       return this.authService.isSuperAdmin()
@@ -59,6 +70,20 @@ export class NotificationAlertService implements OnDestroy {
     }
     if (this.authService.isParent() && safeUrl.startsWith('/student')) {
       return '/parent';
+    }
+    if (this.authService.isSuperAdmin()) {
+      const target = resolveAdminNotificationNavigation({
+        alertCategory: meta?.category,
+        actionUrl: safeUrl,
+        titleAr: meta?.title,
+        bodyAr: meta?.body
+      });
+      if (target) {
+        return buildAdminNotificationUrl(target, true);
+      }
+      if (safeUrl.startsWith('/admin/')) {
+        return '/admin';
+      }
     }
     return safeUrl;
   }
@@ -134,14 +159,23 @@ export class NotificationAlertService implements OnDestroy {
       this.playNotificationChime();
     }
 
-    const resolvedUrl = this.resolveActionUrl(opts.url);
+    const resolvedUrl = this.resolveActionUrl(opts.url, {
+      category: opts.category,
+      title: opts.title,
+      body: opts.body
+    });
     const title = opts.title || 'Spider Math Platform';
     const notifOptions: NotificationOptions = {
       body: opts.body,
       icon: '/assets/branding/spider-math-logo-v3.png?v=4',
       badge: '/assets/branding/favicon-32x32-v3.png?v=3',
       tag: opts.tag || `spider-${Date.now()}`,
-      data: { url: resolvedUrl }
+      data: {
+        url: resolvedUrl,
+        category: opts.category || null,
+        title,
+        body: opts.body || ''
+      }
     };
 
     if ('serviceWorker' in navigator) {

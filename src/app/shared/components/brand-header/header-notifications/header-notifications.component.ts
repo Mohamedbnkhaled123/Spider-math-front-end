@@ -19,7 +19,10 @@ import { NotificationsService } from '../../../../core/services/notifications.se
 import { INotificationItem } from '../../../../core/services/notifications.models';
 import { sanitizeInternalPath } from '../../../../core/utils/safe-redirect.util';
 import { AdminUiTriggerService } from '../../../../core/services/admin-ui-trigger.service';
-import { resolveAdminNotificationNavigation } from '../../../../core/utils/admin-notification-target.util';
+import {
+  buildAdminNotificationQueryParams,
+  resolveAdminNotificationNavigation
+} from '../../../../core/utils/admin-notification-target.util';
 
 @Component({
   selector: 'app-header-notifications',
@@ -103,14 +106,14 @@ export class HeaderNotificationsComponent implements OnInit {
       if (target) {
         if (target.tab === 'students' && (target.studentCode || target.focusDevices)) {
           this.adminUiTrigger.requestStudentFocus(target.studentCode, target.focusDevices);
-        } else if (target.tab === 'grading' && target.studentCode) {
+        } else if (target.tab === 'grading') {
           this.adminUiTrigger.requestGradingStudentFocus(target.studentCode);
+        } else if (target.tab === 'assessments' && target.focusIssues) {
+          this.adminUiTrigger.requestIssueReportsInbox();
         }
-        const queryParams: Record<string, string> = { tab: target.tab };
-        if (target.studentCode) {
-          queryParams['student'] = target.studentCode;
-        }
-        this.router.navigate(['/admin'], { queryParams });
+        this.router.navigate(['/admin'], {
+          queryParams: buildAdminNotificationQueryParams(target, true)
+        });
         return;
       }
     }

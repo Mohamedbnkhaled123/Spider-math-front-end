@@ -20,11 +20,18 @@ export class AssessmentQuestionComposerStore {
     HTMLInputElement | HTMLTextAreaElement | IVisualMathEditorTarget | null
   >(null);
   readonly isManualSlicerOpen = signal<boolean>(false);
+  readonly isManualSlicerLoading = signal<boolean>(false);
+  readonly manualSlicerImageSource = signal<HTMLCanvasElement | string | null>(null);
+  readonly manualSlicerPageNumber = signal<number | null>(null);
+  readonly manualSlicerTotalPages = signal<number>(1);
+  readonly manualSlicerInitialBox2d = signal<[number, number, number, number] | null>(null);
   readonly activeQuestionForSlicing = signal<IAdminAssessmentQuestion | null>(null);
 
   readonly newQuestionType = signal<QuestionType>('MCQ');
   readonly newQuestionTextAr = signal<string>('');
   readonly newQuestionImageUrl = signal<string | null>(null);
+  readonly newQuestionSourcePageNumber = signal<number | null>(null);
+  readonly newQuestionSourceBox2d = signal<[number, number, number, number] | null>(null);
   readonly newQuestionOptions = signal<string[]>(['', '', '', '']);
   readonly newQuestionOptionImageUrls = signal<(string | null)[]>([null, null, null, null]);
   readonly newQuestionAcceptedAnswers = signal<string[]>(['']);
@@ -133,6 +140,8 @@ export class AssessmentQuestionComposerStore {
     this.newQuestionType.set('MCQ');
     this.newQuestionTextAr.set('');
     this.newQuestionImageUrl.set(null);
+    this.newQuestionSourcePageNumber.set(null);
+    this.newQuestionSourceBox2d.set(null);
     this.newQuestionOptions.set(['', '', '', '']);
     this.newQuestionOptionImageUrls.set([null, null, null, null]);
     this.newQuestionAcceptedAnswers.set(['']);
@@ -158,6 +167,10 @@ export class AssessmentQuestionComposerStore {
     this.newQuestionType.set(q.type === 'ESSAY_PHOTO' ? 'ESSAY' : q.type);
     this.newQuestionTextAr.set(q.textAr || '');
     this.newQuestionImageUrl.set(q.questionImageUrl || null);
+    this.newQuestionSourcePageNumber.set(q.sourcePageNumber ?? null);
+    this.newQuestionSourceBox2d.set(
+      Array.isArray(q.sourceBox2d) && q.sourceBox2d.length === 4 ? [...q.sourceBox2d] : null
+    );
     const rawOpts =
       q.options?.length === 4
         ? [...q.options]
@@ -274,7 +287,13 @@ export class AssessmentQuestionComposerStore {
       topicId: this.newQuestionTopicId() || null,
       topicKey: this.newQuestionTopicKey() || null,
       explanationAr: (this.newQuestionModelAnswerText() || '').trim(),
-      youtubeSolutionUrl: (this.newQuestionYoutubeUrl() || '').trim() || null
+      youtubeSolutionUrl: (this.newQuestionYoutubeUrl() || '').trim() || null,
+      ...(this.newQuestionSourcePageNumber() !== null
+        ? { sourcePageNumber: this.newQuestionSourcePageNumber() }
+        : {}),
+      ...(this.newQuestionSourceBox2d()
+        ? { sourceBox2d: [...this.newQuestionSourceBox2d()!] as [number, number, number, number] }
+        : {})
     };
   }
 

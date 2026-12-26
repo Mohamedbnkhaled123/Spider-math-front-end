@@ -3,6 +3,10 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { PLATFORM_ID } from '@angular/core';
 import { ManualImageSlicerModalComponent } from './manual-image-slicer-modal.component';
+import {
+  computeAutoZoomCanvasBoxForBox2d,
+  enforceMinimumScreenCropRect
+} from './manual-slicer-geometry.util';
 
 describe('ManualImageSlicerModalComponent', () => {
   let component: ManualImageSlicerModalComponent;
@@ -397,5 +401,71 @@ describe('ManualImageSlicerModalComponent', () => {
     ]);
     expect(saved.imageUrl).toContain('w_1600,c_limit');
     httpMock.verify();
+  });
+
+  it('should auto-zoom and center small diagrams on mobile A4 and tall pages to prevent Cropper.js oldLeft/oldTop snap', () => {
+    // Normal A4 page displayed at 264x373 inside a 300x420 mobile container with a small right-side geometry figure
+    const mobileA4Zoom = computeAutoZoomCanvasBoxForBox2d(
+      { width: 300, height: 420 },
+      { left: 18, top: 23.5, width: 264, height: 373 },
+      [400, 760, 470, 860]
+    );
+    expect(mobileA4Zoom).not.toBeNull();
+    expect(mobileA4Zoom!.width).toBeGreaterThan(264 * 2);
+    // Right-side box (xmin=760..xmax=860, center=81%) must be panned into the visible viewport
+    const zoomedBoxCenterX = mobileA4Zoom!.left + 0.81 * mobileA4Zoom!.width;
+    expect(zoomedBoxCenterX).toBeGreaterThan(20);
+    expect(zoomedBoxCenterX).toBeLessThan(280);
+
+    // Tall 3-page stacked mobile screenshot with a tiny diagram on the right edge
+    const tallScreenshotZoom = computeAutoZoomCanvasBoxForBox2d(
+      { width: 300, height: 420 },
+      { left: 102, top: 25, width: 96, height: 370 },
+      [620, 750, 680, 920]
+    );
+    expect(tallScreenshotZoom).not.toBeNull();
+    expect(tallScreenshotZoom!.width).toBeGreaterThan(96 * 2);
+
+    // Degenerate micro-box must expand symmetrically around its center instead of jumping to left=0
+    const safeRect = enforceMinimumScreenCropRect(
+      { x: 820, y: 500, width: 20, height: 15 },
+      1000,
+      1400,
+      100,
+      140,
+      12,
+      12
+    );
+    expect(safeRect.width).toBeGreaterThanOrEqual(120);
+    expect(safeRect.height).toBeGreaterThanOrEqual(120);
+    expect(safeRect.x).toBeGreaterThan(700);
+  });
+
+  it('should render multi-page switcher controls and emit pageChangeRequested on next/prev clicks', () => {
+    const requestedPages: number[] = [];
+    component.pageChangeRequested.subscribe((page) => requestedPages.push(page));
+
+    component.isOpen.set(true);
+    fixture.componentRef.setInput('currentPageNumber', 2);
+    fixture.componentRef.setInput('totalPages', 5);
+    fixture.componentRef.setInput('isLoadingSource', false);
+    fixture.detectChanges();
+
+    const hostEl = fixture.nativeElement as HTMLElement;
+    const switcher = hostEl.querySelector('[data-testid="slicer-page-switcher"]') as HTMLElement | null;
+    expect(switcher).toBeTruthy();
+    expect(switcher!.textContent).toContain('2 / 5');
+
+    const prevBtn = hostEl.querySelector('[data-testid="slicer-prev-page-btn"]') as HTMLButtonElement;
+    const nextBtn = hostEl.querySelector('[data-testid="slicer-next-page-btn"]') as HTMLButtonElement;
+    prevBtn.click();
+    nextBtn.click();
+    expect(requestedPages).toEqual([1, 3]);
+
+    // While loading source page, navigation buttons are disabled
+    fixture.componentRef.setInput('isLoadingSource', true);
+    fixture.detectChanges();
+    expect(prevBtn.disabled).toBeTrue();
+    expect(nextBtn.disabled).toBeTrue();
   });
 });

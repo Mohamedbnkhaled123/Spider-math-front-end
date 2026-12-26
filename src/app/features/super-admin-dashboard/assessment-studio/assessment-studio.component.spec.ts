@@ -1774,5 +1774,77 @@ describe('AssessmentStudioComponent', () => {
       expect(component.filtersStore.effectiveUnitFilter()).toBe('ALL');
       expect(component.filtersStore.filteredAssessments().map((a) => a.id)).toEqual(['u2_quiz']);
     });
+
+    it('should open the exact question sourcePageNumber and sourceBox2d on Day-2 recrop instead of last visited page', () => {
+      const asmMultiPage: AssessmentItem = {
+        ...sampleAssessment,
+        id: 'asm_recrop_day2',
+        questions: [
+          {
+            id: 'q_from_p1',
+            order: 1,
+            type: 'MCQ',
+            textAr: 'سؤال من صفحة 1',
+            questionImageUrl: 'https://res.cloudinary.com/demo/image/upload/v1/q1.webp',
+            options: ['1', '2', '3', '4'],
+            correctOptionIndex: 0,
+            points: 2,
+            sourcePageNumber: 1,
+            sourceBox2d: [120, 640, 300, 920]
+          }
+        ]
+      };
+
+      component.openEditor(asmMultiPage, 'QUESTIONS');
+      // Simulate Day-2 session where teacher finished Day 1 on Page 4 of 4 uploaded images
+      component.editorStore.onFileSessionCached({
+        fileName: 'exam_pages',
+        fileType: 'image',
+        file: null,
+        pageNumber: 4,
+        totalPages: 4,
+        canvas: null,
+        dataUrl: 'data:image/webp;base64,PAGE_4_WRONG',
+        uploadedImages: [
+          { fileName: 'p1.webp', dataUrl: 'data:image/webp;base64,PAGE_1_CORRECT' },
+          { fileName: 'p2.webp', dataUrl: 'data:image/webp;base64,PAGE_2' },
+          { fileName: 'p3.webp', dataUrl: 'data:image/webp;base64,PAGE_3' },
+          { fileName: 'p4.webp', dataUrl: 'data:image/webp;base64,PAGE_4_WRONG' }
+        ]
+      });
+      fixture.detectChanges();
+
+      const q1 = component.activeAssessment()!.questions[0];
+      component.editorStore.openManualSlicerForExistingQuestion(q1);
+      fixture.detectChanges();
+
+      expect(component.editorStore.isManualSlicerOpen()).toBeTrue();
+      expect(component.editorStore.manualSlicerPageNumber()).toBe(1);
+      expect(component.editorStore.manualSlicerTotalPages()).toBe(4);
+      expect(component.editorStore.getManualSlicerImageSource()).toBe('data:image/webp;base64,PAGE_1_CORRECT');
+      expect(component.editorStore.manualSlicerInitialBox2d()).toEqual([120, 640, 300, 920]);
+
+      // Switching pages inside slicer opens Page 2 and clears the Page 1 bounding box
+      component.editorStore.changeManualSlicerPage(2);
+      expect(component.editorStore.manualSlicerPageNumber()).toBe(2);
+      expect(component.editorStore.getManualSlicerImageSource()).toBe('data:image/webp;base64,PAGE_2');
+      expect(component.editorStore.manualSlicerInitialBox2d()).toBeNull();
+
+      // Saving crop from Page 2 updates question's sourcePageNumber & sourceBox2d
+      component.editorStore.onManualSliceSaved({
+        imageUrl: 'https://res.cloudinary.com/demo/image/upload/v1/q1_recropped_p2.webp',
+        blob: new Blob(['img'], { type: 'image/webp' }),
+        dataUrl: 'data:image/webp;base64,CROPPED',
+        sizeKb: 18,
+        width: 300,
+        height: 220,
+        box_2d: [200, 500, 410, 880]
+      });
+
+      const updatedQ1 = component.activeAssessment()!.questions[0];
+      expect(updatedQ1.sourcePageNumber).toBe(2);
+      expect(updatedQ1.sourceBox2d).toEqual([200, 500, 410, 880]);
+      expect(updatedQ1.questionImageUrl).toBe('https://res.cloudinary.com/demo/image/upload/v1/q1_recropped_p2.webp');
+    });
   });
 });

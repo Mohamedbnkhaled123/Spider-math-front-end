@@ -289,6 +289,8 @@ describe('InteractiveGradingStudioComponent', () => {
     };
 
     const essayQ = testSub.answers[2];
+    const emittedToasts: Array<{ text: string; type: string }> = [];
+    const toastSub = component.toastTriggered.subscribe((t) => emittedToasts.push(t));
     // Test custom score setting (e.g. 3.5 out of 5)
     component.gradeEssayQuestionInModal(testSub, essayQ, 'CUSTOM', 3.5);
     expect(essayQ.pointsEarned).toBe(3.5);
@@ -299,6 +301,8 @@ describe('InteractiveGradingStudioComponent', () => {
     expect(req.request.method).toBe('POST');
     expect(req.request.body.essay_manual_score).toBe(3.5);
     req.flush({ success: true, data: {} });
+    expect(emittedToasts.length).toBe(0);
+    toastSub.unsubscribe();
   });
 
   it('should manage approval confirmation flow before publishing', () => {
@@ -311,6 +315,10 @@ describe('InteractiveGradingStudioComponent', () => {
       totalPoints: 10,
       status: 'PENDING'
     };
+
+    component.openAnswersInspector(mockSub);
+    component.openImagePreview('https://res.cloudinary.com/demo/image/upload/sol.jpg');
+    expect(component.isAnswersModalOpen()).toBeTrue();
 
     // 1. Trigger confirmation
     component.confirmAndApproveSubmission(mockSub);
@@ -334,6 +342,9 @@ describe('InteractiveGradingStudioComponent', () => {
     expect(component.isApprovingId()).toBeNull();
     expect(component.pendingApprovalSubmission()).toBeNull();
     expect(mockSub.status).toBe('PUBLISHED');
+    expect(component.isAnswersModalOpen()).toBeFalse();
+    expect(component.selectedSubmissionForReview()).toBeNull();
+    expect(component.previewImageUrl()).toBeNull();
   });
 
   it('should prevent duplicate approval if submission is already PUBLISHED', () => {

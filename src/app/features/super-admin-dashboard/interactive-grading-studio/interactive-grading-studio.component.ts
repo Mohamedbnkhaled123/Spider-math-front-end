@@ -187,7 +187,11 @@ export class InteractiveGradingStudioComponent implements OnInit {
     this.inspectorStore.registerCallbacks({
       onToast: (toast) => this.toastTriggered.emit(toast),
       onPendingQueueRefresh: () => this.pendingQueueRefreshRequested.emit(),
-      onGradingSubmitted: (item) => this.gradingSubmitted.emit(item)
+      onGradingSubmitted: (item) => this.gradingSubmitted.emit(item),
+      onAnswersInspectorAutoClosed: () => {
+        this.pendingReloadAnswersId = null;
+        this.reloadState.clearDraft('admin_grading_note_draft');
+      }
     });
     effect(() => {
       const tab = this.activeStudioTab();
@@ -268,13 +272,19 @@ export class InteractiveGradingStudioComponent implements OnInit {
     effect(() => {
       const code = this.adminUiTrigger.pendingGradingStudentCode();
       const scrollNonce = this.adminUiTrigger.pendingGradingScrollNonce();
-      if (!code && scrollNonce === 0) return;
+      const shouldReset = this.adminUiTrigger.pendingGradingResetFilters();
+      if (!code && !shouldReset && scrollNonce === 0) return;
       if (code) {
         this.adminUiTrigger.consumeGradingStudentFocus();
         this.activeStudioTab.set('SUBMISSIONS');
         this.submissionsStore.resetCategoryFilters();
         this.submissionsStore.setStatusFilter('ALL');
         this.submissionsStore.setSearchQuery(code);
+      } else if (this.adminUiTrigger.consumeGradingResetFilters()) {
+        this.activeStudioTab.set('SUBMISSIONS');
+        this.submissionsStore.resetCategoryFilters();
+        this.submissionsStore.setStatusFilter('ALL');
+        this.submissionsStore.setSearchQuery('');
       } else {
         this.activeStudioTab.set('SUBMISSIONS');
       }
@@ -302,7 +312,11 @@ export class InteractiveGradingStudioComponent implements OnInit {
 
     this.submissionsStore.init();
 
-    if (saved) {
+    const hasPendingNotifFocus = Boolean(
+      this.adminUiTrigger.pendingGradingStudentCode() ||
+        this.adminUiTrigger.pendingGradingResetFilters()
+    );
+    if (saved && !hasPendingNotifFocus) {
       if (saved.tab === 'SUBMISSIONS' || saved.tab === 'CANVAS') this.activeStudioTab.set(saved.tab);
       if (saved.statusFilter) this.submissionsStore.activeStatusFilter.set(saved.statusFilter);
       if (typeof saved.searchQuery === 'string') this.submissionsStore.searchQuery.set(saved.searchQuery);

@@ -9,6 +9,7 @@ import { AssessmentDraft } from '../../../core/offline-db/assessment-draft.model
 import { UiLayoutService } from '../../../core/services/ui-layout.service';
 import { UiReloadStateService } from '../../../core/services/ui-reload-state.service';
 import { ScrollRestorationService } from '../../../core/services/scroll-restoration.service';
+import { AdminUiTriggerService } from '../../../core/services/admin-ui-trigger.service';
 import { MathTopicsService } from '../../../core/services/math-topics.service';
 import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.component';
 import { ISliceResult } from '../../../shared/components/manual-image-slicer-modal/manual-image-slicer-modal.models';
@@ -61,6 +62,7 @@ export class AssessmentStudioComponent implements OnInit, OnDestroy {
   private readonly uiLayoutService = inject(UiLayoutService);
   private readonly reloadState = inject(UiReloadStateService);
   private readonly scrollRestoration = inject(ScrollRestorationService);
+  private readonly adminUiTrigger = inject(AdminUiTriggerService);
   readonly catalog = inject(AdminCurriculumCatalogService);
   private readonly studioService = inject(AssessmentStudioService);
   private readonly topicsService = inject(MathTopicsService);
@@ -247,6 +249,12 @@ export class AssessmentStudioComponent implements OnInit, OnDestroy {
           'إلغاء'
         ),
       onTriggerDraftAutoSave: (immediate) => this.triggerDraftAutoSave(immediate)
+    });
+
+    effect(() => {
+      if (this.adminUiTrigger.pendingIssueReportsInbox() && this.adminUiTrigger.consumeIssueReportsInbox()) {
+        this.openIssueReportsInbox();
+      }
     });
 
     // Persist active modal, tab, editing question, and "See More" count for exact reload recovery

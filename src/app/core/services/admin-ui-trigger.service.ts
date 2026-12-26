@@ -20,6 +20,8 @@ export class AdminUiTriggerService {
   readonly pendingStudentFocus = signal<PendingStudentFocusRequest | null>(null);
   readonly pendingGradingStudentCode = signal<string | null>(null);
   readonly pendingGradingScrollNonce = signal<number>(0);
+  readonly pendingGradingResetFilters = signal<boolean>(false);
+  readonly pendingIssueReportsInbox = signal<boolean>(false);
 
   requestStudentPromotion(): void {
     this.promoteRequestPending.set(true);
@@ -53,6 +55,10 @@ export class AdminUiTriggerService {
     const normalized = studentCode ? studentCode.trim().toUpperCase() : null;
     if (normalized) {
       this.pendingGradingStudentCode.set(normalized);
+      this.pendingGradingResetFilters.set(false);
+    } else {
+      this.pendingGradingStudentCode.set(null);
+      this.pendingGradingResetFilters.set(true);
     }
     this.pendingGradingScrollNonce.update((n) => n + 1);
   }
@@ -62,5 +68,21 @@ export class AdminUiTriggerService {
     if (!current) return null;
     this.pendingGradingStudentCode.set(null);
     return current;
+  }
+
+  consumeGradingResetFilters(): boolean {
+    if (!this.pendingGradingResetFilters()) return false;
+    this.pendingGradingResetFilters.set(false);
+    return true;
+  }
+
+  requestIssueReportsInbox(): void {
+    this.pendingIssueReportsInbox.set(true);
+  }
+
+  consumeIssueReportsInbox(): boolean {
+    if (!this.pendingIssueReportsInbox()) return false;
+    this.pendingIssueReportsInbox.set(false);
+    return true;
   }
 }

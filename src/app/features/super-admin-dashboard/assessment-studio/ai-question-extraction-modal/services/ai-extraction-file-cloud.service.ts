@@ -19,6 +19,10 @@ import {
   uploadExtractionImageToCloudinary,
   uploadExtractionPdfToCloudinary
 } from '../../../../../shared/utils/extraction-source-storage.util';
+import {
+  IResolvedExtractionPage,
+  resolveExtractionSessionPageImage
+} from '../../../../../shared/utils/extraction-page-renderer.util';
 
 export interface RenderedImageEntry {
   fileName: string;
@@ -311,6 +315,13 @@ export class AiExtractionFileCloudService {
 
   loadRemoteImage(url: string, fileName: string): Promise<RenderedImageEntry> {
     return loadRemoteImageToCanvas(url, fileName);
+  }
+
+  resolveExtractionSessionPage(
+    session: ICachedFileSession,
+    pageNumber: number
+  ): Promise<IResolvedExtractionPage> {
+    return resolveExtractionSessionPageImage({ session, pageNumber, http: this.http });
   }
 
   detectFileKindFromBytes(bytes: Uint8Array): DetectedFileKind {

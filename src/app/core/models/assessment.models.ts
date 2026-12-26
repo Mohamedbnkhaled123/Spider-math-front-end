@@ -25,6 +25,20 @@ export interface IBaseAssessmentQuestion {
   topicKey?: string | null;
 }
 
+export type NormalizedSourceBox2d = [number, number, number, number];
+
+export function normalizeSourcePageNumber(raw: unknown): number | null {
+  const num = Number(raw);
+  return Number.isFinite(num) && num >= 1 ? Math.floor(num) : null;
+}
+
+export function normalizeSourceBox2d(raw: unknown): NormalizedSourceBox2d | null {
+  if (!Array.isArray(raw) || raw.length !== 4) return null;
+  const parsed = raw.map((n) => Number(n));
+  if (!parsed.every((n) => Number.isFinite(n))) return null;
+  return parsed.map((n) => Math.max(0, Math.min(1000, Math.round(n)))) as NormalizedSourceBox2d;
+}
+
 /**
  * Full question contract owned by Super Admin studios
  * (Curriculum Studio, Assessment Studio, Preview Modal, Auto-save Drafts).
@@ -36,6 +50,8 @@ export interface IAdminAssessmentQuestion extends IBaseAssessmentQuestion {
   acceptedAnswers?: string[];
   explanationAr?: string;
   youtubeSolutionUrl?: string | null;
+  sourcePageNumber?: number | null;
+  sourceBox2d?: NormalizedSourceBox2d | null;
 }
 
 export interface IStudentQuestionOption {

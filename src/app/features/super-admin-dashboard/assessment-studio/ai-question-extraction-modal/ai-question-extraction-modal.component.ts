@@ -40,6 +40,7 @@ import { AiExtractionApiService } from './services/ai-extraction-api.service';
 import { AiExtractionWizardStore } from './services/ai-extraction-wizard.store';
 import {
   AiPageCanvasCache,
+  StagingSlicerLoadHost,
   applyOptionSliceResultToStaged,
   applySliceResultToStaged,
   buildDeleteStagedDialog,
@@ -48,6 +49,7 @@ import {
   clearDiagramFromStaged,
   isImageUploadFile,
   isPdfUploadFile,
+  openStagingSlicerForPageHelper,
   restoreStagedQuestionSnapshot
 } from './services/ai-extraction-media-cache.helper';
 import {
@@ -183,7 +185,8 @@ export class AiQuestionExtractionModalComponent implements OnDestroy {
   closeConfirmation = () => this.confirmationDialog.set(null);
   removeCroppedImage(q: IStagedQuestion): void { this.stagedQuestions.update((l) => clearDiagramFromStaged(l, q.id)); this.persistCurrentExtractionState(); }
   setTargetModuleIndex(mod: 1 | 2): void { this.targetModuleIndex.set(this.isMultiModule() && mod === 2 ? 2 : 1); this.persistCurrentExtractionState(); }
-  setCorrectOption(q: IStagedQuestion, index: number): void { q.correct_option_index = index; if (q.answer_key_matched === false) q.answer_key_matched = undefined; this.stagedQuestions.update((l) => [...l]); this.persistCurrentExtractionState(); }
+  setCorrectOption(q: IStagedQuestion, index: number): void { q.correct_option_index = index; if (q.answer_key_matched === false && !q.ai_fallback_solved) q.answer_key_matched = undefined; this.stagedQuestions.update((l) => [...l]); this.persistCurrentExtractionState(); }
+  dismissAiFallbackWarning(q: IStagedQuestion): void { q.ai_fallback_warning_dismissed = true; this.stagedQuestions.update((l) => [...l]); this.persistCurrentExtractionState(); }
   insertSelectedQuestions = (): Promise<void> => runInsertSelectedQuestionsFlow(this.controllerHost);
   startAiExtraction = (): Promise<void> => runStartAiExtractionFlow(this.controllerHost);
   onMathKeyboardValueChange(val: string): void { applyMathKeyboardInputToTarget(this.activeMathKeyboardInput(), val); this.cdr.markForCheck(); }
@@ -200,9 +203,13 @@ export class AiQuestionExtractionModalComponent implements OnDestroy {
 
   readonly confirmationDialog = signal<IConfirmationDialogState | null>(null);
   readonly isSlicerOpen = signal<boolean>(false);
+  readonly isSlicerLoading = signal<boolean>(false);
+  readonly slicerImageSource = signal<string | HTMLCanvasElement | Blob | null>(null);
+  readonly slicerPageNumber = signal<number | null>(null);
   readonly activeSlicingQuestion = signal<IStagedQuestion | null>(null);
   readonly activeSlicingOptionIndex = signal<number | null>(null);
   private activeSlicingUsesPageSource = true;
+  private slicerLoadToken = 0;
   readonly slicerInitialBox2d = signal<[number, number, number, number] | null>(null);
   readonly lightboxImageUrl = signal<string | null>(null);
   readonly activeMathKeyboardInput = signal<HTMLInputElement | HTMLTextAreaElement | IVisualMathEditorTarget | null>(null);
@@ -382,22 +389,14 @@ export class AiQuestionExtractionModalComponent implements OnDestroy {
   }
 
   private readonly ingestionHost: IngestionHost = {
-    store: this.store,
-    extractionApi: this.extractionApi,
-    isArabic: () => this.langService.isArabic(),
-    assessmentId: () => this.assessmentId(),
-    setPendingPdfPageNav: (p) => (this.lifecycleHost.pendingPdfPageNavigation = p),
-    getPendingPdfPageNav: () => this.lifecycleHost.pendingPdfPageNavigation,
-    setCanvasPageNumber: (p) => (this.currentCanvasPageNumber = p),
-    clearCache: () => this.clearPageCanvasCache(),
-    cachePageCanvas: (p, c) => this.cachePageCanvas(p, c),
+    store: this.store, extractionApi: this.extractionApi, isArabic: () => this.langService.isArabic(),
+    assessmentId: () => this.assessmentId(), setPendingPdfPageNav: (p) => (this.lifecycleHost.pendingPdfPageNavigation = p),
+    getPendingPdfPageNav: () => this.lifecycleHost.pendingPdfPageNavigation, setCanvasPageNumber: (p) => (this.currentCanvasPageNumber = p),
+    clearCache: () => this.clearPageCanvasCache(), cachePageCanvas: (p, c) => this.cachePageCanvas(p, c),
     getStoredPage: (aid, name) => this.getStoredPageFromSessionStorage(aid, name),
     persistPage: (aid, name, page) => this.persistPageToSessionStorage(aid, name, page),
-    emitFileSession: () => this.emitFileSession(),
-    persistState: () => this.persistCurrentExtractionState(),
-    processImageFile: (f) => this.processImageFile(f),
-    isPdfFile: (f) => isPdfUploadFile(f),
-    isImageFile: (f) => isImageUploadFile(f)
+    emitFileSession: () => this.emitFileSession(), persistState: () => this.persistCurrentExtractionState(),
+    processImageFile: (f) => this.processImageFile(f), isPdfFile: (f) => isPdfUploadFile(f), isImageFile: (f) => isImageUploadFile(f)
   };
 
   private processMultipleImages(files: File[]): Promise<void> {
@@ -495,38 +494,52 @@ export class AiQuestionExtractionModalComponent implements OnDestroy {
     this.cdr.markForCheck();
   }
   resolveSlicerImageSource = () => {
+    const explicit = this.slicerImageSource();
+    if (explicit && (!(explicit instanceof HTMLCanvasElement) || (explicit.width > 0 && explicit.height > 0))) return explicit;
+    if (this.isSlicerLoading()) return null;
     const q = this.activeSlicingQuestion();
     const optIdx = this.activeSlicingOptionIndex();
-    const pageSrc = this.canvasCacheHelper.resolveSlicerSource({ activeQuestion: q, currentCanvas: this.currentCanvas, currentCanvasPageNumber: this.currentCanvasPageNumber, currentDataUrl: this.currentDataUrl(), fileType: this.fileType(), uploadedImages: this.uploadedImages() });
+    const pageSrc = this.canvasCacheHelper.resolveSlicerSource({ activeQuestion: q, overridePageNumber: this.slicerPageNumber(), currentCanvas: this.currentCanvas, currentCanvasPageNumber: this.currentCanvasPageNumber, currentDataUrl: this.currentDataUrl(), fileType: this.fileType(), uploadedImages: this.uploadedImages() });
     return optIdx !== null && !pageSrc && q ? (q.option_image_urls?.[optIdx] || q.localOptionCropPreviewUrls?.[optIdx] || null) : pageSrc;
+  };
+  private readonly stagingSlicerHost: StagingSlicerLoadHost = {
+    store: this.store, canvasCache: this.canvasCacheHelper, isArabic: () => this.langService.isArabic(),
+    getPdfViewer: () => this.pdfViewer(), getCurrentCanvasPageNumber: () => this.currentCanvasPageNumber,
+    isSlicerOpen: () => this.isSlicerOpen(), nextLoadToken: () => ++this.slicerLoadToken, getLoadToken: () => this.slicerLoadToken,
+    setSlicerOpen: (open) => this.isSlicerOpen.set(open), setSlicerLoading: (loading) => this.isSlicerLoading.set(loading),
+    setSlicerImageSource: (src) => this.slicerImageSource.set(src), setSlicerPageNumber: (page) => this.slicerPageNumber.set(page),
+    setSlicerInitialBox2d: (box) => this.slicerInitialBox2d.set(box), setActiveSlicingUsesPageSource: (uses) => (this.activeSlicingUsesPageSource = uses),
+    markForCheck: () => this.cdr.markForCheck()
   };
   openManualSlicerForQuestion(q: IStagedQuestion): void {
     this.activeSlicingOptionIndex.set(null);
-    this.activeSlicingUsesPageSource = true;
     this.activeSlicingQuestion.set(q);
-    this.slicerInitialBox2d.set(q.box_2d || null);
-    this.isSlicerOpen.set(true);
+    openStagingSlicerForPageHelper(this.stagingSlicerHost, q, null, q.pageNumber, q.box_2d || null);
   }
   openManualSlicerForOption(q: IStagedQuestion, optionIndex: number): void {
-    const hasPageSrc = Boolean(this.canvasCacheHelper.resolveSlicerSource({ activeQuestion: q, currentCanvas: this.currentCanvas, currentCanvasPageNumber: this.currentCanvasPageNumber, currentDataUrl: this.currentDataUrl(), fileType: this.fileType(), uploadedImages: this.uploadedImages() }));
-    this.activeSlicingUsesPageSource = hasPageSrc;
     this.activeSlicingQuestion.set(q);
     this.activeSlicingOptionIndex.set(optionIndex);
-    this.slicerInitialBox2d.set(hasPageSrc ? (q.option_boxes_2d?.[optionIndex] || null) : null);
-    this.isSlicerOpen.set(true);
+    openStagingSlicerForPageHelper(this.stagingSlicerHost, q, optionIndex, q.pageNumber, q.option_boxes_2d?.[optionIndex] || null);
+  }
+  onSlicerPageChangeRequested(page: number): void {
+    const q = this.activeSlicingQuestion();
+    if (!q) return;
+    const optIdx = this.activeSlicingOptionIndex();
+    const box = q.pageNumber === page ? (optIdx !== null ? q.option_boxes_2d?.[optIdx] || null : q.box_2d || null) : null;
+    openStagingSlicerForPageHelper(this.stagingSlicerHost, q, optIdx, page, box);
   }
   onStagedOptionImageChanged(): void { this.stagedQuestions.update((l) => [...l]); this.persistCurrentExtractionState(); this.cdr.markForCheck(); }
   onSliceSaved(result: ISliceResult): void {
     const activeQ = this.activeSlicingQuestion();
     if (!activeQ) return;
     const optIdx = this.activeSlicingOptionIndex();
-    const preserveBox = this.activeSlicingUsesPageSource;
-    this.stagedQuestions.update((l) => (optIdx !== null ? applyOptionSliceResultToStaged(l, activeQ.id, optIdx, result, preserveBox) : applySliceResultToStaged(l, activeQ.id, result)));
+    const croppedPage = this.slicerPageNumber() ?? activeQ.pageNumber ?? null;
+    this.stagedQuestions.update((l) => (optIdx !== null ? applyOptionSliceResultToStaged(l, activeQ.id, optIdx, result, this.activeSlicingUsesPageSource) : applySliceResultToStaged(l, activeQ.id, result, croppedPage)));
     this.onSlicerCancelled();
     this.persistCurrentExtractionState();
     this.cdr.markForCheck();
   }
-  onSlicerCancelled(): void { this.isSlicerOpen.set(false); this.activeSlicingQuestion.set(null); this.activeSlicingOptionIndex.set(null); this.activeSlicingUsesPageSource = true; }
+  onSlicerCancelled(): void { this.slicerLoadToken++; this.isSlicerOpen.set(false); this.isSlicerLoading.set(false); this.slicerImageSource.set(null); this.slicerPageNumber.set(null); this.activeSlicingQuestion.set(null); this.activeSlicingOptionIndex.set(null); this.activeSlicingUsesPageSource = true; }
   toggleMathKeyboard(): void {
     if (this.isMathKeyboardOpen()) { this.isMathKeyboardOpen.set(false); return; }
     if (!this.activeMathKeyboardInput()) {

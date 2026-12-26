@@ -41,6 +41,7 @@ export interface IStagedQuestionOriginalSnapshot {
   source_question_number?: string;
   answer_key_value?: string;
   answer_key_matched?: boolean;
+  ai_fallback_solved?: boolean;
   has_geometry_diagram: boolean;
   box_2d?: [number, number, number, number];
   localCropBlob?: Blob | null;
@@ -78,6 +79,8 @@ export interface IStagedQuestion {
   source_question_number?: string;
   answer_key_value?: string;
   answer_key_matched?: boolean;
+  ai_fallback_solved?: boolean;
+  ai_fallback_warning_dismissed?: boolean;
   originalSnapshot?: IStagedQuestionOriginalSnapshot;
 }
 

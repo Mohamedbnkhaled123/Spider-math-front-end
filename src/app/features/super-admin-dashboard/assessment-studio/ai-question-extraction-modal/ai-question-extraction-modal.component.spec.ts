@@ -2961,6 +2961,73 @@ describe('AiQuestionExtractionModalComponent', () => {
       expect(component.stagedQuestions()[0].model_answer_text).toBe('');
     });
 
+    it('should preserve AI fallback answer & steps, allow insertion, and show a compact dismissible yellow warning', async () => {
+      fixture.componentRef.setInput('isOpen', true);
+      fixture.detectChanges();
+      component.currentDataUrl.set('data:image/webp;base64,examPageFallback');
+
+      const extractPromise = component.startAiExtraction();
+      const req = httpTestingController.expectOne('/api/v1/assessments/ai-extract-questions');
+      req.flush({
+        success: true,
+        data: {
+          questions: [
+            {
+              question_text: 'أوجد قيمة $x$ إذا كان $x + 5 = 7$',
+              options: ['$4$', '$2$', '$3$', '$5$'],
+              correct_option_index: 1,
+              has_geometry_diagram: false,
+              points: 2,
+              source_question_number: '3',
+              answer_key_matched: false,
+              ai_fallback_solved: true,
+              model_answer_text: 'بطرح 5 من الطرفين: $x = 7 - 5 = 2$.'
+            }
+          ],
+          count: 1
+        }
+      });
+      await extractPromise;
+      fixture.detectChanges();
+
+      const staged = component.stagedQuestions()[0];
+      expect(staged.answer_key_matched).toBeFalse();
+      expect(staged.ai_fallback_solved).toBeTrue();
+      expect(staged.correct_option_index).toBe(1);
+      expect(staged.model_answer_text).toBe('بطرح 5 من الطرفين: $x = 7 - 5 = 2$.');
+
+      const hostEl = fixture.nativeElement as HTMLElement;
+      expect(hostEl.querySelector('[data-testid="unmatched-mcq-jump-bar"]')).toBeNull();
+      expect(hostEl.querySelector('[data-testid="answer-key-unmatched-badge"]')).toBeNull();
+      const yellowBadge = hostEl.querySelector('[data-testid="ai-fallback-warning-badge"]');
+      expect(yellowBadge).toBeTruthy();
+
+      // Teacher can dismiss the small yellow AI-solved notice
+      const dismissBtn = hostEl.querySelector(
+        '[data-testid="dismiss-ai-fallback-warning-btn"]'
+      ) as HTMLButtonElement | null;
+      expect(dismissBtn).toBeTruthy();
+      dismissBtn?.click();
+      fixture.detectChanges();
+
+      expect(component.stagedQuestions()[0].ai_fallback_warning_dismissed).toBeTrue();
+      expect(hostEl.querySelector('[data-testid="ai-fallback-warning-badge"]')).toBeNull();
+
+      // Undo restores original AI fallback badge state
+      component.undoStagedQuestionToOriginal(staged.id);
+      fixture.detectChanges();
+      expect(component.stagedQuestions()[0].ai_fallback_warning_dismissed).toBeUndefined();
+      expect(hostEl.querySelector('[data-testid="ai-fallback-warning-badge"]')).toBeTruthy();
+
+      // Insertion succeeds directly without blocking
+      let inserted: IAdminAssessmentQuestion[] = [];
+      component.questionsExtracted.subscribe((qs) => (inserted = qs));
+      await component.insertSelectedQuestions();
+      expect(inserted.length).toBe(1);
+      expect(inserted[0].correctOptionIndex).toBe(1);
+      expect(inserted[0].explanationAr).toBe('بطرح 5 من الطرفين: $x = 7 - 5 = 2$.');
+    });
+
     it('should propagate Cloudinary upload failure and invalid dataUrl conversion failure for option crops', async () => {
       const fetchSpy = spyOn(window, 'fetch').and.resolveTo(
         new Response('Cloudinary unavailable', { status: 500 })
@@ -3130,6 +3197,63 @@ describe('AiQuestionExtractionModalComponent', () => {
       expect(component.isOpen()).toBeTrue();
       expect(component.errorMessage()).toBeTruthy();
       expect(component.stagedQuestions()[0].question_image_url).toBeNull();
+    });
+
+    it('should never fall back to a different page canvas in Staging Review and should carry sourcePageNumber/sourceBox2d on insert', () => {
+      fixture.componentRef.setInput('isOpen', true);
+      fixture.detectChanges();
+
+      const page1Canvas = document.createElement('canvas');
+      page1Canvas.width = 400;
+      page1Canvas.height = 600;
+      const page6Canvas = document.createElement('canvas');
+      page6Canvas.width = 400;
+      page6Canvas.height = 600;
+
+      component.fileType.set('pdf');
+      component.totalPages.set(6);
+      component.currentPageNumber.set(6);
+      component.currentCanvas = page6Canvas;
+      component.currentCanvasPageNumber = 6;
+      component.currentDataUrl.set('data:image/webp;base64,PAGE6_DATA');
+
+      // Question from Page 1 whose pageDataUrl was cleared (e.g. Day 2 IDB quota fallback)
+      const qFromPage1: IStagedQuestion = {
+        id: 'q_p1_day2',
+        checked: true,
+        pageNumber: 1,
+        pageDataUrl: null,
+        question_text: 'سؤال من الصفحة الأولى',
+        type: 'MCQ',
+        options: ['1', '2', '3', '4'],
+        correct_option_index: 0,
+        points: 2,
+        has_geometry_diagram: true,
+        box_2d: [150, 600, 320, 910],
+        question_image_url: 'https://res.cloudinary.com/demo/image/upload/v1/q_p1.webp'
+      };
+      component.stagedQuestions.set([qFromPage1]);
+
+      // Without Page 1 cached or PDF loaded, resolver must NOT return Page 6's canvas/dataUrl!
+      component.activeSlicingQuestion.set(qFromPage1);
+      expect(component.resolveSlicerImageSource()).toBeNull();
+
+      // Once Page 1 canvas is cached, openManualSlicerForQuestion resolves Page 1 specifically
+      (component as unknown as { canvasCacheHelper: { put: (p: number, c: HTMLCanvasElement, cur: HTMLCanvasElement | null, qs: readonly IStagedQuestion[]) => void } })
+        .canvasCacheHelper.put(1, page1Canvas, page6Canvas, [qFromPage1]);
+      component.openManualSlicerForQuestion(qFromPage1);
+      expect(component.slicerPageNumber()).toBe(1);
+      expect(component.slicerImageSource()).not.toBe(page6Canvas);
+      expect(component.slicerImageSource() instanceof HTMLCanvasElement).toBeTrue();
+
+      // Inserting selected questions persists sourcePageNumber & sourceBox2d onto the final question
+      const emittedBatches: IAdminAssessmentQuestion[][] = [];
+      component.questionsExtracted.subscribe((qs) => emittedBatches.push(qs));
+      void component.insertSelectedQuestions();
+
+      expect(emittedBatches.length).toBe(1);
+      expect(emittedBatches[0][0].sourcePageNumber).toBe(1);
+      expect(emittedBatches[0][0].sourceBox2d).toEqual([150, 600, 320, 910]);
     });
   });
 });

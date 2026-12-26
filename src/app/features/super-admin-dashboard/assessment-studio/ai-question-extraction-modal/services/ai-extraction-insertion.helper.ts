@@ -129,6 +129,12 @@ export function buildFinalQuestionsFromStaged(
       topicId: q.topicId || null,
       topicKey: q.topicKey || null,
       explanationAr: (q.model_answer_text || '').trim(),
+      ...(typeof q.pageNumber === 'number' && q.pageNumber >= 1
+        ? { sourcePageNumber: Math.floor(q.pageNumber) }
+        : {}),
+      ...(Array.isArray(q.box_2d) && q.box_2d.length === 4
+        ? { sourceBox2d: [...q.box_2d] as [number, number, number, number] }
+        : {}),
       moduleIndex: isMultiModule
         ? q.moduleIndex === 2
           ? 2

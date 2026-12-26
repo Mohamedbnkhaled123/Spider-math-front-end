@@ -1,5 +1,6 @@
 import { Injectable, PLATFORM_ID, computed, inject, signal } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
+import { HttpClient } from '@angular/common/http';
 import { Subscription } from 'rxjs';
 import {
   AcademicTermCode,
@@ -35,14 +36,18 @@ import {
   swapQuestionsAndReindex
 } from './assessment-editor-questions.util';
 import {
-  applyManualSliceToAssessment,
+  EditorSlicerControllerHost,
   buildExtractionSourceUpdate,
   buildQuestionDeleteUpdate,
   buildQuestionSaveUpdate,
+  cancelEditorSlicerHelper,
+  changeEditorSlicerPageHelper,
   hydrateExtractionSessionHelper,
+  openSlicerForComposerHelper,
+  openSlicerForExistingQuestionHelper,
   prepareAssessmentEditorCopy,
   resolveModuleFilterAfterExtraction,
-  shouldRedirectSlicerToAiModal
+  saveEditorManualSliceHelper
 } from './assessment-editor-slicer.helper';
 import {
   AutoPersistSettledResult,
@@ -70,6 +75,7 @@ export interface AssessmentEditorCallbacks {
 @Injectable()
 export class AssessmentEditorStore {
   private readonly platformId = inject(PLATFORM_ID);
+  private readonly http = inject(HttpClient);
   readonly langService = inject(LangService);
   readonly draftService = inject(AssessmentDraftService);
   private readonly aiExtractionSessionService = inject(AiExtractionSessionService);
@@ -87,6 +93,7 @@ export class AssessmentEditorStore {
   private onAutoPersistSettled: ((res: AutoPersistSettledResult) => void) | null = null;
   private hasPendingChanges = false;
   private closingFromExplicitSave = false;
+  private manualSlicerLoadToken = 0;
   isDestroyed = false;
 
   readonly isEditorOpen = signal<boolean>(false);
@@ -118,6 +125,10 @@ export class AssessmentEditorStore {
   readonly isMathKeyboardOpen = this.composer.isMathKeyboardOpen;
   readonly mathKeyboardTarget = this.composer.mathKeyboardTarget;
   readonly isManualSlicerOpen = this.composer.isManualSlicerOpen;
+  readonly isManualSlicerLoading = this.composer.isManualSlicerLoading;
+  readonly manualSlicerPageNumber = this.composer.manualSlicerPageNumber;
+  readonly manualSlicerTotalPages = this.composer.manualSlicerTotalPages;
+  readonly manualSlicerInitialBox2d = this.composer.manualSlicerInitialBox2d;
   readonly activeQuestionForSlicing = this.composer.activeQuestionForSlicing;
   readonly composerDraft = this.composer.composerDraft;
   readonly isComposerDirtyFromOriginal = this.composer.isComposerDirtyFromOriginal;
@@ -219,6 +230,7 @@ export class AssessmentEditorStore {
       }
     }
     this.hasPendingChanges = false;
+    this.cancelManualSlicer();
     if (this.clearPendingAutoPersistWait()) this.isSaving.set(false);
     this.viewTransition.run(() => {
       this.isQuestionDrawerOpen.set(false);
@@ -428,37 +440,24 @@ export class AssessmentEditorStore {
     });
     this.openManualSlicerForComposer();
   }
-  getManualSlicerImageSource = () => this.composer.resolveManualSlicerImageSource(this.cachedFileSession());
-  openManualSlicerForExistingQuestion(q: IAdminAssessmentQuestion): void {
-    if (shouldRedirectSlicerToAiModal(this.cachedFileSession())) { this.isAiExtractionModalOpen.set(true); return; }
-    this.activeQuestionForSlicing.set(q); this.isManualSlicerOpen.set(true);
+  getManualSlicerImageSource = () => this.composer.manualSlicerImageSource() || this.composer.resolveManualSlicerImageSource(this.cachedFileSession());
+  private getSlicerControllerHost(): EditorSlicerControllerHost {
+    return {
+      composer: this.composer, isDestroyed: () => this.isDestroyed, isArabic: () => this.langService.isArabic(),
+      nextLoadToken: () => ++this.manualSlicerLoadToken, getLoadToken: () => this.manualSlicerLoadToken,
+      getSession: () => this.cachedFileSession(), getActiveAssessment: () => this.activeAssessment(),
+      updateSessionForActiveAssessment: (updater) => { const id = this.activeAssessment()?.id; if (id) this.assessmentFileSessions.update((m) => (m[id] ? { ...m, [id]: updater(m[id]) } : m)); },
+      openAiExtractionFallback: () => this.isAiExtractionModalOpen.set(true), onToast: (t) => this.callbacks?.onToast(t),
+      onAssessmentUpdated: (asm) => { this.activeAssessment.set(asm); this.callbacks?.onSyncItem(asm); this.autoPersistAssessmentToBackend(asm); },
+      onScrollComposerIntoView: () => setTimeout(() => this.scrollElementIntoView('questionComposerSection', 'start'), 50),
+      onTriggerDraftAutoSave: () => this.triggerDraftAutoSave(true)
+    };
   }
-  openManualSlicerForComposer(): void {
-    if (shouldRedirectSlicerToAiModal(this.cachedFileSession())) { this.isAiExtractionModalOpen.set(true); return; }
-    this.activeQuestionForSlicing.set(null); this.isManualSlicerOpen.set(true);
-  }
-  onManualSliceSaved(result: ISliceResult): void {
-    const q = this.activeQuestionForSlicing();
-    if (q) {
-      if (this.editingQuestionId() === q.id) {
-        this.newQuestionImageUrl.set(result.imageUrl);
-      } else {
-        const updatedAsm = applyManualSliceToAssessment(this.activeAssessment(), q, result);
-        if (updatedAsm) {
-          this.activeAssessment.set(updatedAsm);
-          this.callbacks?.onSyncItem(updatedAsm);
-          this.autoPersistAssessmentToBackend(updatedAsm);
-        }
-      }
-    } else {
-      this.newQuestionImageUrl.set(result.imageUrl);
-      setTimeout(() => this.scrollElementIntoView('questionComposerSection', 'start'), 50);
-    }
-    this.isManualSlicerOpen.set(false);
-    this.activeQuestionForSlicing.set(null);
-    this.triggerDraftAutoSave(true);
-    this.callbacks?.onToast({ text: this.langService.isArabic() ? 'تم قص الصورة' : 'Image cropped', type: 'success' });
-  }
+  openManualSlicerForExistingQuestion = (q: IAdminAssessmentQuestion) => openSlicerForExistingQuestionHelper(this.getSlicerControllerHost(), this.http, q);
+  openManualSlicerForComposer = () => openSlicerForComposerHelper(this.getSlicerControllerHost(), this.http);
+  changeManualSlicerPage = (page: number) => changeEditorSlicerPageHelper(this.getSlicerControllerHost(), this.http, page);
+  cancelManualSlicer = () => cancelEditorSlicerHelper(this.getSlicerControllerHost());
+  onManualSliceSaved = (result: ISliceResult) => saveEditorManualSliceHelper(this.getSlicerControllerHost(), result);
   hasUnsavedComposerInput = () => this.composer.hasUnsavedComposerInput();
   triggerDraftAutoSave(immediate = false): void {
     this.hasPendingChanges = true;

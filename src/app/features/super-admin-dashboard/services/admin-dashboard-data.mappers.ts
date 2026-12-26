@@ -1,4 +1,8 @@
-import { mapBackendExtractionSource } from '@core/models';
+import {
+  mapBackendExtractionSource,
+  normalizeSourceBox2d,
+  normalizeSourcePageNumber
+} from '@core/models';
 import {
   AssessmentAdminItem,
   LeadAdminItem,
@@ -182,7 +186,9 @@ export function mapUnitCurriculumContents(data: any, unitId: string): HydratedUn
         points: q.points || 5,
         moduleIndex: (q.module_index as 1 | 2) || (q.moduleIndex as 1 | 2) || 1,
         explanationAr: q.model_answer_text || q.explanation_ar || q.explanationAr || '',
-        youtubeSolutionUrl: q.youtube_solution_url || q.youtubeSolutionUrl || null
+        youtubeSolutionUrl: q.youtube_solution_url || q.youtubeSolutionUrl || null,
+        sourcePageNumber: normalizeSourcePageNumber(q.source_page_number ?? q.sourcePageNumber),
+        sourceBox2d: normalizeSourceBox2d(q.source_box_2d ?? q.sourceBox2d)
       }))
     };
   });

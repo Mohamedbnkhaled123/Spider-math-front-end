@@ -20,6 +20,7 @@ export interface GradingCanvasCallbacks {
   onToast: (toast: GradingToastPayload) => void;
   onPendingQueueRefresh: () => void;
   onGradingSubmitted: (item: PendingEssayGrading) => void;
+  onAnswersInspectorAutoClosed?: () => void;
 }
 
 @Injectable()
@@ -142,22 +143,6 @@ export class GradingCanvasInspectorStore {
 
     this.gradingApi.gradeSubmission(sub.id, payload).subscribe({
       next: () => {
-        const decisionLabel =
-          decision === 'FULL'
-            ? this.langService.isArabic() ? 'درجة كاملة' : 'Full Points'
-            : decision === 'HALF'
-              ? this.langService.isArabic() ? 'نصف درجة' : 'Half Points'
-              : decision === 'ZERO'
-                ? this.langService.isArabic() ? 'صفر / إجابة غير صحيحة' : 'Zero Points'
-                : this.langService.isArabic() ? `درجة مخصصة (${pointsAwarded})` : `Custom (${pointsAwarded})`;
-
-        this.callbacks.onToast({
-          text: this.langService.isArabic()
-            ? `تم رصد التقييم: ${decisionLabel} (${pointsAwarded} من ${q.points}). الدرجة الكلية: ${sub.finalTotalScore} / ${sub.totalPoints}`
-            : `Essay graded: ${decisionLabel} (${pointsAwarded}/${q.points}). Total: ${sub.finalTotalScore}/${sub.totalPoints}`,
-          type: 'success'
-        });
-
         this.submissionsStore.allSubmissions.update((list) =>
           list.map((item) => (item.id === sub.id ? { ...sub } : item))
         );
@@ -238,7 +223,9 @@ export class GradingCanvasInspectorStore {
         this.pendingApprovalSubmission.set(null);
         sub.status = 'PUBLISHED';
         if (this.selectedSubmissionForReview()?.id === sub.id) {
-          this.selectedSubmissionForReview.set({ ...sub, status: 'PUBLISHED' });
+          this.closeImagePreview();
+          this.closeAnswersInspector();
+          this.callbacks.onAnswersInspectorAutoClosed?.();
         }
         this.submissionsStore.allSubmissions.update((list) =>
           list.map((item) => (item.id === sub.id ? { ...sub, status: 'PUBLISHED' } : item))
