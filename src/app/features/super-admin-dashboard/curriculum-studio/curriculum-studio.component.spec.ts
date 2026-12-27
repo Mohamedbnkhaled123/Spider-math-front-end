@@ -726,6 +726,71 @@ describe('CurriculumStudioComponent', () => {
       );
     });
 
+    it('should reorder unit assessments up/down via PUT /api/v1/admin/assessments/reorder', () => {
+      const unit: UnitPackageAdminItem = {
+        id: 'u1',
+        curriculum: 'EGYPTIAN',
+        gradeLevel: 'PREP_2',
+        term: 'TERM_1',
+        type: 'STUDY_UNIT',
+        titleAr: 'الوحدة 1',
+        titleEn: 'Unit 1',
+        priceEgp: 100,
+        isPublished: true,
+        order: 1,
+        lectures: [],
+        assessments: [
+          {
+            id: 'asm1',
+            unitId: 'u1',
+            titleAr: 'كويز 1',
+            titleEn: 'Quiz 1',
+            type: 'QUIZ',
+            durationMinutes: 15,
+            passPercentage: 60,
+            maxAttempts: 1,
+            calculatorType: 'NONE',
+            questions: [],
+            submissionsCount: 0
+          },
+          {
+            id: 'asm2',
+            unitId: 'u1',
+            titleAr: 'كويز 2',
+            titleEn: 'Quiz 2',
+            type: 'QUIZ',
+            durationMinutes: 15,
+            passPercentage: 60,
+            maxAttempts: 1,
+            calculatorType: 'NONE',
+            questions: [],
+            submissionsCount: 0
+          }
+        ]
+      };
+      spyOn(component.unitUpdated, 'emit');
+      const http = TestBed.inject(HttpClient);
+      spyOn(http, 'put').and.returnValue(of({ success: true }));
+
+      component.moveAssessmentUp(unit, 1);
+      expect(component.unitUpdated.emit).toHaveBeenCalledWith(
+        jasmine.objectContaining({
+          id: 'u1',
+          assessments: [
+            jasmine.objectContaining({ id: 'asm2' }),
+            jasmine.objectContaining({ id: 'asm1' })
+          ]
+        })
+      );
+      expect(http.put).toHaveBeenCalledWith(
+        '/api/v1/admin/assessments/reorder',
+        jasmine.objectContaining({
+          unitId: 'u1',
+          assessmentIds: ['asm2', 'asm1']
+        })
+      );
+    });
+
     it('should reorder grades inside a curriculum track', () => {
       const track = component.allCurriculaTracks().find((t) => t.code === 'EGYPTIAN');
       expect(track).toBeDefined();

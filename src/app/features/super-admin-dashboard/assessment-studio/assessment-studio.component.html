@@ -160,9 +160,10 @@
       </div>
     } @else {
       @if (filtersStore.groupMode() === 'FLAT') {
+        @let flatItems = filtersStore.displayedAssessments();
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          @for (item of filtersStore.displayedAssessments(); track item.id) {
-            <ng-container *ngTemplateOutlet="assessmentCard; context: { $implicit: item }" />
+          @for (item of flatItems; track item.id) {
+            <ng-container *ngTemplateOutlet="assessmentCard; context: { $implicit: item, idx: $index, list: flatItems }" />
           }
         </div>
       } @else {
@@ -210,7 +211,7 @@
               @if (!filtersStore.isGroupCollapsed(group.key)) {
                 <div class="p-3 sm:p-4 grid grid-cols-1 md:grid-cols-2 gap-4 border-t border-surface-border/60">
                   @for (item of group.items; track item.id) {
-                    <ng-container *ngTemplateOutlet="assessmentCard; context: { $implicit: item }" />
+                    <ng-container *ngTemplateOutlet="assessmentCard; context: { $implicit: item, idx: $index, list: group.items }" />
                   }
                 </div>
               }
@@ -254,7 +255,7 @@
       }
     }
 
-    <ng-template #assessmentCard let-item>
+    <ng-template #assessmentCard let-item let-idx="idx" let-list="list">
       <div class="p-4 sm:p-5 rounded-3xl spider-rim-glass-card shadow-sm hover:shadow-md transition-all flex flex-col justify-between space-y-4 min-w-0">
             <div class="space-y-3 min-w-0">
               <!-- Top Badges -->
@@ -449,6 +450,29 @@
               </div>
 
               <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    (click)="moveAssessment(list, idx, -1)"
+                    [disabled]="idx === 0 || filtersStore.isReorderingAssessment()"
+                    data-testid="move-assessment-up-btn"
+                    class="p-2 rounded-xl border border-surface-border hover:bg-surface-bg disabled:opacity-30 disabled:pointer-events-none text-text-muted hover:text-text-primary transition-colors cursor-pointer"
+                    [title]="langService.isArabic() ? 'رفع ترتيب الكويز للأعلى' : 'Move Quiz Up'"
+                  >
+                    <app-icon name="arrow-up" [size]="13" />
+                  </button>
+                  <button
+                    type="button"
+                    (click)="moveAssessment(list, idx, 1)"
+                    [disabled]="idx >= list.length - 1 || filtersStore.isReorderingAssessment()"
+                    data-testid="move-assessment-down-btn"
+                    class="p-2 rounded-xl border border-surface-border hover:bg-surface-bg disabled:opacity-30 disabled:pointer-events-none text-text-muted hover:text-text-primary transition-colors cursor-pointer"
+                    [title]="langService.isArabic() ? 'خفض ترتيب الكويز للأسفل' : 'Move Quiz Down'"
+                  >
+                    <app-icon name="arrow-down" [size]="13" />
+                  </button>
+                </div>
+
                 <button
                   type="button"
                   (click)="togglePublish(item)"

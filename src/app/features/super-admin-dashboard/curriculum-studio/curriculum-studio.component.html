@@ -439,6 +439,26 @@
                 </div>
 
                 <div class="flex items-center gap-2 shrink-0 flex-wrap">
+                  <button
+                    type="button"
+                    (click)="moveAssessmentUp(unit, $index)"
+                    [disabled]="$index === 0 || isReorderingAssessment()"
+                    data-testid="move-unit-assessment-up-btn"
+                    class="p-1.5 rounded-lg border border-surface-border hover:bg-surface-bg disabled:opacity-30 disabled:pointer-events-none text-text-muted hover:text-text-primary transition-colors cursor-pointer shrink-0"
+                    [title]="langService.isArabic() ? 'رفع ترتيب الكويز للأعلى' : 'Move Quiz Up'"
+                  >
+                    <app-icon name="arrow-up" [size]="12" />
+                  </button>
+                  <button
+                    type="button"
+                    (click)="moveAssessmentDown(unit, $index)"
+                    [disabled]="$index === unit.assessments.length - 1 || isReorderingAssessment()"
+                    data-testid="move-unit-assessment-down-btn"
+                    class="p-1.5 rounded-lg border border-surface-border hover:bg-surface-bg disabled:opacity-30 disabled:pointer-events-none text-text-muted hover:text-text-primary transition-colors cursor-pointer shrink-0"
+                    [title]="langService.isArabic() ? 'خفض ترتيب الكويز للأسفل' : 'Move Quiz Down'"
+                  >
+                    <app-icon name="arrow-down" [size]="12" />
+                  </button>
                   <button type="button" (click)="openAssessmentEditor(asm)" class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-brand-primary/10 hover:bg-brand-primary/20 text-brand-primary transition-all flex items-center gap-1 cursor-pointer">
                     <app-icon name="edit" [size]="13" />
                     <span>{{ langService.isArabic() ? 'تعديل وإدارة الأسئلة' : 'Edit & Questions' }}</span>

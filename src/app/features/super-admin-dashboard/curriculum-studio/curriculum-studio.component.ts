@@ -540,6 +540,11 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
     this.creatorStore.onReferenceSheetUploadedInCreateAssessment(url);
   removeReferenceSheetInCreateAssessment = () => this.creatorStore.removeReferenceSheetInCreateAssessment();
   saveNewAssessment = () => this.creatorStore.saveNewAssessment();
+  readonly isReorderingAssessment = this.creatorStore.isReorderingAssessment;
+  moveAssessmentUp = (unit: UnitPackageAdminItem, index: number) =>
+    this.creatorStore.moveAssessmentUp(unit, index);
+  moveAssessmentDown = (unit: UnitPackageAdminItem, index: number) =>
+    this.creatorStore.moveAssessmentDown(unit, index);
   deleteAssessment = (unit: UnitPackageAdminItem, assessmentId: string) =>
     this.creatorStore.deleteAssessment(unit, assessmentId);
   toggleAssessmentFree = (unit: UnitPackageAdminItem, asm: AssessmentAdminItem, event?: Event) =>

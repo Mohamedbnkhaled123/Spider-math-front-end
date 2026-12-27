@@ -277,8 +277,11 @@
         }
 
         @if (q.explanationAr) {
-          <div class="p-2.5 rounded-xl border border-brand-primary/20 bg-brand-primary/5 text-[11px] space-y-1">
-            <span class="font-black text-brand-primary block">
+          <div
+            data-testid="question-model-answer-box"
+            class="p-2.5 rounded-xl border border-teal-500/25 dark:border-teal-400/25 bg-teal-500/[0.07] dark:bg-teal-400/[0.08] shadow-xs text-[11px] space-y-1"
+          >
+            <span class="font-black text-teal-700 dark:text-teal-300 block">
               {{ langService.isArabic() ? 'الحل النموذجي بالخطوات:' : 'Step-by-Step Model Answer:' }}
             </span>
             <div class="text-text-secondary leading-relaxed whitespace-pre-line">

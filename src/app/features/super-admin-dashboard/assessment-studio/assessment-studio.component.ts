@@ -400,6 +400,7 @@ export class AssessmentStudioComponent implements OnInit, OnDestroy {
   selectTerm = (term: AcademicTermCode | 'ALL') => { this.filtersStore.resetUnitAndSearchOnScopeChange(); this.catalogStore.selectTerm(term); };
   showMoreAssessments = () => this.catalogStore.showMoreAssessments();
   showLessAssessments = () => this.catalogStore.showLessAssessments();
+  moveAssessment = (list: readonly AssessmentItem[], idx: number, delta: -1 | 1) => this.filtersStore.moveAssessmentInList(list, idx, delta, (t) => this.toastTriggered.emit(t));
   loadAssessments = (forceRefresh = false) => this.catalogStore.loadAssessments(forceRefresh);
   syncAssessmentInMemoryList = (asm: AssessmentItem) => this.catalogStore.syncAssessmentInMemoryList(asm);
   openCreateModal = () => this.catalogStore.openCreateModal();

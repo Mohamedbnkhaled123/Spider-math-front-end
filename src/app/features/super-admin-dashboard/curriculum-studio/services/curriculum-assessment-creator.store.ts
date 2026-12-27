@@ -49,6 +49,7 @@ export class CurriculumAssessmentCreatorStore {
 
   // Draft Banner State
   readonly pendingDraft = signal<AssessmentDraft | null>(null);
+  readonly isReorderingAssessment = signal<boolean>(false);
   readonly pendingDraftSummary = computed<AdminDraftBannerSummary | null>(() => {
     const d = this.pendingDraft();
     if (!d) return null;
@@ -313,6 +314,60 @@ export class CurriculumAssessmentCreatorStore {
         this.cb?.onToast({ text: msg, type: 'error' });
       }
     });
+  }
+
+  moveAssessmentUp(unit: UnitPackageAdminItem, index: number): void {
+    if (index <= 0 || this.isReorderingAssessment()) return;
+    this.reorderUnitAssessmentsByIndex(unit, index, index - 1);
+  }
+
+  moveAssessmentDown(unit: UnitPackageAdminItem, index: number): void {
+    if (index >= (unit.assessments || []).length - 1 || this.isReorderingAssessment()) return;
+    this.reorderUnitAssessmentsByIndex(unit, index, index + 1);
+  }
+
+  private reorderUnitAssessmentsByIndex(
+    unit: UnitPackageAdminItem,
+    fromIndex: number,
+    toIndex: number
+  ): void {
+    const original = [...(unit.assessments || [])];
+    const reordered = [...original];
+    const moving = reordered[fromIndex];
+    const target = reordered[toIndex];
+    if (!moving || !target) return;
+    reordered[fromIndex] = target;
+    reordered[toIndex] = moving;
+    this.cb?.onUnitUpdated({ ...unit, assessments: reordered });
+
+    this.isReorderingAssessment.set(true);
+    this.assessmentStudioService
+      .reorderAssessments(
+        reordered.map((a) => a.id),
+        unit.id
+      )
+      .subscribe({
+        next: () => {
+          this.isReorderingAssessment.set(false);
+          this.assessmentStudioService.invalidateAllCaches();
+          this.cb?.onToast({
+            text: this.langService.isArabic()
+              ? 'تم حفظ ترتيب الكويزات بنجاح'
+              : 'Quizzes order saved successfully',
+            type: 'success'
+          });
+        },
+        error: (err) => {
+          this.isReorderingAssessment.set(false);
+          this.cb?.onUnitUpdated({ ...unit, assessments: original });
+          this.cb?.onToast({
+            text:
+              err?.error?.message ||
+              (this.langService.isArabic() ? 'تعذر حفظ ترتيب الكويزات' : 'Failed to save quizzes order'),
+            type: 'error'
+          });
+        }
+      });
   }
 
   deleteAssessment(unit: UnitPackageAdminItem, assessmentId: string): void {

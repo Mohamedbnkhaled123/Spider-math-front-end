@@ -1,4 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
+import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
+import { AssessmentItem } from '../assessment-studio.models';
 import {
   AssessmentCategoryFilter,
   AssessmentGroupMode,
@@ -11,10 +13,15 @@ import {
   groupAssessments
 } from '../assessment-studio-grouping.helper';
 import { AssessmentStudioCatalogStore } from './assessment-studio-catalog.store';
+import { AssessmentStudioService } from './assessment-studio.service';
 
 @Injectable()
 export class AssessmentStudioFiltersStore {
   private readonly catalogStore = inject(AssessmentStudioCatalogStore);
+  private readonly studioService = inject(AssessmentStudioService);
+  private readonly langService = inject(LangService);
+
+  readonly isReorderingAssessment = signal<boolean>(false);
 
   readonly searchQuery = signal<string>('');
   readonly selectedUnitFilter = signal<string>('ALL');
@@ -134,5 +141,58 @@ export class AssessmentStudioFiltersStore {
     this.selectedCategoryFilter.set('ALL');
     this.searchQuery.set('');
     this.collapsedGroupKeys.set(new Set());
+  }
+
+  moveAssessmentInList(
+    list: readonly AssessmentItem[],
+    index: number,
+    delta: -1 | 1,
+    onToast?: (toast: { text: string; type: 'success' | 'warning' | 'error' }) => void
+  ): void {
+    const targetIdx = index + delta;
+    if (this.isReorderingAssessment() || targetIdx < 0 || targetIdx >= list.length) return;
+    const movingItem = list[index];
+    const targetItem = list[targetIdx];
+    if (!movingItem || !targetItem) return;
+
+    const originalFull = [...this.catalogStore.assessmentsList()];
+    const fullFrom = originalFull.findIndex((a) => a.id === movingItem.id);
+    const fullTo = originalFull.findIndex((a) => a.id === targetItem.id);
+    if (fullFrom === -1 || fullTo === -1) return;
+
+    const nextFull = [...originalFull];
+    nextFull[fullFrom] = originalFull[fullTo];
+    nextFull[fullTo] = originalFull[fullFrom];
+    this.catalogStore.assessmentsList.set(nextFull);
+
+    const reorderedGroupIds = list.map((item, i) =>
+      i === index ? targetItem.id : i === targetIdx ? movingItem.id : item.id
+    );
+    const sharedUnitId =
+      movingItem.unitId && movingItem.unitId === targetItem.unitId ? movingItem.unitId : undefined;
+
+    this.isReorderingAssessment.set(true);
+    this.studioService.reorderAssessments(reorderedGroupIds, sharedUnitId).subscribe({
+      next: () => {
+        this.isReorderingAssessment.set(false);
+        this.studioService.invalidateAllCaches();
+        onToast?.({
+          text: this.langService.isArabic()
+            ? 'تم حفظ ترتيب الكويزات بنجاح'
+            : 'Quizzes order saved successfully',
+          type: 'success'
+        });
+      },
+      error: (err) => {
+        this.isReorderingAssessment.set(false);
+        this.catalogStore.assessmentsList.set(originalFull);
+        onToast?.({
+          text:
+            err?.error?.message ||
+            (this.langService.isArabic() ? 'تعذر حفظ ترتيب الكويزات' : 'Failed to save quizzes order'),
+          type: 'error'
+        });
+      }
+    });
   }
 }

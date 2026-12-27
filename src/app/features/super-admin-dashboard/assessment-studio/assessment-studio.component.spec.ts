@@ -34,6 +34,7 @@ describe('AssessmentStudioComponent', () => {
       return of({ success: true, data: [] });
     }),
     post: jasmine.createSpy('post').and.returnValue(of({ success: true, data: {} })),
+    put: jasmine.createSpy('put').and.returnValue(of({ success: true, data: {} })),
     patch: jasmine.createSpy('patch').and.returnValue(of({ success: true, data: {} })),
     delete: jasmine.createSpy('delete').and.returnValue(of({ success: true, data: {} }))
   };
@@ -1845,6 +1846,52 @@ describe('AssessmentStudioComponent', () => {
       expect(updatedQ1.sourcePageNumber).toBe(2);
       expect(updatedQ1.sourceBox2d).toEqual([200, 500, 410, 880]);
       expect(updatedQ1.questionImageUrl).toBe('https://res.cloudinary.com/demo/image/upload/v1/q1_recropped_p2.webp');
+    });
+
+    it('should render subtle distinct teal tint on model answer box and reorder quizzes via PUT /api/v1/admin/assessments/reorder', () => {
+      const q1Asm: AssessmentItem = {
+        ...sampleAssessment,
+        id: 'asm_order_1',
+        titleAr: 'كويز أول',
+        questions: [
+          {
+            id: 'q_ma_1',
+            order: 1,
+            type: 'ESSAY',
+            textAr: 'احسب الوسط الحسابي',
+            options: [],
+            correctOptionIndex: 0,
+            points: 1,
+            explanationAr: 'Mean = 4.76'
+          }
+        ]
+      };
+      const q2Asm: AssessmentItem = {
+        ...sampleAssessment,
+        id: 'asm_order_2',
+        titleAr: 'كويز ثاني'
+      };
+      component.assessmentsList.set([q1Asm, q2Asm]);
+      fixture.detectChanges();
+
+      mockHttpClient.put.calls.reset();
+      component.moveAssessment([q1Asm, q2Asm], 1, -1);
+      expect(mockHttpClient.put).toHaveBeenCalledWith(
+        '/api/v1/admin/assessments/reorder',
+        jasmine.objectContaining({
+          assessmentIds: ['asm_order_2', 'asm_order_1']
+        })
+      );
+
+      expect(component.assessmentsList().map((a) => a.id)).toEqual(['asm_order_2', 'asm_order_1']);
+
+      component.openEditor(q1Asm, 'QUESTIONS');
+      fixture.detectChanges();
+      const box = (fixture.nativeElement as HTMLElement).querySelector(
+        '[data-testid="question-model-answer-box"]'
+      );
+      expect(box).toBeTruthy();
+      expect(box?.className).toContain('bg-teal-500/[0.07]');
     });
   });
 });

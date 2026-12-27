@@ -566,6 +566,18 @@ export class AssessmentStudioService {
     return extractAssessmentHttpErrorHelper(err, fallback, isArabic);
   }
 
+  reorderAssessments(
+    assessmentIds: readonly string[],
+    unitId?: string
+  ): Observable<{ success: boolean }> {
+    const payload = {
+      ...(unitId ? { unitId } : {}),
+      assessmentIds: [...assessmentIds],
+      items: assessmentIds.map((id, idx) => ({ id, order_index: idx + 1, order: idx + 1 }))
+    };
+    return this.http.put<{ success: boolean }>('/api/v1/admin/assessments/reorder', payload);
+  }
+
   matchAnswerKeyToExistingQuestions(payload: {
     answerKeyImageBase64: string;
     answerKeyMimeType: 'image/webp' | 'image/jpeg' | 'image/png' | 'application/pdf';
