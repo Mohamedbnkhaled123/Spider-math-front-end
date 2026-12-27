@@ -238,19 +238,20 @@
               </button>
             } @else if (bundle().isMultiModule && currentModule() === 1) {
               <div class="ms-auto flex flex-col items-end gap-1.5">
-                @if (unansweredCount() > 0) {
+                @if (blockingUnansweredCount() > 0) {
                   <span class="text-[11px] font-bold text-amber-600 dark:text-amber-400 flex items-center gap-1">
                     <app-icon name="alert-circle" [size]="13" />
-                    <span>{{ langService.isArabic() ? (unansweredCount() + ' متبقية') : (unansweredCount() + ' remaining') }}</span>
+                    <span>{{ langService.isArabic() ? (blockingUnansweredCount() + ' متبقية') : (blockingUnansweredCount() + ' remaining') }}</span>
                   </span>
                 }
 
                 <button
                   type="button"
+                  data-testid="next-module-btn"
                   (click)="transitionToModule2()"
-                  [disabled]="isSubmitting() || unansweredCount() > 0"
+                  [disabled]="isSubmitting() || blockingUnansweredCount() > 0"
                   class="px-7 py-3 rounded-xl font-black text-sm text-white bg-brand-primary hover:bg-brand-primary-hover shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
-                  [title]="unansweredCount() > 0 ? (langService.isArabic() ? 'أجب عن جميع الأسئلة' : 'Answer all questions') : (langService.isArabic() ? 'الموديول الثاني' : 'Module 2')"
+                  [title]="blockingUnansweredCount() > 0 ? (langService.isArabic() ? 'أجب عن جميع الأسئلة المطلوبة' : 'Answer all required questions') : (langService.isArabic() ? 'الموديول الثاني' : 'Module 2')"
                 >
                   <span>{{ langService.isArabic() ? 'الموديول الثاني' : 'Module 2' }}</span>
                   <app-icon [name]="langService.isArabic() ? 'arrow-left' : 'arrow-right'" [size]="16" />
@@ -258,19 +259,20 @@
               </div>
             } @else {
               <div class="flex flex-col items-end gap-1.5 w-full sm:w-auto">
-                @if (unansweredCount() > 0) {
+                @if (blockingUnansweredCount() > 0) {
                   <span class="text-[11px] font-bold text-amber-600 dark:text-amber-400 flex items-center gap-1">
                     <app-icon name="alert-circle" [size]="13" />
-                    <span>{{ langService.isArabic() ? (unansweredCount() + ' متبقية') : (unansweredCount() + ' remaining') }}</span>
+                    <span>{{ langService.isArabic() ? (blockingUnansweredCount() + ' متبقية') : (blockingUnansweredCount() + ' remaining') }}</span>
                   </span>
                 }
 
                 <button
                   type="button"
+                  data-testid="submit-assessment-btn"
                   (click)="submitAssessment()"
-                  [disabled]="isSubmitting() || unansweredCount() > 0"
+                  [disabled]="isSubmitting() || blockingUnansweredCount() > 0"
                   class="w-full sm:w-auto h-11 px-6 rounded-xl font-black text-xs sm:text-sm btn-gold-metallic shadow-gold-glow hover:opacity-95 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap shrink-0"
-                  [title]="unansweredCount() > 0 ? (langService.isArabic() ? 'أجب عن جميع الأسئلة' : 'Answer all questions') : (langService.isArabic() ? 'تسليم التقييم' : 'Submit Assessment')"
+                  [title]="blockingUnansweredCount() > 0 ? (langService.isArabic() ? 'أجب عن جميع الأسئلة المطلوبة' : 'Answer all required questions') : (langService.isArabic() ? 'تسليم التقييم' : 'Submit Assessment')"
                 >
                   @if (isSubmitting()) {
                     <app-icon name="loader" [size]="16" className="animate-spin" />

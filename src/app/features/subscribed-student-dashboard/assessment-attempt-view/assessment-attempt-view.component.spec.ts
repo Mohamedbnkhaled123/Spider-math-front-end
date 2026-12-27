@@ -294,7 +294,16 @@ describe('AssessmentAttemptViewComponent', () => {
       });
 
       expect(component.blockingUnansweredQuestions().length).toBe(0);
+      expect(component.blockingUnansweredCount()).toBe(0);
       expect(component.unansweredEssayCount()).toBe(1);
+
+      // Verify the actual DOM submit button is enabled even when the essay question is unanswered
+      component.isLoadingQuestions.set(false);
+      component.activeQuestionIdx.set(1);
+      fixture.detectChanges();
+      const submitBtn = fixture.nativeElement.querySelector('[data-testid="submit-assessment-btn"]') as HTMLButtonElement | null;
+      expect(submitBtn).toBeTruthy();
+      expect(submitBtn?.disabled).toBeFalse();
 
       const confirmSpy = spyOn(component.confirmDialogService, 'confirm').and.resolveTo(false);
       await component.submitAssessment(false);
@@ -303,6 +312,45 @@ describe('AssessmentAttemptViewComponent', () => {
       expect(confirmSpy).toHaveBeenCalledTimes(1);
       const confirmArg = confirmSpy.calls.mostRecent().args[0];
       expect(confirmArg.message).toContain('بدون صورة حل');
+    });
+
+    it('should keep the DOM Module 2 button enabled when only essay questions remain unanswered in Module 1', () => {
+      component.bundle.set({
+        ...component.bundle(),
+        assessmentId: 'asm_multi_essay_opt',
+        isMultiModule: true,
+        questions: [
+          { id: 'q_m1_mcq', order: 1, textAr: 'سؤال اختر موديول 1', textEn: '', options: [], type: 'MCQ', points: 2, requiresDesmos: false, moduleIndex: 1 },
+          { id: 'q_m1_essay', order: 2, textAr: 'سؤال مقالي موديول 1', textEn: '', options: [], type: 'ESSAY', points: 5, requiresDesmos: false, moduleIndex: 1 },
+          { id: 'q_m2_mcq', order: 3, textAr: 'سؤال اختر موديول 2', textEn: '', options: [], type: 'MCQ', points: 2, requiresDesmos: false, moduleIndex: 2 }
+        ]
+      });
+      component.quizCache.activeQuiz.set({
+        assessmentId: 'asm_multi_essay_opt',
+        title: 'Multi Module Test',
+        durationMinutes: 20,
+        isMultiModule: true,
+        currentModule: 1,
+        questions: [],
+        elapsedSeconds: 0,
+        selectedAnswers: { q_m1_mcq: 0 },
+        uploadedImages: [],
+        clientStartedAt: new Date().toISOString(),
+        cachedAt: Date.now(),
+        lastSavedAt: Date.now(),
+        isCompleted: false
+      });
+
+      component.isLoadingQuestions.set(false);
+      component.currentModule.set(1);
+      component.activeQuestionIdx.set(1);
+      fixture.detectChanges();
+
+      expect(component.blockingUnansweredCount()).toBe(0);
+      expect(component.unansweredEssayCount()).toBe(1);
+      const nextModuleBtn = fixture.nativeElement.querySelector('[data-testid="next-module-btn"]') as HTMLButtonElement | null;
+      expect(nextModuleBtn).toBeTruthy();
+      expect(nextModuleBtn?.disabled).toBeFalse();
     });
 
     it('should surface backend 400 validation errors instead of silently queuing into offline sync', async () => {

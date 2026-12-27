@@ -217,6 +217,8 @@ export class AssessmentAttemptViewComponent implements OnInit, OnDestroy {
     this.unansweredQuestions().filter((q) => q.type !== 'ESSAY' && (q.type as string) !== 'ESSAY_PHOTO')
   );
 
+  readonly blockingUnansweredCount = computed(() => this.blockingUnansweredQuestions().length);
+
   readonly unansweredEssayCount = computed(() =>
     this.unansweredQuestions().filter((q) => q.type === 'ESSAY' || (q.type as string) === 'ESSAY_PHOTO').length
   );
