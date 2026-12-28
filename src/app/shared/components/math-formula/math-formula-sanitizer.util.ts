@@ -381,5 +381,23 @@ export function sanitizeRawMathInput(input: string): string {
     });
   }
 
+  // Collapse spaced minus signs after Arabic math keywords (e.g. "العدد - 28" -> "العدد -28")
+  // outside $...$ so tokenizer isolates "-28" in LTR instead of letting RTL bidi flip it to "28 -".
+  if (/[\u0600-\u06FF]/.test(s)) {
+    const mathBlockSplitRe =
+      /((?<!\\)\$\$[\s\S]+?(?<!\\)\$\$|\\\[[\s\S]+?\\\]|(?<!\\)\$(?!\$)[^$\n]+?(?<!\\)\$|\\\([\s\S]+?\\\))/g;
+    s = s
+      .split(mathBlockSplitRe)
+      .map((chunk, idx) =>
+        idx % 2 === 1
+          ? chunk
+          : chunk.replace(
+              /((?:العدد|القيمة|يساوي|تساوي|الناتج|الإجابة|الاجابة|الجواب)(?:\s+(?:هو|هي))?\s+)[-\u2212]\s+(\d+(?:\.\d+)?)(?![0-9a-zA-Z⁰¹²³⁴⁵⁶⁷⁸⁹_^\-/])/g,
+              '$1-$2'
+            )
+      )
+      .join('');
+  }
+
   return s;
 }

@@ -834,5 +834,50 @@ describe('MathFormulaComponent', () => {
         rtlWrapper.remove();
       }
     });
+
+    it('should LTR-isolate unwrapped negative numbers (-28), sets of ordered pairs, and polynomials inside Arabic RTL questions', () => {
+      const el: HTMLElement = fixture.nativeElement;
+
+      // 1. Spaced and attached negative numbers in Arabic prose ("العدد - 28" / "العدد -28")
+      fixture.componentRef.setInput(
+        'text',
+        'مجموعات الأعداد التي ينتمي إليها العدد - 28 هي مجموعة الأعداد:'
+      );
+      fixture.detectChanges();
+
+      expect(component.resolvedDir()).toBe('rtl');
+      expect(el.querySelectorAll('.katex-error').length).toBe(0);
+      const negWrap = el.querySelector('.math-katex-wrap') as HTMLElement;
+      expect(negWrap).toBeTruthy();
+      expect(negWrap.getAttribute('dir')).toBe('ltr');
+      const negClone = negWrap.cloneNode(true) as HTMLElement;
+      negClone.querySelectorAll('.katex-mathml').forEach((n) => n.remove());
+      expect((negClone.textContent || '').replace(/\u2212/g, '-').trim()).toBe('-28');
+
+      // 2. Unwrapped set of ordered pairs inside Arabic question (1-07 relation/function)
+      fixture.componentRef.setInput(
+        'text',
+        'أوجد مدى العلاقة {(-1, 5), (-1, 3), (-2, 3)} ، ثم حدد ما إذا كانت هذه العلاقة دالة أم لا:'
+      );
+      fixture.detectChanges();
+
+      expect(el.querySelectorAll('.katex-error').length).toBe(0);
+      const setWraps = Array.from(el.querySelectorAll('.math-katex-wrap')) as HTMLElement[];
+      expect(setWraps.length).toBe(1);
+      expect(setWraps[0].getAttribute('dir')).toBe('ltr');
+      const setClone = setWraps[0].cloneNode(true) as HTMLElement;
+      setClone.querySelectorAll('.katex-mathml').forEach((n) => n.remove());
+      const renderedSet = (setClone.textContent || '').replace(/\u2212/g, '-').replace(/\s+/g, '');
+      expect(renderedSet).toBe('{(-1,5),(-1,3),(-2,3)}');
+
+      // 3. Unwrapped multi-term polynomial inside Arabic question ("2x^2 - 5x^3 + 7x^4 - 9")
+      fixture.componentRef.setInput('text', 'ما درجة كثيرة الحدود 2x^2 - 5x^3 + 7x^4 - 9؟');
+      fixture.detectChanges();
+
+      expect(el.querySelectorAll('.katex-error').length).toBe(0);
+      const polyWraps = Array.from(el.querySelectorAll('.math-katex-wrap')) as HTMLElement[];
+      expect(polyWraps.length).toBe(1);
+      expect(polyWraps[0].getAttribute('dir')).toBe('ltr');
+    });
   });
 });

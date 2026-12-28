@@ -461,4 +461,50 @@ describe('VisualMathEditorComponent', () => {
     expect(component.getRawValue()).toContain('\\frac{3}{5}');
     expect(component.resolvedDir()).toBe('ltr');
   });
+
+  it('should isolate unwrapped negative numbers (-28), sets, and ordered pairs inside LTR runs in Arabic text without exposing raw $', () => {
+    const surface = fixture.nativeElement.querySelector(
+      '[data-testid="visual-math-editor"]'
+    ) as HTMLElement;
+
+    // 1. Spaced negative number in Arabic prose ("العدد - 28")
+    fixture.componentRef.setInput(
+      'value',
+      'مجموعات الأعداد التي ينتمي إليها العدد - 28 هي مجموعة الأعداد:'
+    );
+    fixture.detectChanges();
+
+    expect(surface.getAttribute('dir')).toBe('rtl');
+    const negRuns = Array.from(surface.querySelectorAll('.vme-math-run')) as HTMLElement[];
+    expect(negRuns.length).toBe(1);
+    expect(negRuns[0].getAttribute('dir')).toBe('ltr');
+    expect(negRuns[0].textContent?.trim()).toBe('-28');
+    expect(surface.textContent || '').not.toContain('$');
+    expect(component.getRawValue()).toContain('$-28$');
+
+    // 2. Unwrapped set of ordered pairs in Arabic question
+    fixture.componentRef.setInput(
+      'value',
+      'أوجد مدى العلاقة {(-1, 5), (-1, 3), (-2, 3)} ، ثم حدد:'
+    );
+    fixture.detectChanges();
+
+    const setRuns = Array.from(surface.querySelectorAll('.vme-math-run')) as HTMLElement[];
+    expect(setRuns.length).toBe(1);
+    expect(setRuns[0].getAttribute('dir')).toBe('ltr');
+    expect(setRuns[0].textContent?.trim()).toBe('{(-1, 5), (-1, 3), (-2, 3)}');
+    expect(surface.textContent || '').not.toContain('$');
+    expect(component.getRawValue()).toBe(
+      'أوجد مدى العلاقة $\\{(-1, 5), (-1, 3), (-2, 3)\\}$ ، ثم حدد:'
+    );
+
+    // 3. Positive ordered pair tuple "(2, 3)" inside Arabic text
+    fixture.componentRef.setInput('value', 'النقطة (2, 3) تقع في الربع الأول');
+    fixture.detectChanges();
+
+    const pairRuns = Array.from(surface.querySelectorAll('.vme-math-run')) as HTMLElement[];
+    expect(pairRuns.length).toBe(1);
+    expect(pairRuns[0].getAttribute('dir')).toBe('ltr');
+    expect(component.getRawValue()).toBe('النقطة $(2, 3)$ تقع في الربع الأول');
+  });
 });

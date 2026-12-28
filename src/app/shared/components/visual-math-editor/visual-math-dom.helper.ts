@@ -130,7 +130,11 @@ function serializeNode(node: Node, atomLatexMap: Map<string, string>): string {
     const wrapMathRunSegment = (segRaw: string): string => {
       const seg = segRaw.replace(/(?<!\\)\\+$/, '').trim();
       if (!seg) return '';
-      if (!hasAtom && !/[\\^_{}=+\-*/<>∠∡△°±×÷≤≥≠≈∪∩∈∉⊂⊆⊄⊃⊇∅ℝℕℤℚℂ]|[a-zA-Z]/.test(seg)) {
+      if (
+        !hasAtom &&
+        !/[\\^_{}=+\-*/<>∠∡△°±×÷≤≥≠≈∪∩∈∉⊂⊆⊄⊃⊇∅ℝℕℤℚℂ]|[a-zA-Z]/.test(seg) &&
+        !/^\([^()]+\s*,\s*[^()]+\)$/.test(seg)
+      ) {
         return seg;
       }
       if (atomCount === 1 && pieces.length === 1 && !combinedRaw.includes('\n')) {
