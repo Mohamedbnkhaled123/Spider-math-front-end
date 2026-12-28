@@ -11,9 +11,10 @@ import {
   curriculumHasTerms
 } from '../../../core/constants/curriculum-tree.constant';
 import {
-  computeNextWindowTransitionDelayMs,
   computeServerClockOffsetMs,
-  getAuthoritativeNowMs
+  createExamWindowWatcher,
+  getAuthoritativeNowMs,
+  IExamWindowWatcher
 } from '../../../core/utils/exam-time-window.util';
 import {
   EnrolledUnitSummary,
@@ -47,7 +48,10 @@ export class StudentOverviewFacadeService implements OnDestroy {
   private leaderboardSub?: Subscription;
   private unitsGeneration = 0;
   private serverClockOffsetMs: number | null = null;
-  private windowTransitionTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly windowWatcher: IExamWindowWatcher = createExamWindowWatcher({
+    onEvaluate: () => this.processDueQuizzes(),
+    onSilentRefresh: () => this.fetchRealAssessments()
+  });
 
   readonly selectedTerm = signal<AcademicTermCode>(
     (this.authService.currentUser()?.academic_term as AcademicTermCode) || 'TERM_1'
@@ -129,16 +133,13 @@ export class StudentOverviewFacadeService implements OnDestroy {
     this.landingSub?.unsubscribe();
     this.activeGradesSub?.unsubscribe();
     this.clearTermSubscriptions();
-    this.clearWindowTransitionTimer();
+    this.windowWatcher.destroy();
     this.gradesSub?.unsubscribe();
     this.leaderboardSub?.unsubscribe();
   }
 
   private clearWindowTransitionTimer(): void {
-    if (this.windowTransitionTimer !== null) {
-      clearTimeout(this.windowTransitionTimer);
-      this.windowTransitionTimer = null;
-    }
+    this.windowWatcher.clearTimers();
   }
 
   private clearTermSubscriptions(): void {
@@ -416,6 +417,9 @@ export class StudentOverviewFacadeService implements OnDestroy {
 
     const sub = this.swrCache.execute<any[]>(asmsKey, fetcher$, {
       onData: (rawList, fromCache) => {
+        if (!fromCache) {
+          this.windowWatcher.markFreshServerSync();
+        }
         if (fromCache && rawList.length === 0) return;
         this.rawAssessmentsList.set(rawList);
         this.isLoadingQuizzes.set(false);
@@ -451,19 +455,13 @@ export class StudentOverviewFacadeService implements OnDestroy {
     }>,
     nowMs: number
   ): void {
-    this.clearWindowTransitionTimer();
-    const delayMs = computeNextWindowTransitionDelayMs(
+    this.windowWatcher.schedule(
       rawList.map((a) => ({
         availableFrom: a?.available_from ?? a?.availableFrom ?? null,
         availableUntil: a?.available_until ?? a?.availableUntil ?? null
       })),
       nowMs
     );
-    if (delayMs === null) return;
-    this.windowTransitionTimer = setTimeout(() => {
-      this.windowTransitionTimer = null;
-      this.processDueQuizzes();
-    }, delayMs);
   }
 
   fetchLeaderboard(): void {

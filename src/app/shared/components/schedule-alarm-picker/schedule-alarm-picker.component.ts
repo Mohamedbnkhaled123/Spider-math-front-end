@@ -284,11 +284,23 @@ export class ScheduleAlarmPickerComponent implements ControlValueAccessor, OnDes
   }
 
   onHourInputChange(raw: any): void {
-    let num = parseInt(raw, 10);
+    const num = parseInt(raw, 10);
     if (isNaN(num)) return;
-    if (num > 12) num = 12;
-    if (num < 1) num = 1;
-    this.selectedHour12.set(num);
+    if (num === 0 || num === 24) {
+      this.selectedHour12.set(12);
+      this.selectedPeriod.set('AM');
+      return;
+    }
+    if (num >= 13 && num <= 23) {
+      this.selectedHour12.set(num - 12);
+      this.selectedPeriod.set('PM');
+      return;
+    }
+    if (num > 24) {
+      this.selectedHour12.set(12);
+      return;
+    }
+    this.selectedHour12.set(Math.max(1, num));
   }
 
   onHourWheel(event: WheelEvent): void {
@@ -362,9 +374,6 @@ export class ScheduleAlarmPickerComponent implements ControlValueAccessor, OnDes
     this.selectedDay.set(t.getDate());
     this.viewYear.set(t.getFullYear());
     this.viewMonth.set(t.getMonth() + 1);
-    this.selectedHour12.set(10);
-    this.selectedMinute.set(0);
-    this.selectedPeriod.set('AM');
   }
 
   setPresetNextWeek(): void {
@@ -375,9 +384,6 @@ export class ScheduleAlarmPickerComponent implements ControlValueAccessor, OnDes
     this.selectedDay.set(t.getDate());
     this.viewYear.set(t.getFullYear());
     this.viewMonth.set(t.getMonth() + 1);
-    this.selectedHour12.set(10);
-    this.selectedMinute.set(0);
-    this.selectedPeriod.set('AM');
   }
 
   // Save / Apply confirmation

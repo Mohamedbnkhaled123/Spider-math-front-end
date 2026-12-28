@@ -47,9 +47,10 @@ import { IPlaybackProgress } from '../../../shared/components/protected-youtube-
 import { getUnitMathTheme } from '../../../core/utils/unit-math-art.util';
 import { SwrCacheService } from '../../../core/services/swr-cache.service';
 import {
-  computeNextWindowTransitionDelayMs,
   computeServerClockOffsetMs,
+  createExamWindowWatcher,
   getAuthoritativeNowMs,
+  IExamWindowWatcher,
   resolveExamTimeWindowState
 } from '../../../core/utils/exam-time-window.util';
 import { UnitsSubscriptionsService } from '../../../core/services/units-subscriptions.service';
@@ -103,7 +104,15 @@ export class UnitStudyWorkspaceComponent implements OnInit, OnDestroy {
   private curriculumSub?: Subscription;
   private playbackTokenSub?: Subscription;
   private serverClockOffsetMs: number | null = null;
-  private windowTransitionTimer: ReturnType<typeof setTimeout> | null = null;
+  private activeUnitId: string | null = null;
+  private readonly windowWatcher: IExamWindowWatcher = createExamWindowWatcher({
+    onEvaluate: () => this.refreshLiveTimeWindows(),
+    onSilentRefresh: () => {
+      if (this.activeUnitId) {
+        this.loadUnitCurriculum(this.activeUnitId);
+      }
+    }
+  });
   private readonly pdfCompleteSubs = new Map<string, Subscription>();
   private readonly acknowledgedPdfLectureIds = new Set<string>();
   fallbackLectureId: string | null = null;
@@ -251,18 +260,18 @@ export class UnitStudyWorkspaceComponent implements OnInit, OnDestroy {
     this.querySub?.unsubscribe();
     this.curriculumSub?.unsubscribe();
     this.playbackTokenSub?.unsubscribe();
-    this.clearWindowTransitionTimer();
+    this.windowWatcher.destroy();
     for (const sub of this.pdfCompleteSubs.values()) {
       sub.unsubscribe();
     }
     this.pdfCompleteSubs.clear();
   }
 
-  private clearWindowTransitionTimer(): void {
-    if (this.windowTransitionTimer !== null) {
-      clearTimeout(this.windowTransitionTimer);
-      this.windowTransitionTimer = null;
-    }
+  private refreshLiveTimeWindows(): void {
+    const nextNowMs = getAuthoritativeNowMs(this.serverClockOffsetMs);
+    const updated = this.applyLiveTimeWindowStates(this.workspaceData(), nextNowMs);
+    this.workspaceData.set(updated);
+    this.windowWatcher.schedule(updated.assessments, nextNowMs);
   }
 
   private applyLiveTimeWindowStates(workspace: UnitWorkspaceData, nowMs: number): UnitWorkspaceData {
@@ -285,16 +294,7 @@ export class UnitStudyWorkspaceComponent implements OnInit, OnDestroy {
   }
 
   private scheduleNextWindowTransition(assessments: ReadonlyArray<UnitAssessmentItem>, nowMs: number): void {
-    this.clearWindowTransitionTimer();
-    const delayMs = computeNextWindowTransitionDelayMs(assessments, nowMs);
-    if (delayMs === null) return;
-    this.windowTransitionTimer = setTimeout(() => {
-      this.windowTransitionTimer = null;
-      const nextNowMs = getAuthoritativeNowMs(this.serverClockOffsetMs);
-      const updated = this.applyLiveTimeWindowStates(this.workspaceData(), nextNowMs);
-      this.workspaceData.set(updated);
-      this.scheduleNextWindowTransition(updated.assessments, nextNowMs);
-    }, delayMs);
+    this.windowWatcher.schedule(assessments, nowMs);
   }
 
   loadUnitCurriculum(unitId: string): void {
@@ -303,6 +303,7 @@ export class UnitStudyWorkspaceComponent implements OnInit, OnDestroy {
       this.fallbackLectureId = fallbackLectureId;
     }
     const targetUnitId = cleanUnitId || unitId;
+    this.activeUnitId = targetUnitId;
     const cacheKey = `unit_contents_${targetUnitId}`;
     this.curriculumSub?.unsubscribe();
     this.isLoading.set(true);
@@ -313,10 +314,13 @@ export class UnitStudyWorkspaceComponent implements OnInit, OnDestroy {
 
     this.curriculumSub = this.swrCache.execute<UnitWorkspaceData>(cacheKey, fetcher$, {
       onData: (rawWorkspace, fromCache) => {
-        if (!fromCache && rawWorkspace.serverNow) {
-          const offset = computeServerClockOffsetMs(rawWorkspace.serverNow);
-          if (offset !== null) {
-            this.serverClockOffsetMs = offset;
+        if (!fromCache) {
+          this.windowWatcher.markFreshServerSync();
+          if (rawWorkspace.serverNow) {
+            const offset = computeServerClockOffsetMs(rawWorkspace.serverNow);
+            if (offset !== null) {
+              this.serverClockOffsetMs = offset;
+            }
           }
         }
         const nowMs = getAuthoritativeNowMs(this.serverClockOffsetMs);

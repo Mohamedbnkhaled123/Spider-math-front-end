@@ -11,6 +11,10 @@ import { RouterLink } from '@angular/router';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
 import { pickLocalizedLabel } from '../../../../core/utils/bilingual-display.util';
+import {
+  ExamTimeWindowState,
+  resolveExamTimeWindowState
+} from '../../../../core/utils/exam-time-window.util';
 import { UnitAssessmentItem } from '../unit-study-workspace.models';
 
 import type { IAssessmentStartRequest } from './assessment-action-cta.models';
@@ -39,6 +43,17 @@ export class AssessmentActionCtaComponent {
 
   readonly resolvedAssessmentId = computed(() => this.assessment()?._id || this.assessmentId());
   readonly attemptStatus = computed(() => this.assessment()?.studentAttemptStatus);
+  readonly resolvedTimeWindowState = computed<ExamTimeWindowState>(() => {
+    const status = this.attemptStatus();
+    if (status?.timeWindowState) {
+      return status.timeWindowState;
+    }
+    const asm = this.assessment();
+    if (asm && (asm.availableFrom || asm.availableUntil)) {
+      return resolveExamTimeWindowState(asm.availableFrom, asm.availableUntil);
+    }
+    return 'OPEN';
+  });
   readonly completedAttempts = computed(() => this.attemptStatus()?.completedAttemptsCount ?? 0);
   readonly maxAttempts = computed(() => this.assessment()?.maxAttempts ?? 1);
   readonly isUnlimited = computed(() => Boolean(this.assessment()?.hasUnlimitedAttempts));
@@ -54,7 +69,7 @@ export class AssessmentActionCtaComponent {
     const asm = this.assessment();
     const status = this.attemptStatus();
     if (!asm || !status) return false;
-    const withinWindow = !this.respectTimeWindow() || status.timeWindowState === 'OPEN';
+    const withinWindow = !this.respectTimeWindow() || this.resolvedTimeWindowState() === 'OPEN';
     if (this.isUnlimited()) {
       return status.completedAttemptsCount > 0 && withinWindow;
     }

@@ -547,6 +547,8 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
     this.creatorStore.moveAssessmentDown(unit, index);
   deleteAssessment = (unit: UnitPackageAdminItem, assessmentId: string) =>
     this.creatorStore.deleteAssessment(unit, assessmentId);
+  toggleAssessmentPublish = (unit: UnitPackageAdminItem, asm: AssessmentAdminItem, event?: Event) =>
+    this.creatorStore.toggleAssessmentPublish(unit, asm, event);
   toggleAssessmentFree = (unit: UnitPackageAdminItem, asm: AssessmentAdminItem, event?: Event) =>
     this.creatorStore.toggleAssessmentFree(unit, asm, event);
   restoreDraft = (draft: AssessmentDraft) => this.creatorStore.restoreDraft(draft);

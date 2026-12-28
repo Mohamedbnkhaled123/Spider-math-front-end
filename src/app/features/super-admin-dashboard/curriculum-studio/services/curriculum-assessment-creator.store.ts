@@ -415,6 +415,72 @@ export class CurriculumAssessmentCreatorStore {
     );
   }
 
+  toggleAssessmentPublish(
+    unit: UnitPackageAdminItem,
+    asm: AssessmentAdminItem,
+    event?: Event
+  ): void {
+    if (event) event.stopPropagation();
+    const isAr = this.langService.isArabic();
+    const nextState = !asm.isPublished;
+    if (nextState && (!asm.questions || asm.questions.length === 0)) {
+      this.cb?.onToast({
+        text: isAr ? 'لا يمكن نشر كويز فارغ.' : 'Cannot publish an empty assessment.',
+        type: 'error'
+      });
+      return;
+    }
+
+    const actionText = nextState
+      ? isAr
+        ? 'نشر وتفعيل'
+        : 'Publish'
+      : isAr
+        ? 'إلغاء نشر'
+        : 'Unpublish';
+    this.cb?.onConfirm(
+      isAr ? `${actionText} التقييم` : `${actionText} Assessment`,
+      isAr ? `${actionText} "${asm.titleAr}"؟` : `${actionText} "${asm.titleEn || asm.titleAr}"?`,
+      () => {
+        this.assessmentStudioService.patchAssessment(asm.id, { is_published: nextState }).subscribe({
+          next: (res) => {
+            this.assessmentStudioService.invalidateAllCaches();
+            const confirmed =
+              res?.data?.is_published !== undefined ? Boolean(res.data.is_published) : nextState;
+            this.cb?.onUnitUpdated({
+              ...unit,
+              assessments: (unit.assessments || []).map((a) =>
+                a.id === asm.id ? { ...a, isPublished: confirmed } : a
+              )
+            });
+            this.cb?.onToast({
+              text: confirmed
+                ? isAr
+                  ? 'تم نشر التقييم للطلاب بنجاح'
+                  : 'Assessment published to students'
+                : isAr
+                  ? 'تم تحويل التقييم إلى مسودة مخفية'
+                  : 'Assessment moved to hidden draft',
+              type: confirmed ? 'success' : 'warning'
+            });
+          },
+          error: (err) => {
+            this.cb?.onToast({
+              text:
+                err?.error?.error?.message ||
+                err?.error?.message ||
+                (isAr ? 'تعذر تحديث حالة النشر' : 'Failed to update publish status'),
+              type: 'error'
+            });
+          }
+        });
+      },
+      !nextState,
+      isAr ? `نعم، ${actionText}` : `Yes, ${actionText}`,
+      isAr ? 'إلغاء' : 'Cancel'
+    );
+  }
+
   toggleAssessmentFree(unit: UnitPackageAdminItem, asm: AssessmentAdminItem, event?: Event): void {
     if (event) event.stopPropagation();
     if (asm.type === 'HOMEWORK') {

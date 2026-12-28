@@ -359,6 +359,8 @@ export interface IGradeQuizItem {
   isFree: boolean;
   isPlacementTest: boolean;
   xpReward: number;
+  availableFrom?: string | null;
+  availableUntil?: string | null;
 }
 
 export interface IGradeUnitQuizzesItem {
@@ -374,4 +376,5 @@ export interface IGradeUnitQuizzesItem {
 export interface IGradeQuizzesResponse {
   units: IGradeUnitQuizzesItem[];
   generalQuizzes: IGradeQuizItem[];
+  serverNow?: string;
 }

@@ -593,4 +593,74 @@ describe('UnitStudyWorkspaceComponent', () => {
     component.onPdfDocumentLoaded('lec_pdf_only_2');
     httpMock.expectNone('/api/v1/lectures/lec_pdf_only_2/pdf-complete');
   });
+
+  it('locks under-video quiz CTA when UPCOMING and auto-unlocks on focus/visibility resume once availableFrom passes', () => {
+    const nowMs = Date.now();
+    const soonOpenIso = new Date(nowMs + 5 * 60_000).toISOString();
+    const laterCloseIso = new Date(nowMs + 60 * 60_000).toISOString();
+
+    component.workspaceData.set({
+      unitId: 'unit_sched_sim',
+      titleAr: 'وحدة محاكاة الجدولة',
+      titleEn: 'Scheduling Sim Unit',
+      curriculum: 'EGYPTIAN',
+      gradeLevel: 'SEC_3',
+      term: 'TERM_1',
+      lectures: [
+        {
+          _id: 'lec_sched_1',
+          order: 1,
+          titleAr: 'الدرس الأول',
+          titleEn: 'Lesson 1',
+          durationMinutes: 15,
+          encryptedVideoId: 'vid_sched_1',
+          isPrintAllowed: false,
+          hasVideo: true,
+          hasPdf: false,
+          watchPercentage: 0,
+          isCompleted: false,
+          hasAssessment: true,
+          assessmentId: 'asm_lec_sched_1',
+          isAccessible: true,
+          pdfMaterials: []
+        }
+      ],
+      assessments: [
+        {
+          _id: 'asm_lec_sched_1',
+          lectureId: 'lec_sched_1',
+          titleAr: 'كويز الدرس المجدول',
+          titleEn: 'Scheduled Lesson Quiz',
+          assessmentType: 'QUIZ',
+          timeLimitMinutes: 20,
+          totalPoints: 10,
+          maxAttempts: 1,
+          availableFrom: soonOpenIso,
+          availableUntil: laterCloseIso,
+          studentAttemptStatus: {
+            completedAttemptsCount: 0,
+            inProgressSubmissionId: null,
+            latestSubmissionId: null,
+            resultVisibility: null,
+            finalTotalScore: null,
+            timeWindowState: 'UPCOMING'
+          }
+        }
+      ]
+    });
+    component.selectedLectureId.set('lec_sched_1');
+    component.isLoading.set(false);
+    fixture.detectChanges();
+
+    const host: HTMLElement = fixture.nativeElement;
+    expect(host.querySelector('[data-testid="assessment-cta-upcoming"]')).toBeTruthy();
+
+    // Simulate exam opening 10 minutes later when student returns to mobile browser tab (focus event)
+    spyOn(Date, 'now').and.returnValue(nowMs + 10 * 60_000);
+    window.dispatchEvent(new Event('focus'));
+    fixture.detectChanges();
+
+    expect(component.workspaceData().assessments[0]?.studentAttemptStatus?.timeWindowState).toBe('OPEN');
+    expect(host.querySelector('[data-testid="assessment-cta-upcoming"]')).toBeNull();
+  });
 });

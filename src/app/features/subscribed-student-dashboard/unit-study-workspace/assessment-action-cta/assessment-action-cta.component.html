@@ -189,7 +189,7 @@
         }
       }
     </div>
-  } @else if (!respectTimeWindow() || status?.timeWindowState === 'OPEN') {
+  } @else if (!respectTimeWindow() || resolvedTimeWindowState() === 'OPEN') {
     <button
       type="button"
       (click)="onStartClick($event)"
@@ -200,13 +200,25 @@
       <app-icon [name]="inline() ? 'award' : 'play'" [size]="inline() ? 16 : 14" />
       <span>{{ langService.isArabic() ? 'ابدأ الاختبار' : 'Start Exam' }}</span>
     </button>
-  } @else if (status?.timeWindowState === 'UPCOMING') {
-    <span class="w-full py-2 px-3 rounded-xl text-[11px] font-bold text-amber-600 bg-amber-500/10 border border-amber-500/20 text-center block">
-      {{ langService.isArabic() ? 'يُفتح قريباً' : 'Opens Soon' }}
+  } @else if (resolvedTimeWindowState() === 'UPCOMING') {
+    <span
+      data-testid="assessment-cta-upcoming"
+      [class]="inline()
+        ? 'px-4 py-2.5 rounded-xl text-xs font-bold text-amber-600 bg-amber-500/10 border border-amber-500/20 inline-flex items-center gap-1.5 shrink-0'
+        : 'w-full py-2 px-3 rounded-xl text-[11px] font-bold text-amber-600 bg-amber-500/10 border border-amber-500/20 text-center block'"
+    >
+      <app-icon name="clock" [size]="inline() ? 14 : 12" />
+      <span>{{ langService.isArabic() ? 'يُفتح قريباً' : 'Opens Soon' }}</span>
     </span>
   } @else {
-    <span class="w-full py-2 px-3 rounded-xl text-[11px] font-bold text-text-muted bg-surface-card border border-surface-border text-center block">
-      {{ langService.isArabic() ? 'انتهى موعد التسليم' : 'Submission Closed' }}
+    <span
+      data-testid="assessment-cta-expired"
+      [class]="inline()
+        ? 'px-4 py-2.5 rounded-xl text-xs font-bold text-text-muted bg-surface-card border border-surface-border inline-flex items-center gap-1.5 shrink-0'
+        : 'w-full py-2 px-3 rounded-xl text-[11px] font-bold text-text-muted bg-surface-card border border-surface-border text-center block'"
+    >
+      <app-icon name="lock" [size]="inline() ? 14 : 12" />
+      <span>{{ langService.isArabic() ? 'انتهى موعد التسليم' : 'Submission Closed' }}</span>
     </span>
   }
 }

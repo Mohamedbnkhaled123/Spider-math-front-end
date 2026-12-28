@@ -1992,4 +1992,87 @@ describe('CurriculumStudioComponent', () => {
       httpCtrl.verify();
     });
   });
+
+  describe('Curriculum Studio Assessment Publish/Draft Controls', () => {
+    it('renders Draft/Published badge & toggle button, blocks empty quiz publish, and patches is_published cleanly', () => {
+      const httpCtrl = TestBed.inject(HttpTestingController);
+      httpCtrl.match('/api/v1/public/active-grades').forEach((r) => r.flush({ success: true, data: {} }));
+
+      const draftQuiz: AssessmentAdminItem = {
+        id: 'asm_cur_pub_1',
+        unitId: 'unit_pub_1',
+        lectureId: null,
+        titleAr: 'كويز الجبر المجدول',
+        titleEn: 'Scheduled Algebra Quiz',
+        type: 'QUIZ',
+        calculatorType: 'NONE',
+        durationMinutes: 20,
+        isPublished: false,
+        isFree: false,
+        submissionsCount: 0,
+        questions: [
+          {
+            id: 'q1',
+            order: 1,
+            type: 'MCQ',
+            textAr: '1 + 1 = ?',
+            options: ['1', '2', '3', '4'],
+            correctOptionIndex: 1,
+            points: 5
+          }
+        ]
+      };
+      const emptyDraftQuiz: AssessmentAdminItem = {
+        ...draftQuiz,
+        id: 'asm_cur_empty_2',
+        titleAr: 'كويز فارغ',
+        questions: []
+      };
+      const unit: UnitPackageAdminItem = {
+        id: 'unit_pub_1',
+        order: 1,
+        titleAr: 'الوحدة الأولى',
+        titleEn: 'Unit 1',
+        curriculum: 'EGYPTIAN',
+        gradeLevel: 'SEC_3',
+        term: 'TERM_1',
+        type: 'STUDY_UNIT',
+        isPublished: true,
+        priceEgp: 200,
+        lectures: [],
+        assessments: [draftQuiz, emptyDraftQuiz]
+      };
+
+      const emittedUnits: UnitPackageAdminItem[] = [];
+      component.unitUpdated.subscribe((updated: UnitPackageAdminItem) => emittedUnits.push(updated));
+      fixture.componentRef.setInput('units', [unit]);
+      fixture.detectChanges();
+
+      const host: HTMLElement = fixture.nativeElement;
+      const badges = host.querySelectorAll('[data-testid="curriculum-asm-publish-badge"]');
+      const toggles = host.querySelectorAll('[data-testid="curriculum-asm-publish-toggle"]');
+      expect(badges.length).toBe(2);
+      expect(toggles.length).toBe(2);
+      expect(badges[0]?.textContent).toContain('مسودة');
+
+      // 1. Empty quiz publish is blocked before any HTTP call
+      component.toggleAssessmentPublish(unit, emptyDraftQuiz);
+      expect(component.confirmDialog().isOpen).toBeFalse();
+      httpCtrl.expectNone('/api/v1/admin/assessments/asm_cur_empty_2');
+
+      // 2. Non-empty quiz opens confirm dialog and patches is_published: true on confirmation
+      component.toggleAssessmentPublish(unit, draftQuiz);
+      expect(component.confirmDialog().isOpen).toBeTrue();
+      component.proceedConfirm();
+
+      const req = httpCtrl.expectOne('/api/v1/admin/assessments/asm_cur_pub_1');
+      expect(req.request.method).toBe('PATCH');
+      expect(req.request.body).toEqual({ is_published: true });
+      req.flush({ success: true, data: { _id: 'asm_cur_pub_1', is_published: true } });
+
+      expect(emittedUnits.length).toBe(1);
+      expect(emittedUnits[0].assessments[0].isPublished).toBeTrue();
+      httpCtrl.verify();
+    });
+  });
 });

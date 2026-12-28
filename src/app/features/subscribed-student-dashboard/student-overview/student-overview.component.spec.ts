@@ -624,4 +624,35 @@ describe('StudentOverviewComponent', () => {
     expect(hostEl.querySelector('[data-testid="overview-certificates-link"]')).toBeNull();
     expect(hostEl.querySelector('header a[href^="/"]')).toBeNull();
   });
+
+  it('auto-unlocks an upcoming quiz on focus resume when mobile timer was frozen past available_from', () => {
+    const baseMs = Date.now();
+    const openAtIso = new Date(baseMs + 5 * 60_000).toISOString();
+    const closeAtIso = new Date(baseMs + 60 * 60_000).toISOString();
+
+    component.facade.rawAssessmentsList.set([
+      {
+        _id: 'asm_overview_sched_1',
+        title_ar: 'اختبار أسبوعي مجدول',
+        title_en: 'Scheduled Weekly Exam',
+        assessment_type: 'QUIZ',
+        time_limit_minutes: 30,
+        total_points: 10,
+        questionsCount: 5,
+        max_attempts: 1,
+        is_free: true,
+        available_from: openAtIso,
+        available_until: closeAtIso
+      }
+    ]);
+    component.facade.processDueQuizzes();
+    expect(component.dueQuizzes()[0]?.canStart).toBeFalse();
+
+    // Simulate mobile returning to tab 10 minutes later after available_from passed
+    spyOn(Date, 'now').and.returnValue(baseMs + 10 * 60_000);
+    window.dispatchEvent(new Event('focus'));
+    fixture.detectChanges();
+
+    expect(component.dueQuizzes()[0]?.canStart).toBeTrue();
+  });
 });
