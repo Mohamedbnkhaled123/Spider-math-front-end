@@ -34,6 +34,7 @@ export interface ExtractPageRequestContext {
   pageNumber: number;
   pageCanvas: HTMLCanvasElement | null;
   pageDataUrl: string | null;
+  pageTextLayer?: string | null;
   extractionMode: AiExtractionMode;
   curriculum: string;
   gradeLevel: string;
@@ -357,6 +358,10 @@ export class AiExtractionApiService {
     if (effectiveAnswerKey) {
       payload['answerKeyImageBase64'] = effectiveAnswerKey.base64;
       payload['answerKeyMimeType'] = effectiveAnswerKey.mimeType;
+    }
+    const cleanTextLayer = (ctx.pageTextLayer || '').trim();
+    if (cleanTextLayer) {
+      payload['pageTextLayer'] = cleanTextLayer;
     }
     const topics = this.topicsService.topics();
     if (topics.length > 0) {

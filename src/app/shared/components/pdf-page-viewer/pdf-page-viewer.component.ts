@@ -25,6 +25,7 @@ import {
   readPdfSourceBytes,
   renderPdfPageOffscreen
 } from './pdf-page-render.engine';
+import { extractPdfPageTextLayer } from './pdf-page-text-layer.util';
 
 @Component({
   selector: 'app-pdf-page-viewer',
@@ -450,6 +451,13 @@ export class PdfPageViewerComponent implements OnInit, OnDestroy {
       throw new Error('PDF document not loaded');
     }
     return renderPdfPageOffscreen(this.pdfDoc, pageNum, scale);
+  }
+
+  async extractPageTextLayer(pageNum: number): Promise<string | null> {
+    if (!this.pdfDoc) {
+      return null;
+    }
+    return extractPdfPageTextLayer(this.pdfDoc, pageNum);
   }
 
   goToPage(num: number): void {

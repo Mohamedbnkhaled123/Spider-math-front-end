@@ -113,6 +113,8 @@ export async function executeMultiPageAiExtraction(
 
       let pageDataUrl: string | null = null;
       let pageCanvas: HTMLCanvasElement | null = null;
+      let pageTextLayer: string | null = null;
+      const viewer = ctx.getPdfViewer();
       if (ctx.fileType === 'image' && ctx.uploadedImages.length > 1) {
         pageDataUrl = ctx.uploadedImages[p - 1]?.dataUrl || null;
         pageCanvas = ctx.uploadedImages[p - 1]?.canvas || null;
@@ -122,7 +124,6 @@ export async function executeMultiPageAiExtraction(
         pageCanvas = ctx.currentCanvas;
         if (pageCanvas) ctx.onCachePageCanvas(p, pageCanvas);
       } else {
-        const viewer = ctx.getPdfViewer();
         if (!viewer) throw new Error('PDF viewer is not available');
         const rendered = await viewer.renderPageToDataUrl(p);
         pageDataUrl = rendered.dataUrl;
@@ -132,11 +133,20 @@ export async function executeMultiPageAiExtraction(
         }
       }
 
+      if (
+        ctx.fileType === 'pdf' &&
+        viewer &&
+        typeof viewer.extractPageTextLayer === 'function'
+      ) {
+        pageTextLayer = await viewer.extractPageTextLayer(p);
+      }
+
       try {
         const pageQuestions = await ctx.extractionApi.extractQuestionsFromPage({
           pageNumber: p,
           pageCanvas,
           pageDataUrl,
+          pageTextLayer,
           extractionMode: ctx.extractionMode,
           curriculum: ctx.curriculum,
           gradeLevel: ctx.gradeLevel,
