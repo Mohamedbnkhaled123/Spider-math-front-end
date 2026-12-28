@@ -161,6 +161,7 @@ export function normalizeForKaTeX(mathStr: string): string {
   const cleaned = stripUnicodeBidiControls(mathStr);
   if (!cleaned) return '';
   const normalized = cleaned
+    .replace(/\\{2,}([{}])/g, '\\$1')
     .replace(/\\n(?![a-zA-Z])/g, ' ')
     .replace(/\\r(?![a-zA-Z])/g, ' ')
     .replace(/\\newline\b/g, ' ')
@@ -263,7 +264,7 @@ function tokenizeUnwrappedLatex(text: string): IMathToken[] {
 
   while ((match = regex.exec(text)) !== null) {
     if (match.index > lastIndex) {
-      const plain = text.slice(lastIndex, match.index).replace(/\\([{}])/g, '$1');
+      const plain = text.slice(lastIndex, match.index).replace(/\\+([{}])/g, '$1');
       if (plain) {
         tokens.push({ type: 'TEXT', raw: plain });
       }
@@ -291,13 +292,13 @@ function tokenizeUnwrappedLatex(text: string): IMathToken[] {
   }
 
   if (lastIndex < text.length) {
-    const trailing = text.slice(lastIndex).replace(/\\([{}])/g, '$1');
+    const trailing = text.slice(lastIndex).replace(/\\+([{}])/g, '$1');
     if (trailing) {
       tokens.push({ type: 'TEXT', raw: trailing });
     }
   }
 
-  return tokens.length > 0 ? tokens : [{ type: 'TEXT', raw: text.replace(/\\([{}])/g, '$1') }];
+  return tokens.length > 0 ? tokens : [{ type: 'TEXT', raw: text.replace(/\\+([{}])/g, '$1') }];
 }
 
 /**

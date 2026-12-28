@@ -344,6 +344,7 @@ export function sanitizeRawMathInput(input: string): string {
   if (!input) return '';
 
   let s = recoverCorruptedLatexControlChars(stripUnicodeBidiControls(input))
+    .replace(/\\{2,}([{}])/g, '\\$1')
     .replace(
       /(?<!\\)\$(?!\$)\s*(?:\\?dots|\\?ldots|\\?cdots)(?:\s*(?:\\?dots|\\?ldots|\\?cdots))+\s*\\?\$/gi,
       '......'

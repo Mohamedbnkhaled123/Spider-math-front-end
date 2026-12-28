@@ -506,5 +506,13 @@ describe('VisualMathEditorComponent', () => {
     expect(pairRuns.length).toBe(1);
     expect(pairRuns[0].getAttribute('dir')).toBe('ltr');
     expect(component.getRawValue()).toBe('النقطة $(2, 3)$ تقع في الربع الأول');
+
+    // 4. Double-escaped set braces "$\\{3, 5\\\\}$ ، ليست دالة" must never expose stray "\" before "}"
+    fixture.componentRef.setInput('value', '$\\{3, 5\\\\}$ ، ليست دالة');
+    fixture.detectChanges();
+
+    expect(surface.textContent || '').not.toContain('\\');
+    expect(surface.textContent || '').toContain('{3, 5}');
+    expect(component.getRawValue()).toBe('$\\{3, 5\\}$ ، ليست دالة');
   });
 });

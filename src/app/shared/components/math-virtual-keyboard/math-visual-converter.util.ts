@@ -114,10 +114,14 @@ export function toVisualMath(text: string): string {
     .replace(/\\\]/g, '')
     .replace(/\\\(/g, '')
     .replace(/\\\)/g, '')
-    .replace(/\\left\s*([(\[|.]|\\\{)/g, (_m, d) => (d === '.' ? '' : d === '\\{' ? '{' : d))
-    .replace(/\\right\s*([)\]|.]|\\\})/g, (_m, d) => (d === '.' ? '' : d === '\\}' ? '}' : d))
-    .replace(/\\\{/g, '{')
-    .replace(/\\\}/g, '}')
+    .replace(/\\left\s*([(\[|.]|\\+\{)/g, (_m, d: string) =>
+      d === '.' ? '' : d.endsWith('{') ? '{' : d
+    )
+    .replace(/\\right\s*([)\]|.]|\\+\})/g, (_m, d: string) =>
+      d === '.' ? '' : d.endsWith('}') ? '}' : d
+    )
+    .replace(/\\+\{/g, '{')
+    .replace(/\\+\}/g, '}')
     .replace(/\\qquad|\\quad/g, ' ')
     .replace(/\s*\\,\s*dx/g, ' dx')
     .replace(/\\[,;:!]/g, ' ');

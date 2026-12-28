@@ -878,6 +878,16 @@ describe('MathFormulaComponent', () => {
       const polyWraps = Array.from(el.querySelectorAll('.math-katex-wrap')) as HTMLElement[];
       expect(polyWraps.length).toBe(1);
       expect(polyWraps[0].getAttribute('dir')).toBe('ltr');
+
+      // 4. Double-escaped set brace "$\\{3, 5\\\\}$ ، ليست دالة" must render clean "{3, 5}" with zero katex-error or "\"
+      fixture.componentRef.setInput('text', '$\\{3, 5\\\\}$ ، ليست دالة');
+      fixture.detectChanges();
+
+      expect(el.querySelectorAll('.katex-error').length).toBe(0);
+      const dblClone = el.cloneNode(true) as HTMLElement;
+      dblClone.querySelectorAll('.katex-mathml').forEach((n) => n.remove());
+      expect(dblClone.textContent || '').not.toContain('\\');
+      expect((dblClone.textContent || '').replace(/\s+/g, '')).toContain('{3,5}');
     });
   });
 });
