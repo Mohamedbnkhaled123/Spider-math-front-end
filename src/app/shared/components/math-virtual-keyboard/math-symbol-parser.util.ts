@@ -352,7 +352,12 @@ export function parseMathSymbolsFromText(text: string): IParsedMathSymbol[] {
     pushParsedSymbol(candidates, 'sym_ln', 'LN', match.index, match[0].length, rawLatex, toVisualMath(match[0]), [match[1]]);
   }
 
-  // 10. Power (LaTeX & visual)
+  // 10. Power (LaTeX, standalone custom exponent {}^{...}, & visual)
+  const standaloneExpRegex = /(?<!\\(?:int|sum)[^{}]*)\{\}\^\{([^{}]*)\}(?![PC]_)/g;
+  while ((match = standaloneExpRegex.exec(text)) !== null) {
+    pushParsedSymbol(candidates, 'sym_exp', 'POWER', match.index, match[0].length, match[0], toVisualMath(match[0]), ['', match[1]], 'Edit Power Directly');
+  }
+
   const powRegex = /(?<!\\(?:int|sum)[^{}]*)(\b[a-zA-Z0-9\)]+)\^\{([^{}]*)\}|(?<!\\(?:int|sum)[^{}]*)(\b[a-zA-Z0-9\)]+)\^\(([^()]+)\)|(?<!\\(?:int|sum)[^{}]*)(\b[a-zA-Z0-9\)]+)\^([0-9a-zA-Z])/g;
   while ((match = powRegex.exec(text)) !== null) {
     const base = match[1] || match[3] || match[5];

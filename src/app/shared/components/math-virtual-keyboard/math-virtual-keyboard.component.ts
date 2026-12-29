@@ -167,10 +167,15 @@ export class MathVirtualKeyboardComponent implements OnDestroy {
     this.activeCategory.set(category);
   }
 
-  openVisualTemplate(type: VisualTemplateType): void {
+  openVisualTemplate(type: VisualTemplateType, initialSlotIndex?: number): void {
     this.editingSymbolRange.set(null);
     this.editingVisualAtom.set(null);
-    this.activeVisualTemplate.set(createVisualTemplate(type));
+    const base = createVisualTemplate(type);
+    const next =
+      typeof initialSlotIndex === 'number'
+        ? (selectTemplateSlot(base, initialSlotIndex) ?? base)
+        : base;
+    this.activeVisualTemplate.set(next);
   }
 
   openVisualAtomEditor(editor: IVisualMathEditorTarget, atomId: string, rawLatex: string): void {
@@ -344,7 +349,8 @@ export class MathVirtualKeyboardComponent implements OnDestroy {
     latexCode: string,
     cursorOffset = 0,
     templateType?: VisualTemplateType,
-    insertAsAtom?: boolean
+    insertAsAtom?: boolean,
+    initialSlotIndex?: number
   ): void {
     if (this.appendToActiveSlot(latexCode)) return;
 
@@ -356,7 +362,7 @@ export class MathVirtualKeyboardComponent implements OnDestroy {
       if (doesCursorSymbolMatchTemplate(atCursor, effectiveTemplate)) {
         this.editExistingSymbol(atCursor);
       } else {
-        this.openVisualTemplate(effectiveTemplate);
+        this.openVisualTemplate(effectiveTemplate, initialSlotIndex ?? matchedKey?.initialSlotIndex);
       }
       return;
     }

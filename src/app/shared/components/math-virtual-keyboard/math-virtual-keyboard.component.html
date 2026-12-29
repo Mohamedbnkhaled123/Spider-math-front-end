@@ -304,6 +304,51 @@
             </div>
             <div class="w-2 rounded-e-2xl border-e-2 border-brand-primary/70"></div>
           </div>
+        } @else if (tmpl.type === 'POWER') {
+          <div dir="ltr" class="flex items-end justify-center gap-2 w-full max-w-xs mx-auto pt-2 pb-0.5">
+            <div
+              class="w-28 sm:w-32 px-2 py-1.5 rounded-lg border text-center cursor-pointer transition-all"
+              [class.border-brand-primary]="tmpl.activeSlotIndex === 0"
+              [class.bg-brand-primary/20]="tmpl.activeSlotIndex === 0"
+              [class.border-surface-border]="tmpl.activeSlotIndex !== 0"
+              [class.bg-surface-bg]="tmpl.activeSlotIndex !== 0"
+              (click)="selectSlot(0)"
+            >
+              <span class="text-[9px] text-text-muted block">{{ langService.isArabic() ? tmpl.slots[0].labelAr : tmpl.slots[0].labelEn }}</span>
+              <input
+                type="text"
+                dir="ltr"
+                data-testid="power-base-input"
+                [value]="tmpl.slots[0].value"
+                [placeholder]="tmpl.slots[0].placeholder"
+                [attr.inputmode]="isNativeMobileKeyboardActive() ? null : 'none'"
+                (focus)="selectSlot(0)"
+                (input)="onSlotDirectInput(0, $event)"
+                class="w-full bg-transparent text-center text-text-primary font-mono text-sm font-bold outline-none"
+              />
+            </div>
+            <div
+              class="w-24 sm:w-28 -translate-y-4 px-2 py-1 rounded-lg border text-center cursor-pointer transition-all shadow-xs"
+              [class.border-brand-primary]="tmpl.activeSlotIndex === 1"
+              [class.bg-brand-primary/20]="tmpl.activeSlotIndex === 1"
+              [class.border-surface-border]="tmpl.activeSlotIndex !== 1"
+              [class.bg-surface-bg]="tmpl.activeSlotIndex !== 1"
+              (click)="selectSlot(1)"
+            >
+              <span class="text-[9px] text-text-muted block">{{ langService.isArabic() ? tmpl.slots[1].labelAr : tmpl.slots[1].labelEn }}</span>
+              <input
+                type="text"
+                dir="ltr"
+                data-testid="power-exp-input"
+                [value]="tmpl.slots[1].value"
+                [placeholder]="tmpl.slots[1].placeholder"
+                [attr.inputmode]="isNativeMobileKeyboardActive() ? null : 'none'"
+                (focus)="selectSlot(1)"
+                (input)="onSlotDirectInput(1, $event)"
+                class="w-full bg-transparent text-center text-text-primary font-mono text-xs font-bold outline-none"
+              />
+            </div>
+          </div>
         } @else {
           <div class="flex flex-wrap items-center justify-center gap-1.5 w-full">
             @for (slot of tmpl.slots; track slot.id; let idx = $index) {
@@ -393,7 +438,7 @@
           type="button"
           dir="ltr"
           (pointerdown)="preventFocusLoss($event)"
-          (click)="insertSymbol(key.latex, key.cursorOffset ?? 0, key.templateType, key.insertAsAtom)"
+          (click)="insertSymbol(key.latex, key.cursorOffset ?? 0, key.templateType, key.insertAsAtom, key.initialSlotIndex)"
           class="g-key h-9 rounded-lg border border-surface-border/70 bg-surface-elevated hover:bg-brand-primary/15 hover:border-brand-primary/60 text-text-primary text-xs sm:text-sm font-bold flex items-center justify-center transition-all select-none cursor-pointer active:scale-95 shadow-xs"
           [class.col-span-2]="key.wide"
           [attr.aria-label]="key.ariaLabel || key.latex"
@@ -440,7 +485,7 @@
         ½
       </button>
 
-      <!-- Quick Power Button -->
+      <!-- Quick Power Squared Button -->
       <button
         type="button"
         (pointerdown)="preventFocusLoss($event)"
@@ -449,6 +494,20 @@
         [title]="langService.isArabic() ? 'تربيع' : 'Power squared'"
       >
         x²
+      </button>
+
+      <!-- Quick Custom Exponent Button (Any Power Box) -->
+      <button
+        type="button"
+        dir="ltr"
+        data-testid="math-kbd-quick-custom-power-btn"
+        (pointerdown)="preventFocusLoss($event)"
+        (click)="openVisualTemplate('POWER')"
+        class="h-8 px-2 rounded-lg border border-brand-primary/40 bg-brand-primary/10 hover:bg-brand-primary/20 text-xs font-bold text-brand-primary cursor-pointer active:scale-95 flex items-center justify-center"
+        [title]="langService.isArabic() ? 'أس مخصص (اكتب أي أس)' : 'Custom exponent (type any power)'"
+        aria-label="Custom power exponent"
+      >
+        <span>□</span><sup class="text-[8px] -top-1">□</sup>
       </button>
 
       <!-- Spacebar (Wide centered like Google Keyboard) -->

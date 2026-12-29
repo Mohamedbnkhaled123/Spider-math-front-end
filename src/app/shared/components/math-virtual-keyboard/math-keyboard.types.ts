@@ -94,6 +94,8 @@ export interface IMathSymbolKey {
   compact?: boolean;
   /** Inserts directly as a clickable KaTeX atom in VisualMathEditor without forcing a template dialog */
   insertAsAtom?: boolean;
+  /** Optional starting slot index when opening a visual template (e.g., focus exponent slot directly) */
+  initialSlotIndex?: number;
   cursorOffset?: number;
   ariaLabel?: string;
   titleAr?: string;

@@ -46,6 +46,7 @@ export const MATH_KEYBOARD_KEYS: IMathSymbolKey[] = [
   { label: '%', latex: '%', category: 'BASIC', ariaLabel: 'Percent' },
   { label: '°', latex: '°', category: 'BASIC', ariaLabel: 'Degree' },
   { label: '√', latex: '√', templateType: 'SQRT', category: 'BASIC', ariaLabel: 'Square root' },
+  { label: '□^□', latex: 'x^{y}', displayLatex: '\\square^{\\square}', templateType: 'POWER', category: 'BASIC', ariaLabel: 'Custom power exponent', titleAr: 'أس مخصص (أي أساس وأي أس)', titleEn: 'Custom exponent (any base & power)' },
   { label: '∅', latex: '∅', displayLatex: '\\emptyset', category: 'BASIC', ariaLabel: 'Empty set', titleAr: 'المجموعة الخالية', titleEn: 'Empty set' },
   { label: 'ℝ', latex: 'ℝ', displayLatex: '\\mathbb{R}', category: 'BASIC', ariaLabel: 'Real numbers', titleAr: 'مجموعة الأعداد الحقيقية', titleEn: 'Real numbers' },
   { label: 'ℤ', latex: 'ℤ', displayLatex: '\\mathbb{Z}', category: 'BASIC', ariaLabel: 'Integers', titleAr: 'مجموعة الأعداد الصحيحة', titleEn: 'Integers' },
@@ -75,7 +76,7 @@ export const MATH_KEYBOARD_KEYS: IMathSymbolKey[] = [
   { label: 'x²', latex: 'x²', category: 'ALGEBRA', ariaLabel: 'x squared' },
   { label: 'x³', latex: 'x³', category: 'ALGEBRA', ariaLabel: 'x cubed' },
   { label: 'xⁿ', latex: 'xⁿ', category: 'ALGEBRA', ariaLabel: 'x power n' },
-  { label: 'xʸ', latex: 'x^{y}', displayLatex: 'x^{y}', templateType: 'POWER', category: 'ALGEBRA', ariaLabel: 'Custom power exponent' },
+  { label: '□^□', latex: 'x^{y}', displayLatex: '\\square^{\\square}', templateType: 'POWER', category: 'ALGEBRA', ariaLabel: 'Custom power exponent', titleAr: 'أس مخصص (أي أساس وأي أس)', titleEn: 'Custom exponent (any base & power)' },
   { label: 'xᵢ', latex: 'x_{i}', displayLatex: 'x_{i}', templateType: 'SUBSCRIPT', category: 'ALGEBRA', ariaLabel: 'Subscript index' },
   { label: '!', latex: '!', category: 'ALGEBRA', ariaLabel: 'Factorial', titleAr: 'المضروب', titleEn: 'Factorial' },
   { label: 'ⁿPᵣ', latex: '{}^{n}P_{r}', displayLatex: '{}^{n}P_{r}', templateType: 'PERMUTATION', category: 'ALGEBRA', ariaLabel: 'Permutation nPr', titleAr: 'التباديل', titleEn: 'Permutations' },
@@ -102,6 +103,7 @@ export const MATH_KEYBOARD_KEYS: IMathSymbolKey[] = [
   { label: '²', latex: '²', category: 'ALGEBRA', ariaLabel: 'Superscript 2' },
   { label: '³', latex: '³', category: 'ALGEBRA', ariaLabel: 'Superscript 3' },
   { label: 'ⁿ', latex: 'ⁿ', category: 'ALGEBRA', ariaLabel: 'Superscript n' },
+  { label: '^□', latex: '{}^{n}', displayLatex: '{}^{\\square}', templateType: 'POWER', initialSlotIndex: 1, category: 'ALGEBRA', ariaLabel: 'Custom superscript exponent', titleAr: 'أس حر (اكتب أي أس مباشرة)', titleEn: 'Custom superscript (type any exponent)' },
 
   // --- GEOMETRY & ANGLES ---
   { label: 'v⃗', latex: '\\vec{v}', displayLatex: '\\vec{v}', templateType: 'VECTOR', category: 'GEOMETRY', ariaLabel: 'Vector', titleAr: 'متجه', titleEn: 'Vector' },

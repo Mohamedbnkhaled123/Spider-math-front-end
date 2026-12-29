@@ -42,13 +42,13 @@ export function createVisualTemplate(type: VisualTemplateType): IVisualTemplate 
     case 'POWER':
       return {
         type: 'POWER',
-        titleAr: 'تعديل الأس',
-        titleEn: 'Edit Exponent',
+        titleAr: 'أس مخصص',
+        titleEn: 'Custom Exponent',
         slots: [
-          { id: 'base', labelAr: 'الأساس', labelEn: 'Base', placeholder: 'x', value: 'x' },
-          { id: 'exp', labelAr: 'الأس', labelEn: 'Exponent', placeholder: '2', value: '2' }
+          { id: 'base', labelAr: 'الأساس (اختياري)', labelEn: 'Base (optional)', placeholder: 'x', value: '' },
+          { id: 'exp', labelAr: 'الأس (أي قيمة)', labelEn: 'Exponent (any)', placeholder: 'n', value: '' }
         ],
-        activeSlotIndex: 1
+        activeSlotIndex: 0
       };
     case 'SUBSCRIPT':
       return {
@@ -389,8 +389,18 @@ export function compileTemplateLatex(template: IVisualTemplate): string {
       return `\\sqrt{${val(0, 'x')}}`;
     case 'NTH_ROOT':
       return `\\sqrt[${val(0, 'n')}]{${val(1, 'x')}}`;
-    case 'POWER':
-      return `${val(0, 'x')}^{${val(1, '2')}}`;
+    case 'POWER': {
+      const rawBase = visualSlotToLatex(s[0]?.value ?? '');
+      const rawExp = visualSlotToLatex(s[1]?.value ?? '');
+      if (!rawBase && !rawExp) {
+        return 'x^{n}';
+      }
+      if (!rawBase) {
+        return `{}^{${rawExp}}`;
+      }
+      const safeBase = rawBase.includes('^') ? `{${rawBase}}` : rawBase;
+      return `${safeBase}^{${rawExp || 'n'}}`;
+    }
     case 'SUBSCRIPT':
       return `${val(0, 'x')}_{${val(1, '1')}}`;
     case 'MATRIX': {

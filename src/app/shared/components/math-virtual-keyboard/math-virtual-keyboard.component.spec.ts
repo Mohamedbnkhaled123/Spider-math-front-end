@@ -915,5 +915,80 @@ describe('MathVirtualKeyboardComponent', () => {
       expect(toVisualMath('P(A \\mid B)')).toBe('P(A|B)');
       expect(toVisualMath('\\widehat{ABC}')).toBe('∠ABC');
     });
+
+    it('should provide empty-box custom exponent keys (□^□ and ^□) across BASIC, ALGEBRA, and quick bar for any exponent', () => {
+      fixture.componentRef.setInput('targetInput', inputEl);
+      fixture.componentRef.setInput('isOpen', true);
+      fixture.detectChanges();
+
+      // 1. Visible immediately in BASIC tab & quick bar with zero KaTeX errors
+      const hostEl: HTMLElement = fixture.nativeElement;
+      const basicCustomPower = MATH_KEYBOARD_KEYS.find(
+        (k) => k.category === 'BASIC' && k.label === '□^□' && k.templateType === 'POWER'
+      );
+      const algebraCustomPower = MATH_KEYBOARD_KEYS.find(
+        (k) => k.category === 'ALGEBRA' && k.label === '□^□' && k.templateType === 'POWER'
+      );
+      const algebraBareExp = MATH_KEYBOARD_KEYS.find(
+        (k) => k.category === 'ALGEBRA' && k.label === '^□' && k.templateType === 'POWER'
+      );
+      expect(basicCustomPower).toBeTruthy();
+      expect(algebraCustomPower).toBeTruthy();
+      expect(algebraBareExp).toBeTruthy();
+      expect(algebraBareExp?.initialSlotIndex).toBe(1);
+
+      const quickBtn = hostEl.querySelector('[data-testid="math-kbd-quick-custom-power-btn"]') as HTMLButtonElement | null;
+      expect(quickBtn).toBeTruthy();
+      quickBtn!.click();
+      fixture.detectChanges();
+
+      // 2. Opens POWER template with empty base & exponent slots and calculator-style visual boxes
+      expect(component.activeVisualTemplate()?.type).toBe('POWER');
+      expect(component.activeVisualTemplate()?.slots[0].value).toBe('');
+      expect(component.activeVisualTemplate()?.slots[1].value).toBe('');
+      expect(component.activeVisualTemplate()?.activeSlotIndex).toBe(0);
+      expect(hostEl.querySelector('[data-testid="power-base-input"]')).toBeTruthy();
+      expect(hostEl.querySelector('[data-testid="power-exp-input"]')).toBeTruthy();
+      expect(hostEl.querySelectorAll('.katex-error').length).toBe(0);
+
+      // 3. Typing any base + custom multi-char / negative / algebraic exponent
+      component.insertNumeric('2');
+      component.nextSlot();
+      component.insertSymbol('2x+1');
+      expect(component.templateKaTeXPreview()).toBe('2^{2x+1}');
+      component.applyVisualTemplate();
+      expect(inputEl.value).toBe('2^{2x+1}');
+
+      // 4. Tapping ^□ focuses exponent slot directly so teacher can attach any exponent to already-typed text
+      inputEl.value = '(x+1)';
+      inputEl.selectionStart = inputEl.value.length;
+      inputEl.selectionEnd = inputEl.value.length;
+      inputEl.dispatchEvent(new Event('input', { bubbles: true }));
+      component.selectCategory('ALGEBRA');
+      fixture.detectChanges();
+      expect(hostEl.querySelectorAll('.katex-error').length).toBe(0);
+
+      component.insertSymbol('{}^{n}', 0, 'POWER', undefined, 1);
+      expect(component.activeVisualTemplate()?.type).toBe('POWER');
+      expect(component.activeVisualTemplate()?.activeSlotIndex).toBe(1);
+      component.insertSymbol('-4');
+      expect(component.templateKaTeXPreview()).toBe('{}^{-4}');
+      component.applyVisualTemplate();
+      expect(inputEl.value).toBe('(x+1){}^{-4}');
+
+      // 5. Double-superscript safety on nested power base (a² raised to 3)
+      component.openVisualTemplate('POWER');
+      component.updateSlotValue(0, 'a²');
+      component.updateSlotValue(1, '3');
+      expect(component.templateKaTeXPreview()).toBe('{a^{2}}^{3}');
+
+      // 6. Round-trip parsing of standalone custom exponent without colliding with nPr / nCr
+      const parsedExp = parseLatexToVisualTemplate('{}^{2x+1}');
+      expect(parsedExp?.type).toBe('POWER');
+      expect(parsedExp?.slots[0].value).toBe('');
+      expect(parsedExp?.slots[1].value).toBe('2x+1');
+      expect(parseLatexToVisualTemplate('{}^{5}P_{2}')?.type).toBe('PERMUTATION');
+      expect(parseLatexToVisualTemplate('{}^{5}C_{2}')?.type).toBe('COMBINATION');
+    });
   });
 });
