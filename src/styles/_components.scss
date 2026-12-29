@@ -414,3 +414,96 @@
   filter: blur(0);
   will-change: auto;
 }
+
+// =============================================================================
+// Shared Academic Content Hierarchy Frames (DRY Single Source of Truth)
+// Used consistently across Teacher, Student & Parent portals so outer Unit
+// wrappers, Lectures, Quizzes, and Graded results never visually blend together.
+// =============================================================================
+.spider-unit-frame {
+  border: 2px solid rgba(217, 119, 6, 0.36);
+  background: var(--surface-bg-card);
+  box-shadow: 0 6px 20px -12px rgba(180, 138, 51, 0.25);
+  transition: border-color 0.22s ease, box-shadow 0.22s ease;
+
+  &:hover {
+    border-color: rgba(217, 119, 6, 0.56);
+  }
+
+  .dark &,
+  [data-theme='dark'] & {
+    border-color: rgba(212, 175, 55, 0.38);
+    background: rgba(40, 24, 68, 0.64);
+    box-shadow: 0 10px 26px -14px rgba(0, 0, 0, 0.55);
+
+    &:hover {
+      border-color: rgba(229, 197, 110, 0.58);
+    }
+  }
+}
+
+.spider-lecture-frame {
+  border: 2px solid rgba(99, 102, 241, 0.38);
+  background: rgba(238, 242, 255, 0.62);
+  transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+
+  &:hover {
+    border-color: rgba(79, 70, 229, 0.62);
+    background: rgba(224, 231, 255, 0.72);
+  }
+
+  .dark &,
+  [data-theme='dark'] & {
+    border-color: rgba(167, 139, 250, 0.38);
+    background: rgba(76, 29, 149, 0.22);
+
+    &:hover {
+      border-color: rgba(196, 181, 253, 0.62);
+      background: rgba(91, 33, 182, 0.28);
+    }
+  }
+}
+
+.spider-quiz-frame {
+  border: 2px solid rgba(20, 184, 166, 0.4);
+  background: rgba(240, 253, 250, 0.68);
+  transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+
+  &:hover {
+    border-color: rgba(13, 148, 136, 0.65);
+    background: rgba(204, 251, 241, 0.6);
+  }
+
+  .dark &,
+  [data-theme='dark'] & {
+    border-color: rgba(45, 212, 191, 0.36);
+    background: rgba(15, 118, 110, 0.18);
+
+    &:hover {
+      border-color: rgba(94, 234, 212, 0.62);
+      background: rgba(17, 94, 89, 0.28);
+    }
+  }
+}
+
+.spider-grade-frame {
+  border: 2px solid rgba(16, 185, 129, 0.36);
+  background: rgba(236, 253, 245, 0.6);
+  transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+
+  &:hover {
+    border-color: rgba(5, 150, 105, 0.6);
+    background: rgba(209, 250, 229, 0.52);
+  }
+
+  .dark &,
+  [data-theme='dark'] & {
+    border-color: rgba(52, 211, 153, 0.34);
+    background: rgba(6, 95, 70, 0.2);
+
+    &:hover {
+      border-color: rgba(110, 231, 183, 0.58);
+      background: rgba(6, 95, 70, 0.3);
+    }
+  }
+}
