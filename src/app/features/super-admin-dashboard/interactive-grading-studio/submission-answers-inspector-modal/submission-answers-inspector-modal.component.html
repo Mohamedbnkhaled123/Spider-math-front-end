@@ -48,8 +48,8 @@
         </button>
       </div>
 
-      <!-- Pinned Section Filter Bar (Only when the submission contains essay questions) -->
-      @if (hasEssayQuestions()) {
+      <!-- Pinned Section Filter Bar (Shown when the submission has essay questions or mistakes) -->
+      @if (showFilterBar()) {
         <div
           data-testid="inspector-answer-filter-bar"
           class="px-4 py-2 bg-surface-card border-b border-surface-border flex flex-wrap items-center justify-between gap-2 shrink-0 text-xs"
@@ -67,64 +67,90 @@
               [class.text-text-secondary]="answerViewFilter() !== 'ALL'"
               [class.border-surface-border]="answerViewFilter() !== 'ALL'"
             >
-              <span>{{ langService.isArabic() ? 'الكل (مقسمة)' : 'All (Grouped)' }}</span>
+              <span>{{
+                hasEssayQuestions()
+                  ? (langService.isArabic() ? 'الكل (مقسمة)' : 'All (Grouped)')
+                  : (langService.isArabic() ? 'الكل' : 'All')
+              }}</span>
               <span class="font-mono text-[10px] opacity-85">{{ indexedAnswers().length }}</span>
             </button>
 
-            <button
-              type="button"
-              data-testid="inspector-filter-essay"
-              (click)="setAnswerViewFilter('ESSAY')"
-              class="px-2.5 py-1 rounded-xl font-bold border transition-all cursor-pointer inline-flex items-center gap-1.5"
-              [class.bg-amber-600]="answerViewFilter() === 'ESSAY'"
-              [class.text-white]="answerViewFilter() === 'ESSAY'"
-              [class.border-amber-600]="answerViewFilter() === 'ESSAY'"
-              [class.bg-amber-500/10]="answerViewFilter() !== 'ESSAY'"
-              [class.text-amber-700]="answerViewFilter() !== 'ESSAY'"
-              [class.dark:text-amber-300]="answerViewFilter() !== 'ESSAY'"
-              [class.border-amber-500/30]="answerViewFilter() !== 'ESSAY'"
-            >
-              <app-icon name="edit" [size]="12" />
-              <span>{{ langService.isArabic() ? 'الأسئلة المقالية' : 'Essay Questions' }}</span>
-              <span class="font-mono text-[10px]">({{ essayEntries().length }})</span>
-            </button>
-
-            @if (item.status !== 'IN_PROGRESS' && pendingEssayEntries().length > 0) {
+            @if (hasEssayQuestions()) {
               <button
                 type="button"
-                data-testid="inspector-filter-pending-essay"
-                (click)="setAnswerViewFilter('PENDING_ESSAY')"
+                data-testid="inspector-filter-essay"
+                (click)="setAnswerViewFilter('ESSAY')"
                 class="px-2.5 py-1 rounded-xl font-bold border transition-all cursor-pointer inline-flex items-center gap-1.5"
-                [class.bg-rose-600]="answerViewFilter() === 'PENDING_ESSAY'"
-                [class.text-white]="answerViewFilter() === 'PENDING_ESSAY'"
-                [class.border-rose-600]="answerViewFilter() === 'PENDING_ESSAY'"
-                [class.bg-rose-500/10]="answerViewFilter() !== 'PENDING_ESSAY'"
-                [class.text-rose-600]="answerViewFilter() !== 'PENDING_ESSAY'"
-                [class.dark:text-rose-400]="answerViewFilter() !== 'PENDING_ESSAY'"
-                [class.border-rose-500/30]="answerViewFilter() !== 'PENDING_ESSAY'"
+                [class.bg-amber-600]="answerViewFilter() === 'ESSAY'"
+                [class.text-white]="answerViewFilter() === 'ESSAY'"
+                [class.border-amber-600]="answerViewFilter() === 'ESSAY'"
+                [class.bg-amber-500/10]="answerViewFilter() !== 'ESSAY'"
+                [class.text-amber-700]="answerViewFilter() !== 'ESSAY'"
+                [class.dark:text-amber-300]="answerViewFilter() !== 'ESSAY'"
+                [class.border-amber-500/30]="answerViewFilter() !== 'ESSAY'"
               >
-                <app-icon name="clock" [size]="12" />
-                <span>{{ langService.isArabic() ? 'بانتظار التصحيح اليدوي' : 'Needs Grading' }}</span>
-                <span class="font-mono text-[10px]">({{ pendingEssayEntries().length }})</span>
+                <app-icon name="edit" [size]="12" />
+                <span>{{ langService.isArabic() ? 'الأسئلة المقالية' : 'Essay Questions' }}</span>
+                <span class="font-mono text-[10px]">({{ essayEntries().length }})</span>
               </button>
+
+              @if (item.status !== 'IN_PROGRESS' && pendingEssayEntries().length > 0) {
+                <button
+                  type="button"
+                  data-testid="inspector-filter-pending-essay"
+                  (click)="setAnswerViewFilter('PENDING_ESSAY')"
+                  class="px-2.5 py-1 rounded-xl font-bold border transition-all cursor-pointer inline-flex items-center gap-1.5"
+                  [class.bg-rose-600]="answerViewFilter() === 'PENDING_ESSAY'"
+                  [class.text-white]="answerViewFilter() === 'PENDING_ESSAY'"
+                  [class.border-rose-600]="answerViewFilter() === 'PENDING_ESSAY'"
+                  [class.bg-rose-500/10]="answerViewFilter() !== 'PENDING_ESSAY'"
+                  [class.text-rose-600]="answerViewFilter() !== 'PENDING_ESSAY'"
+                  [class.dark:text-rose-400]="answerViewFilter() !== 'PENDING_ESSAY'"
+                  [class.border-rose-500/30]="answerViewFilter() !== 'PENDING_ESSAY'"
+                >
+                  <app-icon name="clock" [size]="12" />
+                  <span>{{ langService.isArabic() ? 'بانتظار التصحيح اليدوي' : 'Needs Grading' }}</span>
+                  <span class="font-mono text-[10px]">({{ pendingEssayEntries().length }})</span>
+                </button>
+              }
+
+              @if (autoGradedEntries().length > 0) {
+                <button
+                  type="button"
+                  data-testid="inspector-filter-auto"
+                  (click)="setAnswerViewFilter('AUTO')"
+                  class="px-2.5 py-1 rounded-xl font-bold border transition-all cursor-pointer inline-flex items-center gap-1.5"
+                  [class.bg-emerald-600]="answerViewFilter() === 'AUTO'"
+                  [class.text-white]="answerViewFilter() === 'AUTO'"
+                  [class.border-emerald-600]="answerViewFilter() === 'AUTO'"
+                  [class.bg-surface-bg]="answerViewFilter() !== 'AUTO'"
+                  [class.text-text-secondary]="answerViewFilter() !== 'AUTO'"
+                  [class.border-surface-border]="answerViewFilter() !== 'AUTO'"
+                >
+                  <app-icon name="check-circle" [size]="12" />
+                  <span>{{ langService.isArabic() ? 'التصحيح التلقائي' : 'Auto-Graded' }}</span>
+                  <span class="font-mono text-[10px]">({{ autoGradedEntries().length }})</span>
+                </button>
+              }
             }
 
-            @if (autoGradedEntries().length > 0) {
+            @if (item.status !== 'IN_PROGRESS' && mistakeEntries().length > 0) {
               <button
                 type="button"
-                data-testid="inspector-filter-auto"
-                (click)="setAnswerViewFilter('AUTO')"
+                data-testid="inspector-filter-mistakes"
+                (click)="setAnswerViewFilter('MISTAKES')"
                 class="px-2.5 py-1 rounded-xl font-bold border transition-all cursor-pointer inline-flex items-center gap-1.5"
-                [class.bg-emerald-600]="answerViewFilter() === 'AUTO'"
-                [class.text-white]="answerViewFilter() === 'AUTO'"
-                [class.border-emerald-600]="answerViewFilter() === 'AUTO'"
-                [class.bg-surface-bg]="answerViewFilter() !== 'AUTO'"
-                [class.text-text-secondary]="answerViewFilter() !== 'AUTO'"
-                [class.border-surface-border]="answerViewFilter() !== 'AUTO'"
+                [class.bg-rose-600]="answerViewFilter() === 'MISTAKES'"
+                [class.text-white]="answerViewFilter() === 'MISTAKES'"
+                [class.border-rose-600]="answerViewFilter() === 'MISTAKES'"
+                [class.bg-rose-500/10]="answerViewFilter() !== 'MISTAKES'"
+                [class.text-rose-600]="answerViewFilter() !== 'MISTAKES'"
+                [class.dark:text-rose-400]="answerViewFilter() !== 'MISTAKES'"
+                [class.border-rose-500/30]="answerViewFilter() !== 'MISTAKES'"
               >
-                <app-icon name="check-circle" [size]="12" />
-                <span>{{ langService.isArabic() ? 'التصحيح التلقائي' : 'Auto-Graded' }}</span>
-                <span class="font-mono text-[10px]">({{ autoGradedEntries().length }})</span>
+                <app-icon name="alert-circle" [size]="12" />
+                <span>{{ langService.isArabic() ? 'الأخطاء' : 'Mistakes' }}</span>
+                <span class="font-mono text-[10px]">({{ mistakeEntries().length }})</span>
               </button>
             }
           </div>
@@ -146,7 +172,15 @@
         @for (section of visibleSections(); track section.key) {
           <div
             class="space-y-3"
-            [attr.data-testid]="section.key === 'ESSAY' ? 'inspector-essay-section' : (section.key === 'AUTO' ? 'inspector-auto-section' : 'inspector-flat-section')"
+            [attr.data-testid]="
+              section.key === 'ESSAY'
+                ? 'inspector-essay-section'
+                : section.key === 'AUTO'
+                  ? 'inspector-auto-section'
+                  : section.key === 'MISTAKES'
+                    ? 'inspector-mistakes-section'
+                    : 'inspector-flat-section'
+            "
             [class.pt-4]="section.key === 'AUTO' && answerViewFilter() === 'ALL'"
             [class.border-t]="section.key === 'AUTO' && answerViewFilter() === 'ALL'"
             [class.border-surface-border]="section.key === 'AUTO' && answerViewFilter() === 'ALL'"
@@ -212,12 +246,38 @@
                   }
                 </div>
               </div>
+            } @else if (section.key === 'MISTAKES') {
+              <div class="p-3 rounded-2xl border border-rose-500/30 bg-rose-500/10 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="w-7 h-7 rounded-xl bg-rose-500/20 text-rose-700 dark:text-rose-300 flex items-center justify-center shrink-0">
+                    <app-icon name="alert-circle" [size]="14" />
+                  </span>
+                  <div class="min-w-0">
+                    <h4 class="text-xs sm:text-sm font-black text-rose-800 dark:text-rose-200">
+                      {{ langService.isArabic() ? 'الأخطاء والدرجات غير الكاملة (جميع الأنواع)' : 'Mistakes & Partial Credit (All Question Types)' }}
+                    </h4>
+                  </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
+                  <span class="px-2.5 py-0.5 rounded-full bg-surface-card border border-rose-500/30 text-rose-700 dark:text-rose-300 font-numeric">
+                    {{ section.entries.length }} {{ langService.isArabic() ? 'سؤال' : 'Q' }}
+                  </span>
+                  <span class="px-2.5 py-0.5 rounded-full bg-surface-card border border-surface-border text-text-primary font-mono">
+                    {{ section.earnedPoints }} / {{ section.totalPoints }}
+                  </span>
+                </div>
+              </div>
             }
 
             @if (section.key === 'ESSAY' && section.entries.length === 0) {
               <div class="p-5 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 text-center text-xs font-bold text-emerald-700 dark:text-emerald-300 flex items-center justify-center gap-2">
                 <app-icon name="check-circle" [size]="16" />
                 <span>{{ langService.isArabic() ? 'تم الانتهاء من تصحيح جميع الأسئلة المقالية في هذا التسليم.' : 'All essay questions in this submission have been graded.' }}</span>
+              </div>
+            } @else if (section.key === 'MISTAKES' && section.entries.length === 0) {
+              <div class="p-5 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 text-center text-xs font-bold text-emerald-700 dark:text-emerald-300 flex items-center justify-center gap-2">
+                <app-icon name="check-circle" [size]="16" />
+                <span>{{ langService.isArabic() ? 'لا توجد أخطاء مسجلة في هذا التسليم.' : 'No mistakes recorded in this submission.' }}</span>
               </div>
             }
 

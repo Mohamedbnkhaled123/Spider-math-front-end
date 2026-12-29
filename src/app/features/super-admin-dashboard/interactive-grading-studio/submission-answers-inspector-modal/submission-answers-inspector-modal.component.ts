@@ -24,7 +24,7 @@ export type {
   QuestionNoteSaveRequest
 } from './submission-answers-inspector-modal.models';
 
-export type InspectorAnswerFilter = 'ALL' | 'ESSAY' | 'PENDING_ESSAY' | 'AUTO';
+export type InspectorAnswerFilter = 'ALL' | 'ESSAY' | 'PENDING_ESSAY' | 'AUTO' | 'MISTAKES';
 
 export interface IIndexedQuestionAnswer {
   question: QuestionAnswerDetail;
@@ -32,7 +32,7 @@ export interface IIndexedQuestionAnswer {
 }
 
 export interface IInspectorAnswerSection {
-  key: 'ESSAY' | 'AUTO' | 'ALL_FLAT';
+  key: 'ESSAY' | 'AUTO' | 'MISTAKES' | 'ALL_FLAT';
   entries: IIndexedQuestionAnswer[];
   earnedPoints: number;
   totalPoints: number;
@@ -98,7 +98,15 @@ export class SubmissionAnswersInspectorModalComponent {
     this.indexedAnswers().filter((e) => !this.isEssayQuestion(e.question))
   );
 
+  readonly mistakeEntries = computed<IIndexedQuestionAnswer[]>(() => {
+    if (this.submission()?.status === 'IN_PROGRESS') return [];
+    return this.indexedAnswers().filter((e) => this.isMistakeQuestion(e.question));
+  });
+
   readonly hasEssayQuestions = computed<boolean>(() => this.essayEntries().length > 0);
+  readonly showFilterBar = computed<boolean>(
+    () => this.hasEssayQuestions() || this.mistakeEntries().length > 0
+  );
 
   readonly essayScoreSummary = computed(() => this.sumEntryPoints(this.essayEntries()));
   readonly autoScoreSummary = computed(() => this.sumEntryPoints(this.autoGradedEntries()));
@@ -108,6 +116,12 @@ export class SubmissionAnswersInspectorModalComponent {
     const essays = this.essayEntries();
     const autos = this.autoGradedEntries();
     const filter = this.answerViewFilter();
+
+    if (filter === 'MISTAKES') {
+      const mistakes = this.mistakeEntries();
+      const sum = this.sumEntryPoints(mistakes);
+      return [{ key: 'MISTAKES', entries: mistakes, earnedPoints: sum.earned, totalPoints: sum.total }];
+    }
 
     if (essays.length === 0) {
       const sum = this.sumEntryPoints(all);
@@ -183,6 +197,14 @@ export class SubmissionAnswersInspectorModalComponent {
       studentSolutionImages: q.studentSolutionImages,
       modelAnswerText: q.modelAnswerText
     };
+  }
+
+  isMistakeQuestion(q: QuestionAnswerDetail): boolean {
+    if (this.isEssayQuestion(q)) {
+      if (q.isPendingManualGrading) return false;
+      return (Number(q.pointsEarned) || 0) < (Number(q.points) || 1);
+    }
+    return !q.isCorrect;
   }
 
   isQuestionWrongOrIncomplete(q: QuestionAnswerDetail): boolean {

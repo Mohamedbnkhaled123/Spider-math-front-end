@@ -273,4 +273,127 @@ describe('SubmissionAnswersInspectorModalComponent', () => {
     expect(el.querySelector('[data-testid="inspector-answer-filter-bar"]')).toBeNull();
     expect(el.querySelector('[data-testid="inspector-flat-section"]')).toBeTruthy();
   });
+
+  it('filters all mistakes across MCQ, Input Text, and graded essays while excluding ungraded essays', () => {
+    const subWithAllTypes = {
+      id: 'sub-mistakes',
+      studentId: 'stu-4',
+      studentName: 'مريم',
+      haCode: 'HA1004',
+      curriculum: 'EGYPTIAN',
+      gradeLevel: 'SEC_1',
+      assessmentId: 'asm-4',
+      assessmentTitle: 'اختبار شامل',
+      assessmentType: 'EXAM' as const,
+      attemptNumber: 1,
+      totalPoints: 14,
+      mcqAutoScore: 2,
+      essayManualScore: 3,
+      finalTotalScore: 5,
+      scorePercentage: 36,
+      status: 'PENDING' as const,
+      hasEssayQuestions: true,
+      submittedAt: '2026-12-29',
+      elapsedTimeSec: 400,
+      isSuspiciousFastSolve: false,
+      clockTamperDetected: false,
+      answers: [
+        {
+          questionId: 'q-mcq-ok',
+          questionText: 'سؤال اختر صحيح',
+          questionType: 'MCQ' as const,
+          points: 2,
+          pointsEarned: 2,
+          isCorrect: true,
+          options: ['1', '2'],
+          selectedOptionIndex: 0,
+          correctOptionIndex: 0
+        },
+        {
+          questionId: 'q-mcq-wrong',
+          questionText: 'سؤال اختر خاطئ',
+          questionType: 'MCQ' as const,
+          points: 2,
+          pointsEarned: 0,
+          isCorrect: false,
+          options: ['3', '4'],
+          selectedOptionIndex: 0,
+          correctOptionIndex: 1
+        },
+        {
+          questionId: 'q-input-wrong',
+          questionText: 'سؤال إكمال خاطئ',
+          questionType: 'INPUT_TEXT' as const,
+          points: 2,
+          pointsEarned: 0,
+          isCorrect: false,
+          studentTextAnswer: '7',
+          acceptedAnswers: ['8']
+        },
+        {
+          questionId: 'q-essay-pending',
+          questionText: 'سؤال مقالي بانتظار التصحيح',
+          questionType: 'ESSAY_PHOTO' as const,
+          points: 4,
+          pointsEarned: 0,
+          isCorrect: false,
+          isPendingManualGrading: true
+        },
+        {
+          questionId: 'q-essay-partial',
+          questionText: 'سؤال مقالي ناقص الدرجة',
+          questionType: 'ESSAY' as const,
+          points: 4,
+          pointsEarned: 3,
+          isCorrect: false,
+          isPendingManualGrading: false,
+          gradingDecision: 'CUSTOM' as const
+        }
+      ]
+    };
+
+    fixture.componentRef.setInput('isOpen', true);
+    fixture.componentRef.setInput('submission', subWithAllTypes);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const mistakesBtn = el.querySelector('[data-testid="inspector-filter-mistakes"]') as HTMLButtonElement;
+    expect(mistakesBtn).toBeTruthy();
+    // Must include wrong MCQ + wrong INPUT_TEXT + partial graded essay (3), excluding pending essay & correct MCQ
+    expect(mistakesBtn.textContent).toContain('(3)');
+
+    mistakesBtn.click();
+    fixture.detectChanges();
+
+    const mistakesSection = el.querySelector('[data-testid="inspector-mistakes-section"]') as HTMLElement;
+    expect(mistakesSection).toBeTruthy();
+    expect(mistakesSection.querySelectorAll('[data-testid="question-review-card"]').length).toBe(3);
+    expect(mistakesSection.textContent).toContain('سؤال اختر خاطئ');
+    expect(mistakesSection.textContent).toContain('سؤال إكمال خاطئ');
+    expect(mistakesSection.textContent).toContain('سؤال مقالي ناقص الدرجة');
+    expect(mistakesSection.textContent).not.toContain('سؤال مقالي بانتظار التصحيح');
+    expect(mistakesSection.textContent).not.toContain('سؤال اختر صحيح');
+
+    // MCQ-only submission with mistakes must also show the filter bar with All + Mistakes
+    fixture.componentRef.setInput('submission', {
+      ...subWithAllTypes,
+      id: 'sub-mcq-only-with-mistake',
+      hasEssayQuestions: false,
+      status: 'PUBLISHED' as const,
+      answers: [subWithAllTypes.answers[0], subWithAllTypes.answers[1]]
+    });
+    fixture.detectChanges();
+
+    expect(component.answerViewFilter()).toBe('ALL');
+    expect(el.querySelector('[data-testid="inspector-answer-filter-bar"]')).toBeTruthy();
+    expect(el.querySelector('[data-testid="inspector-filter-essay"]')).toBeNull();
+    const mcqMistakesBtn = el.querySelector('[data-testid="inspector-filter-mistakes"]') as HTMLButtonElement;
+    expect(mcqMistakesBtn).toBeTruthy();
+    expect(mcqMistakesBtn.textContent).toContain('(1)');
+
+    mcqMistakesBtn.click();
+    fixture.detectChanges();
+    expect(el.querySelectorAll('[data-testid="question-review-card"]').length).toBe(1);
+    expect(el.textContent).toContain('سؤال اختر خاطئ');
+  });
 });
