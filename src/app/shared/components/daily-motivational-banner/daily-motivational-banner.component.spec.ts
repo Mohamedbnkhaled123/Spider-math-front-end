@@ -46,11 +46,15 @@ describe('DailyMotivationalBannerComponent', () => {
     expect(text?.textContent?.trim()).toBe('النجاح عادة تبدأ بتركيز عشر دقائق');
     expect(signature?.textContent).toContain('Spider Math');
 
-    const frame = el.querySelector('.sm-motd-frame');
-    const overlay = el.querySelector('.sm-motd-overlay');
+    const card = el.querySelector('.sm-motd-card');
+    const medallion = el.querySelector('.sm-motd-medallion');
+    const sheen = el.querySelector('.sm-motd-medallion-sheen');
+    const glints = el.querySelectorAll('.sm-motd-glint');
 
-    expect(frame).toBeTruthy();
-    expect(overlay).toBeTruthy();
+    expect(card).toBeTruthy();
+    expect(medallion).toBeTruthy();
+    expect(sheen).toBeTruthy();
+    expect(glints.length).toBe(4);
     expect(el.querySelector('.daily-motd-stage')).toBeNull();
   });
 });

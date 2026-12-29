@@ -2,27 +2,62 @@
   data-testid="daily-motivational-banner"
   [attr.dir]="langService.isArabic() ? 'rtl' : 'ltr'"
   [attr.aria-label]="langService.isArabic() ? 'رسالة اليوم التحفيزية' : 'Message of the Day'"
-  class="sm-motd-frame"
+  class="sm-motd-shell"
 >
-  <div class="sm-motd-overlay">
-    <div data-testid="daily-motivational-banner-badge" class="sm-motd-badge">
-      <svg class="sm-motd-sparkle" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-        <path d="M12 2L14.4 9.6L22 12L14.4 14.4L12 22L9.6 14.4L2 12L9.6 9.6L12 2Z" />
+  <div class="sm-motd-card">
+    <!-- Subtle warm gold border glows -->
+    <span class="sm-motd-glow sm-motd-glow--top" aria-hidden="true"></span>
+    <span class="sm-motd-glow sm-motd-glow--bottom" aria-hidden="true"></span>
+
+    <!-- Real 3D Glass Math Symbols extracted from the PDF -->
+    <span class="sm-motd-symbol sm-motd-symbol--pi" aria-hidden="true">
+      <svg class="sm-motd-glint sm-motd-glint--pi" viewBox="0 0 24 24" fill="currentColor">
+        <path d="M12 1L14.3 9.7L23 12L14.3 14.3L12 23L9.7 14.3L1 12L9.7 9.7L12 1Z" />
       </svg>
-      <span>{{ langService.isArabic() ? 'رسالة اليوم' : 'Message of the Day' }}</span>
-    </div>
+    </span>
 
-    <p data-testid="daily-motivational-banner-text" class="sm-motd-message">
-      {{ resolvedText() }}
-    </p>
+    <span class="sm-motd-symbol sm-motd-symbol--inf" aria-hidden="true">
+      <svg class="sm-motd-glint sm-motd-glint--inf" viewBox="0 0 24 24" fill="currentColor">
+        <path d="M12 1L14.3 9.7L23 12L14.3 14.3L12 23L9.7 14.3L1 12L9.7 9.7L12 1Z" />
+      </svg>
+    </span>
 
-    <div class="sm-motd-signature-row">
-      <span data-testid="daily-motivational-banner-signature" dir="ltr" class="sm-motd-signature">
-        <span>Spider Math</span>
-        <svg class="sm-motd-sparkle" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <path d="M12 2L14.4 9.6L22 12L14.4 14.4L12 22L9.6 14.4L2 12L9.6 9.6L12 2Z" />
+    <span class="sm-motd-symbol sm-motd-symbol--plus" aria-hidden="true"></span>
+
+    <!-- Flexible Content Row: 3D Crystal Spider Medallion + Expandable Message Column -->
+    <div class="sm-motd-body">
+      <div class="sm-motd-medallion" aria-hidden="true">
+        <span class="sm-motd-medallion-art"></span>
+        <span class="sm-motd-medallion-sheen"></span>
+        <svg class="sm-motd-glint sm-motd-glint--ring-a" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 1L14.3 9.7L23 12L14.3 14.3L12 23L9.7 14.3L1 12L9.7 9.7L12 1Z" />
         </svg>
-      </span>
+        <svg class="sm-motd-glint sm-motd-glint--ring-b" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 1L14.3 9.7L23 12L14.3 14.3L12 23L9.7 14.3L1 12L9.7 9.7L12 1Z" />
+        </svg>
+      </div>
+
+      <div class="sm-motd-content">
+        <div data-testid="daily-motivational-banner-badge" class="sm-motd-badge">
+          <svg class="sm-motd-sparkle" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 2L14.4 9.6L22 12L14.4 14.4L12 22L9.6 14.4L2 12L9.6 9.6L12 2Z" />
+          </svg>
+          <span>{{ langService.isArabic() ? 'رسالة اليوم' : 'Message of the Day' }}</span>
+        </div>
+
+        <p data-testid="daily-motivational-banner-text" class="sm-motd-message">
+          {{ resolvedText() }}
+        </p>
+
+        <div class="sm-motd-signature-row">
+          <span data-testid="daily-motivational-banner-signature" dir="ltr" class="sm-motd-signature">
+            <span>Spider Math</span>
+            <svg class="sm-motd-sparkle" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 2L14.4 9.6L22 12L14.4 14.4L12 22L9.6 14.4L2 12L9.6 9.6L12 2Z" />
+            </svg>
+          </span>
+        </div>
+      </div>
     </div>
   </div>
 </aside>

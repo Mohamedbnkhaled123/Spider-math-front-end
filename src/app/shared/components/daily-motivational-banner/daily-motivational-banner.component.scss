@@ -1,127 +1,392 @@
-/* Message of the Day — Official 3D Glass Card (PDF Page 1 Blank Templates + Light/Dark Tokens) */
+/* Message of the Day — Modular 3D Crystal Glass Card (Dynamic Height + Crystal Shimmer) */
 
 :host {
   display: block;
-  --sm-motd-bg: url('/assets/branding/motd-card-light.webp');
-  --sm-motd-frame-shadow: 0 14px 34px -14px rgba(53, 28, 82, 0.22);
-  --sm-motd-frame-border: rgba(212, 175, 85, 0.34);
-  --sm-motd-badge-bg: linear-gradient(90deg, rgba(255, 255, 255, 0.94), rgba(248, 238, 255, 0.86));
-  --sm-motd-badge-border: rgba(212, 175, 85, 0.52);
+  --sm-motd-card-bg: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.9) 0%,
+    rgba(247, 240, 255, 0.82) 100%
+  );
+  --sm-motd-card-border: rgba(212, 175, 85, 0.54);
+  --sm-motd-card-shadow:
+    0 14px 34px -10px rgba(92, 56, 138, 0.16),
+    inset 0 1px 1px rgba(255, 255, 255, 0.95);
+  --sm-motd-badge-bg: linear-gradient(90deg, rgba(255, 255, 255, 0.96), rgba(248, 238, 255, 0.88));
+  --sm-motd-badge-border: rgba(212, 175, 85, 0.55);
   --sm-motd-badge-text: #4a2b6b;
   --sm-motd-sparkle: #b48a33;
   --sm-motd-msg-color: #351c52;
   --sm-motd-msg-shadow: none;
   --sm-motd-sig-color: #b48a33;
+  --sm-motd-glint-color: #fff6d6;
+  --sm-motd-glint-glow: rgba(212, 175, 85, 0.85);
+  --sm-motd-medallion-img: url('/assets/branding/motd-medallion-light.webp');
+  --sm-motd-pi-img: url('/assets/branding/motd-pi-light.webp');
+  --sm-motd-inf-img: url('/assets/branding/motd-inf-light.webp');
+  --sm-motd-plus-img: url('/assets/branding/motd-plus-light.webp');
 }
 
 :host-context(.dark),
 :host-context([data-theme='dark']) {
-  --sm-motd-bg: url('/assets/branding/motd-card-dark.webp');
-  --sm-motd-frame-shadow: 0 18px 42px -16px rgba(0, 0, 0, 0.65);
-  --sm-motd-frame-border: rgba(229, 197, 110, 0.28);
-  --sm-motd-badge-bg: linear-gradient(90deg, rgba(42, 24, 72, 0.88), rgba(74, 43, 107, 0.72));
-  --sm-motd-badge-border: rgba(229, 197, 110, 0.58);
+  --sm-motd-card-bg: linear-gradient(
+    135deg,
+    rgba(62, 38, 102, 0.62) 0%,
+    rgba(28, 16, 52, 0.82) 100%
+  );
+  --sm-motd-card-border: rgba(229, 197, 110, 0.58);
+  --sm-motd-card-shadow:
+    0 18px 42px -12px rgba(0, 0, 0, 0.55),
+    0 0 28px rgba(212, 175, 85, 0.16),
+    inset 0 1px 1px rgba(255, 245, 214, 0.28);
+  --sm-motd-badge-bg: linear-gradient(90deg, rgba(42, 24, 72, 0.9), rgba(74, 43, 107, 0.76));
+  --sm-motd-badge-border: rgba(229, 197, 110, 0.6);
   --sm-motd-badge-text: #fce6a4;
   --sm-motd-sparkle: #fce6a4;
   --sm-motd-msg-color: #ffffff;
   --sm-motd-msg-shadow: 0 2px 12px rgba(18, 10, 34, 0.55);
   --sm-motd-sig-color: #e5c56e;
+  --sm-motd-glint-color: #ffffff;
+  --sm-motd-glint-glow: rgba(252, 230, 164, 0.95);
+  --sm-motd-medallion-img: url('/assets/branding/motd-medallion-dark.webp');
+  --sm-motd-pi-img: url('/assets/branding/motd-pi-dark.webp');
+  --sm-motd-inf-img: url('/assets/branding/motd-inf-dark.webp');
+  --sm-motd-plus-img: url('/assets/branding/motd-plus-dark.webp');
 }
 
-.sm-motd-frame {
-  position: relative;
+/* Tight wrapper — zero dead outer margins, just enough room for 3D corner symbols */
+.sm-motd-shell {
   width: 100%;
   max-width: 720px;
   margin-inline: auto;
-  aspect-ratio: 16 / 9;
-  border-radius: 22px;
-  overflow: hidden;
-  container-type: inline-size;
-  background-image: var(--sm-motd-bg);
-  background-size: 100% 100%;
-  background-position: center;
-  background-repeat: no-repeat;
-  border: 1px solid var(--sm-motd-frame-border);
-  box-shadow: var(--sm-motd-frame-shadow);
+  padding: 18px 14px 20px;
+  box-sizing: border-box;
   font-family: 'Cairo', 'Tajawal', sans-serif;
 }
 
-/* Safe text zone inside the 3D glass card, strictly left of the crystal spider medallion */
-.sm-motd-overlay {
+@media (min-width: 640px) {
+  .sm-motd-shell {
+    padding: 22px 24px 24px;
+  }
+}
+
+/* Expandable Frosted Glass Card */
+.sm-motd-card {
+  position: relative;
+  width: 100%;
+  min-height: 158px;
+  border-radius: 22px;
+  padding: 20px 18px 18px;
+  background: var(--sm-motd-card-bg);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1.5px solid var(--sm-motd-card-border);
+  box-shadow: var(--sm-motd-card-shadow);
+  transition: background 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+}
+
+@media (min-width: 640px) {
+  .sm-motd-card {
+    min-height: 188px;
+    padding: 24px 28px 22px;
+  }
+}
+
+/* Soft Gold Rim Light Reflections */
+.sm-motd-glow {
   position: absolute;
-  top: 23.5%;
-  bottom: 22%;
-  left: 15%;
-  right: 39.5%;
+  pointer-events: none;
+  z-index: 1;
+  border-radius: 999px;
+  filter: blur(6px);
+}
+
+.sm-motd-glow--top {
+  top: -3px;
+  left: 16%;
+  width: 130px;
+  height: 6px;
+  background: radial-gradient(ellipse, rgba(255, 240, 194, 0.85), rgba(229, 197, 110, 0));
+}
+
+.sm-motd-glow--bottom {
+  bottom: -3px;
+  right: 18%;
+  width: 140px;
+  height: 6px;
+  background: radial-gradient(ellipse, rgba(229, 197, 110, 0.78), rgba(229, 197, 110, 0));
+}
+
+/* Real 3D Glass Math Symbols on Card Corners */
+.sm-motd-symbol {
+  position: absolute;
+  pointer-events: none;
+  z-index: 3;
+  background-size: contain;
+  background-position: center;
+  background-repeat: no-repeat;
+  filter: drop-shadow(0 6px 14px rgba(18, 10, 34, 0.28));
+}
+
+.sm-motd-symbol--pi {
+  top: -20px;
+  left: -18px;
+  width: 58px;
+  height: 58px;
+  background-image: var(--sm-motd-pi-img);
+}
+
+.sm-motd-symbol--inf {
+  top: -20px;
+  right: -18px;
+  width: 72px;
+  height: 52px;
+  background-image: var(--sm-motd-inf-img);
+}
+
+.sm-motd-symbol--plus {
+  bottom: -20px;
+  right: -14px;
+  width: 52px;
+  height: 50px;
+  background-image: var(--sm-motd-plus-img);
+}
+
+@media (min-width: 640px) {
+  .sm-motd-symbol--pi {
+    top: -26px;
+    left: -26px;
+    width: 78px;
+    height: 78px;
+  }
+
+  .sm-motd-symbol--inf {
+    top: -24px;
+    right: -24px;
+    width: 96px;
+    height: 68px;
+  }
+
+  .sm-motd-symbol--plus {
+    bottom: -24px;
+    right: -18px;
+    width: 68px;
+    height: 66px;
+  }
+}
+
+/* Main Expandable Content Layout */
+.sm-motd-body {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+@media (min-width: 640px) {
+  .sm-motd-body {
+    gap: 24px;
+  }
+}
+
+/* Independent 3D Crystal Spider Medallion (never stretches!) */
+.sm-motd-medallion {
+  position: relative;
+  flex-shrink: 0;
+  width: clamp(86px, 23vw, 134px);
+  aspect-ratio: 1 / 1;
+  border-radius: 50%;
+}
+
+.sm-motd-medallion-art {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background-image: var(--sm-motd-medallion-img);
+  background-size: contain;
+  background-position: center;
+  background-repeat: no-repeat;
+  filter: drop-shadow(0 8px 20px rgba(212, 175, 85, 0.28));
+}
+
+/* Sweeping Crystal Shimmer Beam */
+.sm-motd-medallion-sheen {
+  position: absolute;
+  inset: 2%;
+  border-radius: 50%;
+  overflow: hidden;
+  pointer-events: none;
+  mix-blend-mode: screen;
+}
+
+.sm-motd-medallion-sheen::after {
+  content: '';
+  position: absolute;
+  top: -35%;
+  left: -130%;
+  width: 65%;
+  height: 170%;
+  background: linear-gradient(
+    112deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 248, 224, 0.58) 48%,
+    rgba(229, 197, 110, 0.36) 56%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  transform: skewX(-18deg);
+  animation: smCrystalSheen 4.8s ease-in-out infinite;
+}
+
+/* Twinkling Crystal Diamond Glints */
+.sm-motd-glint {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  color: var(--sm-motd-glint-color);
+  filter: drop-shadow(0 0 6px var(--sm-motd-glint-glow));
+  pointer-events: none;
+  opacity: 0;
+  animation: smCrystalGlint 3.6s ease-in-out infinite;
+}
+
+.sm-motd-glint--ring-a {
+  top: 7%;
+  left: 14%;
+  animation-delay: 0s;
+}
+
+.sm-motd-glint--ring-b {
+  bottom: 10%;
+  right: 12%;
+  width: 12px;
+  height: 12px;
+  animation-delay: 1.8s;
+}
+
+.sm-motd-glint--inf {
+  top: 6%;
+  left: 12%;
+  width: 13px;
+  height: 13px;
+  animation-delay: 0.9s;
+}
+
+.sm-motd-glint--pi {
+  top: 14%;
+  right: 10%;
+  width: 12px;
+  height: 12px;
+  animation-delay: 2.6s;
+}
+
+/* Message Text Column — Grows freely without clipping */
+.sm-motd-content {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
   align-items: center;
-  gap: 1.4cqi;
-  padding: 0.6cqi 1cqi;
-  box-sizing: border-box;
+  gap: 10px;
 }
 
 .sm-motd-badge {
   display: inline-flex;
   align-items: center;
-  gap: 0.8cqi;
-  padding: 0.65cqi 2.2cqi;
+  gap: 6px;
+  padding: 4px 14px;
   border-radius: 999px;
-  font-size: clamp(9px, 1.85cqi, 13.5px);
+  font-size: 12.5px;
   font-weight: 700;
-  line-height: 1.25;
+  line-height: 1.3;
   color: var(--sm-motd-badge-text);
   background: var(--sm-motd-badge-bg);
-  border: 1px solid var(--sm-motd-badge-border);
+  border: 1.2px solid var(--sm-motd-badge-border);
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.14);
-  white-space: nowrap;
 }
 
 .sm-motd-message {
-  margin: auto 0;
+  margin: 0;
   width: 100%;
   text-align: center;
-  font-size: clamp(11px, 2.85cqi, 22px);
+  font-size: clamp(15px, 2.9vw, 21px);
   font-weight: 800;
-  line-height: 1.46;
+  line-height: 1.6;
   color: var(--sm-motd-msg-color);
   text-shadow: var(--sm-motd-msg-shadow);
   text-wrap: balance;
   overflow-wrap: break-word;
-  display: -webkit-box;
-  -webkit-line-clamp: 4;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
 }
 
 .sm-motd-signature-row {
   width: 100%;
   display: flex;
   justify-content: flex-end;
-  align-items: center;
+  padding-top: 2px;
 }
 
-.sm-motd-frame[dir='ltr'] .sm-motd-signature-row {
+.sm-motd-shell[dir='ltr'] .sm-motd-signature-row {
   justify-content: flex-start;
 }
 
 .sm-motd-signature {
   display: inline-flex;
   align-items: center;
-  gap: 0.6cqi;
+  gap: 5px;
   font-family: 'Georgia', 'Times New Roman', serif;
   font-style: italic;
-  font-size: clamp(9px, 1.95cqi, 14.5px);
+  font-size: 13.5px;
   font-weight: 600;
   letter-spacing: 0.02em;
   color: var(--sm-motd-sig-color);
-  line-height: 1.2;
 }
 
 .sm-motd-sparkle {
-  width: clamp(9px, 1.65cqi, 13px);
-  height: clamp(9px, 1.65cqi, 13px);
+  width: 12px;
+  height: 12px;
   flex-shrink: 0;
   color: var(--sm-motd-sparkle);
+}
+
+@keyframes smCrystalSheen {
+  0%,
+  55% {
+    transform: translateX(0) skewX(-18deg);
+    opacity: 0;
+  }
+  65% {
+    opacity: 0.95;
+  }
+  88% {
+    transform: translateX(420%) skewX(-18deg);
+    opacity: 0.85;
+  }
+  100% {
+    transform: translateX(420%) skewX(-18deg);
+    opacity: 0;
+  }
+}
+
+@keyframes smCrystalGlint {
+  0%,
+  52%,
+  100% {
+    opacity: 0;
+    transform: scale(0.45) rotate(0deg);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.15) rotate(45deg);
+  }
+  85% {
+    opacity: 0.35;
+    transform: scale(0.75) rotate(90deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sm-motd-medallion-sheen::after,
+  .sm-motd-glint {
+    animation: none;
+    opacity: 0;
+  }
 }
