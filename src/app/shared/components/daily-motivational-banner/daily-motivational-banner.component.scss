@@ -1,320 +1,175 @@
-/* Message of the Day — Luxury Frosted Glass & Gold Rim (Light vs Dark Token Spec) */
+/* Message of the Day — Unified Light & Dark Glass Card (PDF Page 2 Spec) */
 
-.daily-motd-stage {
-  background: radial-gradient(
-      circle at 12% 18%,
-      rgba(246, 224, 178, 0.28),
-      transparent 44%
-    ),
-    radial-gradient(
-      circle at 88% 82%,
-      rgba(206, 182, 240, 0.34),
-      transparent 48%
-    ),
-    linear-gradient(135deg, #fbf7f4 0%, #f5eefb 52%, #f1e9f8 100%);
-  border: 1px solid rgba(212, 175, 85, 0.28);
-  box-shadow: 0 12px 32px -16px rgba(53, 28, 82, 0.16);
-}
-
-.daily-motd-card {
-  background: linear-gradient(
+/* ===== 1. Light Mode Tokens (Default) ===== */
+:host {
+  display: block;
+  --sm-card-bg: linear-gradient(135deg, rgba(255, 255, 255, 0.86), rgba(247, 240, 255, 0.74));
+  --sm-card-border: rgba(212, 175, 85, 0.48);
+  --sm-card-shadow: 0 14px 36px rgba(92, 56, 138, 0.12), inset 0 1px 1px rgba(255, 255, 255, 0.9);
+  --sm-ring-bg: linear-gradient(
     135deg,
-    rgba(255, 255, 255, 0.86) 0%,
-    rgba(247, 240, 255, 0.74) 100%
+    rgba(255, 255, 255, 0.92),
+    rgba(226, 204, 248, 0.55),
+    rgba(245, 222, 168, 0.65)
   );
-  border: 1.5px solid rgba(212, 175, 85, 0.48);
-  box-shadow:
-    0 10px 26px -12px rgba(74, 43, 107, 0.14),
-    inset 0 1px 0 rgba(255, 255, 255, 0.9);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  --sm-badge-bg: linear-gradient(90deg, rgba(255, 255, 255, 0.95), rgba(248, 238, 255, 0.85));
+  --sm-badge-text: #4a2b6b;
+  --sm-msg-color: #351c52;
+  --sm-sig-color: #b48a33;
 }
 
-.daily-motd-badge {
-  color: #4a2b6b;
-  background: linear-gradient(
+/* ===== 2. Dark Mode Tokens ===== */
+:host-context(.dark),
+:host-context([data-theme='dark']) {
+  --sm-card-bg: linear-gradient(135deg, rgba(58, 34, 96, 0.52), rgba(22, 13, 40, 0.78));
+  --sm-card-border: rgba(229, 197, 110, 0.55);
+  --sm-card-shadow:
+    0 16px 40px rgba(0, 0, 0, 0.45),
+    0 0 26px rgba(212, 175, 85, 0.14),
+    inset 0 1px 1px rgba(255, 255, 255, 0.18);
+  --sm-ring-bg: linear-gradient(
     135deg,
-    rgba(247, 241, 255, 0.96) 0%,
-    rgba(235, 224, 251, 0.9) 100%
+    rgba(124, 84, 184, 0.42),
+    rgba(255, 255, 255, 0.14),
+    rgba(229, 197, 110, 0.36)
   );
-  border: 1px solid rgba(212, 175, 85, 0.48);
-  box-shadow: 0 2px 8px rgba(74, 43, 107, 0.08);
+  --sm-badge-bg: linear-gradient(90deg, rgba(42, 24, 72, 0.88), rgba(74, 43, 107, 0.72));
+  --sm-badge-text: #fce6a4;
+  --sm-msg-color: #ffffff;
+  --sm-sig-color: #e5c56e;
 }
 
-.daily-motd-sparkle {
-  color: #b48a33;
-}
-
-.daily-motd-text {
-  color: #351c52;
-  letter-spacing: 0;
-  line-height: 1.55;
-}
-
-.daily-motd-signature {
-  color: #b48a33;
-  font-family: 'Georgia', 'Times New Roman', serif;
-}
-
-/* Medallion */
-.daily-motd-medallion {
+/* ===== 3. Shared Glass Component Styles ===== */
+.sm-daily-card {
   position: relative;
-  width: 88px;
-  height: 88px;
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  padding: 24px 28px;
+  border-radius: 24px;
+  overflow: hidden;
+  background: var(--sm-card-bg);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1.5px solid var(--sm-card-border);
+  box-shadow: var(--sm-card-shadow);
+  font-family: 'Cairo', 'Tajawal', sans-serif;
+  transition: background 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+}
+
+.sm-avatar-ring {
+  position: relative;
+  z-index: 1;
+  flex-shrink: 0;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  padding: 8px;
+  background: var(--sm-ring-bg);
+  border: 2px solid var(--sm-card-border);
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
-@media (min-width: 640px) {
-  .daily-motd-medallion {
-    width: 104px;
-    height: 104px;
-  }
+.sm-avatar-ring img {
+  width: 74px;
+  height: 74px;
+  object-fit: contain;
 }
 
-.daily-motd-medallion-ring {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  filter: drop-shadow(0 6px 14px rgba(180, 138, 51, 0.25));
-}
-
-.daily-motd-medallion-core {
+.sm-content {
   position: relative;
-  z-index: 2;
-  width: 72%;
-  height: 72%;
-  border-radius: 9999px;
-  padding: 6px;
-  background: radial-gradient(
-    circle at 35% 30%,
-    rgba(255, 255, 255, 0.95),
-    rgba(233, 220, 252, 0.8) 72%,
-    rgba(212, 175, 85, 0.35) 100%
-  );
-  box-shadow: inset 0 2px 6px rgba(255, 255, 255, 0.9);
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  z-index: 1;
+  flex: 1;
+  min-width: 0;
+  text-align: start;
 }
 
-/* Floating Glass Math Symbols */
-.daily-motd-symbol {
+.sm-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 16px;
+  margin-bottom: 10px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--sm-badge-text);
+  background: var(--sm-badge-bg);
+  border: 1.2px solid var(--sm-card-border);
+}
+
+.sm-message {
+  margin: 0 0 10px;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.6;
+  color: var(--sm-msg-color);
+  overflow-wrap: break-word;
+}
+
+.sm-signature {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--sm-sig-color);
+}
+
+.sm-sparkle {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+}
+
+.sm-float {
   position: absolute;
+  z-index: 0;
+  font-weight: 700;
+  line-height: 1;
   pointer-events: none;
-  z-index: 2;
-  filter: drop-shadow(0 6px 12px rgba(74, 43, 107, 0.16));
-  opacity: 0.9;
+  user-select: none;
+  background: linear-gradient(135deg, rgba(164, 122, 224, 0.34), rgba(229, 197, 110, 0.32));
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
 }
 
-.daily-motd-symbol--pi {
-  width: 36px;
-  height: 36px;
-  top: -12px;
-  inset-inline-end: -8px;
-  transform: rotate(-10deg);
+.sm-pi {
+  top: 8px;
+  left: 18px;
+  font-size: 36px;
+  transform: rotate(-12deg);
 }
 
-.daily-motd-symbol--infinity {
-  width: 48px;
-  height: 28px;
-  top: -10px;
-  inset-inline-start: -10px;
+.sm-inf {
+  top: 10px;
+  right: 16px;
+  font-size: 30px;
   transform: rotate(10deg);
 }
 
-.daily-motd-symbol--plus {
-  width: 30px;
-  height: 30px;
-  bottom: -10px;
-  inset-inline-start: -6px;
-  transform: rotate(12deg);
+.sm-plus {
+  bottom: 6px;
+  left: 26px;
+  font-size: 28px;
+  transform: rotate(15deg);
 }
 
-@media (min-width: 640px) {
-  .daily-motd-symbol--pi {
-    width: 46px;
-    height: 46px;
-    top: -16px;
-    inset-inline-end: -14px;
+@media (max-width: 600px) {
+  .sm-daily-card {
+    flex-direction: column;
+    text-align: center;
+    padding: 20px;
   }
 
-  .daily-motd-symbol--infinity {
-    width: 60px;
-    height: 34px;
-    top: -14px;
-    inset-inline-start: -14px;
+  .sm-content {
+    text-align: center;
   }
 
-  .daily-motd-symbol--plus {
-    width: 38px;
-    height: 38px;
-    bottom: -14px;
-    inset-inline-start: -10px;
+  .sm-message {
+    font-size: 17px;
   }
-}
-
-/* Ambient bokeh orbs, glass bubbles & gold rim flares */
-.daily-motd-orb {
-  position: absolute;
-  border-radius: 9999px;
-  pointer-events: none;
-  filter: blur(28px);
-}
-
-.daily-motd-orb--a {
-  width: 140px;
-  height: 140px;
-  top: -30px;
-  inset-inline-end: 8%;
-  background: rgba(229, 197, 110, 0.24);
-}
-
-.daily-motd-orb--b {
-  width: 160px;
-  height: 160px;
-  bottom: -40px;
-  inset-inline-start: 12%;
-  background: rgba(168, 128, 224, 0.2);
-}
-
-.daily-motd-bubble {
-  position: absolute;
-  border-radius: 9999px;
-  pointer-events: none;
-  background: radial-gradient(
-    circle at 30% 30%,
-    rgba(255, 255, 255, 0.9),
-    rgba(218, 196, 248, 0.35)
-  );
-  border: 1px solid rgba(255, 255, 255, 0.65);
-}
-
-.daily-motd-bubble--1 {
-  width: 10px;
-  height: 10px;
-  top: 22%;
-  inset-inline-end: 14px;
-}
-
-.daily-motd-bubble--2 {
-  width: 7px;
-  height: 7px;
-  bottom: 24%;
-  inset-inline-start: 16px;
-}
-
-.daily-motd-bubble--3 {
-  width: 8px;
-  height: 8px;
-  top: 60%;
-  inset-inline-end: 26px;
-}
-
-.daily-motd-flare {
-  position: absolute;
-  pointer-events: none;
-  border-radius: 9999px;
-}
-
-.daily-motd-flare--top-end {
-  width: 72px;
-  height: 2px;
-  top: -1px;
-  inset-inline-end: 16%;
-  background: linear-gradient(90deg, transparent, rgba(229, 197, 110, 0.9), transparent);
-}
-
-.daily-motd-flare--top-start {
-  width: 58px;
-  height: 2px;
-  top: -1px;
-  inset-inline-start: 18%;
-  background: linear-gradient(90deg, transparent, rgba(255, 240, 192, 0.85), transparent);
-}
-
-.daily-motd-flare--bottom {
-  width: 96px;
-  height: 2px;
-  bottom: -1px;
-  inset-inline-start: 35%;
-  background: linear-gradient(90deg, transparent, rgba(212, 175, 85, 0.8), transparent);
-}
-
-/* =========================================================================
-   Dark Mode (#120A22 base + Dark Plum Glass & Gold Glow Tokens)
-   ========================================================================= */
-:host-context([data-theme='dark']) .daily-motd-stage,
-:host-context(.dark) .daily-motd-stage {
-  background: radial-gradient(
-      circle at 18% 15%,
-      rgba(229, 197, 110, 0.2),
-      transparent 44%
-    ),
-    radial-gradient(
-      circle at 84% 85%,
-      rgba(130, 82, 206, 0.28),
-      transparent 48%
-    ),
-    #120a22;
-  border-color: rgba(229, 197, 110, 0.32);
-  box-shadow: 0 18px 40px -18px rgba(0, 0, 0, 0.65);
-}
-
-:host-context([data-theme='dark']) .daily-motd-card,
-:host-context(.dark) .daily-motd-card {
-  background: linear-gradient(
-    135deg,
-    rgba(58, 34, 96, 0.52) 0%,
-    rgba(22, 13, 40, 0.78) 100%
-  );
-  border-color: rgba(229, 197, 110, 0.55);
-  box-shadow:
-    0 0 26px rgba(229, 197, 110, 0.16),
-    inset 0 0 22px rgba(229, 197, 110, 0.08),
-    inset 0 1px 0 rgba(255, 245, 210, 0.35);
-}
-
-:host-context([data-theme='dark']) .daily-motd-badge,
-:host-context(.dark) .daily-motd-badge {
-  color: #fce6a4;
-  background: rgba(34, 19, 60, 0.82);
-  border-color: rgba(229, 197, 110, 0.55);
-  box-shadow: 0 0 14px rgba(229, 197, 110, 0.18);
-}
-
-:host-context([data-theme='dark']) .daily-motd-sparkle,
-:host-context(.dark) .daily-motd-sparkle {
-  color: #fce6a4;
-}
-
-:host-context([data-theme='dark']) .daily-motd-text,
-:host-context(.dark) .daily-motd-text {
-  color: #ffffff;
-  text-shadow: 0 2px 12px rgba(18, 10, 34, 0.55);
-}
-
-:host-context([data-theme='dark']) .daily-motd-signature,
-:host-context(.dark) .daily-motd-signature {
-  color: #e5c56e;
-}
-
-:host-context([data-theme='dark']) .daily-motd-medallion-core,
-:host-context(.dark) .daily-motd-medallion-core {
-  background: radial-gradient(
-    circle at 35% 30%,
-    rgba(96, 62, 152, 0.85),
-    rgba(30, 17, 54, 0.92) 72%,
-    rgba(229, 197, 110, 0.32) 100%
-  );
-  box-shadow:
-    0 0 18px rgba(229, 197, 110, 0.25),
-    inset 0 1px 4px rgba(255, 245, 210, 0.35);
-}
-
-:host-context([data-theme='dark']) .daily-motd-symbol,
-:host-context(.dark) .daily-motd-symbol {
-  filter: drop-shadow(0 6px 16px rgba(229, 197, 110, 0.22));
 }

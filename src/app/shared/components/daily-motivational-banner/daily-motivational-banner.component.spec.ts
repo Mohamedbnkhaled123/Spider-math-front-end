@@ -45,5 +45,14 @@ describe('DailyMotivationalBannerComponent', () => {
     expect(badge?.textContent).toContain('رسالة اليوم');
     expect(text?.textContent?.trim()).toBe('النجاح عادة تبدأ بتركيز عشر دقائق');
     expect(signature?.textContent).toContain('Spider Math');
+
+    const card = el.querySelector('.sm-daily-card');
+    const avatarRing = el.querySelector('.sm-avatar-ring');
+    const floatingSymbols = Array.from(el.querySelectorAll('.sm-float')).map((n) => n.textContent?.trim());
+
+    expect(card).toBeTruthy();
+    expect(avatarRing).toBeTruthy();
+    expect(floatingSymbols).toEqual(['π', '∞', '+']);
+    expect(el.querySelector('.daily-motd-stage')).toBeNull();
   });
 });
