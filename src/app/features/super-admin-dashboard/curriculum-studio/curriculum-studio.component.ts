@@ -1,33 +1,7 @@
-import {
-  Component,
-  ChangeDetectionStrategy,
-  input,
-  output,
-  signal,
-  computed,
-  inject,
-  viewChild,
-  OnInit,
-  OnDestroy,
-  HostListener,
-  WritableSignal
-} from '@angular/core';
+import { Component, ChangeDetectionStrategy, input, output, signal, computed, inject, viewChild, OnInit, OnDestroy, HostListener, WritableSignal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import {
-  AcademicTermCode,
-  CurriculumCode,
-  IAdminAssessmentQuestion,
-  IAssessmentExtractionSource,
-  ICachedFileSession,
-  ICurriculumDivision,
-  ICurriculumStage,
-  ICurriculumTrack,
-  IGradeOption
-} from '@core/models';
-import {
-  curriculumHasTerms,
-  sortGradesDescending
-} from '../../../core/constants/curriculum-tree.constant';
+import { AcademicTermCode, CurriculumCode, IAdminAssessmentQuestion, IAssessmentExtractionSource, ICachedFileSession, ICurriculumDivision, ICurriculumStage, ICurriculumTrack, IGradeOption } from '@core/models';
+import { curriculumHasTerms, sortGradesDescending } from '../../../core/constants/curriculum-tree.constant';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
 import { ViewTransitionService } from '../../../core/services/view-transition.service';
 import { UiReloadStateService } from '../../../core/services/ui-reload-state.service';
@@ -38,11 +12,8 @@ import { AppIconComponent, AppIconName } from '../../../shared/components/app-ic
 import { IVisualMathEditorTarget } from '../../../shared/components/math-virtual-keyboard/math-virtual-keyboard.models';
 import { VisualMathEditorComponent } from '../../../shared/components/visual-math-editor/visual-math-editor.component';
 import { ISliceResult } from '../../../shared/components/manual-image-slicer-modal/manual-image-slicer-modal.models';
-import {
-  AdminCurriculumCatalogService,
-  AdminGulfCountryCode,
-  AdminIntlDivisionCode
-} from '../shared/admin-curriculum-catalog.service';
+import { AdminCurriculumCatalogService, AdminGulfCountryCode, AdminIntlDivisionCode } from '../shared/admin-curriculum-catalog.service';
+import { computeAssessmentModelAnswerStatus } from '../shared/assessment-model-answer-status.util';
 import { AdminCurriculumFilterBarComponent } from '../shared/admin-curriculum-filter-bar/admin-curriculum-filter-bar.component';
 import { AdminDraftBannerComponent } from '../shared/admin-draft-banner/admin-draft-banner.component';
 import { AdminConfirmDialogComponent } from '../shared/admin-confirm-dialog/admin-confirm-dialog.component';
@@ -233,6 +204,7 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
   readonly currentCurriculumHasTerms = computed<boolean>(() =>
     curriculumHasTerms(this.selectedCurriculum())
   );
+  readonly getModelAnswerStatus = computeAssessmentModelAnswerStatus;
   readonly gradeOptions = computed<IGradeOption[]>(() =>
     this.gradesStore.getGradeOptionsForCurriculum(this.selectedCurriculum())
   );
@@ -317,6 +289,8 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
       onClosed: () => {},
       onConfirmDeleteQuestion: (order, confirmFn) =>
         onConfirm('حذف السؤال', `حذف السؤال #${order}؟`, confirmFn, true, 'نعم، احذف السؤال', 'إلغاء'),
+      onConfirmDeleteQuestions: (count, confirmFn) =>
+        onConfirm('حذف الأسئلة المحددة', `هل أنتِ متأكدة من حذف ${count} سؤال محدد نهائياً من الاختبار؟`, confirmFn, true, 'نعم، احذف المحدد', 'إلغاء'),
       onTriggerDraftAutoSave: (immediate) => this.triggerDraftAutoSave(immediate)
     });
 

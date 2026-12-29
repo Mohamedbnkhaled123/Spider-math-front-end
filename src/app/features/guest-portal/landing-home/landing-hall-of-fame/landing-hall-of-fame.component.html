@@ -70,7 +70,7 @@
                 </div>
               </div>
 
-              <h3 [class]="slot.nameClass">
+              <h3 [class]="slot.nameClass + ' break-words'">
                 {{ langService.isArabic() ? slot.item.nameAr : (slot.item.nameEn || slot.item.nameAr) }}
               </h3>
               <p [class]="slot.systemClass">
@@ -83,16 +83,26 @@
               }
             </div>
 
-            <div [class]="slot.statBoxClass">
-              <div>
+            @if (slot.item.accuracy !== undefined && slot.item.accuracy !== null) {
+              <div [class]="slot.statBoxClass">
+                <div>
+                  <span [class]="slot.statValueClass">{{ (slot.item.xp || 0) | number }}</span>
+                  <span [class]="slot.statLabelClass">XP</span>
+                </div>
+                <div>
+                  <span [class]="slot.statValueClass">{{ slot.item.accuracy }}%</span>
+                  <span [class]="slot.statLabelClass">{{ langService.isArabic() ? 'الدقة' : 'Accuracy' }}</span>
+                </div>
+              </div>
+            } @else {
+              <div
+                data-testid="podium-xp-only-box"
+                class="mt-6 rounded-2xl bg-brand-gold/10 border border-brand-gold/30 p-3.5 text-center shadow-sm"
+              >
                 <span [class]="slot.statValueClass">{{ (slot.item.xp || 0) | number }}</span>
                 <span [class]="slot.statLabelClass">XP</span>
               </div>
-              <div>
-                <span [class]="slot.statValueClass">{{ slot.item.accuracy ?? slot.fallbackAccuracy }}%</span>
-                <span [class]="slot.statLabelClass">{{ langService.isArabic() ? 'الدقة' : 'Accuracy' }}</span>
-              </div>
-            </div>
+            }
           </div>
         }
       </div>

@@ -331,6 +331,30 @@ export function buildQuestionDeleteUpdate(
   };
 }
 
+export function buildQuestionsBulkDeleteUpdate(
+  current: AssessmentItem,
+  questionIds: ReadonlySet<string>
+): { updatedAsm: AssessmentItem; deletedIds: ReadonlySet<string>; deletedCount: number } {
+  const deletedIds = new Set<string>();
+  const remaining = current.questions.filter((q) => {
+    if (questionIds.has(q.id)) {
+      deletedIds.add(q.id);
+      return false;
+    }
+    return true;
+  });
+  const reindexed = remaining.map((q, idx) => ({ ...q, order: idx + 1 }));
+  return {
+    deletedIds,
+    deletedCount: deletedIds.size,
+    updatedAsm: {
+      ...current,
+      questions: reindexed,
+      totalPoints: reindexed.reduce((sum, q) => sum + (q.points || 1), 0)
+    }
+  };
+}
+
 export function prepareAssessmentEditorCopy(item: AssessmentItem): AssessmentItem {
   const copy: AssessmentItem = JSON.parse(JSON.stringify(item));
   copy.isScheduled = !!(copy.availableFrom || copy.availableUntil);

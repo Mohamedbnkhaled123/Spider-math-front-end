@@ -70,6 +70,16 @@ export class AssessmentQuestionsListComponent {
 
   readonly cleanOptionText = cleanOptionText;
   readonly optionPrefixes = ['a:', 'b:', 'c:', 'd:'];
+  readonly selectedCount = computed<number>(() => this.store.selectedQuestionIds().size);
+  readonly allFilteredSelected = computed<boolean>(() => {
+    const filtered = this.store.editorFilteredQuestions();
+    const selected = this.store.selectedQuestionIds();
+    return filtered.length > 0 && filtered.every((q) => selected.has(q.id));
+  });
+
+  isQuestionSelected(id: string): boolean {
+    return this.store.selectedQuestionIds().has(id);
+  }
 
   getTopicLabel(topicKey?: string | null): string {
     if (!topicKey) return '';

@@ -13,19 +13,13 @@ import { AdminUiTriggerService } from '../../../core/services/admin-ui-trigger.s
 import { MathTopicsService } from '../../../core/services/math-topics.service';
 import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.component';
 import { ISliceResult } from '../../../shared/components/manual-image-slicer-modal/manual-image-slicer-modal.models';
-import {
-  AdminCurriculumCatalogService,
-  AdminGulfCountryCode,
-  AdminIntlDivisionCode
-} from '../shared/admin-curriculum-catalog.service';
+import { AdminCurriculumCatalogService, AdminGulfCountryCode, AdminIntlDivisionCode } from '../shared/admin-curriculum-catalog.service';
+import { computeAssessmentModelAnswerStatus } from '../shared/assessment-model-answer-status.util';
 import { AdminCurriculumFilterBarComponent } from '../shared/admin-curriculum-filter-bar/admin-curriculum-filter-bar.component';
 import { AdminDraftBannerComponent } from '../shared/admin-draft-banner/admin-draft-banner.component';
 import { AdminConfirmDialogComponent } from '../shared/admin-confirm-dialog/admin-confirm-dialog.component';
 import { AssessmentItem, AssessmentSettingsFormValue } from './assessment-studio.models';
-import {
-  formatAssessmentScheduleIso,
-  formatDraftTimestamp
-} from './assessment-studio-drafts.helper';
+import { formatAssessmentScheduleIso, formatDraftTimestamp } from './assessment-studio-drafts.helper';
 import { AssessmentStudioService, IQuestionIssueReportItem } from './services/assessment-studio.service';
 import { AssessmentEditorStore } from './services/assessment-editor.store';
 import { AssessmentStudioCatalogStore } from './services/assessment-studio-catalog.store';
@@ -133,7 +127,8 @@ export class AssessmentStudioComponent implements OnInit, OnDestroy {
   readonly gradeOptions = this.catalogStore.gradeOptions;
   readonly scopedAssessments = this.catalogStore.scopedAssessments;
   readonly totalItems = this.catalogStore.totalItems;
-  readonly visibleAssessments = this.catalogStore.visibleAssessments;
+  readonly visibleAssessments = this.filtersStore.displayedAssessments;
+  readonly getModelAnswerStatus = computeAssessmentModelAnswerStatus;
   readonly remainingAssessmentsCount = this.catalogStore.remainingAssessmentsCount;
   readonly nextAssessmentsBatchCount = this.catalogStore.nextAssessmentsBatchCount;
   readonly canShowMoreAssessments = this.catalogStore.canShowMoreAssessments;
@@ -240,14 +235,9 @@ export class AssessmentStudioComponent implements OnInit, OnDestroy {
       },
       onClosed: () => {},
       onConfirmDeleteQuestion: (order, confirmFn) =>
-        this.openConfirm(
-          'حذف السؤال',
-          `حذف السؤال #${order}؟`,
-          confirmFn,
-          true,
-          'نعم، احذف السؤال',
-          'إلغاء'
-        ),
+        this.openConfirm('حذف السؤال', `حذف السؤال #${order}؟`, confirmFn, true, 'نعم، احذف السؤال', 'إلغاء'),
+      onConfirmDeleteQuestions: (count, confirmFn) =>
+        this.openConfirm('حذف الأسئلة المحددة', `هل أنتِ متأكدة من حذف ${count} سؤال محدد نهائياً من الاختبار؟`, confirmFn, true, 'نعم، احذف المحدد', 'إلغاء'),
       onTriggerDraftAutoSave: (immediate) => this.triggerDraftAutoSave(immediate)
     });
 

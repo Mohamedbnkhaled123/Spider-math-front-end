@@ -1894,4 +1894,155 @@ describe('AssessmentStudioComponent', () => {
       expect(box?.className).toContain('bg-teal-500/[0.07]');
     });
   });
+
+  describe('Per-group See More pagination, question bulk delete, and model-answer status badge', () => {
+    it('should expand ONLY the clicked group in place and show true total count in group headers', () => {
+      const unitAItems: AssessmentItem[] = Array.from({ length: 6 }, (_, i) => ({
+        ...sampleAssessment,
+        id: `ua_${i + 1}`,
+        titleAr: `دقهلية ${i + 1}`,
+        unitId: 'unit_a',
+        unitTitle: 'الدقهلية',
+        curriculum: component.selectedCurriculum(),
+        gradeLevel: component.selectedGrade(),
+        term: component.selectedTerm()
+      }));
+      const unitBItems: AssessmentItem[] = Array.from({ length: 6 }, (_, i) => ({
+        ...sampleAssessment,
+        id: `ub_${i + 1}`,
+        titleAr: `شرقية ${i + 1}`,
+        unitId: 'unit_b',
+        unitTitle: 'الشرقية',
+        curriculum: component.selectedCurriculum(),
+        gradeLevel: component.selectedGrade(),
+        term: component.selectedTerm()
+      }));
+
+      component.filtersStore.setGroupMode('UNIT');
+      component.assessmentsList.set([...unitAItems, ...unitBItems]);
+      fixture.detectChanges();
+
+      const el = fixture.nativeElement as HTMLElement;
+      const groupA = el.querySelector('[data-testid="assessment-group-UNIT_unit_a"]') as HTMLElement;
+      const groupB = el.querySelector('[data-testid="assessment-group-UNIT_unit_b"]') as HTMLElement;
+      expect(groupA).toBeTruthy();
+      expect(groupB).toBeTruthy();
+      // Header badges show true total count (6), while initially displaying 4 cards each
+      expect(groupA.textContent).toContain('6');
+      expect(groupB.textContent).toContain('6');
+      expect(groupA.textContent).not.toContain('دقهلية 5');
+      expect(groupB.textContent).not.toContain('شرقية 5');
+
+      // Click See More inside Group B (Sharqia) ONLY
+      const btnB = groupB.querySelector('[data-testid="assessment-studio-see-more-btn"]') as HTMLButtonElement;
+      expect(btnB).toBeTruthy();
+      btnB.click();
+      fixture.detectChanges();
+
+      expect(groupB.textContent).toContain('شرقية 6');
+      expect(groupA.textContent).not.toContain('دقهلية 5');
+    });
+
+    it('should support selecting individual questions, Select All, and bulk Delete Selected with confirmation', () => {
+      const multiQAsm: AssessmentItem = {
+        ...sampleAssessment,
+        id: 'asm_bulk_del',
+        submissionsCount: 0,
+        questions: [
+          { id: 'q1', order: 1, type: 'MCQ', textAr: 'س1', options: ['a', 'b'], correctOptionIndex: 0, points: 2 },
+          { id: 'q2', order: 2, type: 'MCQ', textAr: 'س2', options: ['a', 'b'], correctOptionIndex: 1, points: 3 },
+          { id: 'q3', order: 3, type: 'MCQ', textAr: 'س3', options: ['a', 'b'], correctOptionIndex: 0, points: 5 }
+        ],
+        totalPoints: 10
+      };
+
+      component.openEditor(multiQAsm, 'QUESTIONS');
+      fixture.detectChanges();
+      const el = fixture.nativeElement as HTMLElement;
+
+      // Initially no bulk delete button
+      expect(el.querySelector('[data-testid="delete-selected-questions-btn"]')).toBeNull();
+
+      // Select question 1 & 2 individually
+      const checkboxes = el.querySelectorAll<HTMLInputElement>('[data-testid="question-select-checkbox"]');
+      expect(checkboxes.length).toBe(3);
+      checkboxes[0].click();
+      checkboxes[1].click();
+      fixture.detectChanges();
+
+      const delSelectedBtn = el.querySelector('[data-testid="delete-selected-questions-btn"]') as HTMLButtonElement;
+      expect(delSelectedBtn).toBeTruthy();
+      expect(delSelectedBtn.textContent).toContain('(2)');
+
+      // Confirm dialog triggered on bulk delete -> confirm removes q1 & q2, reindexes q3 -> order 1, totalPoints 5
+      delSelectedBtn.click();
+      fixture.detectChanges();
+      expect(component.confirmDialog().isOpen).toBeTrue();
+      component.proceedConfirm();
+      fixture.detectChanges();
+
+      const remaining = component.activeAssessment()!.questions;
+      expect(remaining.length).toBe(1);
+      expect(remaining[0].textAr).toBe('س3');
+      expect(remaining[0].order).toBe(1);
+      expect(component.activeAssessment()!.totalPoints).toBe(5);
+
+      // Select All selects remaining q3 and toggles off on second click
+      const selectAllBtn = el.querySelector('[data-testid="select-all-questions-btn"]') as HTMLButtonElement;
+      selectAllBtn.click();
+      fixture.detectChanges();
+      expect(component.editorStore.selectedQuestionIds().size).toBe(1);
+      selectAllBtn.click();
+      fixture.detectChanges();
+      expect(component.editorStore.selectedQuestionIds().size).toBe(0);
+    });
+
+    it('should show With Model Answer / Partial / No Model Answer badges on quiz cards', () => {
+      const completeAsm: AssessmentItem = {
+        ...sampleAssessment,
+        id: 'asm_ma_complete',
+        titleAr: 'كويز كامل النموذج',
+        curriculum: component.selectedCurriculum(),
+        gradeLevel: component.selectedGrade(),
+        term: component.selectedTerm(),
+        questions: [
+          { id: 'c1', order: 1, type: 'MCQ', textAr: 'Q1', options: ['1', '2'], correctOptionIndex: 0, points: 1, explanationAr: 'الحل: 1' },
+          { id: 'c2', order: 2, type: 'ESSAY', textAr: 'Q2', options: [], correctOptionIndex: 0, points: 2, explanationAr: 'البرهان...' }
+        ]
+      };
+      const partialAsm: AssessmentItem = {
+        ...sampleAssessment,
+        id: 'asm_ma_partial',
+        titleAr: 'كويز جزئي النموذج',
+        curriculum: component.selectedCurriculum(),
+        gradeLevel: component.selectedGrade(),
+        term: component.selectedTerm(),
+        questions: [
+          { id: 'p1', order: 1, type: 'MCQ', textAr: 'Q1', options: ['1', '2'], correctOptionIndex: 0, points: 1, explanationAr: 'خطوات' },
+          { id: 'p2', order: 2, type: 'MCQ', textAr: 'Q2', options: ['1', '2'], correctOptionIndex: 1, points: 1, explanationAr: '' }
+        ]
+      };
+      const keyOnlyAsm: AssessmentItem = {
+        ...sampleAssessment,
+        id: 'asm_ma_none',
+        titleAr: 'كويز بدون نموذج',
+        curriculum: component.selectedCurriculum(),
+        gradeLevel: component.selectedGrade(),
+        term: component.selectedTerm(),
+        questions: [
+          { id: 'n1', order: 1, type: 'MCQ', textAr: 'Q1', options: ['1', '2'], correctOptionIndex: 1, points: 1 }
+        ]
+      };
+
+      component.assessmentsList.set([completeAsm, partialAsm, keyOnlyAsm]);
+      fixture.detectChanges();
+
+      const badges = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('[data-testid="assessment-model-answer-badge"]')
+      ).map((b) => b.textContent?.trim() || '');
+      expect(badges.some((t) => t === 'بنموذج إجابة')).toBeTrue();
+      expect(badges.some((t) => t === 'نموذج إجابة جزئي (1/2)')).toBeTrue();
+      expect(badges.some((t) => t === 'بدون نموذج إجابة')).toBeTrue();
+    });
+  });
 });

@@ -1,32 +1,15 @@
-import {
-  Component,
-  ChangeDetectionStrategy,
-  effect,
-  input,
-  output,
-  signal,
-  computed,
-  inject,
-  OnInit
-} from '@angular/core';
+import { Component, ChangeDetectionStrategy, effect, input, output, signal, computed, inject, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
 import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.component';
-import {
-  PendingDeviceRequest,
-  PromoteStudentsResponse,
-  PromotionMode,
-  StudentAdminSummary
-} from './students-subscriptions-devices.models';
+import { PendingDeviceRequest, PromoteStudentsResponse, PromotionMode, StudentAdminSummary } from './students-subscriptions-devices.models';
 import { isNonAdminStudentRecord } from '../shared/admin-math-answer.util';
 import { AdminConfirmDialogComponent } from '../shared/admin-confirm-dialog/admin-confirm-dialog.component';
 import { AdminPaginationComponent } from '../shared/admin-pagination/admin-pagination.component';
-import {
-  StudentsAdminApiService,
-  filterMatchingUnitsForStudent
-} from './services/students-admin-api.service';
+import { StudentsAdminApiService, filterMatchingUnitsForStudent } from './services/students-admin-api.service';
 import { StudentsDirectoryListComponent } from './students-directory-list/students-directory-list.component';
+import { AdminGradeLeaderboardComponent } from './admin-grade-leaderboard/admin-grade-leaderboard.component';
 import { StudentDetailsModalComponent } from './student-details-modal/student-details-modal.component';
 import { StudentSubscriptionsModalComponent } from './student-subscriptions-modal/student-subscriptions-modal.component';
 import { StudentPromotionModalComponent } from './student-promotion-modal/student-promotion-modal.component';
@@ -35,22 +18,12 @@ import { UiReloadStateService } from '../../../core/services/ui-reload-state.ser
 import { ScrollRestorationService } from '../../../core/services/scroll-restoration.service';
 import { AdminUiTriggerService } from '../../../core/services/admin-ui-trigger.service';
 import { AdminCurriculumCatalogService } from '../shared/admin-curriculum-catalog.service';
+import { bindStudentsDirectoryReloadState, bindStudentsNotificationFocus } from './students-reload-state.helper';
 import {
-  bindStudentsDirectoryReloadState,
-  bindStudentsNotificationFocus
-} from './students-reload-state.helper';
-import {
-  buildArchivedStudentPatch,
-  buildCurriculumFilterOptions,
-  buildGradeFilterOptions,
-  buildGulfCountryFilterOptions,
-  buildIntlDivisionFilterOptions,
-  buildPermanentDeleteDialogCopy,
-  buildPromotionStudentPatches,
-  computeStudentsUserCounts,
-  filterStudentsByCategory,
-  filterStudentsDirectory,
-  mergeAvailableUnitsLists
+  buildArchivedStudentPatch, buildCurriculumFilterOptions, buildGradeFilterOptions,
+  buildGulfCountryFilterOptions, buildIntlDivisionFilterOptions, buildPermanentDeleteDialogCopy,
+  buildPromotionStudentPatches, computeStudentsUserCounts, filterStudentsByCategory,
+  filterStudentsDirectory, mergeAvailableUnitsLists
 } from './students-grouping.util';
 
 /**
@@ -67,6 +40,7 @@ import {
     AdminPaginationComponent,
     AdminConfirmDialogComponent,
     StudentsDirectoryListComponent,
+    AdminGradeLeaderboardComponent,
     StudentDetailsModalComponent,
     StudentSubscriptionsModalComponent,
     StudentPromotionModalComponent,
@@ -161,6 +135,24 @@ export class StudentsSubscriptionsDevicesComponent implements OnInit {
       searchQuery: this.searchQuery()
     })
   );
+
+  readonly leaderboardScopedStudents = computed(() =>
+    filterStudentsDirectory({
+      students: this.nonArchivedStudentCandidates(),
+      category: 'ALL',
+      curriculumFilter: this.selectedCurriculumFilter(),
+      gulfCountryFilter: this.selectedGulfCountryFilter(),
+      intlDivisionFilter: this.selectedIntlDivisionFilter(),
+      gradeFilter: this.selectedGradeFilter(),
+      searchQuery: ''
+    })
+  );
+
+  readonly selectedGradeFilterLabel = computed(() => {
+    const key = this.selectedGradeFilter();
+    if (key === 'ALL') return '';
+    return this.gradeFilterOptions().find((g) => g.key === key)?.label || '';
+  });
 
   // Pagination (24 items / page — balanced for 3-column curriculum/grade cards)
   readonly pageSize = 24;

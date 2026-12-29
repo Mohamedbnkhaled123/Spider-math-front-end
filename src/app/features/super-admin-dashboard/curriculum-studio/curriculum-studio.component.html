@@ -443,6 +443,16 @@
                       <span class="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-emerald-500/10 text-emerald-500">+{{ asm.xpReward }} XP</span>
                     }
 
+                    @let currModelAns = getModelAnswerStatus(asm.questions);
+                    <span
+                      data-testid="curriculum-asm-model-answer-badge"
+                      class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold border whitespace-nowrap shrink-0"
+                      [ngClass]="currModelAns.badgeClass"
+                    >
+                      <app-icon [name]="currModelAns.state === 'COMPLETE' ? 'check-circle' : 'file-text'" [size]="10" />
+                      <span>{{ langService.isArabic() ? currModelAns.labelAr : currModelAns.labelEn }}</span>
+                    </span>
+
                     <span class="text-[11px] font-mono text-text-muted">{{ asm.questions.length }} {{ langService.isArabic() ? 'أسئلة' : 'Q' }} • {{ asm.durationMinutes }} {{ langService.isArabic() ? 'د' : 'min' }}</span>
                   </div>
                   <h4 class="font-bold text-text-primary text-xs sm:text-sm break-words">{{ asm.titleAr }}</h4>

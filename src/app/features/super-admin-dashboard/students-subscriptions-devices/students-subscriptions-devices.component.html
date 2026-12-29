@@ -318,6 +318,18 @@
       </div>
     }
 
+    <!-- Teacher XP Leaderboard Per Grade -->
+    @if (activeCategory() !== 'PARENTS') {
+      <app-admin-grade-leaderboard
+        [students]="leaderboardScopedStudents()"
+        [selectedCurriculum]="selectedCurriculumFilter()"
+        [selectedGrade]="selectedGradeFilter()"
+        [selectedGradeLabel]="selectedGradeFilterLabel()"
+        [isLoading]="isLoading()"
+        (studentSelected)="openStudentDetails($event)"
+      />
+    }
+
     <!-- Students Directory List (Grouped by Curriculum & Grade — Compact Summary Cards) -->
     <div class="mt-2">
       <app-students-directory-list

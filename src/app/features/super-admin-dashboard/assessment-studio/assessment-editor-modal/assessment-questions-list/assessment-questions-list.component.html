@@ -2,13 +2,54 @@
 <!-- Existing Questions List -->
 <div class="space-y-3">
   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-    <h4 class="font-black text-text-primary">
-      {{
-        langService.isArabic()
-          ? ('الأسئلة الحالية بالامتحان (' + asm.questions.length + ' أسئلة):')
-          : ('Current Assessment Questions (' + asm.questions.length + ' questions):')
-      }}
-    </h4>
+    <div class="flex flex-wrap items-center gap-2.5">
+      <h4 class="font-black text-text-primary">
+        {{
+          langService.isArabic()
+            ? ('الأسئلة الحالية بالامتحان (' + asm.questions.length + ' أسئلة):')
+            : ('Current Assessment Questions (' + asm.questions.length + ' questions):')
+        }}
+      </h4>
+
+      @if (asm.questions.length > 0) {
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            data-testid="select-all-questions-btn"
+            (click)="store.toggleSelectAllFilteredQuestions()"
+            class="px-2.5 py-1 rounded-xl text-[11px] font-bold border transition-all cursor-pointer inline-flex items-center gap-1.5"
+            [class.bg-brand-primary/10]="allFilteredSelected()"
+            [class.border-brand-primary/40]="allFilteredSelected()"
+            [class.text-brand-primary]="allFilteredSelected()"
+            [class.bg-surface-bg]="!allFilteredSelected()"
+            [class.border-surface-border]="!allFilteredSelected()"
+            [class.text-text-secondary]="!allFilteredSelected()"
+          >
+            <input
+              type="checkbox"
+              [checked]="allFilteredSelected()"
+              (click)="$event.preventDefault()"
+              tabindex="-1"
+              class="w-3.5 h-3.5 accent-brand-primary rounded pointer-events-none"
+            />
+            <span>{{ allFilteredSelected() ? (langService.isArabic() ? 'إلغاء تحديد الكل' : 'Deselect All') : (langService.isArabic() ? 'تحديد الكل' : 'Select All') }}</span>
+          </button>
+
+          @if (selectedCount() > 0) {
+            <button
+              type="button"
+              data-testid="delete-selected-questions-btn"
+              [disabled]="asm.submissionsCount > 0 || store.isSaving()"
+              (click)="store.deleteSelectedQuestions()"
+              class="px-2.5 py-1 rounded-xl text-[11px] font-bold bg-rose-600 hover:bg-rose-700 disabled:opacity-45 text-white transition-all cursor-pointer inline-flex items-center gap-1 shadow-xs"
+            >
+              <app-icon name="trash" [size]="12" />
+              <span>{{ langService.isArabic() ? ('حذف المحدد (' + selectedCount() + ')') : ('Delete Selected (' + selectedCount() + ')') }}</span>
+            </button>
+          }
+        </div>
+      }
+    </div>
 
     @if (asm.isMultiModule) {
       <div class="p-1 rounded-2xl bg-surface-bg border border-surface-border flex items-center gap-1 text-xs">
@@ -59,7 +100,8 @@
       class="rounded-2xl transition-all duration-300 ease-out"
       [class.p-4]="store.editingQuestionId() !== q.id"
       [class.border-[2.5px]]="store.editingQuestionId() !== q.id"
-      [class.border-surface-border]="store.editingQuestionId() !== q.id"
+      [class.border-surface-border]="store.editingQuestionId() !== q.id && !isQuestionSelected(q.id)"
+      [class.border-rose-500/60]="store.editingQuestionId() !== q.id && isQuestionSelected(q.id)"
       [class.bg-surface-card]="store.editingQuestionId() !== q.id"
       [class.space-y-3]="store.editingQuestionId() !== q.id"
       [class.shadow-xs]="store.editingQuestionId() !== q.id"
@@ -102,6 +144,14 @@
       } @else {
         <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2">
           <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
+            <input
+              type="checkbox"
+              data-testid="question-select-checkbox"
+              [checked]="isQuestionSelected(q.id)"
+              (change)="store.toggleQuestionSelection(q.id)"
+              [attr.aria-label]="langService.isArabic() ? ('تحديد السؤال ' + q.order) : ('Select question ' + q.order)"
+              class="w-4 h-4 accent-brand-primary rounded cursor-pointer shrink-0"
+            />
             <span class="w-6 h-6 rounded-lg bg-surface-bg border border-surface-border flex items-center justify-center font-mono font-bold text-xs text-text-primary shrink-0">
               {{ q.order }}
             </span>

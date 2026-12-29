@@ -28,6 +28,8 @@ export class AssessmentStudioFiltersStore {
   readonly selectedCategoryFilter = signal<AssessmentCategoryFilter>('ALL');
   readonly groupMode = signal<AssessmentGroupMode>('UNIT');
   readonly collapsedGroupKeys = signal<ReadonlySet<string>>(new Set());
+  readonly groupVisibleCounts = signal<Record<string, number>>({});
+  readonly groupPageStep = this.catalogStore.visibleStep;
 
   readonly unitFilterOptions = computed<IAssessmentFilterOption<string>[]>(() =>
     buildAssessmentUnitOptions(this.catalogStore.scopedAssessments())
@@ -65,17 +67,64 @@ export class AssessmentStudioFiltersStore {
     )
   );
 
+  readonly allGroupedAssessments = computed<IAssessmentGroup[]>(() =>
+    groupAssessments(this.filteredAssessments(), this.groupMode())
+  );
+
   readonly displayedAssessments = computed(() => {
     const filtered = this.filteredAssessments();
     if (this.hasActiveFilters()) {
       return filtered;
     }
-    return filtered.slice(0, this.catalogStore.visibleCount());
+    if (this.groupMode() === 'FLAT') {
+      return filtered.slice(0, this.catalogStore.visibleCount());
+    }
+    return this.allGroupedAssessments().flatMap((g) => this.getVisibleGroupItems(g));
   });
 
   readonly groupedDisplayedAssessments = computed<IAssessmentGroup[]>(() =>
-    groupAssessments(this.displayedAssessments(), this.groupMode())
+    this.allGroupedAssessments()
   );
+
+  getGroupVisibleLimit(groupKey: string): number {
+    return this.groupVisibleCounts()[groupKey] ?? this.groupPageStep;
+  }
+
+  getVisibleGroupItems(group: IAssessmentGroup): AssessmentItem[] {
+    if (this.hasActiveFilters()) return group.items;
+    return group.items.slice(0, this.getGroupVisibleLimit(group.key));
+  }
+
+  getRemainingGroupCount(group: IAssessmentGroup): number {
+    if (this.hasActiveFilters()) return 0;
+    return Math.max(0, group.items.length - this.getGroupVisibleLimit(group.key));
+  }
+
+  getNextGroupBatchCount(group: IAssessmentGroup): number {
+    return Math.min(this.groupPageStep, this.getRemainingGroupCount(group));
+  }
+
+  canShowLessGroup(group: IAssessmentGroup): boolean {
+    return (
+      !this.hasActiveFilters() &&
+      group.items.length > this.groupPageStep &&
+      this.getGroupVisibleLimit(group.key) > this.groupPageStep
+    );
+  }
+
+  showMoreInGroup(groupKey: string): void {
+    this.groupVisibleCounts.update((prev) => ({
+      ...prev,
+      [groupKey]: (prev[groupKey] ?? this.groupPageStep) + this.groupPageStep
+    }));
+  }
+
+  showLessInGroup(groupKey: string): void {
+    this.groupVisibleCounts.update((prev) => ({
+      ...prev,
+      [groupKey]: this.groupPageStep
+    }));
+  }
 
   readonly remainingCount = computed(() =>
     this.hasActiveFilters()
@@ -110,6 +159,7 @@ export class AssessmentStudioFiltersStore {
   setGroupMode(mode: AssessmentGroupMode): void {
     this.groupMode.set(mode);
     this.collapsedGroupKeys.set(new Set());
+    this.groupVisibleCounts.set({});
   }
 
   toggleGroupCollapsed(groupKey: string): void {
@@ -134,6 +184,7 @@ export class AssessmentStudioFiltersStore {
     this.selectedUnitFilter.set('ALL');
     this.selectedCategoryFilter.set('ALL');
     this.collapsedGroupKeys.set(new Set());
+    this.groupVisibleCounts.set({});
   }
 
   resetUnitAndSearchOnScopeChange(): void {
@@ -141,6 +192,7 @@ export class AssessmentStudioFiltersStore {
     this.selectedCategoryFilter.set('ALL');
     this.searchQuery.set('');
     this.collapsedGroupKeys.set(new Set());
+    this.groupVisibleCounts.set({});
   }
 
   moveAssessmentInList(

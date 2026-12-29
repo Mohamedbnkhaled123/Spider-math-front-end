@@ -2,13 +2,7 @@ import { Injectable, PLATFORM_ID, computed, inject, signal } from '@angular/core
 import { isPlatformBrowser } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Subscription } from 'rxjs';
-import {
-  AcademicTermCode,
-  CurriculumCode,
-  IAdminAssessmentQuestion,
-  IAssessmentExtractionSource,
-  ICachedFileSession
-} from '@core/models';
+import { AcademicTermCode, CurriculumCode, IAdminAssessmentQuestion, IAssessmentExtractionSource, ICachedFileSession } from '@core/models';
 import { AssessmentDraftService } from '../../../../core/offline-db/assessment-draft.service';
 import { AssessmentDraft } from '../../../../core/offline-db/assessment-draft.models';
 import { AiExtractionSessionService } from '../../../../core/offline-db/ai-extraction-session.service';
@@ -16,45 +10,23 @@ import { ModalNavigationService } from '../../../../core/services/modal-navigati
 import { ViewTransitionService } from '../../../../core/services/view-transition.service';
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
 import { ISliceResult } from '../../../../shared/components/manual-image-slicer-modal/manual-image-slicer-modal.models';
-import {
-  AdminCurriculumCatalogService,
-  AdminGulfCountryCode,
-  AdminIntlDivisionCode
-} from '../../shared/admin-curriculum-catalog.service';
+import { AdminCurriculumCatalogService, AdminGulfCountryCode, AdminIntlDivisionCode } from '../../shared/admin-curriculum-catalog.service';
 import { AdminQuestionComposerDraft } from '../../shared/admin-question-composer/admin-question-composer.component';
 import { AssessmentItem, AssessmentSettingsFormValue } from '../assessment-studio.models';
 import { AssessmentStudioService } from './assessment-studio.service';
 import { AssessmentQuestionComposerStore } from './assessment-question-composer.store';
 import {
-  applySettingsToAssessment,
-  buildAssessmentDraftPayload,
-  buildEditorSettingsFormValue,
-  buildExtractedQuestionsAssessment,
-  findAdjacentQuestionIndexInScope,
-  isLocalDraftNewerThanServer,
-  reconcileQuestionsWithServerIds,
-  swapQuestionsAndReindex
+  applySettingsToAssessment, buildAssessmentDraftPayload, buildEditorSettingsFormValue,
+  buildExtractedQuestionsAssessment, findAdjacentQuestionIndexInScope, isLocalDraftNewerThanServer,
+  reconcileQuestionsWithServerIds, swapQuestionsAndReindex
 } from './assessment-editor-questions.util';
 import {
-  EditorSlicerControllerHost,
-  buildExtractionSourceUpdate,
-  buildQuestionDeleteUpdate,
-  buildQuestionSaveUpdate,
-  cancelEditorSlicerHelper,
-  changeEditorSlicerPageHelper,
-  hydrateExtractionSessionHelper,
-  openSlicerForComposerHelper,
-  openSlicerForExistingQuestionHelper,
-  prepareAssessmentEditorCopy,
-  resolveModuleFilterAfterExtraction,
-  saveEditorManualSliceHelper
+  EditorSlicerControllerHost, buildExtractionSourceUpdate, buildQuestionDeleteUpdate, buildQuestionsBulkDeleteUpdate,
+  buildQuestionSaveUpdate, cancelEditorSlicerHelper, changeEditorSlicerPageHelper,
+  hydrateExtractionSessionHelper, openSlicerForComposerHelper, openSlicerForExistingQuestionHelper,
+  prepareAssessmentEditorCopy, resolveModuleFilterAfterExtraction, saveEditorManualSliceHelper
 } from './assessment-editor-slicer.helper';
-import {
-  AutoPersistSettledResult,
-  EditorPersistenceHost,
-  runAutoPersistAssessment,
-  runSaveAssessmentEditor
-} from './assessment-editor-persistence.helper';
+import { AutoPersistSettledResult, EditorPersistenceHost, runAutoPersistAssessment, runSaveAssessmentEditor } from './assessment-editor-persistence.helper';
 
 export interface AssessmentEditorCallbacks {
   modalNavId: string;
@@ -69,6 +41,7 @@ export interface AssessmentEditorCallbacks {
   onSavedSuccess: (savedAsm: AssessmentItem, wasRegrade: boolean) => void;
   onClosed: () => void;
   onConfirmDeleteQuestion: (order: number, confirmFn: () => void) => void;
+  onConfirmDeleteQuestions?: (count: number, confirmFn: () => void) => void;
   onTriggerDraftAutoSave?: (immediate: boolean) => void;
 }
 
@@ -106,6 +79,7 @@ export class AssessmentEditorStore {
   readonly editorGulfCountry = signal<AdminGulfCountryCode>('SA');
   readonly editorIntlDivision = signal<AdminIntlDivisionCode>('AMERICAN_CURRICULUM');
   readonly moduleFilterTab = signal<'ALL' | 1 | 2>('ALL');
+  readonly selectedQuestionIds = signal<ReadonlySet<string>>(new Set());
   readonly isAiExtractionModalOpen = signal<boolean>(false);
   readonly assessmentFileSessions = signal<Record<string, ICachedFileSession>>({});
   readonly isExamOptionsOpen = this.composer.isExamOptionsOpen;
@@ -170,6 +144,7 @@ export class AssessmentEditorStore {
     this.clearPendingAutoPersistWait();
 
     this.moduleFilterTab.set('ALL');
+    this.selectedQuestionIds.set(new Set());
     const syncDraft = this.draftService.getDraftSync(copy.id);
     if (syncDraft && isLocalDraftNewerThanServer(syncDraft, copy.updatedAt)) {
       copy = this.api.applyDraftToAssessmentItem(copy, syncDraft);
@@ -230,6 +205,7 @@ export class AssessmentEditorStore {
       }
     }
     this.hasPendingChanges = false;
+    this.selectedQuestionIds.set(new Set());
     this.cancelManualSlicer();
     if (this.clearPendingAutoPersistWait()) this.isSaving.set(false);
     this.viewTransition.run(() => {
@@ -357,10 +333,7 @@ export class AssessmentEditorStore {
     this.callbacks?.onSyncItem(updatedAsm);
     this.triggerDraftAutoSave(true);
     if (!this.isSaving()) this.autoPersistAssessmentToBackend(updatedAsm);
-    this.callbacks?.onToast({
-      text: this.langService.isArabic() ? 'تم تحديث ترتيب الأسئلة' : 'Question order updated',
-      type: 'success'
-    });
+    this.callbacks?.onToast({ text: this.langService.isArabic() ? 'تم تحديث ترتيب الأسئلة' : 'Question order updated', type: 'success' });
   }
 
   deleteQuestion(order: number): void {
@@ -375,6 +348,9 @@ export class AssessmentEditorStore {
       if (!current) return;
       const { deletedQuestion, updatedAsm } = buildQuestionDeleteUpdate(current, order);
       if (deletedQuestion && deletedQuestion.id === this.editingQuestionId()) this.resetQuestionForm();
+      if (deletedQuestion && this.selectedQuestionIds().has(deletedQuestion.id)) {
+        this.selectedQuestionIds.update((prev) => { const next = new Set(prev); next.delete(deletedQuestion.id); return next; });
+      }
       this.activeAssessment.set(updatedAsm);
       this.callbacks?.onSyncItem(updatedAsm);
       this.triggerDraftAutoSave(true);
@@ -383,6 +359,41 @@ export class AssessmentEditorStore {
     };
     if (this.callbacks?.onConfirmDeleteQuestion) this.callbacks.onConfirmDeleteQuestion(order, doDelete);
     else doDelete();
+  }
+
+  toggleQuestionSelection(id: string): void {
+    this.selectedQuestionIds.update((prev) => { const next = new Set(prev); if (next.has(id)) next.delete(id); else next.add(id); return next; });
+  }
+  toggleSelectAllFilteredQuestions(): void {
+    const filtered = this.editorFilteredQuestions();
+    if (!filtered.length) return;
+    this.selectedQuestionIds.update((prev) => {
+      const allSelected = filtered.every((q) => prev.has(q.id));
+      const next = new Set(prev);
+      for (const q of filtered) { if (allSelected) next.delete(q.id); else next.add(q.id); }
+      return next;
+    });
+  }
+  clearQuestionSelection = () => this.selectedQuestionIds.set(new Set());
+  deleteSelectedQuestions(): void {
+    const asm = this.activeAssessment();
+    const ids = this.selectedQuestionIds();
+    if (!asm || !ids.size) return;
+    if (asm.submissionsCount > 0) { this.callbacks?.onToast({ text: 'لا يمكن الحذف بعد بدء التسليمات.', type: 'error' }); return; }
+    const doBulkDelete = () => {
+      const current = this.activeAssessment();
+      if (!current) return;
+      const { updatedAsm, deletedIds, deletedCount } = buildQuestionsBulkDeleteUpdate(current, ids);
+      if (this.editingQuestionId() && deletedIds.has(this.editingQuestionId()!)) this.resetQuestionForm();
+      this.selectedQuestionIds.set(new Set());
+      this.activeAssessment.set(updatedAsm);
+      this.callbacks?.onSyncItem(updatedAsm);
+      this.triggerDraftAutoSave(true);
+      this.autoPersistAssessmentToBackend(updatedAsm);
+      this.callbacks?.onToast({ text: this.langService.isArabic() ? `تم حذف ${deletedCount} سؤال` : `Deleted ${deletedCount} questions`, type: 'warning' });
+    };
+    if (this.callbacks?.onConfirmDeleteQuestions) this.callbacks.onConfirmDeleteQuestions(ids.size, doBulkDelete);
+    else doBulkDelete();
   }
 
   onMcqKeyChanged(): void {
@@ -409,12 +420,7 @@ export class AssessmentEditorStore {
     else if (nextTab === 1 || nextTab === 2) this.selectModuleFilterTab(nextTab);
     this.triggerDraftAutoSave(true);
     if (!this.isSaving()) this.autoPersistAssessmentToBackend(updatedAsm);
-    this.callbacks?.onToast({
-      text: this.langService.isArabic()
-        ? `تم حفظ ${extractedQuestions.length} أسئلة`
-        : `Saved ${extractedQuestions.length} questions`,
-      type: 'success'
-    });
+    this.callbacks?.onToast({ text: this.langService.isArabic() ? `تم حفظ ${extractedQuestions.length} أسئلة` : `Saved ${extractedQuestions.length} questions`, type: 'success' });
   }
 
   onFileSessionCached(session: ICachedFileSession): void {
@@ -434,10 +440,7 @@ export class AssessmentEditorStore {
       this.assessmentFileSessions.update((s) => ({ ...s, [asm.id]: session }));
       if (asm.isMultiModule && session.targetModuleIndex) this.selectComposerModule(session.targetModuleIndex);
     }
-    this.callbacks?.onToast({
-      text: this.langService.isArabic() ? `تم تجهيز صفحة ${session.pageNumber} للقص.` : `Page ${session.pageNumber} ready for cropping.`,
-      type: 'success'
-    });
+    this.callbacks?.onToast({ text: this.langService.isArabic() ? `تم تجهيز صفحة ${session.pageNumber} للقص.` : `Page ${session.pageNumber} ready for cropping.`, type: 'success' });
     this.openManualSlicerForComposer();
   }
   getManualSlicerImageSource = () => this.composer.manualSlicerImageSource() || this.composer.resolveManualSlicerImageSource(this.cachedFileSession());

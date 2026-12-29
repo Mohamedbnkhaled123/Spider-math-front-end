@@ -31,4 +31,27 @@ describe('LandingHallOfFameComponent', () => {
     expect(() => fixture.detectChanges()).not.toThrow();
     expect(fixture.nativeElement).toBeTruthy();
   });
+
+  it('should show real XP without fake accuracy on auto #1 podium cards when accuracy is undefined', () => {
+    fixture.componentRef.setInput('topThree', [
+      {
+        id: 'auto_top_EGYPTIAN_SEC_3',
+        rank: 1,
+        nameAr: 'عبدالرحمن محمود محمد السيد',
+        systemAr: 'المنهج المصري • الصف الثالث الثانوي',
+        achievementAr: 'الأول على الصف',
+        badgeAr: 'الأول تلقائياً',
+        xp: 1450,
+        isAutoTop: true
+      }
+    ]);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const xpOnlyBox = el.querySelector('[data-testid="podium-xp-only-box"]');
+    expect(xpOnlyBox).toBeTruthy();
+    expect(xpOnlyBox?.textContent).toContain('1,450');
+    expect(xpOnlyBox?.textContent).not.toContain('99.8%');
+    expect(el.textContent).toContain('عبدالرحمن محمود محمد السيد');
+  });
 });

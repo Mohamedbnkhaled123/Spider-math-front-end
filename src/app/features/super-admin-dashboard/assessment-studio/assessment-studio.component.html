@@ -166,9 +166,43 @@
             <ng-container *ngTemplateOutlet="assessmentCard; context: { $implicit: item, idx: $index, list: flatItems }" />
           }
         </div>
+
+        @if (filtersStore.canShowMore() || filtersStore.canShowLess()) {
+          <div class="pt-2 flex flex-col sm:flex-row items-center justify-center gap-2.5">
+            @if (filtersStore.canShowMore()) {
+              <button
+                type="button"
+                (click)="showMoreAssessments()"
+                data-testid="assessment-studio-see-more-btn"
+                class="px-5 py-2.5 rounded-2xl text-xs font-extrabold border border-brand-primary/40 bg-brand-primary/10 hover:bg-brand-primary/20 text-brand-primary transition-all flex items-center gap-2 cursor-pointer shadow-xs"
+              >
+                <app-icon name="chevron-down" [size]="15" />
+                <span>
+                  @if (langService.isArabic()) {
+                    {{ filtersStore.remainingCount() > visibleStep ? ('عرض المزيد (+' + filtersStore.nextBatchCount() + ') • متبقي ' + filtersStore.remainingCount()) : ('عرض المزيد (+' + filtersStore.remainingCount() + ')') }}
+                  } @else {
+                    {{ filtersStore.remainingCount() > visibleStep ? ('See More (+' + filtersStore.nextBatchCount() + ') • ' + filtersStore.remainingCount() + ' left') : ('See More (+' + filtersStore.remainingCount() + ')') }}
+                  }
+                </span>
+              </button>
+            }
+
+            @if (filtersStore.canShowLess()) {
+              <button
+                type="button"
+                (click)="showLessAssessments()"
+                data-testid="assessment-studio-show-less-btn"
+                class="px-4 py-2.5 rounded-2xl text-xs font-bold border border-surface-border bg-surface-card hover:border-brand-primary/50 text-text-secondary hover:text-text-primary transition-all flex items-center gap-1.5 cursor-pointer"
+              >
+                <app-icon name="chevron-up" [size]="14" />
+                <span>{{ langService.isArabic() ? 'عرض أقل' : 'Show Less' }}</span>
+              </button>
+            }
+          </div>
+        }
       } @else {
         <div class="space-y-4">
-          @for (group of filtersStore.groupedDisplayedAssessments(); track group.key) {
+          @for (group of filtersStore.allGroupedAssessments(); track group.key) {
             <div
               class="rounded-3xl border border-surface-border bg-surface-card/40 overflow-hidden"
               [attr.data-testid]="'assessment-group-' + group.key"
@@ -209,47 +243,51 @@
               </button>
 
               @if (!filtersStore.isGroupCollapsed(group.key)) {
-                <div class="p-3 sm:p-4 grid grid-cols-1 md:grid-cols-2 gap-4 border-t border-surface-border/60">
-                  @for (item of group.items; track item.id) {
-                    <ng-container *ngTemplateOutlet="assessmentCard; context: { $implicit: item, idx: $index, list: group.items }" />
+                @let visibleGroupItems = filtersStore.getVisibleGroupItems(group);
+                @let groupRemaining = filtersStore.getRemainingGroupCount(group);
+                @let groupNextBatch = filtersStore.getNextGroupBatchCount(group);
+                <div class="p-3 sm:p-4 space-y-3 border-t border-surface-border/60">
+                  <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    @for (item of visibleGroupItems; track item.id) {
+                      <ng-container *ngTemplateOutlet="assessmentCard; context: { $implicit: item, idx: $index, list: group.items }" />
+                    }
+                  </div>
+
+                  @if (groupRemaining > 0 || filtersStore.canShowLessGroup(group)) {
+                    <div class="pt-1 flex flex-col sm:flex-row items-center justify-center gap-2">
+                      @if (groupRemaining > 0) {
+                        <button
+                          type="button"
+                          (click)="filtersStore.showMoreInGroup(group.key)"
+                          data-testid="assessment-studio-see-more-btn"
+                          class="px-4 py-2 rounded-2xl text-xs font-extrabold border border-brand-primary/40 bg-brand-primary/10 hover:bg-brand-primary/20 text-brand-primary transition-all flex items-center gap-2 cursor-pointer shadow-xs"
+                        >
+                          <app-icon name="chevron-down" [size]="14" />
+                          <span>
+                            @if (langService.isArabic()) {
+                              {{ groupRemaining > visibleStep ? ('عرض المزيد (+' + groupNextBatch + ') • متبقي ' + groupRemaining) : ('عرض المزيد (+' + groupRemaining + ')') }}
+                            } @else {
+                              {{ groupRemaining > visibleStep ? ('See More (+' + groupNextBatch + ') • ' + groupRemaining + ' left') : ('See More (+' + groupRemaining + ')') }}
+                            }
+                          </span>
+                        </button>
+                      }
+                      @if (filtersStore.canShowLessGroup(group)) {
+                        <button
+                          type="button"
+                          (click)="filtersStore.showLessInGroup(group.key)"
+                          data-testid="assessment-studio-show-less-btn"
+                          class="px-4 py-2 rounded-2xl text-xs font-bold border border-surface-border bg-surface-card hover:border-brand-primary/50 text-text-secondary hover:text-text-primary transition-all flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <app-icon name="chevron-up" [size]="14" />
+                          <span>{{ langService.isArabic() ? 'عرض أقل' : 'Show Less' }}</span>
+                        </button>
+                      }
+                    </div>
                   }
                 </div>
               }
             </div>
-          }
-        </div>
-      }
-
-      @if (filtersStore.canShowMore() || filtersStore.canShowLess()) {
-        <div class="pt-2 flex flex-col sm:flex-row items-center justify-center gap-2.5">
-          @if (filtersStore.canShowMore()) {
-            <button
-              type="button"
-              (click)="showMoreAssessments()"
-              data-testid="assessment-studio-see-more-btn"
-              class="px-5 py-2.5 rounded-2xl text-xs font-extrabold border border-brand-primary/40 bg-brand-primary/10 hover:bg-brand-primary/20 text-brand-primary transition-all flex items-center gap-2 cursor-pointer shadow-xs"
-            >
-              <app-icon name="chevron-down" [size]="15" />
-              <span>
-                @if (langService.isArabic()) {
-                  {{ filtersStore.remainingCount() > visibleStep ? ('عرض المزيد (+' + filtersStore.nextBatchCount() + ') • متبقي ' + filtersStore.remainingCount()) : ('عرض المزيد (+' + filtersStore.remainingCount() + ')') }}
-                } @else {
-                  {{ filtersStore.remainingCount() > visibleStep ? ('See More (+' + filtersStore.nextBatchCount() + ') • ' + filtersStore.remainingCount() + ' left') : ('See More (+' + filtersStore.remainingCount() + ')') }}
-                }
-              </span>
-            </button>
-          }
-
-          @if (filtersStore.canShowLess()) {
-            <button
-              type="button"
-              (click)="showLessAssessments()"
-              data-testid="assessment-studio-show-less-btn"
-              class="px-4 py-2.5 rounded-2xl text-xs font-bold border border-surface-border bg-surface-card hover:border-brand-primary/50 text-text-secondary hover:text-text-primary transition-all flex items-center gap-1.5 cursor-pointer"
-            >
-              <app-icon name="chevron-up" [size]="14" />
-              <span>{{ langService.isArabic() ? 'عرض أقل' : 'Show Less' }}</span>
-            </button>
           }
         </div>
       }
@@ -300,32 +338,40 @@
                   </div>
                 </div>
 
-                @if (item.calculatorType === 'DESMOS' || item.referenceSheetUrl || item.isPlacementTest || item.assessmentType === 'HOMEWORK') {
-                  <div class="flex flex-wrap items-center gap-1.5 min-w-0" data-testid="assessment-card-feature-badges">
-                    @if (item.calculatorType === 'DESMOS') {
-                      <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-cyan-500/10 text-cyan-500 border border-cyan-500/20 whitespace-nowrap shrink-0" [title]="langService.isArabic() ? 'آلة ديسموس البيانية مفعلة' : 'Desmos Graphing Calculator Active'">
-                        <span>{{ langService.isArabic() ? 'ديسموس' : 'Desmos' }}</span>
-                      </span>
-                    }
-                    @if (item.referenceSheetUrl) {
-                      <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-500 border border-amber-500/20 whitespace-nowrap shrink-0" [title]="langService.isArabic() ? 'ورقة قوانين مرفقة' : 'Reference Sheet Attached'">
-                        <app-icon name="file-text" [size]="10" />
-                        <span>{{ langService.isArabic() ? 'ورقة قوانين' : 'Reference Sheet' }}</span>
-                      </span>
-                    }
-                    @if (item.isPlacementTest) {
-                      <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20 whitespace-nowrap shrink-0" [title]="langService.isArabic() ? 'اختبار تحديد مستوى' : 'Placement Test'">
-                        <span>{{ langService.isArabic() ? 'تحديد مستوى' : 'Placement' }}</span>
-                      </span>
-                    }
-                    @if (item.assessmentType === 'HOMEWORK') {
-                      <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/25 whitespace-nowrap shrink-0" [title]="langService.isArabic() ? 'واجب منزلي' : 'Homework'">
-                        <app-icon name="edit" [size]="10" />
-                        <span>{{ langService.isArabic() ? 'واجب منزلي' : 'Homework' }}</span>
-                      </span>
-                    }
-                  </div>
-                }
+                @let modelAnsStatus = getModelAnswerStatus(item.questions);
+                <div class="flex flex-wrap items-center gap-1.5 min-w-0" data-testid="assessment-card-feature-badges">
+                  <span
+                    data-testid="assessment-model-answer-badge"
+                    class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border whitespace-nowrap shrink-0"
+                    [ngClass]="modelAnsStatus.badgeClass"
+                    [title]="langService.isArabic() ? modelAnsStatus.labelAr : modelAnsStatus.labelEn"
+                  >
+                    <app-icon [name]="modelAnsStatus.state === 'COMPLETE' ? 'check-circle' : 'file-text'" [size]="10" />
+                    <span>{{ langService.isArabic() ? modelAnsStatus.labelAr : modelAnsStatus.labelEn }}</span>
+                  </span>
+                  @if (item.calculatorType === 'DESMOS') {
+                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-cyan-500/10 text-cyan-500 border border-cyan-500/20 whitespace-nowrap shrink-0" [title]="langService.isArabic() ? 'آلة ديسموس البيانية مفعلة' : 'Desmos Graphing Calculator Active'">
+                      <span>{{ langService.isArabic() ? 'ديسموس' : 'Desmos' }}</span>
+                    </span>
+                  }
+                  @if (item.referenceSheetUrl) {
+                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-500 border border-amber-500/20 whitespace-nowrap shrink-0" [title]="langService.isArabic() ? 'ورقة قوانين مرفقة' : 'Reference Sheet Attached'">
+                      <app-icon name="file-text" [size]="10" />
+                      <span>{{ langService.isArabic() ? 'ورقة قوانين' : 'Reference Sheet' }}</span>
+                    </span>
+                  }
+                  @if (item.isPlacementTest) {
+                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20 whitespace-nowrap shrink-0" [title]="langService.isArabic() ? 'اختبار تحديد مستوى' : 'Placement Test'">
+                      <span>{{ langService.isArabic() ? 'تحديد مستوى' : 'Placement' }}</span>
+                    </span>
+                  }
+                  @if (item.assessmentType === 'HOMEWORK') {
+                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/25 whitespace-nowrap shrink-0" [title]="langService.isArabic() ? 'واجب منزلي' : 'Homework'">
+                      <app-icon name="edit" [size]="10" />
+                      <span>{{ langService.isArabic() ? 'واجب منزلي' : 'Homework' }}</span>
+                    </span>
+                  }
+                </div>
               </div>
 
               <!-- Title & Meta -->

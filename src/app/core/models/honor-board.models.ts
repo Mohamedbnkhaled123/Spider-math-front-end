@@ -21,4 +21,5 @@ export interface IHonorBoardEntry {
   badgeEn?: string;
   avatarUrl?: string;
   is_active?: boolean;
+  isAutoTop?: boolean;
 }
