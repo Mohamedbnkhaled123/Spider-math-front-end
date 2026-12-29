@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { AppIconComponent } from '../app-icon/app-icon.component';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
 import {
   IDailyMotivationalMessage,
@@ -11,7 +10,7 @@ import { resolveLocalDailyMessage } from '../../../core/services/public-discover
 @Component({
   selector: 'app-daily-motivational-banner',
   standalone: true,
-  imports: [CommonModule, AppIconComponent],
+  imports: [CommonModule],
   templateUrl: './daily-motivational-banner.component.html',
   styleUrl: './daily-motivational-banner.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

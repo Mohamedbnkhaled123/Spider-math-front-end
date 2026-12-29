@@ -358,4 +358,27 @@ describe('LiveGroupsStudioComponent & 15-Second Attendance', () => {
     httpMock.expectOne('/api/v1/admin/live-groups').flush(mockGroupsResponse);
     expect(component.isAddMemberModalOpen()).toBeFalse();
   });
+
+  it('should send weekly schedule_days, schedule_time, and reminder_enabled when saving a live group', () => {
+    component.openCreateGroupModal();
+    component.groupName.set('مجموعة الثلاثاء والسبت');
+    component.toggleGroupScheduleDay(6);
+    component.toggleGroupScheduleDay(2);
+    component.onGroupScheduleTimeChange('17:00');
+    component.groupReminderEnabled.set(true);
+    fixture.detectChanges();
+
+    expect(component.groupScheduleLabel()).toContain('السبت');
+    component.saveGroup();
+
+    const createReq = httpMock.expectOne('/api/v1/admin/live-groups');
+    expect(createReq.request.method).toBe('POST');
+    expect(createReq.request.body.schedule_days).toEqual([6, 2]);
+    expect(createReq.request.body.schedule_time).toBe('17:00');
+    expect(createReq.request.body.reminder_enabled).toBeTrue();
+    createReq.flush({ success: true, data: { _id: 'grp_new' } });
+
+    httpMock.expectOne('/api/v1/admin/live-groups').flush(mockGroupsResponse);
+    expect(component.isGroupModalOpen()).toBeFalse();
+  });
 });

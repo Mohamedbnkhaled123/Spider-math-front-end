@@ -29,4 +29,21 @@ describe('DailyMotivationalBannerComponent', () => {
     expect(() => fixture.detectChanges()).not.toThrow();
     expect(fixture.nativeElement).toBeTruthy();
   });
+
+  it('renders the Message of the Day badge, custom message text, and Spider Math signature', () => {
+    fixture.componentRef.setInput('message', {
+      ar: 'النجاح عادة تبدأ بتركيز عشر دقائق',
+      en: 'Success is a habit that starts with ten minutes of focus'
+    });
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const badge = el.querySelector('[data-testid="daily-motivational-banner-badge"]');
+    const text = el.querySelector('[data-testid="daily-motivational-banner-text"]');
+    const signature = el.querySelector('[data-testid="daily-motivational-banner-signature"]');
+
+    expect(badge?.textContent).toContain('رسالة اليوم');
+    expect(text?.textContent?.trim()).toBe('النجاح عادة تبدأ بتركيز عشر دقائق');
+    expect(signature?.textContent).toContain('Spider Math');
+  });
 });

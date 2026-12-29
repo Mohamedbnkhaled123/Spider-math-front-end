@@ -32,6 +32,9 @@ export interface LiveGroupAdminItem {
   curriculum: string;
   gradeLevel: string;
   scheduleLabel: string;
+  scheduleDays?: number[];
+  scheduleTime?: string | null;
+  reminderEnabled?: boolean;
   isActive: boolean;
   createdAt: string;
   membersCount: number;
@@ -66,6 +69,38 @@ export interface SaveLiveAttendanceResult {
   savedCount: number;
   absentCount: number;
   notifiedParentsCount: number;
+}
+
+export const LIVE_WEEKDAY_OPTIONS: ReadonlyArray<{ value: number; ar: string; en: string }> = [
+  { value: 6, ar: 'السبت', en: 'Sat' },
+  { value: 0, ar: 'الأحد', en: 'Sun' },
+  { value: 1, ar: 'الإثنين', en: 'Mon' },
+  { value: 2, ar: 'الثلاثاء', en: 'Tue' },
+  { value: 3, ar: 'الأربعاء', en: 'Wed' },
+  { value: 4, ar: 'الخميس', en: 'Thu' },
+  { value: 5, ar: 'الجمعة', en: 'Fri' }
+];
+
+export function formatWeeklyScheduleLabel(
+  days: readonly number[],
+  time24: string | null | undefined,
+  isArabic: boolean
+): string {
+  const ordered = LIVE_WEEKDAY_OPTIONS.filter((opt) => days.includes(opt.value));
+  const daysText = ordered.map((o) => (isArabic ? o.ar : o.en)).join(isArabic ? ' و ' : ' & ');
+  const cleanTime = (time24 || '').trim();
+  const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(cleanTime);
+  let timeText = '';
+  if (match) {
+    const h24 = Number(match[1]);
+    const min = match[2];
+    const isPm = h24 >= 12;
+    const h12 = h24 % 12 || 12;
+    const suffix = isArabic ? (isPm ? 'م' : 'ص') : isPm ? 'PM' : 'AM';
+    timeText = min === '00' ? `${h12} ${suffix}` : `${h12}:${min} ${suffix}`;
+  }
+  if (daysText && timeText) return `${daysText} — ${timeText}`;
+  return daysText || timeText;
 }
 
 const ATTENDANCE_CYCLE_ORDER: readonly LiveAttendanceStatus[] = [

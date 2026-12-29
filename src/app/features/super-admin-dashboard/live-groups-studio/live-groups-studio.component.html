@@ -144,6 +144,15 @@
                   <span class="px-2 py-0.5 rounded-full bg-surface-bg border border-surface-border text-text-secondary">
                     {{ group.membersCount }} {{ langService.isArabic() ? 'طالب' : 'students' }}
                   </span>
+                  @if (hasActiveWeeklyReminder(group)) {
+                    <span
+                      data-testid="live-group-reminder-badge"
+                      class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 inline-flex items-center gap-1"
+                    >
+                      <app-icon name="clock" [size]="10" />
+                      <span>{{ langService.isArabic() ? 'تذكير 30د' : '30m alert' }}</span>
+                    </span>
+                  }
                   @if (group.renewalDueCount > 0) {
                     <span class="px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-600 dark:text-rose-400">
                       {{ group.renewalDueCount }} {{ langService.isArabic() ? 'مطلوب تجديد' : 'due' }}
@@ -354,6 +363,71 @@
               [placeholder]="langService.isArabic() ? 'مثال: سبت وثلاثاء 6م أو Private' : 'e.g. Sat & Tue 6PM or Private'"
               class="w-full px-3.5 py-2.5 rounded-xl bg-surface-bg border border-surface-border text-text-primary font-bold"
             />
+          </div>
+
+          <!-- Weekly Automatic 30-Min Pre-Class Reminder Settings -->
+          <div class="p-3.5 rounded-2xl bg-surface-bg border border-surface-border space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-black text-text-primary flex items-center gap-1.5">
+                <app-icon name="clock" [size]="14" className="text-brand-primary" />
+                <span>{{ langService.isArabic() ? 'تذكير تلقائي قبل الحصة بـ 30 دقيقة' : 'Auto 30-Min Pre-Class Reminder' }}</span>
+              </span>
+              <label class="inline-flex items-center gap-1.5 text-[11px] font-bold text-text-secondary cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  data-testid="live-group-reminder-toggle"
+                  [checked]="groupReminderEnabled()"
+                  (change)="groupReminderEnabled.set($any($event.target).checked)"
+                  class="rounded border-surface-border accent-brand-primary"
+                />
+                <span>{{ groupReminderEnabled() ? (langService.isArabic() ? 'مفعّل' : 'On') : (langService.isArabic() ? 'معطّل' : 'Off') }}</span>
+              </label>
+            </div>
+
+            <div>
+              <span class="block text-[11px] font-bold text-text-secondary mb-1.5">
+                {{ langService.isArabic() ? 'أيام الحصة الأسبوعية:' : 'Weekly Session Days:' }}
+              </span>
+              <div class="flex flex-wrap gap-1.5">
+                @for (day of weekdayOptions; track day.value) {
+                  <button
+                    type="button"
+                    [attr.data-testid]="'live-group-day-' + day.value"
+                    (click)="toggleGroupScheduleDay(day.value)"
+                    class="px-2.5 py-1 rounded-lg border text-[11px] font-bold transition-colors cursor-pointer"
+                    [class.bg-brand-primary]="groupScheduleDays().includes(day.value)"
+                    [class.text-white]="groupScheduleDays().includes(day.value)"
+                    [class.border-brand-primary]="groupScheduleDays().includes(day.value)"
+                    [class.bg-surface-card]="!groupScheduleDays().includes(day.value)"
+                    [class.text-text-secondary]="!groupScheduleDays().includes(day.value)"
+                    [class.border-surface-border]="!groupScheduleDays().includes(day.value)"
+                  >
+                    {{ langService.isArabic() ? day.ar : day.en }}
+                  </button>
+                }
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-bold text-text-secondary mb-1">
+                {{ langService.isArabic() ? 'وقت الحصة (توقيت القاهرة):' : 'Session Time (Cairo Time):' }}
+              </label>
+              <input
+                type="time"
+                data-testid="live-group-schedule-time"
+                [ngModel]="groupScheduleTime()"
+                (ngModelChange)="onGroupScheduleTimeChange($event)"
+                dir="ltr"
+                class="w-full px-3.5 py-2 rounded-xl bg-surface-card border border-surface-border text-text-primary font-mono font-bold text-xs"
+              />
+              <p class="text-[10px] text-text-muted mt-1">
+                {{
+                  langService.isArabic()
+                    ? 'يصل الإشعار تلقائياً لكل طالب وولي أمره بتوقيت بلدهم قبل بدء الحصة بنصف ساعة.'
+                    : 'Students and parents automatically receive a localized reminder 30 minutes before start.'
+                }}
+              </p>
+            </div>
           </div>
         </div>
 

@@ -21,10 +21,12 @@ import { StudentAdminSummary } from '../students-subscriptions-devices/students-
 import { LiveGroupsApiService } from './live-groups-api.service';
 import { LiveAttendancePanelComponent } from './live-attendance-panel/live-attendance-panel.component';
 import {
+  LIVE_WEEKDAY_OPTIONS,
   LiveGroupAdminItem,
   LiveGroupMemberAdminItem,
   computePreviewRenewalDateKey,
   formatIsoToDateKey,
+  formatWeeklyScheduleLabel,
   getRenewalBadgeText,
   getTodayDateKey
 } from './live-groups.models';
@@ -61,12 +63,16 @@ export class LiveGroupsStudioComponent implements OnInit {
   readonly memberSearchQuery = signal<string>('');
 
   // Create / Edit Group Modal State
+  readonly weekdayOptions = LIVE_WEEKDAY_OPTIONS;
   readonly isGroupModalOpen = signal<boolean>(false);
   readonly editingGroupId = signal<string | null>(null);
   readonly groupName = signal<string>('');
   readonly groupCurriculum = signal<CurriculumCode>('EGYPTIAN');
   readonly groupGradeLevel = signal<string>('SEC_3');
   readonly groupScheduleLabel = signal<string>('');
+  readonly groupScheduleDays = signal<number[]>([]);
+  readonly groupScheduleTime = signal<string>('');
+  readonly groupReminderEnabled = signal<boolean>(true);
 
   // Add Member Modal State
   readonly isAddMemberModalOpen = signal<boolean>(false);
@@ -194,6 +200,9 @@ export class LiveGroupsStudioComponent implements OnInit {
         ?.code || 'SEC_3';
     this.groupGradeLevel.set(firstGrade);
     this.groupScheduleLabel.set('');
+    this.groupScheduleDays.set([]);
+    this.groupScheduleTime.set('');
+    this.groupReminderEnabled.set(true);
     this.isGroupModalOpen.set(true);
   }
 
@@ -203,7 +212,42 @@ export class LiveGroupsStudioComponent implements OnInit {
     this.groupCurriculum.set((group.curriculum as CurriculumCode) || 'EGYPTIAN');
     this.groupGradeLevel.set(group.gradeLevel);
     this.groupScheduleLabel.set(group.scheduleLabel);
+    this.groupScheduleDays.set(Array.isArray(group.scheduleDays) ? [...group.scheduleDays] : []);
+    this.groupScheduleTime.set(group.scheduleTime || '');
+    this.groupReminderEnabled.set(group.reminderEnabled !== false);
     this.isGroupModalOpen.set(true);
+  }
+
+  toggleGroupScheduleDay(day: number): void {
+    this.groupScheduleDays.update((prev) =>
+      prev.includes(day) ? prev.filter((d) => d !== day) : [...prev, day]
+    );
+    this.syncAutoScheduleLabelIfEmpty();
+  }
+
+  onGroupScheduleTimeChange(time: string): void {
+    this.groupScheduleTime.set(time || '');
+    this.syncAutoScheduleLabelIfEmpty();
+  }
+
+  private syncAutoScheduleLabelIfEmpty(): void {
+    const generated = formatWeeklyScheduleLabel(
+      this.groupScheduleDays(),
+      this.groupScheduleTime(),
+      this.langService.isArabic()
+    );
+    if (!this.groupScheduleLabel().trim() && generated) {
+      this.groupScheduleLabel.set(generated);
+    }
+  }
+
+  hasActiveWeeklyReminder(group: LiveGroupAdminItem): boolean {
+    return (
+      group.reminderEnabled !== false &&
+      Array.isArray(group.scheduleDays) &&
+      group.scheduleDays.length > 0 &&
+      Boolean(group.scheduleTime?.trim())
+    );
   }
 
   onModalCurriculumChange(curr: string): void {
@@ -212,7 +256,10 @@ export class LiveGroupsStudioComponent implements OnInit {
 
   saveGroup(): void {
     const name = this.groupName().trim();
-    const schedule = this.groupScheduleLabel().trim();
+    const days = this.groupScheduleDays();
+    const time = this.groupScheduleTime().trim();
+    const autoLabel = formatWeeklyScheduleLabel(days, time, this.langService.isArabic());
+    const schedule = this.groupScheduleLabel().trim() || autoLabel;
     if (name.length < 2 || schedule.length < 2) {
       this.toastTriggered.emit({
         text: this.langService.isArabic()
@@ -227,7 +274,10 @@ export class LiveGroupsStudioComponent implements OnInit {
       name,
       curriculum: this.groupCurriculum(),
       grade_level: this.groupGradeLevel(),
-      schedule_label: schedule
+      schedule_label: schedule,
+      schedule_days: days,
+      schedule_time: time || null,
+      reminder_enabled: this.groupReminderEnabled()
     };
 
     const editId = this.editingGroupId();

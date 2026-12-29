@@ -13,6 +13,9 @@ export interface CreateLiveGroupPayload {
   curriculum: string;
   grade_level: string;
   schedule_label: string;
+  schedule_days?: number[];
+  schedule_time?: string | null;
+  reminder_enabled?: boolean;
   is_active?: boolean;
 }
 
