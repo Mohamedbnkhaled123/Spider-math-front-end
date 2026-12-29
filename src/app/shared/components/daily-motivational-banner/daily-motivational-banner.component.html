@@ -2,40 +2,27 @@
   data-testid="daily-motivational-banner"
   [attr.dir]="langService.isArabic() ? 'rtl' : 'ltr'"
   [attr.aria-label]="langService.isArabic() ? 'رسالة اليوم التحفيزية' : 'Message of the Day'"
-  class="sm-daily-card"
+  class="sm-motd-frame"
 >
-  <span class="sm-float sm-pi" aria-hidden="true">π</span>
-  <span class="sm-float sm-inf" aria-hidden="true">∞</span>
-  <span class="sm-float sm-plus" aria-hidden="true">+</span>
-
-  <div class="sm-avatar-ring" aria-hidden="true">
-    <img
-      src="/assets/branding/spider-mascot-nav-v3.webp"
-      alt=""
-      width="74"
-      height="74"
-      loading="lazy"
-      decoding="async"
-    />
-  </div>
-
-  <div class="sm-content">
-    <div data-testid="daily-motivational-banner-badge" class="sm-badge">
-      <svg class="sm-sparkle" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+  <div class="sm-motd-overlay">
+    <div data-testid="daily-motivational-banner-badge" class="sm-motd-badge">
+      <svg class="sm-motd-sparkle" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
         <path d="M12 2L14.4 9.6L22 12L14.4 14.4L12 22L9.6 14.4L2 12L9.6 9.6L12 2Z" />
       </svg>
       <span>{{ langService.isArabic() ? 'رسالة اليوم' : 'Message of the Day' }}</span>
     </div>
 
-    <p data-testid="daily-motivational-banner-text" class="sm-message">
+    <p data-testid="daily-motivational-banner-text" class="sm-motd-message">
       {{ resolvedText() }}
     </p>
 
-    <div data-testid="daily-motivational-banner-signature" dir="ltr" class="sm-signature">
-      <span>Spider Math</span>
-      <svg class="sm-sparkle" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-        <path d="M12 2L14.4 9.6L22 12L14.4 14.4L12 22L9.6 14.4L2 12L9.6 9.6L12 2Z" />
-      </svg>
+    <div class="sm-motd-signature-row">
+      <span data-testid="daily-motivational-banner-signature" dir="ltr" class="sm-motd-signature">
+        <span>Spider Math</span>
+        <svg class="sm-motd-sparkle" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M12 2L14.4 9.6L22 12L14.4 14.4L12 22L9.6 14.4L2 12L9.6 9.6L12 2Z" />
+        </svg>
+      </span>
     </div>
   </div>
 </aside>

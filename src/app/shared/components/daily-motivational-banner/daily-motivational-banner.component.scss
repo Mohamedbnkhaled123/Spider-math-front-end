@@ -1,175 +1,127 @@
-/* Message of the Day — Unified Light & Dark Glass Card (PDF Page 2 Spec) */
+/* Message of the Day — Official 3D Glass Card (PDF Page 1 Blank Templates + Light/Dark Tokens) */
 
-/* ===== 1. Light Mode Tokens (Default) ===== */
 :host {
   display: block;
-  --sm-card-bg: linear-gradient(135deg, rgba(255, 255, 255, 0.86), rgba(247, 240, 255, 0.74));
-  --sm-card-border: rgba(212, 175, 85, 0.48);
-  --sm-card-shadow: 0 14px 36px rgba(92, 56, 138, 0.12), inset 0 1px 1px rgba(255, 255, 255, 0.9);
-  --sm-ring-bg: linear-gradient(
-    135deg,
-    rgba(255, 255, 255, 0.92),
-    rgba(226, 204, 248, 0.55),
-    rgba(245, 222, 168, 0.65)
-  );
-  --sm-badge-bg: linear-gradient(90deg, rgba(255, 255, 255, 0.95), rgba(248, 238, 255, 0.85));
-  --sm-badge-text: #4a2b6b;
-  --sm-msg-color: #351c52;
-  --sm-sig-color: #b48a33;
+  --sm-motd-bg: url('/assets/branding/motd-card-light.webp');
+  --sm-motd-frame-shadow: 0 14px 34px -14px rgba(53, 28, 82, 0.22);
+  --sm-motd-frame-border: rgba(212, 175, 85, 0.34);
+  --sm-motd-badge-bg: linear-gradient(90deg, rgba(255, 255, 255, 0.94), rgba(248, 238, 255, 0.86));
+  --sm-motd-badge-border: rgba(212, 175, 85, 0.52);
+  --sm-motd-badge-text: #4a2b6b;
+  --sm-motd-sparkle: #b48a33;
+  --sm-motd-msg-color: #351c52;
+  --sm-motd-msg-shadow: none;
+  --sm-motd-sig-color: #b48a33;
 }
 
-/* ===== 2. Dark Mode Tokens ===== */
 :host-context(.dark),
 :host-context([data-theme='dark']) {
-  --sm-card-bg: linear-gradient(135deg, rgba(58, 34, 96, 0.52), rgba(22, 13, 40, 0.78));
-  --sm-card-border: rgba(229, 197, 110, 0.55);
-  --sm-card-shadow:
-    0 16px 40px rgba(0, 0, 0, 0.45),
-    0 0 26px rgba(212, 175, 85, 0.14),
-    inset 0 1px 1px rgba(255, 255, 255, 0.18);
-  --sm-ring-bg: linear-gradient(
-    135deg,
-    rgba(124, 84, 184, 0.42),
-    rgba(255, 255, 255, 0.14),
-    rgba(229, 197, 110, 0.36)
-  );
-  --sm-badge-bg: linear-gradient(90deg, rgba(42, 24, 72, 0.88), rgba(74, 43, 107, 0.72));
-  --sm-badge-text: #fce6a4;
-  --sm-msg-color: #ffffff;
-  --sm-sig-color: #e5c56e;
+  --sm-motd-bg: url('/assets/branding/motd-card-dark.webp');
+  --sm-motd-frame-shadow: 0 18px 42px -16px rgba(0, 0, 0, 0.65);
+  --sm-motd-frame-border: rgba(229, 197, 110, 0.28);
+  --sm-motd-badge-bg: linear-gradient(90deg, rgba(42, 24, 72, 0.88), rgba(74, 43, 107, 0.72));
+  --sm-motd-badge-border: rgba(229, 197, 110, 0.58);
+  --sm-motd-badge-text: #fce6a4;
+  --sm-motd-sparkle: #fce6a4;
+  --sm-motd-msg-color: #ffffff;
+  --sm-motd-msg-shadow: 0 2px 12px rgba(18, 10, 34, 0.55);
+  --sm-motd-sig-color: #e5c56e;
 }
 
-/* ===== 3. Shared Glass Component Styles ===== */
-.sm-daily-card {
+.sm-motd-frame {
   position: relative;
-  display: flex;
-  align-items: center;
-  gap: 22px;
-  padding: 24px 28px;
-  border-radius: 24px;
+  width: 100%;
+  max-width: 720px;
+  margin-inline: auto;
+  aspect-ratio: 16 / 9;
+  border-radius: 22px;
   overflow: hidden;
-  background: var(--sm-card-bg);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  border: 1.5px solid var(--sm-card-border);
-  box-shadow: var(--sm-card-shadow);
+  container-type: inline-size;
+  background-image: var(--sm-motd-bg);
+  background-size: 100% 100%;
+  background-position: center;
+  background-repeat: no-repeat;
+  border: 1px solid var(--sm-motd-frame-border);
+  box-shadow: var(--sm-motd-frame-shadow);
   font-family: 'Cairo', 'Tajawal', sans-serif;
-  transition: background 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
 }
 
-.sm-avatar-ring {
-  position: relative;
-  z-index: 1;
-  flex-shrink: 0;
-  width: 96px;
-  height: 96px;
-  border-radius: 50%;
-  padding: 8px;
-  background: var(--sm-ring-bg);
-  border: 2px solid var(--sm-card-border);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.sm-avatar-ring img {
-  width: 74px;
-  height: 74px;
-  object-fit: contain;
-}
-
-.sm-content {
-  position: relative;
-  z-index: 1;
-  flex: 1;
-  min-width: 0;
-  text-align: start;
-}
-
-.sm-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 16px;
-  margin-bottom: 10px;
-  border-radius: 999px;
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--sm-badge-text);
-  background: var(--sm-badge-bg);
-  border: 1.2px solid var(--sm-card-border);
-}
-
-.sm-message {
-  margin: 0 0 10px;
-  font-size: 20px;
-  font-weight: 800;
-  line-height: 1.6;
-  color: var(--sm-msg-color);
-  overflow-wrap: break-word;
-}
-
-.sm-signature {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--sm-sig-color);
-}
-
-.sm-sparkle {
-  width: 12px;
-  height: 12px;
-  flex-shrink: 0;
-}
-
-.sm-float {
+/* Safe text zone inside the 3D glass card, strictly left of the crystal spider medallion */
+.sm-motd-overlay {
   position: absolute;
-  z-index: 0;
+  top: 23.5%;
+  bottom: 22%;
+  left: 15%;
+  right: 39.5%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1.4cqi;
+  padding: 0.6cqi 1cqi;
+  box-sizing: border-box;
+}
+
+.sm-motd-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.8cqi;
+  padding: 0.65cqi 2.2cqi;
+  border-radius: 999px;
+  font-size: clamp(9px, 1.85cqi, 13.5px);
   font-weight: 700;
-  line-height: 1;
-  pointer-events: none;
-  user-select: none;
-  background: linear-gradient(135deg, rgba(164, 122, 224, 0.34), rgba(229, 197, 110, 0.32));
-  background-clip: text;
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
+  line-height: 1.25;
+  color: var(--sm-motd-badge-text);
+  background: var(--sm-motd-badge-bg);
+  border: 1px solid var(--sm-motd-badge-border);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.14);
+  white-space: nowrap;
 }
 
-.sm-pi {
-  top: 8px;
-  left: 18px;
-  font-size: 36px;
-  transform: rotate(-12deg);
+.sm-motd-message {
+  margin: auto 0;
+  width: 100%;
+  text-align: center;
+  font-size: clamp(11px, 2.85cqi, 22px);
+  font-weight: 800;
+  line-height: 1.46;
+  color: var(--sm-motd-msg-color);
+  text-shadow: var(--sm-motd-msg-shadow);
+  text-wrap: balance;
+  overflow-wrap: break-word;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
-.sm-inf {
-  top: 10px;
-  right: 16px;
-  font-size: 30px;
-  transform: rotate(10deg);
+.sm-motd-signature-row {
+  width: 100%;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
 }
 
-.sm-plus {
-  bottom: 6px;
-  left: 26px;
-  font-size: 28px;
-  transform: rotate(15deg);
+.sm-motd-frame[dir='ltr'] .sm-motd-signature-row {
+  justify-content: flex-start;
 }
 
-@media (max-width: 600px) {
-  .sm-daily-card {
-    flex-direction: column;
-    text-align: center;
-    padding: 20px;
-  }
+.sm-motd-signature {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6cqi;
+  font-family: 'Georgia', 'Times New Roman', serif;
+  font-style: italic;
+  font-size: clamp(9px, 1.95cqi, 14.5px);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--sm-motd-sig-color);
+  line-height: 1.2;
+}
 
-  .sm-content {
-    text-align: center;
-  }
-
-  .sm-message {
-    font-size: 17px;
-  }
+.sm-motd-sparkle {
+  width: clamp(9px, 1.65cqi, 13px);
+  height: clamp(9px, 1.65cqi, 13px);
+  flex-shrink: 0;
+  color: var(--sm-motd-sparkle);
 }
