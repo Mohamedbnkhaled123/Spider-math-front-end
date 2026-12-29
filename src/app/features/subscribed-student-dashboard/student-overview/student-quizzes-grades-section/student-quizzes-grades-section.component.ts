@@ -20,6 +20,7 @@ import {
   StudentCompletedGradeItem,
   StudentDueQuizItem
 } from '../student-overview.models';
+import { IStudentQuizGroup, groupStudentQuizzes } from './student-quizzes-grouping.util';
 
 export type QuizCategoryFilter = 'ALL' | 'GENERAL_QUIZ' | 'LECTURE_QUIZ' | 'HOMEWORK' | 'COMPREHENSIVE_EXAM';
 
@@ -62,6 +63,25 @@ export class StudentQuizzesGradesSectionComponent {
     if (filter === 'ALL') return list;
     return list.filter(q => q.categoryType === filter);
   });
+
+  readonly groupedDueQuizzes = computed<readonly IStudentQuizGroup[]>(() =>
+    groupStudentQuizzes(this.filteredDueQuizzes())
+  );
+
+  readonly collapsedGroupKeys = signal<ReadonlySet<string>>(new Set());
+
+  isGroupCollapsed(key: string): boolean {
+    return this.collapsedGroupKeys().has(key);
+  }
+
+  toggleGroupCollapse(key: string): void {
+    this.collapsedGroupKeys.update((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }
 
   setQuizFilter(filter: QuizCategoryFilter): void {
     this.activeQuizFilter.set(filter);

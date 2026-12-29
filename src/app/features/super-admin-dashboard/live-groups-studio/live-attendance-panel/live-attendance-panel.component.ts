@@ -15,6 +15,7 @@ import { FormsModule } from '@angular/forms';
 import { Subscription } from 'rxjs';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
+import { ConfirmDialogService } from '../../../../core/services/confirm-dialog.service';
 import { LiveGroupsApiService } from '../live-groups-api.service';
 import {
   LiveAttendanceRosterRow,
@@ -36,6 +37,7 @@ import {
 export class LiveAttendancePanelComponent {
   readonly langService = inject(LangService);
   private readonly api = inject(LiveGroupsApiService);
+  private readonly confirmDialog = inject(ConfirmDialogService);
   private readonly destroyRef = inject(DestroyRef);
   private rosterSub: Subscription | null = null;
   private rosterRequestSeq = 0;
@@ -48,6 +50,7 @@ export class LiveAttendancePanelComponent {
   readonly selectedDateKey = signal<string>(getTodayDateKey());
   readonly isLoadingRoster = signal<boolean>(false);
   readonly isSaving = signal<boolean>(false);
+  readonly isDeleting = signal<boolean>(false);
   readonly isAlreadySaved = signal<boolean>(false);
   readonly entries = signal<LiveAttendanceRosterRow[]>([]);
   readonly expandedNoteStudentId = signal<string | null>(null);
@@ -218,5 +221,49 @@ export class LiveAttendancePanelComponent {
           this.toastTriggered.emit({ text: msg, type: 'error' });
         }
       });
+  }
+
+  async deleteAttendance(): Promise<void> {
+    const gid = this.selectedGroupId();
+    const dateKey = this.selectedDateKey();
+    if (!gid || !dateKey || !this.isAlreadySaved() || this.isDeleting()) return;
+
+    const isAr = this.langService.isArabic();
+    const confirmed = await this.confirmDialog.confirm({
+      title: isAr ? 'حذف سجل حضور هذا اليوم' : 'Delete Attendance Record',
+      message: isAr
+        ? `هل أنتِ متأكدة من حذف سجل حضور المجموعة بالكامل لتاريخ (${dateKey})؟ لن يُحتسب هذا اليوم في نسب حضور الطلاب.`
+        : `Delete the entire group attendance record for ${dateKey}? This session will be removed from student attendance stats.`,
+      confirmLabel: isAr ? 'نعم، احذف السجل' : 'Yes, Delete Record',
+      cancelLabel: isAr ? 'إلغاء' : 'Cancel',
+      icon: 'trash',
+      isDestructive: true
+    });
+    if (!confirmed) return;
+
+    this.isDeleting.set(true);
+    this.api.deleteSessionAttendance(gid, dateKey).subscribe({
+      next: () => {
+        this.isDeleting.set(false);
+        this.isAlreadySaved.set(false);
+        this.toastTriggered.emit({
+          text: isAr
+            ? `تم حذف سجل حضور تاريخ (${dateKey}) بنجاح.`
+            : `Attendance record for ${dateKey} deleted.`,
+          type: 'success'
+        });
+        this.loadRoster(gid, dateKey);
+      },
+      error: (err) => {
+        this.isDeleting.set(false);
+        const msg =
+          err?.error?.error?.message ||
+          err?.error?.message ||
+          (isAr
+            ? 'تعذر حذف سجل الحضور. يرجى المحاولة مرة أخرى.'
+            : 'Unable to delete attendance record.');
+        this.toastTriggered.emit({ text: msg, type: 'error' });
+      }
+    });
   }
 }

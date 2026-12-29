@@ -133,6 +133,16 @@ export class UiReloadStateService implements OnDestroy {
     return this.readScopedEnvelope<T>(`${VIEW_STORAGE_PREFIX}${key}`);
   }
 
+  /**
+   * Reads a previously saved UI view state from sessionStorage regardless of browser reload flags
+   * (used for open modal recovery after mobile app switching / background tab discard).
+   * Still strictly scoped to matching route pathname, active user, and max age.
+   */
+  readSessionViewState<T>(key: string, maxAgeMs: number = 8 * 60 * 60 * 1000): T | null {
+    if (!isPlatformBrowser(this.platformId) || !key) return null;
+    return this.readScopedEnvelope<T>(`${VIEW_STORAGE_PREFIX}${key}`, maxAgeMs);
+  }
+
   clearViewState(key: string): void {
     if (!isPlatformBrowser(this.platformId) || !key) return;
     writeSessionUiState(`${VIEW_STORAGE_PREFIX}${key}`, null);
@@ -280,7 +290,10 @@ export class UiReloadStateService implements OnDestroy {
     return this.authService.currentUser()?._id || 'guest';
   }
 
-  private readScopedEnvelope<T>(storageKey: string): T | null {
+  private readScopedEnvelope<T>(
+    storageKey: string,
+    maxAgeMs: number = RELOAD_STATE_MAX_AGE_MS
+  ): T | null {
     const env = readSessionUiState<Partial<IScopedReloadEnvelope<T>>>(storageKey);
     if (!env || typeof env.route !== 'string' || typeof env.ts !== 'number') {
       return null;
@@ -288,7 +301,7 @@ export class UiReloadStateService implements OnDestroy {
     if (env.route !== this.getCurrentPathname()) {
       return null;
     }
-    if (Date.now() - env.ts > RELOAD_STATE_MAX_AGE_MS) {
+    if (Date.now() - env.ts > maxAgeMs) {
       writeSessionUiState(storageKey, null);
       return null;
     }

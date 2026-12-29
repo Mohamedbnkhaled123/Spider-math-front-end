@@ -83,6 +83,9 @@ export interface StudentDueQuizItem {
   id: string;
   lectureId?: string;
   unitId?: string;
+  unitOrder?: number;
+  orderIndex?: number;
+  createdAtMs?: number;
   titleAr: string;
   titleEn?: string;
   unitTitleAr: string;

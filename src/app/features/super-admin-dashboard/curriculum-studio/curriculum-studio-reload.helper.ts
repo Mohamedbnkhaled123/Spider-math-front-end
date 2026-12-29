@@ -74,7 +74,8 @@ export function bindCurriculumStudioReloadState(
   scrollRestoration: ScrollRestorationService
 ): void {
   const saved = reloadState.readReloadViewState<ICurriculumStudioReloadSnapshot>(VIEW_KEY);
-  let pendingEditor = saved?.editor ?? null;
+  const sessionSaved = reloadState.readSessionViewState<ICurriculumStudioReloadSnapshot>(VIEW_KEY);
+  let pendingEditor = saved?.editor ?? sessionSaved?.editor ?? null;
   let pendingEditorPostOpen: { assessmentId: string; editingQuestionId: string | null } | null = null;
   let pendingPreviewId = saved?.previewAssessmentId ?? null;
   let pendingEditUnitId = saved?.isEditUnitModalOpen ? (saved.editUnitId ?? null) : null;

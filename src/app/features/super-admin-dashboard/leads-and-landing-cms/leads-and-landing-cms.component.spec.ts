@@ -4,7 +4,7 @@ import { provideHttpClientTesting, HttpTestingController } from '@angular/common
 import { LeadsAndLandingCmsComponent } from './leads-and-landing-cms.component';
 import { PublicDiscoveryService } from '../../../core/services/public-discovery.service';
 import { AdminDashboardDataService } from '../services/admin-dashboard-data.service';
-import { LeadAdminItem } from './leads-and-landing-cms.models';
+import { CmsConfigAdminItem, LeadAdminItem } from './leads-and-landing-cms.models';
 
 describe('LeadsAndLandingCmsComponent', () => {
   let component: LeadsAndLandingCmsComponent;
@@ -174,6 +174,32 @@ describe('LeadsAndLandingCmsComponent', () => {
     expect(invalidateSpy).toHaveBeenCalled();
     expect(emittedConfigs.length).toBe(1);
     expect(emittedConfigs[0].placementHeadlineAr).toBe('اختبر مستواك الآن');
+  });
+
+  it('should immediately persist announcement toggle and showcased units changes without needing manual Save click', () => {
+    const emittedConfigs: CmsConfigAdminItem[] = [];
+    component.cmsConfigSaved.subscribe((cfg) => emittedConfigs.push(cfg));
+
+    const initialActive = Boolean(component.editableCms().isAnnouncementActive);
+    component.toggleAnnouncementActive();
+
+    const toggleReq = httpMock.expectOne('/api/v1/admin/cms-config');
+    expect(toggleReq.request.method).toBe('PUT');
+    expect(toggleReq.request.body.isAnnouncementActive).toBe(!initialActive);
+    expect(toggleReq.request.body.is_announcement_active).toBe(!initialActive);
+    toggleReq.flush({ success: true, data: component.editableCms() });
+
+    expect(component.editableCms().isAnnouncementActive).toBe(!initialActive);
+    expect(emittedConfigs.length).toBe(1);
+
+    component.onShowcasedUnitsChanged(['unit_a', 'unit_b']);
+    const unitsReq = httpMock.expectOne('/api/v1/admin/cms-config');
+    expect(unitsReq.request.method).toBe('PUT');
+    expect(unitsReq.request.body.landingUnitIds).toEqual(['unit_a', 'unit_b']);
+    unitsReq.flush({ success: true, data: component.editableCms() });
+
+    expect(component.editableCms().landingUnitIds).toEqual(['unit_a', 'unit_b']);
+    expect(emittedConfigs.length).toBe(2);
   });
 
   it('should map backend LeadModel phone, placement_score_pct, and lead_status in AdminDashboardDataService.fetchLeads()', () => {

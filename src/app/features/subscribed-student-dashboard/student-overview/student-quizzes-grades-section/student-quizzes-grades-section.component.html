@@ -110,131 +110,197 @@
         </button>
       </div>
 
-      <div [class]="isDedicatedPage() ? 'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4' : 'space-y-3 max-h-[520px] overflow-y-auto pr-1 custom-scrollbar'">
-        @for (quiz of filteredDueQuizzes(); track quiz.id) {
-          <div class="p-4 sm:p-5 rounded-2xl border border-surface-border bg-surface-bg hover:border-amber-500/40 transition-all flex flex-col justify-between gap-3 min-w-0">
-            <div class="min-w-0">
-            <div class="flex items-center justify-between gap-2 mb-1.5 flex-wrap">
-              <div class="flex items-center gap-1.5 flex-wrap">
+      <div [class]="isDedicatedPage() ? 'space-y-5' : 'space-y-4 max-h-[540px] overflow-y-auto pr-1 custom-scrollbar'">
+        @for (group of groupedDueQuizzes(); track group.key) {
+          <div
+            [attr.data-testid]="'student-quiz-group-' + group.key"
+            class="rounded-2xl border border-surface-border bg-surface-card/40 overflow-hidden"
+          >
+            <button
+              type="button"
+              (click)="toggleGroupCollapse(group.key)"
+              class="w-full px-4 py-3 bg-surface-bg/80 hover:bg-surface-bg border-b border-surface-border/70 flex items-center justify-between gap-2 text-start cursor-pointer transition-colors"
+            >
+              <div class="flex items-center gap-2.5 min-w-0">
                 <span
-                  class="px-2 py-0.5 rounded-full text-[10px] font-black border"
-                  [class.bg-teal-500/10]="quiz.categoryType === 'GENERAL_QUIZ'"
-                  [class.text-teal-400]="quiz.categoryType === 'GENERAL_QUIZ'"
-                  [class.border-teal-500/20]="quiz.categoryType === 'GENERAL_QUIZ'"
-                  [class.bg-amber-500/10]="quiz.categoryType === 'LECTURE_QUIZ'"
-                  [class.text-amber-500]="quiz.categoryType === 'LECTURE_QUIZ'"
-                  [class.border-amber-500/20]="quiz.categoryType === 'LECTURE_QUIZ'"
-                  [class.bg-blue-500/10]="quiz.categoryType === 'HOMEWORK'"
-                  [class.text-blue-500]="quiz.categoryType === 'HOMEWORK'"
-                  [class.border-blue-500/20]="quiz.categoryType === 'HOMEWORK'"
-                  [class.bg-purple-500/10]="quiz.categoryType === 'COMPREHENSIVE_EXAM'"
-                  [class.text-purple-500]="quiz.categoryType === 'COMPREHENSIVE_EXAM'"
-                  [class.border-purple-500/20]="quiz.categoryType === 'COMPREHENSIVE_EXAM'"
+                  class="w-7 h-7 rounded-xl flex items-center justify-center shrink-0 border"
+                  [class.bg-amber-500/10]="group.accent === 'unit'"
+                  [class.text-amber-500]="group.accent === 'unit'"
+                  [class.border-amber-500/25]="group.accent === 'unit'"
+                  [class.bg-teal-500/10]="group.accent === 'general'"
+                  [class.text-teal-500]="group.accent === 'general'"
+                  [class.border-teal-500/25]="group.accent === 'general'"
+                  [class.bg-blue-500/10]="group.accent === 'homework'"
+                  [class.text-blue-500]="group.accent === 'homework'"
+                  [class.border-blue-500/25]="group.accent === 'homework'"
+                  [class.bg-purple-500/10]="group.accent === 'comprehensive'"
+                  [class.text-purple-500]="group.accent === 'comprehensive'"
+                  [class.border-purple-500/25]="group.accent === 'comprehensive'"
                 >
-                  {{ pickBilingual(quiz.categoryLabelAr, quiz.categoryLabelEn, 'Quiz') }}
+                  <app-icon
+                    [name]="group.isUnitGroup ? 'book-open' : group.accent === 'homework' ? 'edit' : group.accent === 'comprehensive' ? 'award' : 'target'"
+                    [size]="14"
+                  />
                 </span>
-                @if (pickBilingual(quiz.unitTitleAr, quiz.unitTitleEn, '') && pickBilingual(quiz.unitTitleAr, quiz.unitTitleEn, '') !== pickBilingual(quiz.categoryLabelAr, quiz.categoryLabelEn, 'Quiz')) {
-                  <span class="text-[10px] font-bold text-text-muted">
-                    • {{ pickBilingual(quiz.unitTitleAr, quiz.unitTitleEn, '') }}
+                <div class="min-w-0">
+                  <h4 class="text-xs sm:text-sm font-black text-text-primary leading-snug break-words">
+                    {{ pickBilingual(group.titleAr, group.titleEn, group.titleAr) }}
+                  </h4>
+                  @if (group.isUnitGroup) {
+                    <span class="text-[10px] font-bold text-text-muted">
+                      {{ langService.isArabic() ? 'كويزات وواجبات الوحدة' : 'Unit Quizzes & Homework' }}
+                    </span>
+                  }
+                </div>
+              </div>
+
+              <div class="flex items-center gap-2 shrink-0">
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-surface-card border border-surface-border text-text-secondary font-numeric">
+                  {{ langService.isArabic() ? (group.items.length + ' كويز') : (group.items.length + ' Quizzes') }}
+                </span>
+                @if (group.completedCount > 0) {
+                  <span class="hidden sm:inline-flex px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 font-numeric">
+                    {{ langService.isArabic() ? ('مكتمل ' + group.completedCount + '/' + group.items.length) : (group.completedCount + '/' + group.items.length + ' Done') }}
                   </span>
                 }
+                <app-icon
+                  [name]="isGroupCollapsed(group.key) ? 'chevron-down' : 'chevron-up'"
+                  [size]="14"
+                  className="text-text-muted"
+                />
               </div>
-              @if (quiz.isUrgent) {
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-500/10 text-rose-500 border border-rose-500/20">
-                  {{ langService.isArabic() ? 'مستعجل' : 'Urgent' }}
-                </span>
-              }
-            </div>
+            </button>
 
-            <h4 class="text-xs sm:text-sm font-bold text-text-primary mb-2">
-              {{ pickBilingual(quiz.titleAr, quiz.titleEn, pickBilingual(quiz.categoryLabelAr, quiz.categoryLabelEn, 'Assessment')) }}
-            </h4>
-
-            <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-numeric text-text-secondary">
-              <span>{{ langService.isArabic() ? (quiz.questionsCount + ' أسئلة • ' + quiz.totalPoints + ' درجة') : (quiz.questionsCount + ' Questions • ' + quiz.totalPoints + ' Pts') }}</span>
-              <span class="text-amber-600 dark:text-amber-400 font-bold">{{ pickBilingual(quiz.dueDateAr, quiz.dueDateEn, quiz.isCompleted ? 'Submitted' : 'Available') }}</span>
-            </div>
-            </div>
-
-            <div class="pt-1">
-            @if (quiz.isInProgress) {
-              <button
-                type="button"
-                (click)="onStartQuiz(quiz)"
-                data-testid="resume-quiz-btn"
-                class="w-full py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs shadow-sm transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <app-icon name="play-circle" [size]="14" />
-                <span>{{ langService.isArabic() ? 'استكمال الاختبار الآن' : 'Resume Assessment' }}</span>
-              </button>
-            } @else if (quiz.isCompleted) {
-              @if (quiz.canRetake) {
-                <div class="flex items-center gap-2">
-                  <a
-                    [routerLink]="quiz.feedbackUrl"
-                    class="flex-1 py-2 px-2.5 rounded-xl bg-surface-card hover:bg-surface-secondary text-text-primary border border-surface-border font-bold text-[11px] shadow-xs transition-all flex items-center justify-center gap-1 cursor-pointer truncate"
-                  >
-                    <app-icon name="check-circle" [size]="13" className="text-emerald-500 shrink-0" />
-                    <span class="truncate">
-                      @if (quiz.isResultLocked) {
-                        {{ langService.isArabic() ? 'النتيجة محجوبة حتى الإعلان' : 'Result Locked' }}
-                      } @else if (quiz.score !== null && quiz.score !== undefined && !quiz.isPending) {
-                        {{ langService.isArabic() ? ('النتيجة: ' + quiz.score + ' / ' + quiz.maxScore) : ('Score: ' + quiz.score + ' / ' + quiz.maxScore) }}
-                      } @else {
-                        {{ langService.isArabic() ? 'في انتظار التصحيح اليدوي' : 'Pending Manual Review' }}
+            @if (!isGroupCollapsed(group.key)) {
+              <div [class]="isDedicatedPage() ? 'p-3.5 sm:p-4 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5' : 'p-3 space-y-3'">
+                @for (quiz of group.items; track quiz.id) {
+                  <div class="p-4 sm:p-5 rounded-2xl border border-surface-border bg-surface-bg hover:border-amber-500/40 transition-all flex flex-col justify-between gap-3 min-w-0">
+                    <div class="min-w-0">
+                    <div class="flex items-center justify-between gap-2 mb-1.5 flex-wrap">
+                      <div class="flex items-center gap-1.5 flex-wrap">
+                        <span
+                          class="px-2 py-0.5 rounded-full text-[10px] font-black border"
+                          [class.bg-teal-500/10]="quiz.categoryType === 'GENERAL_QUIZ'"
+                          [class.text-teal-400]="quiz.categoryType === 'GENERAL_QUIZ'"
+                          [class.border-teal-500/20]="quiz.categoryType === 'GENERAL_QUIZ'"
+                          [class.bg-amber-500/10]="quiz.categoryType === 'LECTURE_QUIZ'"
+                          [class.text-amber-500]="quiz.categoryType === 'LECTURE_QUIZ'"
+                          [class.border-amber-500/20]="quiz.categoryType === 'LECTURE_QUIZ'"
+                          [class.bg-blue-500/10]="quiz.categoryType === 'HOMEWORK'"
+                          [class.text-blue-500]="quiz.categoryType === 'HOMEWORK'"
+                          [class.border-blue-500/20]="quiz.categoryType === 'HOMEWORK'"
+                          [class.bg-purple-500/10]="quiz.categoryType === 'COMPREHENSIVE_EXAM'"
+                          [class.text-purple-500]="quiz.categoryType === 'COMPREHENSIVE_EXAM'"
+                          [class.border-purple-500/20]="quiz.categoryType === 'COMPREHENSIVE_EXAM'"
+                        >
+                          {{ pickBilingual(quiz.categoryLabelAr, quiz.categoryLabelEn, 'Quiz') }}
+                        </span>
+                        @if (!group.isUnitGroup && pickBilingual(quiz.unitTitleAr, quiz.unitTitleEn, '') && pickBilingual(quiz.unitTitleAr, quiz.unitTitleEn, '') !== pickBilingual(quiz.categoryLabelAr, quiz.categoryLabelEn, 'Quiz')) {
+                          <span class="text-[10px] font-bold text-text-muted">
+                            • {{ pickBilingual(quiz.unitTitleAr, quiz.unitTitleEn, '') }}
+                          </span>
+                        }
+                      </div>
+                      @if (quiz.isUrgent) {
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-500/10 text-rose-500 border border-rose-500/20">
+                          {{ langService.isArabic() ? 'مستعجل' : 'Urgent' }}
+                        </span>
                       }
-                    </span>
-                  </a>
-                  <button
-                    type="button"
-                    (click)="onStartQuiz(quiz)"
-                    class="flex-1 py-2 px-2.5 rounded-xl btn-gold-metallic font-extrabold text-[11px] shadow-gold-glow transition-all flex items-center justify-center gap-1 cursor-pointer truncate"
-                  >
-                    <app-icon name="rotate-ccw" [size]="13" className="shrink-0" />
-                    <span class="truncate">{{ langService.isArabic() ? ('إعادة (' + ((quiz.completedAttemptsCount ?? 1) + 1) + ' من ' + (quiz.maxAttempts ?? 1) + ')') : ('Retake (' + ((quiz.completedAttemptsCount ?? 1) + 1) + '/' + (quiz.maxAttempts ?? 1) + ')') }}</span>
-                  </button>
-                </div>
-              } @else {
-                <a
-                  [routerLink]="quiz.feedbackUrl"
-                  class="w-full py-2.5 px-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 font-extrabold text-xs shadow-sm transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-                >
-                  <app-icon name="check-circle" [size]="14" />
-                  <span>
-                    @if (quiz.isResultLocked) {
-                      {{ langService.isArabic() ? 'تم التسليم — النتيجة محجوبة حتى الإعلان' : 'Submitted — Result Locked' }}
-                    } @else if (quiz.score !== null && quiz.score !== undefined && !quiz.isPending) {
-                      {{ langService.isArabic() ? ('تم التسليم (' + quiz.score + ' / ' + quiz.maxScore + ') — مراجعة') : ('Submitted (' + quiz.score + ' / ' + quiz.maxScore + ') — Review') }}
+                    </div>
+
+                    <h4 class="text-xs sm:text-sm font-bold text-text-primary mb-2">
+                      {{ pickBilingual(quiz.titleAr, quiz.titleEn, pickBilingual(quiz.categoryLabelAr, quiz.categoryLabelEn, 'Assessment')) }}
+                    </h4>
+
+                    <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-numeric text-text-secondary">
+                      <span>{{ langService.isArabic() ? (quiz.questionsCount + ' أسئلة • ' + quiz.totalPoints + ' درجة') : (quiz.questionsCount + ' Questions • ' + quiz.totalPoints + ' Pts') }}</span>
+                      <span class="text-amber-600 dark:text-amber-400 font-bold">{{ pickBilingual(quiz.dueDateAr, quiz.dueDateEn, quiz.isCompleted ? 'Submitted' : 'Available') }}</span>
+                    </div>
+                    </div>
+
+                    <div class="pt-1">
+                    @if (quiz.isInProgress) {
+                      <button
+                        type="button"
+                        (click)="onStartQuiz(quiz)"
+                        data-testid="resume-quiz-btn"
+                        class="w-full py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs shadow-sm transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <app-icon name="play-circle" [size]="14" />
+                        <span>{{ langService.isArabic() ? 'استكمال الاختبار الآن' : 'Resume Assessment' }}</span>
+                      </button>
+                    } @else if (quiz.isCompleted) {
+                      @if (quiz.canRetake) {
+                        <div class="flex items-center gap-2">
+                          <a
+                            [routerLink]="quiz.feedbackUrl"
+                            class="flex-1 py-2 px-2.5 rounded-xl bg-surface-card hover:bg-surface-secondary text-text-primary border border-surface-border font-bold text-[11px] shadow-xs transition-all flex items-center justify-center gap-1 cursor-pointer truncate"
+                          >
+                            <app-icon name="check-circle" [size]="13" className="text-emerald-500 shrink-0" />
+                            <span class="truncate">
+                              @if (quiz.isResultLocked) {
+                                {{ langService.isArabic() ? 'النتيجة محجوبة حتى الإعلان' : 'Result Locked' }}
+                              } @else if (quiz.score !== null && quiz.score !== undefined && !quiz.isPending) {
+                                {{ langService.isArabic() ? ('النتيجة: ' + quiz.score + ' / ' + quiz.maxScore) : ('Score: ' + quiz.score + ' / ' + quiz.maxScore) }}
+                              } @else {
+                                {{ langService.isArabic() ? 'في انتظار التصحيح اليدوي' : 'Pending Manual Review' }}
+                              }
+                            </span>
+                          </a>
+                          <button
+                            type="button"
+                            (click)="onStartQuiz(quiz)"
+                            class="flex-1 py-2 px-2.5 rounded-xl btn-gold-metallic font-extrabold text-[11px] shadow-gold-glow transition-all flex items-center justify-center gap-1 cursor-pointer truncate"
+                          >
+                            <app-icon name="rotate-ccw" [size]="13" className="shrink-0" />
+                            <span class="truncate">{{ langService.isArabic() ? ('إعادة (' + ((quiz.completedAttemptsCount ?? 1) + 1) + ' من ' + (quiz.maxAttempts ?? 1) + ')') : ('Retake (' + ((quiz.completedAttemptsCount ?? 1) + 1) + '/' + (quiz.maxAttempts ?? 1) + ')') }}</span>
+                          </button>
+                        </div>
+                      } @else {
+                        <a
+                          [routerLink]="quiz.feedbackUrl"
+                          class="w-full py-2.5 px-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 font-extrabold text-xs shadow-sm transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                        >
+                          <app-icon name="check-circle" [size]="14" />
+                          <span>
+                            @if (quiz.isResultLocked) {
+                              {{ langService.isArabic() ? 'تم التسليم — النتيجة محجوبة حتى الإعلان' : 'Submitted — Result Locked' }}
+                            } @else if (quiz.score !== null && quiz.score !== undefined && !quiz.isPending) {
+                              {{ langService.isArabic() ? ('تم التسليم (' + quiz.score + ' / ' + quiz.maxScore + ') — مراجعة') : ('Submitted (' + quiz.score + ' / ' + quiz.maxScore + ') — Review') }}
+                            } @else {
+                              {{ langService.isArabic() ? 'تم التسليم (في انتظار التصحيح اليدوي) — مراجعة' : 'Submitted (Pending Manual Review) — Review' }}
+                            }
+                          </span>
+                        </a>
+                      }
+                    } @else if (!isSubmissionsSynced()) {
+                      <div class="w-full py-2.5 px-3 rounded-xl bg-surface-border/40 text-text-muted font-bold text-xs flex items-center justify-center gap-1.5 cursor-wait select-none">
+                        <app-icon name="loader" [size]="14" className="animate-spin" />
+                        <span>{{ langService.isArabic() ? 'جاري التحقق من الحالة...' : 'Checking status...' }}</span>
+                      </div>
+                    } @else if (quiz.canStart !== false) {
+                      <button
+                        type="button"
+                        (click)="onStartQuiz(quiz)"
+                        class="w-full py-2.5 px-3 rounded-xl btn-gold-metallic font-extrabold text-xs shadow-gold-glow transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <app-icon name="award" [size]="14" />
+                        <span>{{ langService.isArabic() ? ('بدء الكويز (+' + quiz.xpReward + ' نقطة)') : ('Start Quiz (+' + quiz.xpReward + ' XP)') }}</span>
+                      </button>
                     } @else {
-                      {{ langService.isArabic() ? 'تم التسليم (في انتظار التصحيح اليدوي) — مراجعة' : 'Submitted (Pending Manual Review) — Review' }}
+                      <div class="w-full py-2 px-3 rounded-xl bg-surface-border/50 text-text-muted font-bold text-xs flex items-center justify-center gap-1.5 cursor-not-allowed select-none">
+                        <app-icon name="clock" [size]="14" />
+                        <span>{{ pickBilingual(quiz.statusNote, quiz.statusNoteEn, 'Not available currently') || (langService.isArabic() ? 'غير متاح حالياً' : 'Not available currently') }}</span>
+                      </div>
                     }
-                  </span>
-                </a>
-              }
-            } @else if (!isSubmissionsSynced()) {
-              <div class="w-full py-2.5 px-3 rounded-xl bg-surface-border/40 text-text-muted font-bold text-xs flex items-center justify-center gap-1.5 cursor-wait select-none">
-                <app-icon name="loader" [size]="14" className="animate-spin" />
-                <span>{{ langService.isArabic() ? 'جاري التحقق من الحالة...' : 'Checking status...' }}</span>
-              </div>
-            } @else if (quiz.canStart !== false) {
-              <button
-                type="button"
-                (click)="onStartQuiz(quiz)"
-                class="w-full py-2.5 px-3 rounded-xl btn-gold-metallic font-extrabold text-xs shadow-gold-glow transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <app-icon name="award" [size]="14" />
-                <span>{{ langService.isArabic() ? ('بدء الكويز (+' + quiz.xpReward + ' نقطة)') : ('Start Quiz (+' + quiz.xpReward + ' XP)') }}</span>
-              </button>
-            } @else {
-              <div class="w-full py-2 px-3 rounded-xl bg-surface-border/50 text-text-muted font-bold text-xs flex items-center justify-center gap-1.5 cursor-not-allowed select-none">
-                <app-icon name="clock" [size]="14" />
-                <span>{{ pickBilingual(quiz.statusNote, quiz.statusNoteEn, 'Not available currently') || (langService.isArabic() ? 'غير متاح حالياً' : 'Not available currently') }}</span>
+                    </div>
+                  </div>
+                }
               </div>
             }
-            </div>
           </div>
         } @empty {
-          <div class="col-span-full p-8 rounded-2xl border border-surface-border bg-surface-bg text-center">
+          <div class="p-8 rounded-2xl border border-surface-border bg-surface-bg text-center">
             <app-icon name="check-circle" [size]="28" className="text-emerald-500 mx-auto mb-2" />
             <h4 class="text-xs sm:text-sm font-bold text-text-primary mb-1">{{ langService.isArabic() ? 'لا توجد كويزات هنا' : 'No quizzes here' }}</h4>
             <p class="text-[11px] text-text-secondary">{{ langService.isArabic() ? 'راجع باقي التصنيفات.' : 'Check other categories.' }}</p>

@@ -319,7 +319,7 @@ export class AssessmentStudioComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.uiLayoutService.suppressFooter(true);
-    const saved = this.reloadState.readReloadViewState<{
+    type StudioSavedView = {
       visibleCount?: number;
       createModalOpen?: boolean;
       editor?: {
@@ -329,7 +329,9 @@ export class AssessmentStudioComponent implements OnInit, OnDestroy {
         editingQuestionId: string | null;
         isQuestionDrawerOpen: boolean;
       } | null;
-    }>('admin_assessment_studio');
+    };
+    const saved = this.reloadState.readReloadViewState<StudioSavedView>('admin_assessment_studio');
+    const sessionSaved = this.reloadState.readSessionViewState<StudioSavedView>('admin_assessment_studio');
 
     this.catalogStore.initCatalog();
     this.topicsService.loadTopics();
@@ -351,6 +353,8 @@ export class AssessmentStudioComponent implements OnInit, OnDestroy {
       } else if (saved.editor?.assessmentId) {
         this.pendingReloadEditor = saved.editor;
       }
+    } else if (sessionSaved?.editor?.assessmentId) {
+      this.pendingReloadEditor = sessionSaved.editor;
     }
     this.hasAppliedInitialReloadState = true;
   }

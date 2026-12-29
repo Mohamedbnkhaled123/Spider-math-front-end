@@ -39,8 +39,11 @@ export function applySettingsToAssessment(
   asm: AssessmentItem,
   next: AssessmentSettingsFormValue
 ): AssessmentItem {
+  const nextAssessmentType = next.assessmentType || asm.assessmentType || 'QUIZ';
   return {
     ...asm,
+    assessmentType: nextAssessmentType,
+    type: nextAssessmentType,
     titleAr: next.titleAr,
     titleEn: next.titleEn,
     curriculum: next.curriculum,
@@ -59,8 +62,8 @@ export function applySettingsToAssessment(
     calculatorType: next.calculatorType,
     referenceSheetUrl: next.referenceSheetUrl,
     isPlacementTest: next.isPlacementTest,
-    isFree: next.assessmentType === 'HOMEWORK' ? false : !!next.isFree,
-    requiresTeacherReview: next.requiresTeacherReview,
+    isFree: nextAssessmentType === 'HOMEWORK' ? false : !!next.isFree,
+    requiresTeacherReview: nextAssessmentType === 'HOMEWORK' ? true : next.requiresTeacherReview,
     requiresPassToUnlockNext: next.requiresPassToUnlockNext !== false,
     delayedAnswerReveal: !!next.delayedAnswerReveal,
     answersRevealedManually: next.answersRevealedManually ?? asm.answersRevealedManually ?? false,

@@ -396,4 +396,45 @@ describe('SubmissionAnswersInspectorModalComponent', () => {
     expect(el.querySelectorAll('[data-testid="question-review-card"]').length).toBe(1);
     expect(el.textContent).toContain('سؤال اختر خاطئ');
   });
+
+  it('renders student solution image as a non-blocking draggable floating window without a dimmed overlay', () => {
+    fixture.componentRef.setInput('previewImageUrl', 'https://cdn.example.com/solution-1.webp');
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const win = el.querySelector('[data-testid="inspector-floating-image-window"]') as HTMLElement;
+    const handle = el.querySelector('[data-testid="inspector-floating-drag-handle"]') as HTMLElement;
+    const closeBtn = el.querySelector('[data-testid="inspector-floating-close-btn"]') as HTMLButtonElement;
+
+    expect(win).toBeTruthy();
+    expect(handle).toBeTruthy();
+    expect(closeBtn).toBeTruthy();
+    expect(win.getAttribute('aria-modal')).toBe('false');
+    expect(win.classList.contains('inset-0')).toBeFalse();
+    expect(win.classList.contains('bg-black/70')).toBeFalse();
+
+    // Drag the floating window
+    handle.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 1, button: 0, pointerType: 'mouse', clientX: 200, clientY: 100 }));
+    handle.dispatchEvent(new PointerEvent('pointermove', { pointerId: 1, pointerType: 'mouse', clientX: 80, clientY: 160 }));
+    handle.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1, pointerType: 'mouse', clientX: 80, clientY: 160 }));
+    fixture.detectChanges();
+
+    expect(component.previewDragX()).toBe(-120);
+    expect(component.previewDragY()).toBe(60);
+    expect(win.style.transform).toBe('translate3d(-120px, 60px, 0px)');
+
+    // Clicking a button inside the handle must NOT start dragging
+    let closedCount = 0;
+    component.previewCloseRequested.subscribe(() => closedCount++);
+    closeBtn.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 2, button: 0, pointerType: 'mouse', clientX: 50, clientY: 50, bubbles: true }));
+    expect(component.isDraggingPreview()).toBeFalse();
+    closeBtn.click();
+    expect(closedCount).toBe(1);
+
+    // Switching to another solution image resets the drag offset
+    fixture.componentRef.setInput('previewImageUrl', 'https://cdn.example.com/solution-2.webp');
+    fixture.detectChanges();
+    expect(component.previewDragX()).toBe(0);
+    expect(component.previewDragY()).toBe(0);
+  });
 });

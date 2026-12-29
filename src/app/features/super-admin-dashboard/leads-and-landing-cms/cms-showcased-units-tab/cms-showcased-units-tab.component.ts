@@ -59,14 +59,12 @@ export class CmsShowcasedUnitsTabComponent {
     const current = new Set(this.selectedUnitIds());
     this.filteredUnits().forEach((u) => current.add(u._id));
     this.selectedUnitIdsChange.emit(Array.from(current));
-    this.toastTriggered.emit({ text: 'تم تحديد كل وحدات المنهج.', type: 'success' });
   }
 
   deselectAllForCurriculum(): void {
     const idsToRemove = new Set(this.filteredUnits().map((u) => u._id));
     const updated = this.selectedUnitIds().filter((id) => !idsToRemove.has(id));
     this.selectedUnitIdsChange.emit(updated);
-    this.toastTriggered.emit({ text: 'تم إلغاء تحديد وحدات المنهج.', type: 'warning' });
   }
 
   getCurriculumSelectedCount(curriculumCode: string): number {

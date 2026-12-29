@@ -80,7 +80,12 @@ export class CurriculumSelectorCardsComponent implements OnInit, AfterViewInit, 
   readonly currentCurriculumHasTerms = computed<boolean>(() => curriculumHasTerms(this.selectedCurriculumCode()));
   readonly dynamicTree = signal<ICurriculumTreeItem[]>([]);
   readonly isLoading = signal<boolean>(true);
-  readonly publishedUnits = signal<any[]>([]);
+  private readonly rawPublishedUnits = signal<any[]>([]);
+  readonly publishedUnits = computed(() => {
+    const units = this.rawPublishedUnits();
+    const allowedIds = this.landingUnitIds();
+    return allowedIds && allowedIds.length > 0 ? units.filter((u) => allowedIds.includes(u._id || u.id)) : units;
+  });
   readonly isLoadingUnits = signal<boolean>(false);
 
   readonly selectedUnitForPreview = signal<any | null>(null);
@@ -374,13 +379,12 @@ export class CurriculumSelectorCardsComponent implements OnInit, AfterViewInit, 
     this.unitsSelectionSub = this.discoveryService.getUnitsCatalog(this.selectedCurriculumCode(), this.selectedGradeCode(), term).subscribe({
       next: (units) => {
         if (generation !== this.unitsLoadGeneration) return;
-        const allowedIds = this.landingUnitIds();
-        this.publishedUnits.set(allowedIds && allowedIds.length > 0 ? (units || []).filter((u) => allowedIds.includes(u._id)) : units || []);
+        this.rawPublishedUnits.set(units || []);
         this.isLoadingUnits.set(false);
       },
       error: () => {
         if (generation !== this.unitsLoadGeneration) return;
-        this.publishedUnits.set([]);
+        this.rawPublishedUnits.set([]);
         this.isLoadingUnits.set(false);
       }
     });

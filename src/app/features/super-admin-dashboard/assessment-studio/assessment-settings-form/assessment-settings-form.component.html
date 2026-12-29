@@ -3,7 +3,11 @@
   @if (showTypeSelector()) {
     <div>
       <label class="font-bold text-text-primary block mb-1.5">
-        {{ langService.isArabic() ? 'نوع التقييم المطلوب إنشاؤه:' : 'Select Assessment Type to Create:' }}
+        {{
+          mode() === 'edit'
+            ? (langService.isArabic() ? 'نوع التقييم:' : 'Assessment Type:')
+            : (langService.isArabic() ? 'نوع التقييم المطلوب إنشاؤه:' : 'Select Assessment Type to Create:')
+        }}
       </label>
       <div class="grid grid-cols-3 gap-2">
         <button

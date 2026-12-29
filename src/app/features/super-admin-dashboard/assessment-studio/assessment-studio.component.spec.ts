@@ -9,6 +9,7 @@ import { AssessmentDraftService } from '../../../core/offline-db/assessment-draf
 import { AssessmentDraft } from '../../../core/offline-db/assessment-draft.models';
 import { AiExtractionSessionService } from '../../../core/offline-db/ai-extraction-session.service';
 import { SwrCacheService } from '../../../core/services/swr-cache.service';
+import { UiReloadStateService } from '../../../core/services/ui-reload-state.service';
 
 describe('AssessmentStudioComponent', () => {
   let component: AssessmentStudioComponent;
@@ -2043,6 +2044,81 @@ describe('AssessmentStudioComponent', () => {
       expect(badges.some((t) => t === 'بنموذج إجابة')).toBeTrue();
       expect(badges.some((t) => t === 'نموذج إجابة جزئي (1/2)')).toBeTrue();
       expect(badges.some((t) => t === 'بدون نموذج إجابة')).toBeTrue();
+    });
+
+    it('should allow switching assessmentType in Edit Mode and send assessment_type in PATCH/PUT payload', () => {
+      const studioService = TestBed.inject(AssessmentStudioService);
+      const editableAsm: AssessmentItem = {
+        ...sampleAssessment,
+        id: 'asm_type_switch_1',
+        assessmentType: 'HOMEWORK',
+        type: 'HOMEWORK',
+        isFree: false,
+        requiresTeacherReview: true
+      };
+      component.assessmentsList.set([editableAsm]);
+      component.openEditor(editableAsm, 'SETTINGS');
+      fixture.detectChanges();
+
+      const editorModalDe = fixture.debugElement.query(
+        (de) => de.componentInstance && typeof de.componentInstance.onAssessmentTypeChange === 'function'
+      );
+      expect(editorModalDe).toBeTruthy();
+
+      editorModalDe.componentInstance.onAssessmentTypeChange('COMPREHENSIVE_EXAM');
+      fixture.detectChanges();
+
+      const updated = component.activeAssessment();
+      expect(updated?.assessmentType).toBe('COMPREHENSIVE_EXAM');
+      expect(updated?.type).toBe('COMPREHENSIVE_EXAM');
+
+      const payload = studioService.buildUpdatePayload(updated!, true, false);
+      expect(payload['assessment_type']).toBe('COMPREHENSIVE_EXAM');
+
+      editorModalDe.componentInstance.onAssessmentTypeChange('HOMEWORK');
+      fixture.detectChanges();
+      const hwUpdated = component.activeAssessment();
+      expect(hwUpdated?.assessmentType).toBe('HOMEWORK');
+      expect(hwUpdated?.isFree).toBeFalse();
+      expect(hwUpdated?.requiresTeacherReview).toBeTrue();
+    });
+
+    it('should recover open editor modal from sessionStorage even when browser reload flag is false', () => {
+      const reloadState = TestBed.inject(UiReloadStateService);
+      const targetAsm: AssessmentItem = {
+        ...sampleAssessment,
+        id: 'asm_session_recover_1',
+        titleAr: 'اختبار استعادة الجلسة'
+      };
+      reloadState.saveViewState('admin_assessment_studio', {
+        visibleCount: 8,
+        createModalOpen: false,
+        editor: {
+          assessmentId: targetAsm.id,
+          tab: 'QUESTIONS',
+          moduleFilterTab: 'ALL',
+          editingQuestionId: null,
+          isQuestionDrawerOpen: false
+        }
+      });
+      reloadState.markSpaNavigation();
+      expect(reloadState.isReloadSession()).toBeFalse();
+
+      const freshFixture = TestBed.createComponent(AssessmentStudioComponent);
+      const freshCmp = freshFixture.componentInstance;
+      freshFixture.detectChanges();
+      freshCmp.assessmentsList.set([targetAsm]);
+      freshFixture.detectChanges();
+
+      expect(freshCmp.isEditorOpen()).toBeTrue();
+      expect(freshCmp.activeAssessment()?.id).toBe(targetAsm.id);
+      expect(freshCmp.editorActiveTab()).toBe('QUESTIONS');
+
+      freshCmp.closeEditor();
+      freshFixture.detectChanges();
+      const afterClose = reloadState.readSessionViewState<{ editor?: unknown }>('admin_assessment_studio');
+      expect(afterClose?.editor ?? null).toBeNull();
+      freshFixture.destroy();
     });
   });
 });

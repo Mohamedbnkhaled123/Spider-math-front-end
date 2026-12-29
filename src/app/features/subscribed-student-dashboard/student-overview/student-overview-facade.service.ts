@@ -404,7 +404,7 @@ export class StudentOverviewFacadeService implements OnDestroy {
     }
 
     const fetcher$ = this.http
-      .get<{ success: boolean; serverNow?: string; data: any }>(`/api/v1/assessments?curriculum=${curr}&gradeLevel=${grade}${termQuery}&limit=30`)
+      .get<{ success: boolean; serverNow?: string; data: any }>(`/api/v1/assessments?curriculum=${curr}&gradeLevel=${grade}${termQuery}&limit=100`)
       .pipe(
         map((res) => {
           const offset = computeServerClockOffsetMs(res?.serverNow);

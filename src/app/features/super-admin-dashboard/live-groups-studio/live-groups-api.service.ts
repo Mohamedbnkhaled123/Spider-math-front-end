@@ -108,4 +108,16 @@ export class LiveGroupsApiService {
       )
       .pipe(map((res) => res.data));
   }
+
+  deleteSessionAttendance(
+    groupId: string,
+    dateKey: string
+  ): Observable<{ deleted: boolean; sessionDateKey: string }> {
+    return this.http
+      .delete<{ success: boolean; data: { deleted: boolean; sessionDateKey: string } }>(
+        `${this.baseUrl}/${groupId}/attendance`,
+        { params: { date: dateKey } }
+      )
+      .pipe(map((res) => res.data));
+  }
 }

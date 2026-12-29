@@ -443,12 +443,11 @@ export class AssessmentStudioService {
       academic_term: asm.term,
       unit_package_id: asm.unitId && /^[0-9a-fA-F]{24}$/.test(asm.unitId) ? asm.unitId : null,
       lecture_id: asm.lectureId && /^[0-9a-fA-F]{24}$/.test(asm.lectureId) ? asm.lectureId : null,
+      assessment_type: asm.assessmentType || 'QUIZ',
       calculator_mode: asm.calculatorType,
       graph_calculator: asm.calculatorType,
       reference_sheet_url: asm.referenceSheetUrl || null,
-      ...(asm.extractionSource
-        ? { extraction_source: toBackendExtractionSourcePayload(asm.extractionSource) }
-        : {}),
+      ...(asm.extractionSource ? { extraction_source: toBackendExtractionSourcePayload(asm.extractionSource) } : {}),
       duration_minutes: duration,
       time_limit_minutes: duration,
       is_multi_module: isMultiMod,
@@ -459,13 +458,8 @@ export class AssessmentStudioService {
       available_from: fromIso,
       available_until: untilIso,
       is_placement_test: !!asm.isPlacementTest,
-      is_free:
-        asm.assessmentType === 'HOMEWORK' || asm.type === 'HOMEWORK' ? false : !!asm.isFree,
-      requires_teacher_review: asm.questions.some(
-        (q) => q.type === 'ESSAY' || (q.type as string) === 'ESSAY_PHOTO'
-      )
-        ? true
-        : !!asm.requiresTeacherReview,
+      is_free: asm.assessmentType === 'HOMEWORK' || asm.type === 'HOMEWORK' ? false : !!asm.isFree,
+      requires_teacher_review: asm.assessmentType === 'HOMEWORK' || asm.questions.some((q) => q.type === 'ESSAY' || (q.type as string) === 'ESSAY_PHOTO') ? true : !!asm.requiresTeacherReview,
       requires_pass_to_unlock_next: asm.requiresPassToUnlockNext !== false,
       delayed_answer_reveal: !!asm.delayedAnswerReveal,
       answers_revealed_manually: !!asm.answersRevealedManually,

@@ -529,14 +529,17 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
   discardDraft = (draftId: string) => this.creatorStore.discardDraft(draftId);
 
   // Assessment Editor Store Facade
-  openAssessmentEditor(asm: AssessmentAdminItem): void {
+  openAssessmentEditor(
+    asm: AssessmentAdminItem,
+    initialTab: 'SETTINGS' | 'QUESTIONS' = 'QUESTIONS'
+  ): void {
     this.editorStore.openEditor(
       toAssessmentItem(asm, {
         curriculum: this.selectedCurriculum(),
         gradeLevel: this.selectedGrade(),
         term: this.selectedTerm()
       }),
-      'QUESTIONS',
+      initialTab,
       this.selectedGulfCountry(),
       this.selectedIntlDivision()
     );

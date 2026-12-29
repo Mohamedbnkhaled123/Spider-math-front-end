@@ -31,11 +31,25 @@
         />
       </div>
 
-      <div class="flex items-center justify-end gap-2">
+      <div class="flex flex-wrap items-center justify-end gap-2">
+        @if (isAlreadySaved()) {
+          <button
+            type="button"
+            data-testid="delete-attendance-btn"
+            (click)="deleteAttendance()"
+            [disabled]="isSaving() || isDeleting()"
+            class="px-3 py-2.5 rounded-xl border border-rose-500/35 bg-rose-500/10 hover:bg-rose-500/20 text-xs font-bold text-rose-600 dark:text-rose-400 flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
+            [title]="langService.isArabic() ? 'حذف حضور هذا اليوم بالكامل' : 'Delete attendance for this date'"
+          >
+            <app-icon [name]="isDeleting() ? 'loader' : 'trash'" [size]="14" [className]="isDeleting() ? 'animate-spin' : ''" />
+            <span>{{ isDeleting() ? (langService.isArabic() ? 'جاري الحذف...' : 'Deleting...') : (langService.isArabic() ? 'حذف اليوم' : 'Delete Day') }}</span>
+          </button>
+        }
+
         <button
           type="button"
           (click)="markAllPresent()"
-          [disabled]="entries().length === 0 || isSaving()"
+          [disabled]="entries().length === 0 || isSaving() || isDeleting()"
           class="px-3.5 py-2.5 rounded-xl border border-surface-border bg-surface-bg hover:border-emerald-500/50 text-xs font-bold text-text-primary cursor-pointer disabled:opacity-50"
         >
           {{ langService.isArabic() ? 'الكل حاضر' : 'All Present' }}
@@ -45,7 +59,7 @@
           type="button"
           data-testid="save-attendance-btn"
           (click)="saveAttendance()"
-          [disabled]="entries().length === 0 || isSaving()"
+          [disabled]="entries().length === 0 || isSaving() || isDeleting()"
           class="btn-gold-metallic px-5 py-2.5 rounded-xl text-slate-950 text-xs sm:text-sm font-black flex items-center gap-2 cursor-pointer disabled:opacity-50"
         >
           <app-icon [name]="isSaving() ? 'loader' : 'check'" [size]="15" [className]="isSaving() ? 'animate-spin' : ''" />

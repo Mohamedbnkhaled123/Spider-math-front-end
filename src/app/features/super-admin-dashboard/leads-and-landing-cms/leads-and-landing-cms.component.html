@@ -191,7 +191,7 @@
         [locale]="'AR'"
         [newQualification]="newQualAr()"
         (newQualificationChange)="newQualAr.set($event)"
-        (cmsChanged)="editableCms.set($event)"
+        (cmsChanged)="onLocalCmsChange($event)"
         (toggleAnnouncementRequested)="toggleAnnouncementActive()"
         (qualificationAdded)="addQualificationAr()"
         (qualificationRemoved)="removeQualificationAr($event)"
@@ -205,7 +205,7 @@
         [locale]="'EN'"
         [newQualification]="newQualEn()"
         (newQualificationChange)="newQualEn.set($event)"
-        (cmsChanged)="editableCms.set($event)"
+        (cmsChanged)="onLocalCmsChange($event)"
         (toggleAnnouncementRequested)="toggleAnnouncementActive()"
         (qualificationAdded)="addQualificationEn()"
         (qualificationRemoved)="removeQualificationEn($event)"
@@ -404,7 +404,7 @@
     @if (activeCmsTab() === 'HONOR_BOARD') {
       <app-cms-honor-board-tab
         [cms]="editableCms()"
-        (cmsChanged)="editableCms.set($event)"
+        (cmsChanged)="onLocalCmsChange($event)"
         (toastTriggered)="toastTriggered.emit($event)"
       />
     }
@@ -413,7 +413,7 @@
     @if (activeCmsTab() === 'ANALYTICS_SOCIAL') {
       <app-cms-analytics-social-tab
         [cms]="editableCms()"
-        (cmsChanged)="editableCms.set($event)"
+        (cmsChanged)="onLocalCmsChange($event)"
       />
     }
 

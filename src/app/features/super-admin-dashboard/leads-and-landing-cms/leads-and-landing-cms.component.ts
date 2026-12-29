@@ -84,6 +84,9 @@ export class LeadsAndLandingCmsComponent implements OnInit {
 
   // Local Editable Copy of CMS Config
   readonly editableCms = signal<CmsConfigAdminItem>(createDefaultEditableCms());
+  readonly isAutoSavingToggle = signal<boolean>(false);
+  private hasPendingLocalEdits = false;
+  private lastSyncedConfigSnapshot = '';
 
   // Dynamic Qualification Inputs
   readonly newQualAr = signal<string>('');
@@ -102,9 +105,12 @@ export class LeadsAndLandingCmsComponent implements OnInit {
   constructor() {
     effect(() => {
       const config = this.cmsConfig();
-      if (config) {
-        this.editableCms.set(JSON.parse(JSON.stringify(config)));
-      }
+      if (!config) return;
+      const serialized = JSON.stringify(config);
+      if (serialized === this.lastSyncedConfigSnapshot) return;
+      if (this.hasPendingLocalEdits) return;
+      this.lastSyncedConfigSnapshot = serialized;
+      this.editableCms.set(JSON.parse(serialized));
     });
   }
 
@@ -174,14 +180,31 @@ export class LeadsAndLandingCmsComponent implements OnInit {
     }));
   }
 
+  onLocalCmsChange(updated: CmsConfigAdminItem): void {
+    this.hasPendingLocalEdits = true;
+    this.editableCms.set(updated);
+  }
+
   toggleAnnouncementActive(): void {
-    this.editableCms.update((cfg) => ({
-      ...cfg,
-      isAnnouncementActive: !cfg.isAnnouncementActive
-    }));
+    const previous = this.editableCms();
+    const nextActive = !previous.isAnnouncementActive;
+    const updated: CmsConfigAdminItem = { ...previous, isAnnouncementActive: nextActive };
+    this.editableCms.set(updated);
+    this.persistQuickToggle(
+      {
+        isAnnouncementActive: nextActive,
+        is_announcement_active: nextActive,
+        announcementBannerText: updated.announcementBannerText,
+        announcementBannerTextEn: updated.announcementBannerTextEn
+      },
+      updated,
+      previous,
+      nextActive ? 'تم تفعيل شريط الإعلانات ونشره فورياً' : 'تم إخفاء شريط الإعلانات وحفظ التغيير'
+    );
   }
 
   setAcademicTerm(term: 'TERM_1' | 'TERM_2'): void {
+    this.hasPendingLocalEdits = true;
     this.editableCms.update((cfg) => ({
       ...cfg,
       activeAcademicTerm: term
@@ -189,16 +212,52 @@ export class LeadsAndLandingCmsComponent implements OnInit {
   }
 
   onShowcasedUnitsChanged(unitIds: string[]): void {
-    this.editableCms.update((cfg) => ({
-      ...cfg,
-      landingUnitIds: unitIds
-    }));
+    const previous = this.editableCms();
+    const normalizedIds = Array.from(new Set((unitIds || []).filter((id) => Boolean(id))));
+    const updated: CmsConfigAdminItem = { ...previous, landingUnitIds: normalizedIds };
+    this.editableCms.set(updated);
+    this.persistQuickToggle(
+      { landingUnitIds: normalizedIds, landing_unit_ids: normalizedIds },
+      updated,
+      previous,
+      normalizedIds.length > 0
+        ? `تم حفظ الوحدات المعروضة (${normalizedIds.length}) ونشرها فورياً`
+        : 'تم تحديث الوحدات المعروضة (سيتم عرض كل الوحدات المنشورة)'
+    );
+  }
+
+  private persistQuickToggle(
+    patchPayload: Record<string, unknown>,
+    updatedSnapshot: CmsConfigAdminItem,
+    previousSnapshot: CmsConfigAdminItem,
+    successMessage: string
+  ): void {
+    this.isAutoSavingToggle.set(true);
+    this.adminCmsApi.saveCmsConfig(patchPayload).subscribe({
+      next: () => {
+        this.isAutoSavingToggle.set(false);
+        this.discoveryService.invalidateLandingCache();
+        this.lastSyncedConfigSnapshot = JSON.stringify(updatedSnapshot);
+        this.cmsConfigSaved.emit(updatedSnapshot);
+        this.toastTriggered.emit({ text: successMessage, type: 'success' });
+      },
+      error: (err) => {
+        this.isAutoSavingToggle.set(false);
+        this.editableCms.set(previousSnapshot);
+        this.toastTriggered.emit({
+          text: err?.error?.message || 'تعذر حفظ التغيير. تحقق من الاتصال وأعد المحاولة.',
+          type: 'error'
+        });
+      }
+    });
   }
 
   saveCms(): void {
     const payload = this.editableCms();
     this.adminCmsApi.saveCmsConfig(payload).subscribe({
       next: () => {
+        this.hasPendingLocalEdits = false;
+        this.lastSyncedConfigSnapshot = JSON.stringify(payload);
         this.discoveryService.invalidateLandingCache();
         this.cmsConfigSaved.emit(payload);
         this.toastTriggered.emit({

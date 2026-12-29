@@ -226,8 +226,8 @@ function mapDueQuizItem(
     categoryType = 'COMPREHENSIVE_EXAM';
     categoryLabelAr = 'امتحان شامل';
     categoryLabelEn = 'Comprehensive Exam';
-    unitTitleAr = 'امتحان شامل للمرحلة';
-    unitTitleEn = 'Comprehensive Exam';
+    unitTitleAr = asm.unit_package_id?.title_ar || asm.unit_package_id?.title_en || 'امتحان شامل للمرحلة';
+    unitTitleEn = cleanEnglishText(asm.unit_package_id?.title_en, asm.unit_package_id?.title_ar, 'Comprehensive Exam');
   } else if (asm.assessment_type === 'HOMEWORK' || asm.category === 'HOMEWORK') {
     categoryType = 'HOMEWORK';
     categoryLabelAr = 'واجب منزلي';
@@ -246,11 +246,22 @@ function mapDueQuizItem(
   const lectureId = rawLectureId ? String(rawLectureId) : undefined;
   const rawUnitId = asm.unit_package_id?._id || asm.unit_package_id || asm.unitId;
   const unitId = rawUnitId ? String(rawUnitId) : undefined;
+  const unitOrder =
+    typeof asm.unit_package_id?.order_index === 'number'
+      ? asm.unit_package_id.order_index
+      : undefined;
+  const orderIndex =
+    typeof asm.order_index === 'number' ? asm.order_index : undefined;
+  const parsedCreatedAt = asm.createdAt ? new Date(asm.createdAt).getTime() : NaN;
+  const createdAtMs = Number.isFinite(parsedCreatedAt) ? parsedCreatedAt : undefined;
 
   return {
     id: asm._id,
     lectureId,
     unitId,
+    unitOrder,
+    orderIndex,
+    createdAtMs,
     titleAr: asm.title_ar,
     titleEn: cleanEnglishText(asm.title_en, asm.title_ar, categoryLabelEn),
     unitTitleAr,

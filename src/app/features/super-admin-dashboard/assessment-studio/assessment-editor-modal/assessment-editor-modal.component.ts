@@ -150,6 +150,19 @@ export class AssessmentEditorModalComponent {
     return curriculumHasTerms(curr);
   }
 
+  onAssessmentTypeChange(nextType: 'QUIZ' | 'HOMEWORK' | 'COMPREHENSIVE_EXAM'): void {
+    const asm = this.store.activeAssessment();
+    if (!asm || asm.assessmentType === nextType) return;
+    this.store.activeAssessment.set({
+      ...asm,
+      assessmentType: nextType,
+      type: nextType,
+      isFree: nextType === 'HOMEWORK' ? false : asm.isFree,
+      requiresTeacherReview: nextType === 'HOMEWORK' ? true : asm.requiresTeacherReview
+    });
+    this.store.triggerDraftAutoSave(true);
+  }
+
   onCurriculumChange(curr: CurriculumCode): void {
     const asm = this.store.activeAssessment();
     if (!asm || asm.submissionsCount > 0) return;

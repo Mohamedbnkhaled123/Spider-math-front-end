@@ -527,47 +527,89 @@
   </div>
 }
 
-<!-- MODAL: Fullscreen Student Solution Image Lightbox Preview -->
+<!-- Floating Non-Blocking Draggable Student Solution Image Viewer (no dimmed overlay behind it) -->
 @if (previewImageUrl(); as previewUrl) {
   <div
-    (click)="previewCloseRequested.emit()"
-    class="fixed inset-0 z-layer-image-lightbox z-layer-preview bg-black/70 backdrop-blur-sm flex flex-col items-center p-3 sm:p-4 pt-16 sm:pt-20 gap-3 overflow-hidden animate-fade-in"
+    data-testid="inspector-floating-image-window"
     role="dialog"
-    aria-modal="true"
+    aria-modal="false"
+    [attr.aria-label]="langService.isArabic() ? 'معاينة حل الطالب' : 'Student Solution Preview'"
+    class="fixed top-20 end-4 z-layer-image-lightbox w-[min(90vw,460px)] max-h-[82vh] min-w-[260px] min-h-[200px] sm:resize overflow-hidden flex flex-col rounded-2xl bg-[var(--surface-bg-modal)] border-2 border-brand-primary/50 shadow-2xl select-none"
+    [style.transform]="'translate3d(' + previewDragX() + 'px, ' + previewDragY() + 'px, 0)'"
   >
-    <!-- Responsive Top Action Toolbar (in flex flow so it never overlaps or clips on mobile) -->
+    <!-- Draggable Handle & Compact Toolbar -->
     <div
-      (click)="$event.stopPropagation()"
-      class="shrink-0 w-full max-w-4xl flex flex-wrap items-center justify-center gap-2 z-20"
+      data-testid="inspector-floating-drag-handle"
+      (pointerdown)="onPreviewDragStart($event)"
+      (pointermove)="onPreviewDragMove($event)"
+      (pointerup)="onPreviewDragEnd($event)"
+      (pointercancel)="onPreviewDragEnd($event)"
+      class="shrink-0 px-2.5 py-2 bg-surface-card border-b border-surface-border flex items-center justify-between gap-2 touch-none"
+      [class.cursor-grab]="!isDraggingPreview()"
+      [class.cursor-grabbing]="isDraggingPreview()"
+      [title]="langService.isArabic() ? 'اسحبي الشريط لتحريك الصورة بحرية' : 'Drag bar to move image freely'"
     >
-      <div class="flex items-center gap-1.5">
-        <div class="flex items-center gap-1 bg-surface-card/95 border border-surface-border rounded-xl px-2 py-1 text-xs text-text-primary shadow-lg backdrop-blur-sm">
-          <button type="button" (click)="previewZoomOutRequested.emit()" class="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-surface-secondary hover:text-brand-primary cursor-pointer font-bold" [title]="langService.isArabic() ? 'تصغير (-)' : 'Zoom Out (-)'">-</button>
-          <span class="px-1.5 font-numeric font-bold min-w-[3rem] text-center">{{ (previewImageZoom() * 100).toFixed(0) }}%</span>
-          <button type="button" (click)="previewZoomInRequested.emit()" class="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-surface-secondary hover:text-brand-primary cursor-pointer font-bold" [title]="langService.isArabic() ? 'تكبير (+)' : 'Zoom In (+)'">+</button>
+      <div class="flex items-center gap-1.5 min-w-0 text-[11px] font-black text-text-primary">
+        <svg class="w-3.5 h-3.5 text-text-muted shrink-0" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+          <circle cx="5.5" cy="3.5" r="1.25" />
+          <circle cx="10.5" cy="3.5" r="1.25" />
+          <circle cx="5.5" cy="8" r="1.25" />
+          <circle cx="10.5" cy="8" r="1.25" />
+          <circle cx="5.5" cy="12.5" r="1.25" />
+          <circle cx="10.5" cy="12.5" r="1.25" />
+        </svg>
+        <span class="truncate">{{ langService.isArabic() ? 'حل الطالب (اسحبي للتحريك)' : 'Solution (drag)' }}</span>
+      </div>
+
+      <div class="flex items-center gap-1 shrink-0">
+        <div class="flex items-center gap-0.5 bg-surface-bg border border-surface-border rounded-lg px-1 py-0.5 text-[11px] text-text-primary">
+          <button
+            type="button"
+            (click)="previewZoomOutRequested.emit()"
+            class="w-6 h-6 flex items-center justify-center rounded hover:bg-surface-secondary hover:text-brand-primary cursor-pointer font-bold"
+            [title]="langService.isArabic() ? 'تصغير (-)' : 'Zoom Out (-)'"
+          >-</button>
+          <span class="px-1 font-numeric font-bold min-w-[2.5rem] text-center">{{ (previewImageZoom() * 100).toFixed(0) }}%</span>
+          <button
+            type="button"
+            (click)="previewZoomInRequested.emit()"
+            class="w-6 h-6 flex items-center justify-center rounded hover:bg-surface-secondary hover:text-brand-primary cursor-pointer font-bold"
+            [title]="langService.isArabic() ? 'تكبير (+)' : 'Zoom In (+)'"
+          >+</button>
         </div>
 
         <button
           type="button"
           (click)="previewRotateRequested.emit()"
-          class="h-9 px-2.5 rounded-xl bg-surface-card/95 border border-surface-border text-text-primary hover:text-brand-primary transition-all cursor-pointer shadow-lg backdrop-blur-sm flex items-center justify-center gap-1 text-xs font-bold shrink-0"
+          class="w-7 h-7 rounded-lg bg-surface-bg border border-surface-border text-text-primary hover:text-brand-primary transition-colors cursor-pointer flex items-center justify-center shrink-0"
           [title]="langService.isArabic() ? 'تدوير الصورة 90°' : 'Rotate 90°'"
         >
-          <app-icon name="rotate-cw" [size]="16" />
+          <app-icon name="rotate-cw" [size]="14" />
+        </button>
+
+        <button
+          type="button"
+          data-testid="inspector-floating-close-btn"
+          (click)="previewCloseRequested.emit()"
+          class="w-7 h-7 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-500 hover:bg-rose-500/20 transition-colors cursor-pointer flex items-center justify-center shrink-0"
+          [title]="langService.isArabic() ? 'إغلاق معاينة الصورة' : 'Close preview'"
+          [attr.aria-label]="langService.isArabic() ? 'إغلاق معاينة الصورة' : 'Close preview'"
+        >
+          <app-icon name="x" [size]="14" />
         </button>
       </div>
     </div>
 
-    <!-- Image Viewport (clicking empty area outside the image closes the preview) -->
+    <!-- Scrollable / Zoomable Image Viewport -->
     <div
       data-testid="inspector-lightbox-viewport"
-      class="flex-1 min-h-0 w-full max-w-4xl overflow-auto flex items-center justify-center p-1 sm:p-3 cursor-pointer"
+      class="flex-1 min-h-0 max-h-[65vh] w-full overflow-auto flex items-center justify-center p-2 bg-surface-bg/60"
     >
       <img
         [src]="previewUrl"
-        (click)="$event.stopPropagation()"
+        draggable="false"
         [alt]="langService.isArabic() ? 'معاينة حل الطالب' : 'Student Solution Preview'"
-        class="max-w-full max-h-full object-contain transition-transform duration-200 rounded-xl shadow-2xl cursor-default"
+        class="max-w-full max-h-full object-contain transition-transform duration-150 rounded-lg shadow-md"
         [style.transform]="'scale(' + previewImageZoom() + ') rotate(' + previewImageRotation() + 'deg)'"
       />
     </div>

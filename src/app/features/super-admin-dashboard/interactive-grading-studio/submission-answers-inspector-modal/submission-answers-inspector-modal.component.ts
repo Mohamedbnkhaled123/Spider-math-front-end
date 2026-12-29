@@ -79,6 +79,17 @@ export class SubmissionAnswersInspectorModalComponent {
   private readonly expandedNoteKeys = signal<Set<string>>(new Set());
   private lastSubmissionId: string | null = null;
 
+  // Floating non-blocking draggable preview window state
+  readonly previewDragX = signal<number>(0);
+  readonly previewDragY = signal<number>(0);
+  readonly isDraggingPreview = signal<boolean>(false);
+  private previewDragPointerId: number | null = null;
+  private previewDragStartClientX = 0;
+  private previewDragStartClientY = 0;
+  private previewDragOriginX = 0;
+  private previewDragOriginY = 0;
+  private lastPreviewImageUrl: string | null = null;
+
   readonly indexedAnswers = computed<IIndexedQuestionAnswer[]>(() =>
     (this.submission()?.answers || []).map((question, idx) => ({
       question,
@@ -149,6 +160,62 @@ export class SubmissionAnswersInspectorModalComponent {
         this.answerViewFilter.set('ALL');
       }
     });
+
+    effect(() => {
+      const url = this.previewImageUrl();
+      if (url !== this.lastPreviewImageUrl) {
+        this.lastPreviewImageUrl = url;
+        this.previewDragX.set(0);
+        this.previewDragY.set(0);
+        this.isDraggingPreview.set(false);
+        this.previewDragPointerId = null;
+      }
+    });
+  }
+
+  onPreviewDragStart(event: PointerEvent): void {
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('button')) return;
+    if (event.button !== 0 && event.pointerType === 'mouse') return;
+
+    event.preventDefault();
+    this.previewDragPointerId = event.pointerId;
+    this.previewDragStartClientX = event.clientX;
+    this.previewDragStartClientY = event.clientY;
+    this.previewDragOriginX = this.previewDragX();
+    this.previewDragOriginY = this.previewDragY();
+    this.isDraggingPreview.set(true);
+
+    const handle = event.currentTarget as HTMLElement | null;
+    try {
+      handle?.setPointerCapture?.(event.pointerId);
+    } catch {
+      // Ignore synthetic events without active pointer capture
+    }
+  }
+
+  onPreviewDragMove(event: PointerEvent): void {
+    if (!this.isDraggingPreview() || this.previewDragPointerId !== event.pointerId) return;
+    const rawX = this.previewDragOriginX + (event.clientX - this.previewDragStartClientX);
+    const rawY = this.previewDragOriginY + (event.clientY - this.previewDragStartClientY);
+    const maxOffsetX = typeof window !== 'undefined' ? Math.max(240, window.innerWidth - 140) : 900;
+    const maxOffsetY = typeof window !== 'undefined' ? Math.max(200, window.innerHeight - 120) : 700;
+    this.previewDragX.set(Math.max(-maxOffsetX, Math.min(maxOffsetX, rawX)));
+    this.previewDragY.set(Math.max(-maxOffsetY, Math.min(maxOffsetY, rawY)));
+  }
+
+  onPreviewDragEnd(event: PointerEvent): void {
+    if (this.previewDragPointerId !== event.pointerId) return;
+    this.isDraggingPreview.set(false);
+    this.previewDragPointerId = null;
+    const handle = event.currentTarget as HTMLElement | null;
+    try {
+      if (handle?.hasPointerCapture?.(event.pointerId)) {
+        handle.releasePointerCapture(event.pointerId);
+      }
+    } catch {
+      // Ignore release errors on synthetic events
+    }
   }
 
   setAnswerViewFilter(filter: InspectorAnswerFilter): void {
