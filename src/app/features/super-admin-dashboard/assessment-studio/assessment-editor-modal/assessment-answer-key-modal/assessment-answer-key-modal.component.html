@@ -130,6 +130,53 @@
           }
         </div>
 
+        <!-- Multi-Module Scope Picker (Digital SAT / EST / ACT) -->
+        @if (hasMultiModule()) {
+          <div class="p-3 rounded-xl bg-surface-bg border border-surface-border flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-bold text-text-primary">
+              {{ langService.isArabic() ? 'نطاق المطابقة (نظام الموديولات):' : 'Module Scope:' }}
+            </span>
+            <div class="flex items-center gap-1 p-1 rounded-xl bg-surface-card border border-surface-border">
+              <button
+                type="button"
+                data-testid="answer-key-module-all-btn"
+                [disabled]="isMatching()"
+                (click)="selectedModuleFilter.set('ALL')"
+                class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer disabled:opacity-50"
+                [class.bg-brand-primary]="selectedModuleFilter() === 'ALL'"
+                [class.text-white]="selectedModuleFilter() === 'ALL'"
+                [class.text-text-secondary]="selectedModuleFilter() !== 'ALL'"
+              >
+                {{ langService.isArabic() ? ('الكل (' + questions().length + ')') : ('All (' + questions().length + ')') }}
+              </button>
+              <button
+                type="button"
+                data-testid="answer-key-module-1-btn"
+                [disabled]="isMatching()"
+                (click)="selectedModuleFilter.set(1)"
+                class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer disabled:opacity-50"
+                [class.bg-brand-primary]="selectedModuleFilter() === 1"
+                [class.text-white]="selectedModuleFilter() === 1"
+                [class.text-text-secondary]="selectedModuleFilter() !== 1"
+              >
+                {{ langService.isArabic() ? ('الموديول 1 (' + module1Count() + ')') : ('Module 1 (' + module1Count() + ')') }}
+              </button>
+              <button
+                type="button"
+                data-testid="answer-key-module-2-btn"
+                [disabled]="isMatching()"
+                (click)="selectedModuleFilter.set(2)"
+                class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer disabled:opacity-50"
+                [class.bg-brand-primary]="selectedModuleFilter() === 2"
+                [class.text-white]="selectedModuleFilter() === 2"
+                [class.text-text-secondary]="selectedModuleFilter() !== 2"
+              >
+                {{ langService.isArabic() ? ('الموديول 2 (' + module2Count() + ')') : ('Module 2 (' + module2Count() + ')') }}
+              </button>
+            </div>
+          </div>
+        }
+
         <!-- Optional PDF Page Picker -->
         @if (mimeType() === 'application/pdf' && pdfTotalPages() > 1) {
           <div class="p-3 rounded-xl bg-surface-bg border border-surface-border flex flex-wrap items-center justify-between gap-2">
@@ -178,13 +225,41 @@
           >
             @if (isMatching()) {
               <app-icon name="loader" [size]="14" className="animate-spin" />
-              <span>{{ langService.isArabic() ? 'جاري مطابقة الإجابات...' : 'Matching answers...' }}</span>
+              @if (batchProgressTotal() > 1) {
+                <span>
+                  {{
+                    langService.isArabic()
+                      ? ('جاري المطابقة (' + (batchProgressCurrent() + 1 > batchProgressTotal() ? batchProgressTotal() : batchProgressCurrent() + 1) + ' / ' + batchProgressTotal() + ')' + (batchProgressModule() ? ' — الموديول ' + batchProgressModule() : ''))
+                      : ('Matching batch ' + (batchProgressCurrent() + 1 > batchProgressTotal() ? batchProgressTotal() : batchProgressCurrent() + 1) + ' / ' + batchProgressTotal() + (batchProgressModule() ? ' (Mod ' + batchProgressModule() + ')' : ''))
+                  }}
+                </span>
+              } @else {
+                <span>{{ langService.isArabic() ? 'جاري مطابقة الإجابات...' : 'Matching answers...' }}</span>
+              }
             } @else {
               <app-icon name="sparkles" [size]="14" />
               <span>{{ langService.isArabic() ? 'مطابقة الإجابات بالـ AI' : 'Match Answers with AI' }}</span>
             }
           </button>
         </div>
+
+        @if (isMatching() && batchProgressTotal() > 1) {
+          <div class="space-y-1" data-testid="answer-key-batch-progress">
+            <div class="w-full h-1.5 rounded-full bg-surface-border/60 overflow-hidden">
+              <div
+                class="h-full bg-gradient-to-r from-emerald-500 to-brand-primary transition-all duration-300"
+                [style.width.%]="batchProgressPercent()"
+              ></div>
+            </div>
+            <p class="text-[11px] text-text-muted text-center">
+              {{
+                langService.isArabic()
+                  ? 'يتم تقسيم الأسئلة تلقائياً على دفعات لضمان مطابقة كل الأسئلة والموديولات بدقة كاملة.'
+                  : 'Questions are automatically batched per module for complete and accurate matching.'
+              }}
+            </p>
+          </div>
+        }
 
         <!-- Review Results List -->
         @if (reviewItems().length > 0) {
@@ -240,9 +315,23 @@
                       />
                       <div class="min-w-0 flex-1">
                         <div class="flex items-center gap-1.5 flex-wrap">
-                          <span class="px-1.5 py-0.5 rounded-md bg-surface-card border border-surface-border font-mono font-bold text-[10px] text-text-primary">
-                            #{{ item.order }}
-                          </span>
+                          @if (item.moduleIndex && item.moduleQuestionNumber) {
+                            <span
+                              class="px-1.5 py-0.5 rounded-md font-mono font-bold text-[10px] border"
+                              [class.bg-blue-500/10]="item.moduleIndex === 1"
+                              [class.border-blue-500/25]="item.moduleIndex === 1"
+                              [class.text-blue-500]="item.moduleIndex === 1"
+                              [class.bg-purple-500/10]="item.moduleIndex === 2"
+                              [class.border-purple-500/25]="item.moduleIndex === 2"
+                              [class.text-purple-500]="item.moduleIndex === 2"
+                            >
+                              M{{ item.moduleIndex }} • #{{ item.moduleQuestionNumber }}
+                            </span>
+                          } @else {
+                            <span class="px-1.5 py-0.5 rounded-md bg-surface-card border border-surface-border font-mono font-bold text-[10px] text-text-primary">
+                              #{{ item.order }}
+                            </span>
+                          }
                           @if (item.matched) {
                             <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
                               @if (item.questionType === 'MCQ' && item.correctOptionIndex !== undefined) {

@@ -28,9 +28,15 @@ import {
 } from '../../ai-question-extraction-modal/services/ai-extraction-answer-key.helper';
 import { optimizeCanvasForAiPayload } from '../../ai-question-extraction-modal/services/ai-extraction-insertion.helper';
 import {
+  AnswerKeyModuleFilter,
   IAppliedAnswerKeyUpdate,
+  IMatchedAnswerKeyResultItem,
   IReviewableMatchedAnswer
 } from './assessment-answer-key-modal.models';
+import {
+  buildAnswerKeyMatchBatches,
+  hasMultiModuleQuestions
+} from './answer-key-match-batching.util';
 
 const OPTION_LETTERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
 
@@ -81,8 +87,35 @@ export class AssessmentAnswerKeyModalComponent {
   readonly isReadingFile = signal<boolean>(false);
   readonly isRenderingPage = signal<boolean>(false);
   readonly isMatching = signal<boolean>(false);
+  readonly selectedModuleFilter = signal<AnswerKeyModuleFilter>('ALL');
+  readonly batchProgressCurrent = signal<number>(0);
+  readonly batchProgressTotal = signal<number>(0);
+  readonly batchProgressModule = signal<1 | 2 | null>(null);
   readonly errorMessage = signal<string | null>(null);
   readonly reviewItems = signal<readonly IReviewableMatchedAnswer[]>([]);
+
+  readonly hasMultiModule = computed<boolean>(() => hasMultiModuleQuestions(this.questions()));
+
+  readonly module1Count = computed<number>(
+    () => this.questions().filter((q) => q.moduleIndex !== 2).length
+  );
+
+  readonly module2Count = computed<number>(
+    () => this.questions().filter((q) => q.moduleIndex === 2).length
+  );
+
+  readonly targetQuestionCount = computed<number>(() => {
+    const qs = this.questions();
+    const filter = this.selectedModuleFilter();
+    if (!this.hasMultiModule() || filter === 'ALL') return qs.length;
+    return filter === 2 ? this.module2Count() : this.module1Count();
+  });
+
+  readonly batchProgressPercent = computed<number>(() => {
+    const total = this.batchProgressTotal();
+    if (total <= 0) return 0;
+    return Math.min(100, Math.round((this.batchProgressCurrent() / total) * 100));
+  });
 
   readonly pageNumbers = computed<number[]>(() => {
     const total = this.pdfTotalPages();
@@ -105,7 +138,7 @@ export class AssessmentAnswerKeyModalComponent {
   readonly canRunMatch = computed<boolean>(
     () =>
       Boolean(this.base64Data()) &&
-      this.questions().length > 0 &&
+      this.targetQuestionCount() > 0 &&
       !this.isReadingFile() &&
       !this.isRenderingPage() &&
       !this.isMatching()
@@ -136,6 +169,10 @@ export class AssessmentAnswerKeyModalComponent {
     this.isReadingFile.set(false);
     this.isRenderingPage.set(false);
     this.isMatching.set(false);
+    this.selectedModuleFilter.set('ALL');
+    this.batchProgressCurrent.set(0);
+    this.batchProgressTotal.set(0);
+    this.batchProgressModule.set(null);
     this.errorMessage.set(null);
     this.reviewItems.set([]);
   }
@@ -278,35 +315,78 @@ export class AssessmentAnswerKeyModalComponent {
       ? detectImageMimeFromDataUrl(payloadBase64)
       : this.mimeType();
 
+    const { targetQuestions, batches } = buildAnswerKeyMatchBatches(
+      qs,
+      this.selectedModuleFilter()
+    );
+    if (batches.length === 0) return;
+
     this.isMatching.set(true);
     this.errorMessage.set(null);
+    this.batchProgressCurrent.set(0);
+    this.batchProgressTotal.set(batches.length);
+    this.batchProgressModule.set(batches[0]?.moduleIndex ?? null);
+
+    const matchesById = new Map<string, IMatchedAnswerKeyResultItem>();
+    let failedBatchesCount = 0;
+    let lastError: unknown = null;
 
     try {
-      const response = await firstValueFrom(
-        this.studioService.matchAnswerKeyToExistingQuestions({
-          answerKeyImageBase64: payloadBase64,
-          answerKeyMimeType: payloadMime,
-          curriculum: this.curriculum(),
-          gradeLevel: this.gradeLevel(),
-          questions: qs.map((q, idx) => ({
-            questionId: q.id,
-            order: q.order || idx + 1,
-            questionType: q.type,
-            questionText: q.textAr || '',
-            options: q.type === 'MCQ' ? (q.options || []) : []
-          }))
-        })
-      );
+      for (const batch of batches) {
+        this.batchProgressModule.set(batch.moduleIndex ?? null);
 
-      const matchesById = new Map(response.matches.map((m) => [m.questionId, m]));
-      const built: IReviewableMatchedAnswer[] = qs.map((q, idx) => {
-        const match = matchesById.get(q.id);
+        let batchResponse: { matches: IMatchedAnswerKeyResultItem[] } | null = null;
+        for (let attempt = 0; attempt < 2; attempt++) {
+          try {
+            batchResponse = await firstValueFrom(
+              this.studioService.matchAnswerKeyToExistingQuestions({
+                answerKeyImageBase64: payloadBase64,
+                answerKeyMimeType: payloadMime,
+                curriculum: this.curriculum(),
+                gradeLevel: this.gradeLevel(),
+                questions: batch.items.map((item) => item.payload)
+              })
+            );
+            break;
+          } catch (err) {
+            lastError = err;
+            // Only retry transient errors once on multi-batch runs
+            if (batches.length === 1 || attempt === 1) {
+              break;
+            }
+          }
+        }
+
+        if (batchResponse) {
+          for (const m of batchResponse.matches || []) {
+            matchesById.set(m.questionId, m);
+          }
+        } else {
+          failedBatchesCount++;
+          if (batches.length === 1) {
+            throw lastError;
+          }
+        }
+
+        this.batchProgressCurrent.set(batch.batchIndex);
+      }
+
+      if (failedBatchesCount === batches.length && lastError) {
+        throw lastError;
+      }
+
+      const built: IReviewableMatchedAnswer[] = targetQuestions.map((prep) => {
+        const match = matchesById.get(prep.question.id);
         return {
-          questionId: q.id,
-          order: q.order || idx + 1,
-          questionType: q.type,
-          questionText: q.textAr || '',
-          options: q.options || [],
+          questionId: prep.question.id,
+          order: prep.order,
+          ...(prep.moduleIndex !== undefined ? { moduleIndex: prep.moduleIndex } : {}),
+          ...(prep.moduleQuestionNumber !== undefined
+            ? { moduleQuestionNumber: prep.moduleQuestionNumber }
+            : {}),
+          questionType: prep.question.type,
+          questionText: prep.question.textAr || '',
+          options: prep.question.options || [],
           matched: Boolean(match?.matched),
           checked: Boolean(match?.matched),
           correctOptionIndex: match?.correct_option_index,
@@ -317,7 +397,13 @@ export class AssessmentAnswerKeyModalComponent {
       });
 
       this.reviewItems.set(built);
-      if (built.every((item) => !item.matched)) {
+      if (failedBatchesCount > 0) {
+        this.errorMessage.set(
+          isAr
+            ? `تعذرت مطابقة ${failedBatchesCount} من ${batches.length} دفعات، لكن تم حفظ باقي الإجابات المطابقة أدناه. يمكنك مراجعتها وتطبيقها أو إعادة المحاولة للموديول المتبقي.`
+            : `${failedBatchesCount} of ${batches.length} batches failed, but the remaining matched answers are ready below.`
+        );
+      } else if (built.every((item) => !item.matched)) {
         this.errorMessage.set(
           isAr
             ? 'لم يتم العثور على إجابات مطابقة لأرقام الأسئلة في هذا الملف. تأكدي من اختيار الصفحة الصحيحة لنموذج الإجابة.'
@@ -336,6 +422,7 @@ export class AssessmentAnswerKeyModalComponent {
       );
     } finally {
       this.isMatching.set(false);
+      this.batchProgressModule.set(null);
     }
   }
 

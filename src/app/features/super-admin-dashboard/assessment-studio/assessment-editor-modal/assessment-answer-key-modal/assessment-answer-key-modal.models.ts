@@ -1,6 +1,10 @@
+export type AnswerKeyModuleFilter = 'ALL' | 1 | 2;
+
 export interface IAnswerKeyMatchQuestionInput {
   readonly questionId: string;
   readonly order: number;
+  readonly moduleIndex?: 1 | 2;
+  readonly moduleQuestionNumber?: number;
   readonly questionType: 'MCQ' | 'ESSAY_PHOTO' | 'ESSAY' | 'INPUT_TEXT';
   readonly questionText: string;
   readonly options: string[];
@@ -25,6 +29,8 @@ export interface IAnswerKeyMatchResponse {
 export interface IReviewableMatchedAnswer {
   readonly questionId: string;
   readonly order: number;
+  readonly moduleIndex?: 1 | 2;
+  readonly moduleQuestionNumber?: number;
   readonly questionType: 'MCQ' | 'ESSAY_PHOTO' | 'ESSAY' | 'INPUT_TEXT';
   readonly questionText: string;
   readonly options: string[];
