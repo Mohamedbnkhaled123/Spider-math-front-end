@@ -15,7 +15,7 @@ import {
   OnInit,
   OnDestroy
 } from '@angular/core';
-import { CommonModule, isPlatformBrowser } from '@angular/common';
+import { CommonModule, DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { AppIconComponent } from '../app-icon/app-icon.component';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
 import { CalculatorModalFactory } from './calculator-modal.factory';
@@ -46,6 +46,7 @@ import {
 })
 export class GraphCalculatorModalComponent implements OnInit, OnDestroy {
   private readonly platformId = inject(PLATFORM_ID);
+  private readonly document = inject(DOCUMENT);
   readonly langService = inject(LangService);
 
   // Inputs & Outputs
@@ -55,12 +56,26 @@ export class GraphCalculatorModalComponent implements OnInit, OnDestroy {
   readonly closed = output<void>();
 
   // State Signals
+  readonly isDocked = signal<boolean>(true);
+  readonly showPresets = signal<boolean>(false);
+  readonly splitWidthVw = signal<number>(48);
+  readonly splitHeightDvh = signal<number>(46);
+  readonly isResizingSplit = signal<boolean>(false);
   readonly isCollapsed = signal<boolean>(false);
   readonly isMaximized = signal<boolean>(false);
   readonly position = signal<CalculatorCoordinates>({ x: 20, y: 70 });
   readonly isDragging = signal<boolean>(false);
   readonly isEngineLoading = signal<boolean>(false);
   readonly copiedNotification = signal<string | null>(null);
+
+  readonly isSplitActive = computed<boolean>(
+    () =>
+      this.isOpen() &&
+      this.config().isSupported &&
+      this.isDocked() &&
+      !this.isMaximized() &&
+      !this.isCollapsed()
+  );
 
   // Dragging mechanics
   private dragStartX = 0;
@@ -82,6 +97,50 @@ export class GraphCalculatorModalComponent implements OnInit, OnDestroy {
     effect(() => {
       this.syncDesmosFrameElement(this.desmosFrameRef()?.nativeElement ?? null);
     });
+    effect(() => {
+      this.syncDocumentSplitState(
+        this.isSplitActive(),
+        this.isResizingSplit(),
+        this.splitWidthVw(),
+        this.splitHeightDvh()
+      );
+    });
+  }
+
+  private syncDocumentSplitState(
+    active: boolean,
+    resizing: boolean,
+    widthVw: number,
+    heightDvh: number
+  ): void {
+    if (!isPlatformBrowser(this.platformId)) return;
+    const root = this.document.documentElement;
+    if (active) {
+      root.classList.add('sm-desmos-split-active');
+      root.style.setProperty('--sm-desmos-split-width', `${widthVw}vw`);
+      root.style.setProperty('--sm-desmos-split-height', `${heightDvh}dvh`);
+    } else {
+      root.classList.remove('sm-desmos-split-active');
+      root.style.removeProperty('--sm-desmos-split-width');
+      root.style.removeProperty('--sm-desmos-split-height');
+    }
+    root.classList.toggle('sm-desmos-resizing', active && resizing);
+  }
+
+  private clearDocumentSplitState(): void {
+    if (!isPlatformBrowser(this.platformId)) return;
+    const root = this.document.documentElement;
+    root.classList.remove('sm-desmos-split-active', 'sm-desmos-resizing');
+    root.style.removeProperty('--sm-desmos-split-width');
+    root.style.removeProperty('--sm-desmos-split-height');
+  }
+
+  private triggerDesmosResize(): void {
+    if (this.isDesmosReady) {
+      setTimeout(() => {
+        this.postToDesmosFrame({ type: 'desmos:resize' });
+      }, 100);
+    }
   }
 
   private clearFrameReadyFallbackTimer(): void {
@@ -141,6 +200,7 @@ export class GraphCalculatorModalComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.clearDocumentSplitState();
     this.clearFrameReadyFallbackTimer();
     this.teardownDesmosChannel();
     this.desmosFrameElement = null;
@@ -269,13 +329,16 @@ export class GraphCalculatorModalComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * Starts modal dragging on header grip.
+   * Starts modal dragging on header grip (auto-undocks into floating mode if docked).
    */
   startDrag(event: MouseEvent | TouchEvent): void {
     if (this.isMaximized()) return;
     const target = event.target as HTMLElement | null;
     if (target && target.closest('button, a, input, select, textarea')) {
       return;
+    }
+    if (this.isDocked() && !this.isCollapsed()) {
+      this.isDocked.set(false);
     }
     this.isDragging.set(true);
 
@@ -288,10 +351,40 @@ export class GraphCalculatorModalComponent implements OnInit, OnDestroy {
     this.initialPosY = this.position().y;
   }
 
+  startSplitResize(event: MouseEvent | TouchEvent): void {
+    if (!this.isSplitActive() || !isPlatformBrowser(this.platformId)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.isResizingSplit.set(true);
+  }
+
   @HostListener('window:mousemove', ['$event'])
   @HostListener('window:touchmove', ['$event'])
   onDragMove(event: MouseEvent | TouchEvent): void {
-    if (!this.isDragging() || !isPlatformBrowser(this.platformId)) return;
+    if (!isPlatformBrowser(this.platformId)) return;
+
+    if (this.isResizingSplit()) {
+      const clientX = 'touches' in event ? event.touches[0].clientX : event.clientX;
+      const clientY = 'touches' in event ? event.touches[0].clientY : event.clientY;
+      const screenW = Math.max(1, window.innerWidth);
+      const screenH = Math.max(1, window.innerHeight);
+
+      if (screenW >= 768) {
+        const isRtl =
+          this.document.documentElement.dir === 'rtl' ||
+          getComputedStyle(this.document.documentElement).direction === 'rtl';
+        const rawWidthPx = isRtl ? clientX : screenW - clientX;
+        const vw = Math.round((rawWidthPx / screenW) * 100);
+        this.splitWidthVw.set(Math.max(32, Math.min(64, vw)));
+      } else {
+        const rawHeightPx = screenH - clientY;
+        const dvh = Math.round((rawHeightPx / screenH) * 100);
+        this.splitHeightDvh.set(Math.max(32, Math.min(66, dvh)));
+      }
+      return;
+    }
+
+    if (!this.isDragging()) return;
 
     const clientX = 'touches' in event ? event.touches[0].clientX : event.clientX;
     const clientY = 'touches' in event ? event.touches[0].clientY : event.clientY;
@@ -314,22 +407,38 @@ export class GraphCalculatorModalComponent implements OnInit, OnDestroy {
   @HostListener('window:mouseup')
   @HostListener('window:touchend')
   onDragEnd(): void {
+    if (this.isResizingSplit()) {
+      this.isResizingSplit.set(false);
+      this.triggerDesmosResize();
+    }
     if (this.isDragging()) {
       this.isDragging.set(false);
     }
   }
 
+  toggleDockMode(): void {
+    const next = !this.isDocked();
+    this.isDocked.set(next);
+    if (next) {
+      this.isMaximized.set(false);
+      this.isCollapsed.set(false);
+    }
+    this.triggerDesmosResize();
+  }
+
+  togglePresets(): void {
+    this.showPresets.update((v) => !v);
+    this.triggerDesmosResize();
+  }
+
   toggleCollapse(): void {
     this.isCollapsed.update(v => !v);
+    this.triggerDesmosResize();
   }
 
   toggleMaximize(): void {
     this.isMaximized.update(v => !v);
-    if (this.isDesmosReady) {
-      setTimeout(() => {
-        this.postToDesmosFrame({ type: 'desmos:resize' });
-      }, 100);
-    }
+    this.triggerDesmosResize();
   }
 
   closeModal(): void {

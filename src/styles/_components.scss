@@ -507,3 +507,44 @@
     }
   }
 }
+
+// ==============================================================================
+// Desmos Docked Split-Screen Layout (DRY across Placement, Quiz, Mistake Bank & Preview)
+// ==============================================================================
+html.sm-desmos-split-active {
+  body {
+    padding-inline-end: var(--sm-desmos-split-width, 48vw);
+    transition: padding-inline-end 0.18s ease;
+  }
+
+  &.sm-desmos-resizing body {
+    transition: none;
+    user-select: none;
+  }
+
+  // Reclaim horizontal max-width margins inside quiz/placement panes so the question half feels spacious
+  .placement-runner-root .max-w-2xl,
+  .placement-runner-root .max-w-3xl,
+  .assessment-runner-root,
+  .mistake-runner-root {
+    max-width: 100% !important;
+    padding-inline: 1rem !important;
+  }
+
+  // Keep Teacher Preview Modal side-by-side with docked Desmos
+  .desmos-preview-backdrop {
+    inset-inline-end: var(--sm-desmos-split-width, 48vw) !important;
+  }
+
+  @media (max-width: 767px) {
+    body {
+      padding-inline-end: 0;
+      padding-bottom: var(--sm-desmos-split-height, 46dvh);
+    }
+
+    .desmos-preview-backdrop {
+      inset-inline-end: 0 !important;
+      bottom: var(--sm-desmos-split-height, 46dvh) !important;
+    }
+  }
+}

@@ -178,5 +178,47 @@ describe('GraphCalculatorModalComponent & CalculatorModalFactory', () => {
       component.onDesmosFrameLoad();
       expect(postMessageSpy).toHaveBeenCalledTimes(1);
     });
+
+    it('should activate docked split-screen on document root when opened and clean up on float/close', () => {
+      const root = document.documentElement;
+      expect(component.isDocked()).toBeTrue();
+      expect(root.classList.contains('sm-desmos-split-active')).toBeFalse();
+
+      component.isOpen.set(true);
+      fixture.detectChanges();
+
+      expect(component.isSplitActive()).toBeTrue();
+      expect(root.classList.contains('sm-desmos-split-active')).toBeTrue();
+      expect(root.style.getPropertyValue('--sm-desmos-split-width')).toBe('48vw');
+      expect(fixture.nativeElement.querySelector('[data-testid="desmos-split-resize-handle"]')).toBeTruthy();
+
+      // Toggle to floating mode removes split-screen class
+      component.toggleDockMode();
+      fixture.detectChanges();
+      expect(component.isDocked()).toBeFalse();
+      expect(root.classList.contains('sm-desmos-split-active')).toBeFalse();
+
+      // Toggle back to docked mode and close cleans up
+      component.toggleDockMode();
+      fixture.detectChanges();
+      expect(root.classList.contains('sm-desmos-split-active')).toBeTrue();
+
+      component.closeModal();
+      fixture.detectChanges();
+      expect(root.classList.contains('sm-desmos-split-active')).toBeFalse();
+    });
+
+    it('should keep presets toolbar tucked by default in docked mode and toggle on demand', () => {
+      component.isOpen.set(true);
+      fixture.detectChanges();
+
+      expect(component.showPresets()).toBeFalse();
+      expect(fixture.nativeElement.querySelector('.presets-toolbar')).toBeNull();
+
+      component.togglePresets();
+      fixture.detectChanges();
+      expect(component.showPresets()).toBeTrue();
+      expect(fixture.nativeElement.querySelector('.presets-toolbar')).toBeTruthy();
+    });
   });
 });
