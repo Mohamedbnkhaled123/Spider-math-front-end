@@ -263,6 +263,7 @@
                   <div class="space-y-2">
                     <input
                       type="text"
+                      [attr.dir]="getTextDirection(textAnswers()[q.id])"
                       [ngModel]="textAnswers()[q.id] || ''"
                       (ngModelChange)="updateTextAnswer(q.id, $event)"
                       class="w-full p-3.5 rounded-xl border border-surface-border bg-surface-bg text-text-primary text-sm font-bold font-mono focus:border-brand-primary outline-none transition-colors"

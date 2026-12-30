@@ -73,6 +73,7 @@ export class VisualMathEditorComponent implements IVisualMathEditorTarget {
   readonly surfaceEl = viewChild<ElementRef<HTMLDivElement>>('surfaceEl');
   readonly currentInputMode = signal<'none' | 'text'>('text');
   readonly activeAtomId = signal<string | null>(null);
+  readonly manualDir = signal<'auto' | 'ltr' | 'rtl'>('auto');
 
   private readonly atomLatexMap = new Map<string, string>();
   private readonly liveRawText = signal<string>('');
@@ -80,9 +81,16 @@ export class VisualMathEditorComponent implements IVisualMathEditorTarget {
   private savedRange: Range | null = null;
 
   readonly resolvedDir = computed<'auto' | 'rtl' | 'ltr'>(() => {
+    const manual = this.manualDir();
+    if (manual === 'ltr' || manual === 'rtl') return manual;
     const raw = this.liveRawText() || this.value() || '';
     return stripUnicodeBidiControls(raw).trim() ? resolveMathTextDirection(raw, 'auto') : 'auto';
   });
+
+  toggleDirection(): void {
+    const current = this.resolvedDir();
+    this.manualDir.set(current === 'ltr' ? 'rtl' : 'ltr');
+  }
 
   get isConnected(): boolean {
     return this.surfaceEl()?.nativeElement?.isConnected ?? false;

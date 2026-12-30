@@ -13,6 +13,7 @@ import {
 import { CommonModule } from '@angular/common';
 import { AppIconComponent } from '../app-icon/app-icon.component';
 import { MathFormulaComponent } from '../math-formula/math-formula.component';
+import { resolveMathTextDirection } from '../math-formula/math-formula.models';
 import { QuestionStemHighlighterComponent } from './question-stem-highlighter/question-stem-highlighter.component';
 import { ImageCompressorUploaderComponent } from '../image-compressor-uploader/image-compressor-uploader.component';
 import { UploadedHomeworkImage } from '../image-compressor-uploader/image-compressor-uploader.models';
@@ -91,6 +92,10 @@ export class ExamQuestionCardComponent {
     const key = (this.attemptToolsKey() || '').trim();
     return key || `ephemeral_${this.testIdPrefix()}`;
   });
+
+  readonly textAnswerDir = computed<'rtl' | 'ltr'>(() =>
+    resolveMathTextDirection(this.textAnswer(), 'auto')
+  );
 
   constructor() {
     effect(() => {

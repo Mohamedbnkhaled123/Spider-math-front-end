@@ -239,6 +239,7 @@
         <input
           [id]="'exam-text-' + questionId()"
           type="text"
+          [attr.dir]="textAnswerDir()"
           [attr.data-testid]="testIdPrefix() + '-input-text'"
           [value]="textAnswer()"
           (input)="onTextInput($event)"
@@ -308,6 +309,7 @@
             <input
               [id]="'exam-essay-note-' + questionId()"
               type="text"
+              [attr.dir]="textAnswerDir()"
               [attr.data-testid]="testIdPrefix() + '-essay-text'"
               [value]="textAnswer()"
               (input)="onTextInput($event)"

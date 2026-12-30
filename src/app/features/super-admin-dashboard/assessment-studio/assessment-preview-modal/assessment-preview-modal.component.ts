@@ -15,6 +15,7 @@ import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
 import { MathFormulaComponent } from '../../../../shared/components/math-formula/math-formula.component';
+import { resolveMathTextDirection } from '../../../../shared/components/math-formula/math-formula.models';
 import { GraphCalculatorModalComponent } from '../../../../shared/components/graph-calculator-modal/graph-calculator-modal.component';
 import { CelebrationModalComponent } from '../../../../shared/components/celebration-modal/celebration-modal.component';
 import { YoutubeSolutionModalComponent } from '../../../../shared/components/youtube-solution-modal/youtube-solution-modal.component';
@@ -293,6 +294,10 @@ export class AssessmentPreviewModalComponent implements OnDestroy {
       ...prev,
       [questionId]: text
     }));
+  }
+
+  getTextDirection(text: string | undefined): 'rtl' | 'ltr' {
+    return resolveMathTextDirection(text || '', 'auto');
   }
 
   updateEssayAnswer(questionId: string, text: string): void {

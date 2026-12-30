@@ -31,16 +31,29 @@
   ></div>
 
   @if (showKeyboardButton()) {
-    <button
-      type="button"
-      data-testid="vme-keyboard-trigger"
-      (pointerdown)="preventFocusSteal($event)"
-      (click)="triggerMathKeyboard()"
-      class="vme-kbd-btn p-1.5 rounded-lg text-text-muted hover:text-brand-primary hover:bg-surface-card transition-all cursor-pointer shrink-0 self-center"
-      [title]="keyboardButtonTitle()"
-      [attr.aria-label]="keyboardButtonTitle()"
-    >
-      <app-icon name="calculator" [size]="multiline() ? 15 : 13" />
-    </button>
+    <div class="flex items-center gap-1 shrink-0 self-center">
+      <button
+        type="button"
+        data-testid="vme-dir-toggle"
+        (pointerdown)="preventFocusSteal($event)"
+        (click)="toggleDirection()"
+        class="px-1.5 py-1 rounded-lg text-[10px] font-mono font-bold text-text-muted hover:text-brand-primary hover:bg-surface-card border border-transparent hover:border-surface-border transition-all cursor-pointer uppercase"
+        [title]="resolvedDir() === 'ltr' ? 'اتجاه الكتابة: إنجليزي / رياضيات (اضغط للتبديل لعربي)' : 'اتجاه الكتابة: عربي (اضغط للتبديل لإنجليزي / رياضيات)'"
+        [attr.aria-label]="resolvedDir() === 'ltr' ? 'Switch text direction to RTL' : 'Switch text direction to LTR'"
+      >
+        {{ resolvedDir() === 'ltr' ? 'EN' : 'AR' }}
+      </button>
+      <button
+        type="button"
+        data-testid="vme-keyboard-trigger"
+        (pointerdown)="preventFocusSteal($event)"
+        (click)="triggerMathKeyboard()"
+        class="vme-kbd-btn p-1.5 rounded-lg text-text-muted hover:text-brand-primary hover:bg-surface-card transition-all cursor-pointer"
+        [title]="keyboardButtonTitle()"
+        [attr.aria-label]="keyboardButtonTitle()"
+      >
+        <app-icon name="calculator" [size]="multiline() ? 15 : 13" />
+      </button>
+    </div>
   }
 </div>
