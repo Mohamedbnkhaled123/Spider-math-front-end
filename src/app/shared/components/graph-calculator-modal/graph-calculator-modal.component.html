@@ -120,12 +120,12 @@
             <app-icon [name]="isCollapsed() ? 'chevron-down' : 'minus'" [size]="15" />
           </button>
 
-          <!-- Maximize / Restore Button -->
+          <!-- Maximize / Restore Button (Available on Mobile too so students can expand Desmos full height) -->
           <button
             type="button"
             (click)="toggleMaximize()"
             (touchend)="$event.stopPropagation(); toggleMaximize()"
-            class="p-1.5 rounded-lg text-text-muted hover:text-text-primary hover:bg-surface-secondary active:scale-90 transition-all cursor-pointer min-w-[34px] min-h-[34px] hidden sm:inline-flex items-center justify-center"
+            class="p-1.5 rounded-lg text-text-muted hover:text-text-primary hover:bg-surface-secondary active:scale-90 transition-all cursor-pointer min-w-[34px] min-h-[34px] inline-flex items-center justify-center"
             [title]="isMaximized() ? (langService.isArabic() ? 'استعادة' : 'Restore') : (langService.isArabic() ? 'تكبير' : 'Maximize')"
             aria-label="Maximize"
           >
