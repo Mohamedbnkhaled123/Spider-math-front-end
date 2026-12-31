@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, HostListener, computed, effect, inject, input, output, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
 import {
@@ -88,7 +88,12 @@ export class SubmissionAnswersInspectorModalComponent {
   private previewDragStartClientY = 0;
   private previewDragOriginX = 0;
   private previewDragOriginY = 0;
+  private previewDragMinX = -900;
+  private previewDragMaxX = 900;
+  private previewDragMinY = 0;
+  private previewDragMaxY = 700;
   private lastPreviewImageUrl: string | null = null;
+  private wasInspectorOpen = false;
 
   readonly indexedAnswers = computed<IIndexedQuestionAnswer[]>(() =>
     (this.submission()?.answers || []).map((question, idx) => ({
@@ -165,12 +170,38 @@ export class SubmissionAnswersInspectorModalComponent {
       const url = this.previewImageUrl();
       if (url !== this.lastPreviewImageUrl) {
         this.lastPreviewImageUrl = url;
-        this.previewDragX.set(0);
-        this.previewDragY.set(0);
-        this.isDraggingPreview.set(false);
-        this.previewDragPointerId = null;
+        this.resetPreviewDragState();
       }
     });
+
+    effect(() => {
+      const open = this.isOpen();
+      if (this.wasInspectorOpen && !open && this.previewImageUrl()) {
+        this.resetPreviewDragState();
+        this.previewCloseRequested.emit();
+      }
+      this.wasInspectorOpen = open;
+    });
+  }
+
+  private resetPreviewDragState(): void {
+    this.previewDragX.set(0);
+    this.previewDragY.set(0);
+    this.isDraggingPreview.set(false);
+    this.previewDragPointerId = null;
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscapeKey(): void {
+    if (this.isOpen() && this.previewImageUrl()) {
+      this.resetPreviewDragState();
+      this.previewCloseRequested.emit();
+    }
+  }
+
+  onPreviewViewportDragStart(event: PointerEvent): void {
+    if (this.previewImageZoom() > 1) return;
+    this.onPreviewDragStart(event);
   }
 
   onPreviewDragStart(event: PointerEvent): void {
@@ -187,6 +218,27 @@ export class SubmissionAnswersInspectorModalComponent {
     this.isDraggingPreview.set(true);
 
     const handle = event.currentTarget as HTMLElement | null;
+    const winEl = handle?.closest('[data-testid="inspector-floating-image-window"]') as HTMLElement | null;
+    const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
+    const vh = typeof window !== 'undefined' ? window.innerHeight : 720;
+    const headerClearance = vw >= 640 ? 80 : 64;
+    const rect = winEl?.getBoundingClientRect();
+
+    if (rect && rect.width > 0 && rect.height > 0) {
+      const baseLeft = rect.left - this.previewDragOriginX;
+      const baseTop = rect.top - this.previewDragOriginY;
+      this.previewDragMinX = 8 - baseLeft;
+      this.previewDragMaxX = Math.max(this.previewDragMinX, vw - rect.width - 8 - baseLeft);
+      this.previewDragMinY = Math.max(0, headerClearance - baseTop);
+      this.previewDragMaxY = Math.max(this.previewDragMinY, vh - 56 - baseTop);
+    } else {
+      const fallbackX = Math.max(240, vw - 140);
+      this.previewDragMinX = -fallbackX;
+      this.previewDragMaxX = fallbackX;
+      this.previewDragMinY = 0;
+      this.previewDragMaxY = Math.max(200, vh - 120);
+    }
+
     try {
       handle?.setPointerCapture?.(event.pointerId);
     } catch {
@@ -198,10 +250,8 @@ export class SubmissionAnswersInspectorModalComponent {
     if (!this.isDraggingPreview() || this.previewDragPointerId !== event.pointerId) return;
     const rawX = this.previewDragOriginX + (event.clientX - this.previewDragStartClientX);
     const rawY = this.previewDragOriginY + (event.clientY - this.previewDragStartClientY);
-    const maxOffsetX = typeof window !== 'undefined' ? Math.max(240, window.innerWidth - 140) : 900;
-    const maxOffsetY = typeof window !== 'undefined' ? Math.max(200, window.innerHeight - 120) : 700;
-    this.previewDragX.set(Math.max(-maxOffsetX, Math.min(maxOffsetX, rawX)));
-    this.previewDragY.set(Math.max(-maxOffsetY, Math.min(maxOffsetY, rawY)));
+    this.previewDragX.set(Math.max(this.previewDragMinX, Math.min(this.previewDragMaxX, rawX)));
+    this.previewDragY.set(Math.max(this.previewDragMinY, Math.min(this.previewDragMaxY, rawY)));
   }
 
   onPreviewDragEnd(event: PointerEvent): void {

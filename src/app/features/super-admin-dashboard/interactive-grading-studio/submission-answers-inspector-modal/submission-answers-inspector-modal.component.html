@@ -528,7 +528,7 @@
 }
 
 <!-- Floating Non-Blocking Draggable Student Solution Image Viewer (no dimmed overlay behind it) -->
-@if (previewImageUrl(); as previewUrl) {
+@if (isOpen() && previewImageUrl(); as previewUrl) {
   <div
     data-testid="inspector-floating-image-window"
     role="dialog"
@@ -600,10 +600,17 @@
       </div>
     </div>
 
-    <!-- Scrollable / Zoomable Image Viewport -->
+    <!-- Scrollable / Zoomable Image Viewport (also draggable when zoom <= 1) -->
     <div
       data-testid="inspector-lightbox-viewport"
+      (pointerdown)="onPreviewViewportDragStart($event)"
+      (pointermove)="onPreviewDragMove($event)"
+      (pointerup)="onPreviewDragEnd($event)"
+      (pointercancel)="onPreviewDragEnd($event)"
       class="flex-1 min-h-0 max-h-[65vh] w-full overflow-auto flex items-center justify-center p-2 bg-surface-bg/60"
+      [class.touch-none]="previewImageZoom() <= 1"
+      [class.cursor-grab]="previewImageZoom() <= 1 && !isDraggingPreview()"
+      [class.cursor-grabbing]="isDraggingPreview()"
     >
       <img
         [src]="previewUrl"

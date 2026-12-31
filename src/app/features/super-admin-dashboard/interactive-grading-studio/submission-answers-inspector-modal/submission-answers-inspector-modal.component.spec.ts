@@ -398,30 +398,57 @@ describe('SubmissionAnswersInspectorModalComponent', () => {
   });
 
   it('renders student solution image as a non-blocking draggable floating window without a dimmed overlay', () => {
+    fixture.componentRef.setInput('isOpen', true);
     fixture.componentRef.setInput('previewImageUrl', 'https://cdn.example.com/solution-1.webp');
     fixture.detectChanges();
 
     const el = fixture.nativeElement as HTMLElement;
     const win = el.querySelector('[data-testid="inspector-floating-image-window"]') as HTMLElement;
     const handle = el.querySelector('[data-testid="inspector-floating-drag-handle"]') as HTMLElement;
+    const viewport = el.querySelector('[data-testid="inspector-lightbox-viewport"]') as HTMLElement;
     const closeBtn = el.querySelector('[data-testid="inspector-floating-close-btn"]') as HTMLButtonElement;
 
     expect(win).toBeTruthy();
     expect(handle).toBeTruthy();
+    expect(viewport).toBeTruthy();
     expect(closeBtn).toBeTruthy();
     expect(win.getAttribute('aria-modal')).toBe('false');
     expect(win.classList.contains('inset-0')).toBeFalse();
     expect(win.classList.contains('bg-black/70')).toBeFalse();
 
-    // Drag the floating window
+    // Drag the floating window inward & downward (direction-aware for RTL/LTR Karma viewport)
+    const initialRect = win.getBoundingClientRect();
+    const moveX = initialRect.left < window.innerWidth / 2 ? 120 : -120;
     handle.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 1, button: 0, pointerType: 'mouse', clientX: 200, clientY: 100 }));
-    handle.dispatchEvent(new PointerEvent('pointermove', { pointerId: 1, pointerType: 'mouse', clientX: 80, clientY: 160 }));
-    handle.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1, pointerType: 'mouse', clientX: 80, clientY: 160 }));
+    handle.dispatchEvent(new PointerEvent('pointermove', { pointerId: 1, pointerType: 'mouse', clientX: 200 + moveX, clientY: 160 }));
+    handle.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1, pointerType: 'mouse', clientX: 200 + moveX, clientY: 160 }));
     fixture.detectChanges();
 
-    expect(component.previewDragX()).toBe(-120);
+    expect(component.previewDragX()).toBe(moveX);
     expect(component.previewDragY()).toBe(60);
-    expect(win.style.transform).toBe('translate3d(-120px, 60px, 0px)');
+    expect(win.style.transform).toBe(`translate3d(${moveX}px, 60px, 0px)`);
+
+    // Attempt to drag far off the left edge -> MUST clamp so the window stays inside the viewport (>= 8px)
+    handle.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 5, button: 0, pointerType: 'mouse', clientX: 200, clientY: 160 }));
+    handle.dispatchEvent(new PointerEvent('pointermove', { pointerId: 5, pointerType: 'mouse', clientX: -600, clientY: 160 }));
+    handle.dispatchEvent(new PointerEvent('pointerup', { pointerId: 5, pointerType: 'mouse', clientX: -600, clientY: 160 }));
+    fixture.detectChanges();
+    expect(win.getBoundingClientRect().left).toBeGreaterThanOrEqual(7);
+
+    // Attempt to drag upward behind the sticky navbar -> MUST clamp at >= 0 (never trapped under header)
+    handle.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 3, button: 0, pointerType: 'mouse', clientX: 200, clientY: 200 }));
+    handle.dispatchEvent(new PointerEvent('pointermove', { pointerId: 3, pointerType: 'mouse', clientX: 200, clientY: -400 }));
+    handle.dispatchEvent(new PointerEvent('pointerup', { pointerId: 3, pointerType: 'mouse', clientX: 200, clientY: -400 }));
+    fixture.detectChanges();
+    expect(component.previewDragY()).toBeGreaterThanOrEqual(0);
+
+    // Dragging directly from image viewport works when zoom <= 1
+    viewport.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 4, button: 0, pointerType: 'mouse', clientX: 200, clientY: 100 }));
+    expect(component.isDraggingPreview()).toBeTrue();
+    viewport.dispatchEvent(new PointerEvent('pointermove', { pointerId: 4, pointerType: 'mouse', clientX: 200, clientY: 150 }));
+    viewport.dispatchEvent(new PointerEvent('pointerup', { pointerId: 4, pointerType: 'mouse', clientX: 200, clientY: 150 }));
+    fixture.detectChanges();
+    expect(component.previewDragY()).toBe(50);
 
     // Clicking a button inside the handle must NOT start dragging
     let closedCount = 0;
@@ -431,10 +458,20 @@ describe('SubmissionAnswersInspectorModalComponent', () => {
     closeBtn.click();
     expect(closedCount).toBe(1);
 
+    // Pressing Escape closes the floating preview
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(closedCount).toBe(2);
+
     // Switching to another solution image resets the drag offset
     fixture.componentRef.setInput('previewImageUrl', 'https://cdn.example.com/solution-2.webp');
     fixture.detectChanges();
     expect(component.previewDragX()).toBe(0);
     expect(component.previewDragY()).toBe(0);
+
+    // Closing the inspector modal automatically hides the preview and emits close request
+    fixture.componentRef.setInput('isOpen', false);
+    fixture.detectChanges();
+    expect(closedCount).toBe(3);
+    expect(el.querySelector('[data-testid="inspector-floating-image-window"]')).toBeNull();
   });
 });
