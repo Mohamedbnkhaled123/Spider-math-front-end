@@ -95,19 +95,33 @@
         </div>
       }
 
-      <!-- Action Group: Desmos Calculator Trigger + Shared Monotonic Timer Badge -->
+      <!-- Action Group: Desmos Calculator Trigger, Reference Sheet & Shared Monotonic Timer Badge -->
       @if (hasValidTest() && !studentExamFinished()) {
-        <div class="flex items-center gap-3">
+        <div class="flex items-center gap-2 sm:gap-3">
           @if (isDesmosEnabled()) {
             <button
               type="button"
               (click)="toggleDesmosCalculator()"
-              class="px-3 py-1.5 rounded-xl border border-surface-border bg-surface-bg hover:border-brand-accent text-xs font-bold transition-all duration-200 flex items-center gap-1.5"
+              class="px-3 py-1.5 rounded-xl border border-surface-border bg-surface-bg hover:border-brand-accent text-xs font-bold transition-all duration-200 flex items-center gap-1.5 cursor-pointer"
               [ngClass]="{ 'bg-brand-primary text-white border-brand-accent': isDesmosActive() }"
               title="Desmos Graphing Calculator"
             >
               <app-icon name="calculator" [size]="14" />
               <span class="hidden md:inline">{{ langService.isArabic() ? 'ديسموس' : 'Desmos' }}</span>
+            </button>
+          }
+
+          @if (referenceSheetUrl()) {
+            <button
+              type="button"
+              data-testid="placement-reference-sheet-btn"
+              (click)="toggleReferenceSheet()"
+              class="px-3 py-1.5 rounded-xl border border-surface-border bg-surface-bg hover:border-brand-accent text-xs font-bold transition-all duration-200 flex items-center gap-1.5 cursor-pointer"
+              [ngClass]="{ 'bg-brand-primary text-white border-brand-accent': isReferenceOpen() }"
+              [title]="langService.isArabic() ? 'ورقة القوانين' : 'Reference Sheet'"
+            >
+              <app-icon name="file-text" [size]="14" />
+              <span class="hidden md:inline">{{ langService.isArabic() ? 'القوانين' : 'Reference' }}</span>
             </button>
           }
 
@@ -333,6 +347,56 @@
       calculatorType="DESMOS"
       (closed)="isDesmosActive.set(false)"
     />
+  }
+
+  <!-- Reference / Formula Sheet Window -->
+  @if (isReferenceOpen() && !studentExamFinished() && referenceSheetUrl(); as refUrl) {
+    <div
+      data-testid="placement-reference-sheet-modal"
+      class="reference-sheet-backdrop fixed inset-0 z-layer-modal flex items-center justify-center p-3 sm:p-4 pt-16 sm:pt-20 md:pt-0 bg-[#120B1A]/60 backdrop-blur-xs md:bg-transparent md:backdrop-blur-none md:inset-auto md:bottom-6 md:left-6 md:p-0 pointer-events-none"
+    >
+      <div
+        class="w-full max-w-lg md:w-[480px] lg:w-[540px] max-h-[calc(100dvh-5.5rem)] md:max-h-[85vh] rounded-3xl bg-surface-card border border-surface-border shadow-2xl flex flex-col overflow-hidden pointer-events-auto animate-scale-up"
+      >
+        <div class="px-5 py-3.5 bg-surface-bg border-b border-surface-border flex items-center justify-between gap-3 shrink-0 select-none">
+          <div class="flex items-center gap-2 text-xs font-black text-text-primary">
+            <app-icon name="file-text" [size]="16" className="text-brand-primary" />
+            <span>{{ langService.isArabic() ? 'ورقة القوانين' : 'Reference Sheet' }}</span>
+          </div>
+
+          <div class="flex items-center gap-1.5">
+            <a
+              [href]="refUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="p-1.5 rounded-lg text-text-muted hover:text-brand-primary hover:bg-surface-card transition-all cursor-pointer"
+              [title]="langService.isArabic() ? 'فتح بنافذة جديدة' : 'Open in new tab'"
+            >
+              <app-icon name="external-link" [size]="15" />
+            </a>
+
+            <button
+              type="button"
+              data-testid="placement-reference-sheet-close-btn"
+              (click)="isReferenceOpen.set(false)"
+              class="p-1.5 rounded-lg text-text-muted hover:text-rose-500 hover:bg-surface-card transition-all cursor-pointer"
+              [title]="langService.isArabic() ? 'إغلاق' : 'Close'"
+            >
+              <app-icon name="x" [size]="16" />
+            </button>
+          </div>
+        </div>
+
+        <div class="p-4 overflow-y-auto max-h-[calc(85vh-56px)] bg-surface-card flex flex-col items-center">
+          <img
+            [src]="refUrl"
+            [alt]="langService.isArabic() ? 'ورقة القوانين' : 'Reference Sheet'"
+            class="w-full h-auto object-contain rounded-2xl shadow-sm border border-surface-border select-none"
+            loading="lazy"
+          />
+        </div>
+      </div>
+    </div>
   }
 
   <!-- Success Celebration / Calm Encouragement Modal -->

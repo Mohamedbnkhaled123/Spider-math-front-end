@@ -505,4 +505,55 @@ describe('PlacementExamRunnerComponent', () => {
       adminFixture.destroy();
     });
   });
+
+  describe('Formula / Reference Sheet Support', () => {
+    it('shows the Reference Sheet trigger and opens/closes the sheet modal when reference_sheet_url is present', () => {
+      component.isLoading.set(false);
+      component.studentExamFinished.set(false);
+      component.examData.set({
+        assessment_id: 'asm_sat_ref',
+        hasTest: true,
+        title: 'Digital SAT Placement',
+        curriculum: 'AMERICAN',
+        grade_level: 'SAT_MATH',
+        academic_term: 'TERM_1',
+        total_questions: 1,
+        time_limit_minutes: 30,
+        graph_calculator: 'DESMOS',
+        reference_sheet_url: 'https://res.cloudinary.com/demo/image/upload/v1/sat-formulas.webp',
+        referenceSheetUrl: 'https://res.cloudinary.com/demo/image/upload/v1/sat-formulas.webp',
+        questions: [
+          {
+            question_id: 'q1',
+            question_type: 'MCQ',
+            question_text: 'Area of circle?',
+            options: [
+              { option_id: 'opt_0', option_text: 'pi r^2' },
+              { option_id: 'opt_1', option_text: '2 pi r' }
+            ],
+            points: 1
+          }
+        ]
+      });
+      fixture.detectChanges();
+
+      const el: HTMLElement = fixture.nativeElement;
+      const btn = el.querySelector('[data-testid="placement-reference-sheet-btn"]') as HTMLButtonElement;
+      expect(btn).toBeTruthy();
+      expect(el.querySelector('[data-testid="placement-reference-sheet-modal"]')).toBeNull();
+
+      btn.click();
+      fixture.detectChanges();
+      const modal = el.querySelector('[data-testid="placement-reference-sheet-modal"]') as HTMLElement;
+      expect(modal).toBeTruthy();
+      expect(modal.querySelector('img')?.getAttribute('src')).toBe(
+        'https://res.cloudinary.com/demo/image/upload/v1/sat-formulas.webp'
+      );
+
+      const closeBtn = el.querySelector('[data-testid="placement-reference-sheet-close-btn"]') as HTMLButtonElement;
+      closeBtn.click();
+      fixture.detectChanges();
+      expect(el.querySelector('[data-testid="placement-reference-sheet-modal"]')).toBeNull();
+    });
+  });
 });

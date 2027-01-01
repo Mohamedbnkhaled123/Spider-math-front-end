@@ -291,6 +291,7 @@ export function normalizePlacementTestResponse(
   }
 
   const defaultDesmos = raw.graphCalculator === 'DESMOS' || raw.graph_calculator === 'DESMOS';
+  const refSheetUrl = raw.reference_sheet_url || raw.referenceSheetUrl || null;
   return {
     hasTest: true,
     assessment_id: raw.assessment_id || raw.assessmentId || `placement_${curriculum}_${gradeLevel}`,
@@ -301,6 +302,8 @@ export function normalizePlacementTestResponse(
     total_questions: raw.questions.length,
     time_limit_minutes: raw.time_limit_minutes || raw.timeLimitMinutes || 15,
     graph_calculator: defaultDesmos ? 'DESMOS' : 'NONE',
+    reference_sheet_url: refSheetUrl,
+    referenceSheetUrl: refSheetUrl,
     questions: raw.questions.map((q: any, qIdx: number) =>
       normalizePlacementQuestion(q, qIdx, defaultDesmos)
     )

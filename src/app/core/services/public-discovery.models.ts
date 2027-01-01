@@ -238,6 +238,8 @@ export interface IPlacementTestResponse {
   total_questions: number;
   time_limit_minutes: number;
   graph_calculator?: 'NONE' | 'DESMOS';
+  reference_sheet_url?: string | null;
+  referenceSheetUrl?: string | null;
   questions: IPlacementQuestion[];
   hasTest?: boolean;
 }

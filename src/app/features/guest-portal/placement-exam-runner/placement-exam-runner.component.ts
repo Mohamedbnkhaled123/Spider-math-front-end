@@ -140,6 +140,7 @@ export class PlacementExamRunnerComponent implements OnInit, OnDestroy {
   readonly isSubmitting = signal<boolean>(false);
   readonly submitError = signal<string | null>(null);
   readonly isDesmosActive = signal<boolean>(false);
+  readonly isReferenceOpen = signal<boolean>(false);
   readonly isTimerVisible = signal<boolean>(true);
   readonly submissionResult = signal<ISubmitPlacementResult | null>(null);
 
@@ -423,7 +424,11 @@ export class PlacementExamRunnerComponent implements OnInit, OnDestroy {
   }
 
   readonly isDesmosEnabled = computed<boolean>(() => this.examData()?.graph_calculator === 'DESMOS');
+  readonly referenceSheetUrl = computed<string | null>(
+    () => this.examData()?.referenceSheetUrl || this.examData()?.reference_sheet_url || null
+  );
   toggleDesmosCalculator(): void { this.isDesmosActive.set(this.isDesmosEnabled() ? !this.isDesmosActive() : false); }
+  toggleReferenceSheet(): void { this.isReferenceOpen.set(this.referenceSheetUrl() ? !this.isReferenceOpen() : false); }
 
   async submitExam(isAutoSubmit: boolean = false): Promise<void> {
     const answers = buildPlacementSubmitAnswers(this.selectedAnswers(), this.textAnswers(), this.uploadedImages());
